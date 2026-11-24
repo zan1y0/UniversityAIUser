@@ -194,7 +194,11 @@ public class PracticeService {
         attempt.set("changed", b.get("changed"));
         attempt.put("submittedAt", submittedAt);
         assignSequence(user, session, attempt);
+        // 增益必须用"作答前"的历史统计，所以要在落库前算好
+        double gain = expectedGain(user, attempt.path("knowledgeId").asText(""));
         db.create("attempts", attempt.path("id").asText(), user, attempt);
+        // 回传给模型服务做 LinUCB 在线更新；失败不影响答题主流程
+        knowledgeTracing.feedback(user, attempt.path("knowledgeId").asText(""), gain);
         yield attempt;
       }
       case "op046" ->
@@ -305,5 +309,26 @@ public class PracticeService {
     session.put("lastSeq", lastSeq + 1);
     session.set("questionAttempts", counts);
     db.replace("practice_sessions", sessionId, user, session);
+  }
+
+  /**
+   * 估算这次作答的掌握度增益，作为 LinUCB 的 reward。
+   *
+   * <p>口径与训练侧完全一致：{@code g(m)=0.03·m·(1−m)}，其中 m 为该知识点此前的正确率，
+   * 顶点在 m=0.5（最近发展区）。这里刻意<b>不</b>用"答对=1 / 答错=0"当 reward——
+   * 那样会让策略偏好已经掌握的知识点，与阶段 7 的实测结论正好相反
+   * （贪心选最低掌握度时答对率只有 5.9%，平均增益反而最低）。
+   */
+  private double expectedGain(String user, String knowledgeId) {
+    if (knowledgeId == null || knowledgeId.isBlank()) return 0.0;
+    int total = 0;
+    int correct = 0;
+    for (ObjectNode history : db.list("attempts", user)) {
+      if (!knowledgeId.equals(history.path("knowledgeId").asText(""))) continue;
+      total++;
+      if (history.path("correct").asBoolean(false)) correct++;
+    }
+    double mastery = total == 0 ? 0.5 : (double) correct / total;
+    return 0.03 * mastery * (1.0 - mastery);
   }
 }

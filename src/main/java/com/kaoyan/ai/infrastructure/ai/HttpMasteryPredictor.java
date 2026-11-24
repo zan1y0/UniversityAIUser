@@ -31,7 +31,7 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
       @Value("${ai.kt.enabled:false}") boolean enabled,
       @Value("${ai.kt.base-url:}") String baseUrl,
       @Value("${ai.kt.timeout-ms:800}") int timeout,
-      @Value("${ai.kt.model-version:kt-gkt-v1}") String version,
+      @Value("${ai.kt.model-version:kt-dkt-noid-v1}") String version,
       @Value("${ai.kt.previous-model-version:}") String previousVersion) {
     this(jdbc, enabled, version, previousVersion, enabled ? connect(baseUrl, timeout) : null);
   }
@@ -67,9 +67,22 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
     try {
       JsonNode output = client.post().uri("/v1/mastery").contentType(MediaType.APPLICATION_JSON)
           .body(input).retrieve().body(JsonNode.class);
-      if (output != null && output.isObject() && version.equals(output.path("modelVersion").asText())
-          && output.path("knowledgeMastery").isArray()
-          && output.path("recommendedQuestions").isArray()) return Optional.of(output);
+      if (output != null && output.isObject()) {
+        String actual = output.path("modelVersion").asText("");
+        if (!version.equals(actual)) {
+          // 版本不一致必须打 warn：否则服务明明连通了，却因为版本号对不上静默降级，
+          // 排查时只能看到"算法版本还是 empirical-correct-rate-v1"，极难定位。
+          LOG.warn(
+              "模型服务版本不匹配：ai.kt.model-version={} 但服务返回 modelVersion={}；"
+                  + "本次按不可用处理并降级。请让两边版本号一致。",
+              version, actual.isEmpty() ? "(缺失)" : actual);
+        } else if (output.path("knowledgeMastery").isArray()
+            && output.path("recommendedQuestions").isArray()) {
+          return Optional.of(output);
+        } else {
+          LOG.warn("模型服务响应缺少 knowledgeMastery / recommendedQuestions 数组，按不可用处理");
+        }
+      }
     } catch (RestClientResponseException e) {
       if (e.getStatusCode().is4xxClientError())
         LOG.warn("知识追踪请求被拒绝，请核对接口契约 modelVersion={} status={}", version, e.getStatusCode().value());
@@ -78,6 +91,35 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
       LOG.debug("知识追踪模型调用失败 modelVersion={} error={}", version, e.getClass().getSimpleName());
     }
     return Optional.empty();
+  }
+
+  /**
+   * LinUCB 在线学习：把一次真实作答作为反馈回传给模型服务。
+   *
+   * <p>注意这是<b>近似反馈</b>——严格的做法只应回传"确实被推荐过"的知识点，
+   * 否则会把学生自发的练习当作策略采样，引入选择偏差。此处选择全量回传，
+   * 理由是：阶段 7 的离线模拟同样对每一步被选中的臂做 update，
+   * 全量回传至少能让 A 矩阵和 b 向量从"永远停在初始值"变成"随真实数据增长"，
+   * 比完全不更新好得多。若后续接入 op140 的推荐快照，可在此处加"是否被推荐"的判断。
+   */
+  @Override
+  public boolean feedback(String userId, String knowledgeId, double reward) {
+    if (client == null || !enabled) return false;
+    if (userId == null || userId.isBlank() || knowledgeId == null || knowledgeId.isBlank()) return false;
+    try {
+      JsonNode body = com.kaoyan.ai.common.Jsons.obj(
+          "userId", userId,
+          "knowledgeId", knowledgeId,
+          "recommended", 1,
+          "reward", Math.max(0.0, Math.min(1.0, reward)));
+      JsonNode output = client.post().uri("/v1/bandit/feedback")
+          .contentType(MediaType.APPLICATION_JSON).body(body)
+          .retrieve().body(JsonNode.class);
+      return output != null && output.path("ok").asBoolean(false);
+    } catch (RuntimeException e) {
+      LOG.debug("LinUCB 反馈回传失败 knowledgeId={} error={}", knowledgeId, e.getClass().getSimpleName());
+      return false;
+    }
   }
 
   @Override

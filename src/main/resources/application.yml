@@ -121,7 +121,10 @@ ai:
     enabled: ${AI_KT_ENABLED:false}
     base-url: ${AI_KT_BASE_URL:http://127.0.0.1:8000}
     timeout-ms: ${AI_KT_TIMEOUT_MS:800}
-    model-version: ${AI_KT_MODEL_VERSION:kt-gkt-v1}
+    # 必须与模型服务返回的 modelVersion 完全一致，否则 HttpMasteryPredictor
+    # 会按"不可用"静默降级（日志里会打 WARN，不会抛异常）。
+    # 当前部署的是无 ID 版 DKT 权重 dkt_b_noid100.pt，导出值为 kt-dkt-noid-v1。
+    model-version: ${AI_KT_MODEL_VERSION:kt-dkt-noid-v1}
     previous-model-version: ${AI_KT_PREVIOUS_MODEL_VERSION:}
   llm:
     base-url: ${AI_LLM_BASE_URL:}

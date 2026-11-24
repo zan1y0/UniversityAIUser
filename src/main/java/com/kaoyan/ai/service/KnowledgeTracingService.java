@@ -293,6 +293,24 @@ public class KnowledgeTracingService {
     return node.isNumber() && Double.isFinite(node.asDouble()) ? node.asDouble() : null;
   }
 
+  /**
+   * 作答落库后调用：把这次练习回传给模型服务做 LinUCB 在线更新。
+   *
+   * <p>失败一律返回 false 且不抛异常——训练/推理侧的任何问题都不能影响答题主流程。
+   * 未知知识点（{@code __unknown__} 开头）不参与学习，因为它在模型词表里没有独立标识。
+   *
+   * @param reward 掌握度增益，口径为 {@code g(m)=0.03·m·(1−m)}
+   */
+  public boolean feedback(String user, String knowledgeId, double reward) {
+    if (predictor == null || !predictor.enabled()) return false;
+    if (knowledgeId == null || knowledgeId.isBlank() || knowledgeId.startsWith("__")) return false;
+    try {
+      return predictor.feedback(user, knowledgeId, reward);
+    } catch (RuntimeException ignored) {
+      return false;
+    }
+  }
+
   private record Input(List<ObjectNode> nodes, List<ObjectNode> questions, List<ObjectNode> sequence) {}
   private record CacheKey(String user, String subject, String modelVersion, String fingerprint) {}
   private record Ranking(List<ObjectNode> questions, String source, String version) {}
