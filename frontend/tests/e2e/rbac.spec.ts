@@ -1,3 +1,6 @@
+/**
+ * 文件说明：角色切换与访问权限端到端测试，验证相关交互和关键边界行为。
+ */
 import { test, expect } from '@playwright/test';
 
 test('老师登录后显示教学入口、发布任务且不显示学生功能', async ({ page }) => {
@@ -52,6 +55,9 @@ test('学生可授权指导老师并完成教学任务，不能进入老师页�
   let connected = false;
   let completed = false;
   let completedVersion = 0;
+  /**
+   * 构造教学任务测试数据，准备角色及状态分支。
+   */
   const task = () => ({ id: '33333333-3333-4333-8333-333333333333', teacherId: teacher, studentId: student,
     title: '英语专项练习', description: '整理阅读错题', deadline: new Date(Date.now() + 86400000).toISOString(),
     status: completed ? 'completed' : 'pending', version: completed ? 2 : 1,

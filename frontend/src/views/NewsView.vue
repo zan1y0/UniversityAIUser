@@ -1,3 +1,4 @@
+<!-- 文件说明：政策与院校通知页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { notices } from '../data/demo';
@@ -24,6 +25,9 @@ const filtered = computed(() =>
       (!followedOnly.value || study.state.followed.includes(n.id)),
   ),
 );
+/**
+ * 按当前页面、面板或筛选条件加载所需后端数据。
+ */
 async function load() {
   if (app.mode === 'live') {
     list.value = [];
@@ -31,6 +35,11 @@ async function load() {
     if (data) list.value = data;
   }
 }
+/**
+ * 关注或取消关注通知，提交版本并同步当前列表。
+ *
+ * @param id 当前操作定位的资源标识
+ */
 function follow(id: string) {
   if (app.mode !== 'demo') {
     app.notify('关注与推送接口尚未实现');

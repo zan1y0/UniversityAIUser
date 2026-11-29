@@ -1,9 +1,17 @@
+/**
+ * 文件说明：接口契约及校验单元测试，验证相关交互和关键边界行为。
+ */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearCsrf, request, unwrapResult } from '../../src/api/client';
 import { execute } from '../../src/api/contract';
 import { schemaIssues, schemas, operations } from '../../src/api/schema';
 import { sessionValue, saveSessionValue } from '../../src/domain/session-storage';
 const uuid = '11111111-1111-4111-8111-111111111111';
+/**
+ * 构造成功业务响应，供请求和页面测试复用。
+ *
+ * @param data 接口返回或待转换的业务数据
+ */
 const ok = (data: unknown) =>
   new Response(JSON.stringify({ code: 'OK', message: 'ok', traceId: 'trace-test', data }), {
     headers: { 'Content-Type': 'application/json' },
@@ -14,8 +22,9 @@ afterEach(() => {
   clearCsrf();
 });
 describe('正式接口契约边界', () => {
-  it('覆盖141个接口与11个业务模块，包含知识追踪接口', () => {
-    expect(Object.keys(operations)).toHaveLength(141);
+  it('覆盖158个接口与11个业务模块，包含知识追踪、消息和刷新接口', () => {
+    expect(Object.keys(operations)).toHaveLength(158);
+    expect(operations.authRefresh?.path).toBe('/api/v1/auth/refresh');
     expect(operations.op083?.path).toBe('/api/v1/auth/login');
     expect(operations.op086?.multipart).toBe(true);
     expect(operations.op098?.path).toBe('/api/v1/study-mode');
@@ -158,9 +167,15 @@ describe('正式接口契约边界', () => {
   });
   it('浏览器禁用sessionStorage仍能进入演示页面', () => {
     vi.stubGlobal('sessionStorage', {
+      /**
+       * 模拟浏览器存储读取，返回测试内保存的值。
+       */
       getItem: () => {
         throw new Error('blocked');
       },
+      /**
+       * 模拟浏览器存储写入，保存测试后续需要断言的值。
+       */
       setItem: () => {
         throw new Error('blocked');
       },

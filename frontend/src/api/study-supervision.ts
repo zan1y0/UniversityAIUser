@@ -1,3 +1,6 @@
+/**
+ * 文件说明：学习督促接口封装，读取模式和状态并提交任务督促动作。
+ */
 import { execute } from './contract';
 import { ApiError } from './client';
 import type {
@@ -7,7 +10,13 @@ import type {
   StudySupervisionTaskAction,
 } from './generated';
 export type { StudyMode, StudySupervisionState } from './generated';
+/**
+ * 学习提醒卡片允许的动作编码。
+ */
 export type StudyAction = StudyReminderAction;
+/**
+ * 学习督促任务允许执行的动作编码。
+ */
 export type TaskAction = StudySupervisionTaskAction;
 
 export const studyModes = {
@@ -29,6 +38,12 @@ export const studyModes = {
 } as const;
 
 export const studySupervision = {
+  /**
+   * 读取督学模式；调用 GET /api/v1/study-mode，请求及响应由契约执行层校验。
+   *
+   * @param signal 用于取消请求或异步等待的 AbortSignal
+   * @returns 异步操作结果；失败时由调用方展示错误或继续抛出
+   */
   async mode(signal: AbortSignal) {
     try {
       return (await execute('op097', {}, { signal })).mode;
@@ -38,7 +53,20 @@ export const studySupervision = {
       return preferences.mode.toUpperCase() as StudyMode;
     }
   },
+  /**
+   * 读取数字人督学状态；调用 GET /api/v1/study-supervision，请求及响应由契约执行层校验。
+   *
+   * @param date 参与日期计算的时间对象
+   * @param signal 用于取消请求或异步等待的 AbortSignal
+   */
   state: (date: string, signal: AbortSignal) => execute('op099', { query: { date } }, { signal }),
+  /**
+   * 保存督学模式；调用 PUT /api/v1/study-mode，请求及响应由契约执行层校验。
+   *
+   * @param mode 目标学习模式或运行模式
+   * @param signal 用于取消请求或异步等待的 AbortSignal
+   * @returns 异步操作结果；失败时由调用方展示错误或继续抛出
+   */
   async save(mode: StudyMode, signal: AbortSignal) {
     try {
       return await execute('op098', { body: { mode } }, { signal });
@@ -57,20 +85,45 @@ export const studySupervision = {
       return { mode: updated.mode.toUpperCase() as StudyMode };
     }
   },
+  /**
+   * 执行数字人督学操作；调用 PUT /api/v1/study-supervision/tasks/{taskId}，请求及响应由契约执行层校验。
+   *
+   * @param taskId 目标任务标识
+   * @param body 待提交的请求正文
+   * @param signal 用于取消请求或异步等待的 AbortSignal
+   */
   act: (taskId: string, body: TaskAction, signal: AbortSignal) =>
     execute('op100', { path: { taskId }, body }, { signal }),
 };
 
+/**
+ * 判断错误是否表示后端尚未提供学习督促接口。
+ *
+ * @param error 当前请求或业务操作失败原因
+ * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+ */
 export function missingStudyEndpoint(error: unknown) {
   return error instanceof ApiError && (error.status === 404 || error.status === 405);
 }
 
+/**
+ * 根据失败状态决定是否可以尝试兼容旧设置接口。
+ *
+ * @param error 当前请求或业务操作失败原因
+ * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+ */
 function canTryLegacySettings(error: unknown) {
   // Older servers route unknown endpoints through their generic error handler.
   return missingStudyEndpoint(error) ||
     (error instanceof ApiError && error.status === 500 && error.code === 'INTERNAL_ERROR');
 }
 
+/**
+ * 将时间转换为上海时区的表单输入表示，避免浏览器时区差异。
+ *
+ * @param at 当前流程的 at 输入，类型为 string | number
+ * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+ */
 export function shanghaiInput(at: string | number = Date.now()) {
   const millis = typeof at === 'string' ? Date.parse(at) : at;
   return new Date(millis + 8 * 3600_000).toISOString().slice(0, 16);
@@ -95,6 +148,12 @@ export const supervisionPreview = {
       '「英语长难句」已完成。剩余 2 项任务。待办：数学练习、政治知识点复习。最近计划时间：11:00。',
   },
 } as const;
+/**
+ * 根据模式和时间条件构造督促预览卡片。
+ *
+ * @param mode 目标学习模式或运行模式
+ * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+ */
 export function previewCard(mode: StudyMode): StudyReminderCard {
   const sample = supervisionPreview[mode];
   return {

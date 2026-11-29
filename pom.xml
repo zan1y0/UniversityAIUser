@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  项目入口：Spring Boot 3.3.5、Java 17，使用 Maven 管理编译、测试和可执行 JAR 打包。
+  核心依赖：Web 提供 HTTP；Security 和 JOSE 提供认证授权；MyBatis、Flyway 和 JDBC 驱动负责数据访问及迁移。
+  基础设施：Redis 提供查询缓存，AMQP 提供 RabbitMQ 消息，Mail 提供账号邮件；测试依赖用于 Spring/JUnit 验证。
+-->
+<!-- 文件说明：后端 Maven 构建配置，声明 Spring Boot、Java 版本、依赖及打包插件。 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>3.3.5</version><relativePath/></parent>

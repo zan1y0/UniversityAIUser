@@ -1,0 +1,89 @@
+# 职责：组织生产前后端及所需中间件容器，集中管理服务连接、网络与持久化挂载。
+# 参数来源：部署目录的环境变量示例说明可配置项，实际凭据从部署环境注入。
+# 文件说明：生产容器编排配置，组织前后端及依赖服务的运行参数、网络和持久化资源。
+# 独立生产编排，不与本机开发 docker-compose.yml 合并。
+name: university-ai-production
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?必须设置数据库 root 密码}
+      MYSQL_DATABASE: ${MYSQL_DB:-kaoyan_ai}
+      MYSQL_USER: ${MYSQL_USER:?必须设置应用数据库账号，不能为 root}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?必须设置应用数据库密码}
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysqladmin ping -h 127.0.0.1 -u root --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    networks: [private]
+
+  backend:
+    build:
+      context: .
+      args:
+        MAVEN_IMAGE: ${MAVEN_IMAGE:-maven:3.9-eclipse-temurin-17}
+        JAVA_IMAGE: ${JAVA_IMAGE:-eclipse-temurin:17-jre-jammy}
+    restart: unless-stopped
+    env_file: ${DEPLOY_ENV_FILE:-.env.production}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_PORT: 8080
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      APP_ALLOWED_ORIGINS: ${APP_ALLOWED_ORIGINS:-https://${APP_DOMAIN:?必须设置域名}}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://${APP_DOMAIN}}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?必须设置随机 JWT 密钥}
+      APP_EMAIL_CODE_SECRET: ${APP_EMAIL_CODE_SECRET:?必须设置邮箱验证码密钥}
+      APP_FILES_DIRECTORY: /app/private-files
+      APP_FFPROBE_EXECUTABLE: /usr/bin/ffprobe
+      APP_REDIS_CACHE_ENABLED: "false"
+      APP_MQ_ENABLED: "false"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - private-files:/app/private-files
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, --output, /dev/null, --header, 'X-Forwarded-Proto: https', 'http://127.0.0.1:8080/api/v1/session/csrf']
+      start_period: 60s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    networks: [private]
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_APP_MODE: live
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+      APP_HTTPS_PORT: ${HTTPS_PORT:-443}
+      NGINX_ENVSUBST_FILTER: ^APP_(DOMAIN|HTTPS_PORT)$
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - type: bind
+        source: ${TLS_DIRECTORY:?必须设置证书目录}
+        target: /etc/nginx/tls
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [private]
+
+networks:
+  private:
+volumes:
+  mysql-data:
+  private-files:

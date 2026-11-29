@@ -1,3 +1,6 @@
+/**
+ * 文件说明：全局样式表，定义布局、主题、通用控件及响应式展示规则。
+ */
 :root {
   font-family: Inter, 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
   color: #243b45;

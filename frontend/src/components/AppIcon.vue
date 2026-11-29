@@ -1,3 +1,4 @@
+<!-- 文件说明：统一图标展示组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import {

@@ -1,3 +1,4 @@
+<!-- 文件说明：课程目录及学习资源展示组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useAppStore } from '../stores/app';
@@ -19,6 +20,9 @@ watch(
     speech.stop();
   },
 );
+/**
+ * 完成当前学习单元或任务，并同步进度与反馈。
+ */
 function complete() {
   if (unit.value) {
     study.completeUnit(unit.value.id, props.subject, unit.value.duration);

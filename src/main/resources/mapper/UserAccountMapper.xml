@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- 文件说明：兼容账号 MyBatis 接口，按登录名或用户标识查询账号并提供账号创建等持久化操作。 本文件定义对应接口的 SQL 与结果映射。 -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kaoyan.ai.persistence.mapper.UserAccountMapper">
 
+  <!-- 结果映射 account：将数据库列映射到 Java 构造参数或属性。 -->
   <resultMap id="account" type="com.kaoyan.ai.persistence.entity.UserAccount">
     <constructor>
       <idArg column="id" javaType="java.lang.String"/>
@@ -10,28 +12,37 @@
       <arg column="password_hash" javaType="java.lang.String"/>
     </constructor>
   </resultMap>
+  <!-- 查询语句 findByLoginName：对应 UserAccountMapper.findByLoginName 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="findByLoginName" resultMap="account">
     SELECT id,login_name,display_name,password_hash FROM app_users WHERE login_name=#{loginName}
   </select>
+  <!-- 查询语句 findById：对应 UserAccountMapper.findById 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="findById" resultMap="account">
     SELECT id,login_name,display_name,password_hash FROM app_users WHERE id=#{id}
   </select>
+  <!-- 查询语句 findTeacherByLoginName：对应 UserAccountMapper.findTeacherByLoginName 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="findTeacherByLoginName" resultMap="account">
     SELECT u.id,t.login_name,u.display_name,t.password_hash
     FROM teacher_accounts t JOIN app_users u ON u.id=t.user_id WHERE t.login_name=#{loginName}
   </select>
+  <!-- 查询语句 findTeacherById：对应 UserAccountMapper.findTeacherById 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="findTeacherById" resultMap="account">
     SELECT u.id,t.login_name,u.display_name,t.password_hash
     FROM teacher_accounts t JOIN app_users u ON u.id=t.user_id WHERE t.user_id=#{id}
   </select>
+  <!-- 新增语句 insertTeacherCredentials：对应 UserAccountMapper.insertTeacherCredentials 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="insertTeacherCredentials">
     INSERT INTO teacher_accounts(user_id,login_name,password_hash) VALUES (#{id},#{loginName},#{passwordHash})
   </insert>
+  <!-- 查询语句 countById：对应 UserAccountMapper.countById 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="countById" resultType="int">SELECT COUNT(*) FROM app_users WHERE id=#{id}</select>
+  <!-- 新增语句 insert：对应 UserAccountMapper.insert 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="insert">
     INSERT INTO app_users(id,login_name,display_name,password_hash)
     VALUES (#{id},#{loginName},#{displayName},#{passwordHash})
   </insert>
+  <!-- 查询语句 lockById：对应 UserAccountMapper.lockById 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="lockById" resultType="string">SELECT id FROM app_users WHERE id=#{id} FOR UPDATE</select>
+  <!-- 查询语句 findAllIds：对应 UserAccountMapper.findAllIds 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="findAllIds" resultType="string">SELECT id FROM app_users ORDER BY id</select>
 </mapper>

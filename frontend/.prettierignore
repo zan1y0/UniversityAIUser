@@ -1,3 +1,4 @@
+# 文件说明：Prettier 忽略规则，排除不应自动格式化的生成文件和其他指定路径。
 node_modules
 dist
 package-lock.json

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  使用方式：通过 Maven 的 -s 参数选择本文件，为容器或部署构建提供仓库解析设置。
+  作用边界：这里只影响构建依赖下载和仓库选择，不控制应用运行时数据源。
+-->
+<!-- 文件说明：部署构建使用的 Maven 设置，配置依赖仓库和构建环境相关行为。 -->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+  <!-- 项目仅使用已发布依赖，统一从 Central 解析，避免传递 POM 的 milestone 仓库拖慢构建。 -->
+  <mirrors>
+    <mirror>
+      <id>central-only</id>
+      <mirrorOf>*</mirrorOf>
+      <url>https://repo.maven.apache.org/maven2</url>
+    </mirror>
+  </mirrors>
+</settings>

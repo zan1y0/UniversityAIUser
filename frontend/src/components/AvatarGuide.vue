@@ -1,3 +1,4 @@
+<!-- 文件说明：虚拟导学助手形象和引导组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 withDefaults(defineProps<{ mood?: string; compact?: boolean; action?: string }>(), {
   mood: '温柔',

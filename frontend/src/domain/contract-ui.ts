@@ -1,3 +1,6 @@
+/**
+ * 文件说明：契约表单展示辅助定义，提供字段名称、枚举文案及 Schema 展示转换。
+ */
 import type { Schema } from '../api/schema';
 import { displaySchema } from '../api/schema';
 
@@ -350,9 +353,26 @@ export const enumLabels: Record<string, string> = {
   explanation: '知识讲解',
   plan: '候选学习计划',
 };
+/**
+ * 把契约字段名转换为中文表单标签。
+ *
+ * @param name 字段或显示名称
+ */
 export const label = (name: string) => labels[name] || name;
+/**
+ * 把契约枚举编码转换为用户可读文案。
+ *
+ * @param value 待校验、转换或保存的当前值
+ */
 export const enumLabel = (value: unknown) => enumLabels[String(value)] || String(value);
+/**
+ * 返回当前业务日期的表单表示。
+ */
 export const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' });
+/**
+ * 计算当前日期所在周的周一，供周范围查询使用。
+ * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+ */
 export const monday = () => {
   const d = new Date();
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
@@ -368,6 +388,13 @@ export const technicalFields = new Set([
   'contextId',
   'timezone',
 ]);
+/**
+ * 根据 Schema 类型和约束生成表单初始值。
+ *
+ * @param schema 用于校验或构建字段的 Schema
+ * @param name 字段或显示名称
+ * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+ */
 export function defaultValue(schema: Schema, name = ''): unknown {
   const s = displaySchema(schema);
   if ('default' in s) return s.default;

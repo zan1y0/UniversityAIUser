@@ -1,3 +1,4 @@
+<!-- 文件说明：教师和学生教学工作空间页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
@@ -29,6 +30,11 @@ const classCode = ref('');
 const pendingReviewsOnly = ref(false);
 const busy = ref(false);
 const error = ref('');
+/**
+ * 检查当前用户有效权限集合是否包含指定编码，控制页面操作入口。
+ *
+ * @param permission 当前流程的 permission 输入，类型为 string
+ */
 const has = (permission: string) => app.user?.permissions?.includes(permission) === true;
 const names = computed(() => new Map([...students.value, ...teachers.value].map(v => [v.id, v.displayName])));
 const classNames = computed(() => new Map(classes.value.map(c => [c.id, c.name])));
@@ -52,6 +58,9 @@ const publications = computed(() => {
   return groups;
 });
 const linkedTask = computed(() => typeof route.query.task === 'string' ? route.query.task : '');
+/**
+ * 按当前页面、面板或筛选条件加载所需后端数据。
+ */
 async function load() {
   if (teacher.value) {
     const [people, work, classrooms] = await Promise.all([
@@ -70,6 +79,11 @@ async function load() {
     classes.value = classrooms.items;
   }
 }
+/**
+ * 包装教学写操作，处理加载、错误提示和操作后刷新。
+ *
+ * @param work 当前流程的 work 输入，类型为 () => Promise<unknown>
+ */
 async function action(work: () => Promise<unknown>) {
   if (busy.value) return;
   busy.value = true; error.value = '';
@@ -77,11 +91,17 @@ async function action(work: () => Promise<unknown>) {
   catch (e) { error.value = e instanceof Error ? e.message : '操作未完成，请重试'; }
   finally { busy.value = false; }
 }
+/**
+ * 读取并展示有权访问的指导学生学习统计。
+ */
 async function showSummary() {
   summary.value = null;
   if (!selected.value) return;
   await action(async () => { summary.value = await teaching.summary(selected.value); });
 }
+/**
+ * 提交教学任务发布请求，成功后刷新任务和通知状态。
+ */
 async function publish() {
   await action(async () => {
     if (!title.value.trim() || !deadline.value) throw new Error('请填写标题和截止时间');
@@ -100,15 +120,26 @@ async function publish() {
     title.value = ''; description.value = ''; deadline.value = '';
   });
 }
+/**
+ * 打开班级创建或加入对话框并重置输入。
+ */
 function openClassDialog() {
   error.value = '';
   className.value = ''; classCode.value = '';
   classDialog.value?.showModal();
   classDialogOpen.value = true;
 }
+/**
+ * 切换当前教学班级并读取成员和任务。
+ *
+ * @param classroom 当前流程的 classroom 输入，类型为 TeachingClass
+ */
 function selectClass(classroom: TeachingClass) {
   viewedClassId.value = viewedClassId.value === classroom.id ? '' : classroom.id;
 }
+/**
+ * 按当前角色提交创建或加入班级请求。
+ */
 const saveClass = () => action(async () => {
   const code = classCode.value.trim().toUpperCase();
   if (teacher.value) {
@@ -120,16 +151,39 @@ const saveClass = () => action(async () => {
   }
   classDialog.value?.close();
 });
+/**
+ * 确认退出当前班级并刷新成员与任务访问状态。
+ *
+ * @param classroom 当前流程的 classroom 输入，类型为 TeachingClass
+ */
 function leaveClass(classroom: TeachingClass) {
   if (window.confirm(`退出「${classroom.name}」后，该班任务和成绩将从列表隐藏。确定退出？`)) {
     void action(() => teaching.leaveClass(classroom.id));
   }
 }
+/**
+ * 接收任务卡片变更后更新当前教学列表。
+ *
+ * @param updated 当前流程的 updated 输入，类型为 TeachingTask
+ */
 function updateTask(updated: TeachingTask) {
   tasks.value = tasks.value.map(task => task.id === updated.id ? updated : task);
 }
+/**
+ * 建立或解除学生与指导老师的关系。
+ *
+ * @param t 当前流程的 t 输入，类型为 TeachingTeacher
+ */
 const changeConnection = (t: TeachingTeacher) => action(() => t.connected ? teaching.disconnect(t.id) : teaching.connect(t.id));
+/**
+ * 把接口时间戳格式化为本地可读时间。
+ *
+ * @param value 待校验、转换或保存的当前值
+ */
 const formatTime = (value: string) => new Date(value).toLocaleString('zh-CN');
+/**
+ * 从通知或链接定位相关教学任务并展示。
+ */
 async function showLinkedTask() {
   if (linkedTask.value) {
     viewedClassId.value = '';

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 文件说明：院校专业目录 MyBatis 接口，在数据库中执行筛选、分页和推荐候选查询，减少全量 JSON 加载。 本文件定义对应接口的 SQL 与结果映射。 -->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kaoyan.ai.persistence.mapper.ProgramQueryMapper">
+  <!-- 查询语句 years：对应 ProgramQueryMapper.years 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <select id="years" resultType="int">
+    SELECT DISTINCT catalog_year FROM programs WHERE owner_id='public' AND catalog_year IS NOT NULL ORDER BY catalog_year DESC
+  </select>
+  <!-- 查询语句 regions：对应 ProgramQueryMapper.regions 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <select id="regions" resultType="string">
+    SELECT DISTINCT catalog_region FROM programs WHERE owner_id='public' AND catalog_year=#{year} ORDER BY catalog_region
+  </select>
+  <!-- 查询语句 majors：对应 ProgramQueryMapper.majors 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <select id="majors" resultType="string">
+    SELECT DISTINCT catalog_major FROM programs WHERE owner_id='public' AND catalog_year=#{year} ORDER BY catalog_major
+  </select>
+  <!-- 结果映射 catalogRow：将数据库列映射到 Java 构造参数或属性。 -->
+  <resultMap id="catalogRow" type="com.kaoyan.ai.persistence.entity.ProgramCatalogRow">
+    <constructor>
+      <arg column="payload" javaType="java.lang.String"/>
+      <arg column="original" javaType="java.lang.String"/>
+    </constructor>
+  </resultMap>
+  <!-- 只加载相应年份及专业范围，原始招生目录与候选同批读取，避免全库 LONGTEXT 扫描进入 JVM。
+       专业名与专业代码分开走各自的覆盖索引取 id，再回表读 payload：
+       写成 OR 会让优化器放弃索引，在 21 万行的目录上退化成逐行 JSON_EXTRACT（实测 15 秒以上）。 -->
+  <!-- 查询语句 recommendationRows：对应 ProgramQueryMapper.recommendationRows 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <select id="recommendationRows" resultMap="catalogRow">
+    SELECT p.payload, a.original_payload AS original
+    FROM (
+      SELECT id FROM programs FORCE INDEX (ix_programs_public_year_page)
+      WHERE owner_id='public' AND catalog_year BETWEEN #{fromYear} AND #{year}
+      AND catalog_major IN <foreach collection="majors" item="major" open="(" separator="," close=")">#{major}</foreach>
+      <if test="regions != null and regions.size() > 0">
+        AND <foreach collection="regions" item="region" open="(" separator=" OR " close=")">LOCATE(#{region},catalog_region)=1</foreach>
+      </if>
+      <if test="codes != null and codes.size() > 0">
+        UNION
+        SELECT id FROM programs FORCE INDEX (ix_programs_public_year_code)
+        WHERE owner_id='public' AND catalog_year BETWEEN #{fromYear} AND #{year}
+        <if test="regions != null and regions.size() > 0">
+          AND <foreach collection="regions" item="region" open="(" separator=" OR " close=")">LOCATE(#{region},catalog_region)=1</foreach>
+        </if>
+        AND (<foreach collection="codes" item="code" separator=" OR ">catalog_program_code BETWEEN #{code} AND CONCAT(#{code},'zzzz')</foreach>)
+        UNION
+        SELECT p2.id FROM program_catalog_archive a2 JOIN programs p2 ON p2.id=a2.program_id
+        WHERE p2.owner_id='public' AND p2.catalog_year BETWEEN #{fromYear} AND #{year}
+        <if test="regions != null and regions.size() > 0">
+          AND <foreach collection="regions" item="region" open="(" separator=" OR " close=")">LOCATE(#{region},p2.catalog_region)=1</foreach>
+        </if>
+        AND (<foreach collection="codes" item="code" separator=" OR ">LOCATE(#{code},JSON_UNQUOTE(JSON_EXTRACT(a2.original_payload,'$.majorCode')))=1</foreach>)
+      </if>
+    ) u
+    JOIN programs p ON p.id=u.id
+    LEFT JOIN program_catalog_archive a ON a.program_id=p.id
+    ORDER BY p.catalog_year,p.id
+  </select>
+  <!-- 默认年份取“最新且目录较完整”的年份：刚导入几条记录的新年份不该成为默认筛选，
+       但条数接近的相邻年份里应选最新的一年。 -->
+  <!-- 查询语句 dominantYear：对应 ProgramQueryMapper.dominantYear 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <select id="dominantYear" resultType="java.lang.Integer">
+    SELECT catalog_year FROM programs WHERE owner_id='public' AND catalog_year IS NOT NULL
+    GROUP BY catalog_year
+    HAVING COUNT(*) &gt;= 0.5 * (
+      SELECT MAX(per_year) FROM (
+        SELECT COUNT(*) AS per_year FROM programs WHERE owner_id='public' AND catalog_year IS NOT NULL
+        GROUP BY catalog_year
+      ) counts
+    )
+    ORDER BY catalog_year DESC LIMIT 1
+  </select>
+  <!-- 可复用 SQL 片段 filters：由 include 引用复用字段或过滤条件。 -->
+  <sql id="filters">
+    owner_id = 'public' AND catalog_year = #{year}
+    <!-- LOCATE 按字面匹配，保持原 String.contains 语义；% 和 _ 不作为通配符。 -->
+    <if test="major != null">
+      AND LOCATE(CAST(#{major} AS BINARY), CAST(catalog_major AS BINARY)) &gt; 0
+    </if>
+    <if test="region != null">
+      AND CAST(catalog_region AS BINARY) = CAST(#{region} AS BINARY)
+    </if>
+    <if test="difficulty != null">
+      AND catalog_difficulty = #{difficulty}
+    </if>
+    <if test="score != null">
+      AND (catalog_score IS NULL OR catalog_score &lt;= #{score})
+    </if>
+  </sql>
+  <!-- 查询语句 count：对应 ProgramQueryMapper.count 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <select id="count" resultType="long">
+    <!-- 普通 owner 索引会让优化器对公开目录逐行回表；筛选字段均已包含在此覆盖索引。 -->
+    SELECT COUNT(*) FROM programs FORCE INDEX (ix_programs_public_year_page) WHERE <include refid="filters"/>
+  </select>
+  <!-- 查询语句 page：对应 ProgramQueryMapper.page 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <select id="page" resultType="string">
+    <!-- LIMIT 保留派生表物化边界：在覆盖索引中完成过滤和分页后，只读取当前页的 LONGTEXT。 -->
+    SELECT p.payload FROM (
+      SELECT id, created_at FROM programs FORCE INDEX (ix_programs_public_year_page)
+      WHERE <include refid="filters"/>
+      ORDER BY created_at, id LIMIT #{limit} OFFSET #{offset}
+    ) selected
+    JOIN programs p ON p.id=selected.id
+    ORDER BY selected.created_at, selected.id
+  </select>
+</mapper>

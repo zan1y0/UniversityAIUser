@@ -1,3 +1,4 @@
+<!-- 文件说明：教学任务、提交和批改信息展示组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { ref } from 'vue';
 import { teaching } from '../api/teaching';
@@ -16,15 +17,33 @@ const score = ref<number | ''>('');
 const feedback = ref('');
 const file = ref<File>();
 const error = ref('');
+/**
+ * 检查当前用户有效权限集合是否包含指定编码，控制页面操作入口。
+ *
+ * @param permission 当前流程的 permission 输入，类型为 string
+ */
 const has = (permission: string) => app.user?.permissions?.includes(permission) === true;
+/**
+ * 把接口时间戳格式化为本地可读时间。
+ *
+ * @param value 待校验、转换或保存的当前值
+ */
 const formatTime = (value: string) => new Date(value).toLocaleString('zh-CN');
 const statuses = { pending: '待完成', completed: '已完成', cancelled: '已取消', submitted: '待批改', graded: '已批改' };
 
+/**
+ * 打开作业编辑区域，准备现有提交内容。
+ */
 function openEditor() {
   error.value = ''; answer.value = ''; score.value = ''; feedback.value = ''; file.value = undefined;
   editing.value = true;
 }
 
+/**
+ * 包装当前异步操作，统一维护加载、错误提示和结果状态。
+ *
+ * @param action 当前要执行的用户动作
+ */
 async function run(action: () => Promise<void>) {
   if (busy.value) return;
   busy.value = true;
@@ -34,6 +53,10 @@ async function run(action: () => Promise<void>) {
   finally { busy.value = false; }
 }
 
+/**
+ * 提交文本作业或附件，并刷新任务及提交状态。
+ * @returns 异步操作结果；失败时由调用方展示错误或继续抛出
+ */
 function saveHomework() {
   return run(async () => {
     const { id, version } = props.task;
@@ -56,6 +79,10 @@ function saveHomework() {
   });
 }
 
+/**
+ * 请求有权访问的附件并触发浏览器下载，随后释放临时 URL。
+ * @returns 异步操作结果；失败时由调用方展示错误或继续抛出
+ */
 function download() {
   return run(async () => {
     const metadata = props.task.submission?.attachment;
@@ -72,6 +99,10 @@ function download() {
   });
 }
 
+/**
+ * 按当前任务状态执行完成或取消操作，并提交资源版本。
+ * @returns 异步操作结果；失败时由调用方展示错误或继续抛出
+ */
 function transition() {
   return run(async () => {
     const { id, version } = props.task;

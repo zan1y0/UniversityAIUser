@@ -1,3 +1,4 @@
+<!-- 文件说明：图表渲染与容器生命周期组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { init, use, type EChartsType, type EChartsCoreOption } from 'echarts/core';

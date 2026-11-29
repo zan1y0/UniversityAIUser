@@ -1,11 +1,15 @@
+/**
+ * 文件说明：真实 HTTP 模型接入、失败降级、兼容响应和预测审计的测试，验证正常流程、关键边界及回归行为。
+ */
 package com.kaoyan.ai;
 
 import static com.kaoyan.ai.common.Jsons.*;
-import static com.kaoyan.ai.infrastructure.config.LocalDataInitializer.*;
+import static com.kaoyan.ai.infrastructure.bootstrap.LocalDataInitializer.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.kaoyan.ai.infrastructure.bootstrap.LocalDataInitializer;
 import com.kaoyan.ai.persistence.repository.RecordRepository;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
@@ -22,7 +26,12 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** HTTP 模型替身仅用于测试，不提供运行时虚假预测。 */
+/**
+ * HTTP 模型替身仅用于测试，不提供运行时虚假预测。
+ * 真实 HTTP 模型接入、失败降级、兼容响应和预测审计的测试，验证正常流程、关键边界及回归行为。
+ * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
+ * <p>主要协作依赖：{@code MockMvc mvc}；{@code JdbcTemplate jdbc}；{@code RecordRepository records}；{@code MockHttpSession session}。</p>
+ */
 @SpringBootTest(properties = {
     "spring.datasource.url=jdbc:h2:mem:kt-integration;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
     "app.local-student-password=LocalStudy2026!", "app.seed-local=true", "app.mq.enabled=false",
@@ -34,6 +43,11 @@ class KnowledgeTracingIntegrationTests {
   static final AtomicReference<JsonNode> received = new AtomicReference<>();
   static final HttpServer server = startServer();
 
+  /**
+   * 启动本地 HTTP 模型测试服务，准备可控的模型响应。
+   *
+   * @return 处理得到的 {@code HttpServer} 对象，供调用链后续步骤使用
+   */
   static HttpServer startServer() {
     try {
       var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -53,6 +67,11 @@ class KnowledgeTracingIntegrationTests {
     } catch (java.io.IOException e) { throw new IllegalStateException(e); }
   }
 
+  /**
+   * 向测试上下文登记动态服务地址和数据库等配置。
+   *
+   * @param registry 监听容器注册表或动态配置注册器
+   */
   @DynamicPropertySource
   static void properties(DynamicPropertyRegistry registry) {
     registry.add("ai.kt.base-url", () -> "http://127.0.0.1:" + server.getAddress().getPort());
@@ -64,6 +83,16 @@ class KnowledgeTracingIntegrationTests {
   MockHttpSession session;
   String csrf;
 
+  /**
+   * 统一执行测试 HTTP 请求，携带当前客户端状态并解析响应。
+   *
+   * @param method HTTP 请求方法
+   * @param path 请求路径或资源路径
+   * @param body 请求正文或待写入的业务 JSON
+   * @param expected 用于判定的标准答案
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   JsonNode call(String method, String path, JsonNode body, int expected) throws Exception {
     var builder = request(HttpMethod.valueOf(method), "/api/v1" + path);
     if (session != null) builder.session(session);
@@ -75,8 +104,16 @@ class KnowledgeTracingIntegrationTests {
     return parse(result.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data");
   }
 
+  /**
+   * 关闭本地 HTTP 测试服务，释放端口和处理线程。
+   */
   @AfterAll static void stopServer() { server.stop(0); }
 
+  /**
+   * 验证真实模型调用后关闭服务仍保持旧接口响应契约，并记录预测审计。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   void realHttpModelThenClosedServicePreserves200LegacyContractAndAuditsResults() throws Exception {
     csrf = call("GET", "/session/csrf", null, 200).path("token").asText();

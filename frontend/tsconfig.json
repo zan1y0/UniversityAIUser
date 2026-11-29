@@ -1,3 +1,8 @@
+/**
+ * 职责：定义 Vue/TypeScript 的类型检查范围、ES 模块解析和严格检查规则。
+ * 格式约定：TypeScript 将此文件作为 JSONC 读取，可使用 // 注释；与严格 JSON 数据文件不同。
+ */
+// 文件说明：TypeScript 编译检查配置，声明模块解析、严格类型规则及前端和测试文件的检查范围。
 {
   "compilerOptions": {
     "target": "ES2022",

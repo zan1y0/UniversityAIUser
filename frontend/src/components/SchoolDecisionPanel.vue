@@ -1,3 +1,4 @@
+<!-- 文件说明：择校推荐、风险和对比结果展示组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import SchoolSourceLinks from './SchoolSourceLinks.vue';
@@ -88,12 +89,25 @@ const visibleMetrics = computed(() =>
   ),
 );
 
+/**
+ * 将择校指标的数值、缺失状态和单位转换为展示文本。
+ *
+ * @param type 当前流程的 type 输入，类型为 keyof typeof metricNames
+ * @param value 待校验、转换或保存的当前值
+ * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+ */
 function formatMetric(type: keyof typeof metricNames, value: number | null) {
   if (value == null) return '暂无数据';
   if (type === 'scoreLine') return value + ' 分';
   if (type === 'enrollment') return value + ' 人';
   return String(value);
 }
+/**
+ * 整理可选地区集合，保持筛选值与后端条件一致。
+ *
+ * @param value 待校验、转换或保存的当前值
+ * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+ */
 function regionValues(value: string) {
   return [
     ...new Set(
@@ -104,6 +118,9 @@ function regionValues(value: string) {
     ),
   ];
 }
+/**
+ * 按已选条件加载院校专业候选，处理分页和接口失败。
+ */
 async function loadPrograms() {
   catalogRequest?.abort();
   programs.value = [];
@@ -153,6 +170,9 @@ onBeforeUnmount(() => {
   catalogRequest?.abort();
 });
 
+/**
+ * 校验当前表单或作答后提交，更新成功结果与失败提示。
+ */
 async function submit() {
   if (busy.value) return;
   const options = { signal: lifetime.signal };

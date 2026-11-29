@@ -1,3 +1,6 @@
+/**
+ * 文件说明：跨实例事件广播消息，携带用户与事件标识，通知其他实例从数据库 outbox 读取并推送事件。
+ */
 package com.kaoyan.ai.infrastructure.mq;
 
 /**
@@ -7,5 +10,11 @@ package com.kaoyan.ai.infrastructure.mq;
  *
  * @param userId 事件所属用户
  * @param eventId event_outbox 主键
+ *
+ * 跨实例事件广播消息，携带用户与事件标识，通知其他实例从数据库 outbox 读取并推送事件。
+ * <p>数据约定：这是不可变数据载体，构造后通过同名访问器读取各字段；业务校验由构造器或使用方负责。</p>
+ *
+ * @param userId 用户 ID
+ * @param eventId 数据库事件序号
  */
 public record EventBroadcast(String userId, String eventId) {}

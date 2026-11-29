@@ -1,0 +1,7 @@
+# 文件说明：后端容器构建上下文忽略规则，排除无关文件及本机运行数据。
+*
+!pom.xml
+!src/
+!src/**
+!deploy/
+!deploy/maven-settings.xml

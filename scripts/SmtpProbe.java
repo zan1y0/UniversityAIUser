@@ -1,3 +1,6 @@
+/**
+ * 文件说明：SMTP 调试入口，通过指定服务器配置验证邮件连接及发送，供本地邮件接入排查使用。
+ */
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 import java.io.*;
@@ -13,23 +16,31 @@ import java.util.Base64;
  * 而 Java 后端用的 JSSE 不受影响；用 Java 测才能复现后端真实行为。
  *
  * 用法（JDK 17 单文件直接运行，JDK 11+ 支持）：
- *   cd D:\STUDY\UniversityAIUser
- *   & "C:\Program Files\Java\jdk-17\bin\java.exe" scripts\SmtpProbe.java `
- *       -host smtp.qq.com -port 587 -user 1069168265@qq.com -to 1069168265@qq.com
+ * cd D:\STUDY\UniversityAIUser
+ * & "C:\Program Files\Java\jdk-17\bin\java.exe" scripts\SmtpProbe.java `
+ * -host smtp.qq.com -port 587 -user 1069168265@qq.com -to 1069168265@qq.com
  * 密码不写在命令行：省略 -pass 时会从控制台读取（不回显），避免进 PowerShell 历史记录。
  *
  * 参数：
- *   -host  SMTP 服务器           默认 smtp.qq.com
- *   -port  587(STARTTLS) / 465(隐式TLS)
- *   -user  登录账号（完整邮箱）   必填
- *   -pass  授权码/应用专用密码    省略则交互输入
- *   -from  发件人                 默认等于 -user（多数服务商要求两者一致）
- *   -to    收件人                 默认等于 -user
+ * -host  SMTP 服务器           默认 smtp.qq.com
+ * -port  587(STARTTLS) / 465(隐式TLS)
+ * -user  登录账号（完整邮箱）   必填
+ * -pass  授权码/应用专用密码    省略则交互输入
+ * -from  发件人                 默认等于 -user（多数服务商要求两者一致）
+ * -to    收件人                 默认等于 -user
+ *
+ * SMTP 调试入口，通过指定服务器配置验证邮件连接及发送，供本地邮件接入排查使用。
  */
 public class SmtpProbe {
   private static BufferedReader in;
   private static OutputStream out;
 
+  /**
+   * 启动当前程序入口并将命令行参数交给应用启动流程。
+   *
+   * @param args 程序启动参数
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   public static void main(String[] args) throws Exception {
     String host = "smtp.qq.com", user = null, pass = null, from = null, to = null;
     int port = 587;
@@ -121,26 +132,55 @@ public class SmtpProbe {
     }
   }
 
+  /**
+   * 打印 SMTP 探测程序所需参数和运行方式。
+   *
+   * @param reason 管理员操作原因或风险解释
+   */
   private static void usage(String reason) {
     System.err.println(reason + "\n用法：java scripts/SmtpProbe.java -host smtp.qq.com -port 587 -user 你@qq.com [-to 收件人] [-pass 授权码]");
     System.exit(2);
   }
 
+  /**
+   * 输出 SMTP 探测失败原因并按程序约定终止本次检查。
+   *
+   * @param message 对外或日志使用的错误说明
+   */
   private static void fail(String message) {
     System.err.println("失败：" + message);
     System.exit(1);
   }
 
+  /**
+   * 将 SMTP 认证所需文本转换为 Base64 编码，供认证命令发送。
+   *
+   * @param s 待解析或摘要计算的字符串
+   * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
+   */
   private static String b64(String s) {
     return Base64.getEncoder().encodeToString(s.getBytes(StandardCharsets.UTF_8));
   }
 
+  /**
+   * 将错误状态、业务错误码、说明及追踪标识写入 HTTP JSON 响应。
+   *
+   * @param text 待解析、展示或校验的文本
+   * @throws IOException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   private static void write(String text) throws IOException {
     out.write(text.getBytes(StandardCharsets.UTF_8));
     out.flush();
   }
 
-  /** 发送一行命令，返回服务器完整应答（多行应答按空格拼接）。 */
+  /**
+   * 发送一行命令，返回服务器完整应答（多行应答按空格拼接）。
+   * 向服务器发送一条 SMTP 命令并读取响应，日志按实现隐藏敏感内容。
+   *
+   * @param command 后台任务命令或需发送的命令文本
+   * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
+   * @throws IOException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   private static String line(String command) throws IOException {
     write(command + "\r\n");
     String reply = read();
@@ -150,6 +190,12 @@ public class SmtpProbe {
     return reply;
   }
 
+  /**
+   * 读取 SMTP 单行或多行响应，连接提前关闭时抛出 I/O 异常。
+   *
+   * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
+   * @throws IOException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   private static String read() throws IOException {
     StringBuilder sb = new StringBuilder();
     String line;
@@ -161,6 +207,13 @@ public class SmtpProbe {
     return sb.toString();
   }
 
+  /**
+   * 核对 SMTP 响应状态码，不符合当前阶段预期时报告失败。
+   *
+   * @param stage SMTP 检查所处阶段
+   * @param reply SMTP 服务器响应文本
+   * @param code 业务错误码或待验证编码
+   */
   private static void expect(String stage, String reply, String code) {
     if (!reply.startsWith(code)) fail(stage + " 期望 " + code + "，实际：" + reply.trim());
   }

@@ -1,9 +1,15 @@
+/**
+ * 文件说明：学习状态仓库，组织计划、练习、考试及学习事件相关的页面状态和计算。
+ */
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import type { Attempt, ExamSession, LearningEvent, Plan, Subject } from '../domain/types';
 import { localDate } from '../domain/logic';
 import { isRecord } from '../api/client';
 
+/**
+ * 浏览器保存的演示学习状态，组合打卡、作答、计划和事件数据。
+ */
 interface DemoState {
   version: 1;
   checkins: string[];
@@ -15,6 +21,10 @@ interface DemoState {
   followed: string[];
   reminders: boolean;
 }
+/**
+ * 创建演示学习状态的初始结构。
+ * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+ */
 const defaults = (): DemoState => ({
   version: 1,
   checkins: [],
@@ -26,6 +36,12 @@ const defaults = (): DemoState => ({
   followed: [],
   reminders: true,
 });
+/**
+ * 校验浏览器保存的演示数据结构，避免损坏状态进入页面。
+ *
+ * @param raw 当前流程的 raw 输入，类型为 string | null
+ * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+ */
 export function parseDemoState(raw: string | null): DemoState {
   try {
     if (!raw || raw.length > 2_000_000) return defaults();
@@ -110,6 +126,10 @@ export function parseDemoState(raw: string | null): DemoState {
     return defaults();
   }
 }
+/**
+ * 从浏览器存储恢复演示状态，解析失败时退回初始数据。
+ * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+ */
 function restore(): DemoState {
   try {
     return parseDemoState(localStorage.getItem('kaoyan-demo-v1'));
@@ -146,16 +166,29 @@ export const useStudyStore = defineStore('study', () => {
       : 0,
   );
   const totalMinutes = computed(() => state.value.events.reduce((n, e) => n + e.minutes, 0));
+  /**
+   * 完成演示或真实学习打卡，并同步页面累计状态。
+   */
   function checkin() {
     const date = localDate();
     if (!state.value.checkins.includes(date)) state.value.checkins.push(date);
   }
+  /**
+   * 完成演示课程单元并更新学习进度。
+   *
+   * @param id 当前操作定位的资源标识
+   * @param subject 当前学习科目
+   * @param minutes 当前流程的 minutes 输入，类型为 number
+   */
   function completeUnit(id: string, subject: Subject, minutes: number) {
     if (!state.value.completedUnits.includes(id)) {
       state.value.completedUnits.push(id);
       state.value.events.push({ subject, minutes, date: localDate(), focused: false });
     }
   }
+  /**
+   * 恢复当前演示状态或交互的初始值。
+   */
   function reset() {
     state.value = defaults();
   }

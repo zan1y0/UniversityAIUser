@@ -1,3 +1,6 @@
+/**
+ * 文件说明：Spring Security 配置，装配账号密码认证、BCrypt、CSRF、跨域、过滤器及 URL 和方法授权规则。
+ */
 package com.kaoyan.ai.api.security;
 import com.kaoyan.ai.service.auth.*;
 import java.util.List;
@@ -10,9 +13,19 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.*;
 import org.springframework.web.cors.*;
+
+/**
+ * Spring Security 配置，装配账号密码认证、BCrypt、CSRF、跨域、过滤器及 URL 和方法授权规则。
+ */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfiguration {
+  /**
+   * 创建邮箱账号加载器：按邮箱查库，拒绝不存在或停用账号，并为密码认证提供用户标识和密码哈希。
+   *
+   * @param accounts 账号查询或持久化依赖
+   * @return 处理得到的 {@code org.springframework.security.core.userdetails.UserDetailsService} 对象，供调用链后续步骤使用
+   */
   @Bean org.springframework.security.core.userdetails.UserDetailsService userDetails(
       com.kaoyan.ai.persistence.mapper.IdentityMapper accounts) {
     return login -> {
@@ -23,6 +36,12 @@ public class SecurityConfiguration {
           .password(account.passwordHash()).authorities("ACCOUNT").build();
     };
   }
+  /**
+   * 装配基于 DaoAuthenticationProvider 的账号密码认证器，使用 BCrypt 强度 12 校验密码。
+   *
+   * @param userDetails 账号加载服务，为密码认证器提供账号与哈希
+   * @return 处理得到的 {@code org.springframework.security.authentication.AuthenticationManager} 对象，供调用链后续步骤使用
+   */
   @Bean org.springframework.security.authentication.AuthenticationManager authenticationManager(
       org.springframework.security.core.userdetails.UserDetailsService userDetails) {
     var provider=new org.springframework.security.authentication.dao.DaoAuthenticationProvider();
@@ -30,8 +49,22 @@ public class SecurityConfiguration {
     provider.setPasswordEncoder(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(12));
     return new org.springframework.security.authentication.ProviderManager(provider);
   }
+  /**
+   * 构建 HTTP 安全过滤器链，配置跨域、CSRF、身份过滤器、URL 角色权限规则及统一 401/403 响应。
+   *
+   * @param http Spring Security HTTP 安全配置构建器
+   * @param jwt JWT 与刷新会话管理服务
+   * @param permissions 角色权限服务或待处理权限集合
+   * @param environment Spring 当前运行环境及激活配置
+   * @param origins 允许跨域访问的前端来源列表
+   * @return 处理得到的 {@code SecurityFilterChain} 对象，供调用链后续步骤使用
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Bean SecurityFilterChain security(HttpSecurity http,JwtService jwt,PermissionService permissions,
+      org.springframework.core.env.Environment environment,
       @Value("${app.cors.allowed-origins}") String origins) throws Exception {
+    if (environment.matchesProfiles("prod"))
+      http.requiresChannel(channel -> channel.anyRequest().requiresSecure());
     var cors=new CorsConfiguration();cors.setAllowedOrigins(List.of(origins.split(",")));
     cors.setAllowedMethods(List.of("GET","HEAD","POST","PUT","PATCH","DELETE","OPTIONS"));
     cors.setAllowedHeaders(List.of("Content-Type","Authorization","X-CSRF-Token","Idempotency-Key","Last-Event-ID"));
@@ -52,6 +85,7 @@ public class SecurityConfiguration {
         .requestMatchers("/api/v1/auth/me","/api/v1/auth/logout","/api/v1/auth/workspace",
           "/api/v1/auth/email/change","/api/v1/auth/email/change-code","/api/v1/session/logout").authenticated()
         .requestMatchers("/api/v1/profile").hasRole("STUDENT")
+        .requestMatchers("/api/v1/messages/**").hasAnyRole("STUDENT", "TEACHER")
         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
         .requestMatchers("/api/v1/teacher/**").hasRole("TEACHER")
         .requestMatchers("/api/v1/teaching/**").hasRole("STUDENT")

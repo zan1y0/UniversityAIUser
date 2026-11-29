@@ -1,5 +1,9 @@
+# 文件说明：Git 忽略规则，排除本机凭据、运行数据、依赖及构建产物。
 
 .local-data/
+.work/
+/UniversityAIUser.sql
+/output/doc-review/
 .env
 .env.*
 !.env.example

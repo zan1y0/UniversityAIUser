@@ -1,3 +1,4 @@
+<!-- 文件说明：邮箱登录注册及身份验证页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
@@ -20,6 +21,9 @@ const forgot = ref(false);
 const sent = ref('');
 const showTerms = ref(false);
 const settingPassword = computed(() => registering.value || forgot.value);
+/**
+ * 根据当前注册、重置或验证用途请求邮箱验证码，并维护发送倒计时。
+ */
 async function sendCode() {
   if (!email.value.trim()) { error.value = '请输入邮箱'; return; }
   const result = await run(() => request('/auth/email/code', {
@@ -41,6 +45,11 @@ const fireflies = Array.from({ length: 32 }, (_, i) => ({
   '--size': `${3 + (i % 4) * 2}px`,
   '--drift': `${(i % 2 ? 1 : -1) * (35 + (i % 5) * 20)}px`,
 }));
+/**
+ * 切换登录、注册或找回密码表单，清理旧错误和不适用字段。
+ *
+ * @param value 待校验、转换或保存的当前值
+ */
 function changeTab(value: boolean) {
   registering.value = value;
   forgot.value = false;
@@ -50,6 +59,10 @@ function changeTab(value: boolean) {
   confirmPassword.value = '';
   error.value = '';
 }
+/**
+ * 校验当前表单或作答后提交，更新成功结果与失败提示。
+ * @returns 异步操作结果；失败时由调用方展示错误或继续抛出
+ */
 async function submit() {
   if (busy.value) return;
   error.value = '';
@@ -98,6 +111,9 @@ async function submit() {
       : roleHome(user);
   await router.replace(redirect);
 }
+/**
+ * 进入演示模式并转到学习首页。
+ */
 function demo() {
   app.setMode('demo');
   router.push('/dashboard');

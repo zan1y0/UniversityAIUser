@@ -1,3 +1,4 @@
+<!-- 文件说明：应用根组件，组织全局导航、工作空间切换、页面出口和状态提示。 -->
 <script setup lang="ts">
 import { computed, ref, defineAsyncComponent } from 'vue';
 import { roleHome } from './domain/auth';
@@ -24,10 +25,24 @@ const visibleModules = computed(() =>
   }),
 );
 const current = computed(() => modules.find((m) => m.path === route.path));
+/** 真实模式下 M 模块统一进接口工作台；/schools 是正式择校页，工作台放在 /schools/console。 */
+const showsContract = computed(() => {
+  if (app.mode !== 'live' || route.path === '/schools') return false;
+  const module = current.value?.module ?? String(route.meta.module ?? '');
+  return module.startsWith('M');
+});
+/**
+ * 切换演示和真实运行模式，刷新身份及目录等页面状态。
+ */
 function switchMode() {
   app.setMode(app.mode === 'demo' ? 'live' : 'demo');
   router.push(app.mode === 'live' ? '/login' : '/dashboard');
 }
+/**
+ * 切换到用户已经拥有的工作空间角色，更新身份及对应首页。
+ *
+ * @param workspace 当前流程的 workspace 输入，类型为 string
+ */
 async function switchWorkspace(workspace: string) {
   try {
     const user = await backend.switchWorkspace(workspace);
@@ -37,6 +52,9 @@ async function switchWorkspace(workspace: string) {
     await router.replace(roleHome(user));
   } catch (error) { app.notify(error instanceof Error ? error.message : '切换失败'); }
 }
+/**
+ * 调用退出接口并清理本地身份、CSRF 和相关页面状态。
+ */
 async function logout() {
   try {
     await backend.logout();
@@ -46,6 +64,9 @@ async function logout() {
     app.notify(error instanceof Error ? error.message : '退出未完成，请重试');
   }
 }
+/**
+ * 清理演示学习状态并恢复示例数据。
+ */
 function resetDemo() {
   if (window.confirm('清空所有本地演示进度、计划和模考记录？')) {
     study.reset();
@@ -143,7 +164,7 @@ function resetDemo() {
         <div v-if="study.storageError" class="notice">
           浏览器存储不可用，演示进度仅保留在当前页面会话。
         </div>
-        <ContractWorkspace v-if="app.mode === 'live' && current?.module.startsWith('M')" :key="route.path" /><RouterView
+        <ContractWorkspace v-if="showsContract" :key="route.path" /><RouterView
           v-else
           :key="`${app.mode}-${route.path}`"
         />

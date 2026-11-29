@@ -1,3 +1,6 @@
+/**
+ * 文件说明：Vue Router 配置，定义页面路由并按登录状态、演示模式和当前角色执行导航守卫。
+ */
 import { ApiError } from '../api/client';
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAppStore } from '../stores/app';
@@ -108,31 +111,116 @@ export const modules = [
 ];
 const router = createRouter({
   history: createWebHistory(),
+  /**
+   * 每次路由切换后将页面滚动到顶部。
+   */
   scrollBehavior: () => ({ top: 0 }),
   routes: [
     { path: '/', redirect: '/login' },
-    { path: '/login', component: () => import('../views/LoginView.vue'), meta: { title: '登录' } },
-    { path: '/activate', component: () => import('../views/ActivationView.vue'), meta: { public: true, title: '激活账号' } },
-    { path: '/account', component: () => import('../views/AccountView.vue'), meta: { title: '账号设置' } },
-    { path: '/admin', component: () => import('../views/AdminView.vue'), meta: { title: '平台管理' } },
-    { path: '/forbidden', component: () => import('../views/ForbiddenView.vue'), meta: { title: '无访问权限' } },
-    { path: '/teacher', component: () => import('../views/TeachingView.vue') },
-    { path: '/teaching', component: () => import('../views/TeachingView.vue') },
-    { path: '/dashboard', component: () => import('../views/DashboardView.vue') },
-    { path: '/companion', component: () => import('../views/CompanionView.vue') },
-    { path: '/schools', component: () => import('../views/SchoolsView.vue') },
-    { path: '/public-courses', component: () => import('../views/PublicCoursesView.vue') },
+    { path: '/login',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/LoginView.vue'), meta: { title: '登录' } },
+    { path: '/activate',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/ActivationView.vue'), meta: { public: true, title: '激活账号' } },
+    { path: '/account',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/AccountView.vue'), meta: { title: '账号设置' } },
+    { path: '/admin',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/AdminView.vue'), meta: { title: '平台管理' } },
+    { path: '/forbidden',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/ForbiddenView.vue'), meta: { title: '无访问权限' } },
+    { path: '/teacher',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/TeachingView.vue') },
+    { path: '/teaching',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/TeachingView.vue') },
+    { path: '/dashboard',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/DashboardView.vue') },
+    { path: '/companion',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/CompanionView.vue') },
+    { path: '/schools',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/SchoolsView.vue') },
+    {
+      path: '/schools/console',
+      /**
+       * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+       */
+      component: () => import('../components/ContractWorkspace.vue'),
+      meta: { title: '择校接口联调', module: 'M02' },
+    },    { path: '/public-courses',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/PublicCoursesView.vue') },
     {
       path: '/professional-courses',
+      /**
+       * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+       */
       component: () => import('../views/ProfessionalCoursesView.vue'),
     },
-    { path: '/qa', component: () => import('../views/QaView.vue') },
-    { path: '/practice', component: () => import('../views/PracticeView.vue') },
-    { path: '/planning', component: () => import('../views/PlanningView.vue') },
-    { path: '/exams', component: () => import('../views/ExamsView.vue') },
-    { path: '/interview', component: () => import('../views/InterviewView.vue') },
-    { path: '/news', component: () => import('../views/NewsView.vue') },
-    { path: '/:pathMatch(.*)*', component: () => import('../views/NotFoundView.vue') },
+    { path: '/qa',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/QaView.vue') },
+    { path: '/practice',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/PracticeView.vue') },
+    { path: '/planning',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/PlanningView.vue') },
+    { path: '/exams',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/ExamsView.vue') },
+    { path: '/interview',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/InterviewView.vue') },
+    { path: '/news',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/NewsView.vue') },
+    { path: '/:pathMatch(.*)*',
+    /**
+     * 按需导入当前路由对应的 Vue 页面组件，减少首屏加载量。
+     */
+    component: () => import('../views/NotFoundView.vue') },
   ],
 });
 router.beforeEach(async (to) => {

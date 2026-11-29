@@ -1,3 +1,4 @@
+<!-- 文件说明：真实模式中尚未接入能力的说明组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 defineProps<{ capability: string }>();
 </script>

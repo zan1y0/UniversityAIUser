@@ -1,3 +1,6 @@
+/**
+ * 文件说明：学习模式和督促交互端到端测试，验证相关交互和关键边界行为。
+ */
 import { expect, test } from '@playwright/test';
 import fixtures from '../fixtures/responses.json' with { type: 'json' };
 import type { StudyMode, TaskAction } from '../../src/api/study-supervision';
@@ -36,6 +39,9 @@ test('旧后端没有督学任务接口时，仍能用数字人设置切换模�
     });
   });
   await page.goto('/dashboard');
+  /**
+   * 打开学习模式设置面板，准备督促交互用例。
+   */
   async function openSettings() {
     await page.getByRole('button', { name: '研小途，切换对话' }).click();
     await page.getByRole('button', { name: '设置', exact: true }).click();
@@ -161,6 +167,9 @@ test('正式卡片改期、启动正确任务并在切换模式时保留计时',
     });
   });
   await page.goto('/dashboard');
+  /**
+   * 打开待测页面或对话框，等待必要的初始状态。
+   */
   const open = async () => {
     await page.getByRole('button', { name: '研小途，切换对话' }).click();
     await page.getByRole('button', { name: '设置', exact: true }).click();

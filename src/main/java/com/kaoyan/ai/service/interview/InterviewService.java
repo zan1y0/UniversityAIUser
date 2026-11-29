@@ -1,0 +1,138 @@
+/**
+ * 文件说明：复试面试业务服务，管理面试准备数据和面试会话，检查进行状态并完成会话。
+ */
+package com.kaoyan.ai.service.interview;
+
+import static com.kaoyan.ai.common.Jsons.*;
+
+import com.fasterxml.jackson.databind.*;
+import com.fasterxml.jackson.databind.node.*;
+import com.kaoyan.ai.common.*;
+import com.kaoyan.ai.persistence.repository.RecordRepository;
+import com.kaoyan.ai.service.catalog.CatalogService;
+import com.kaoyan.ai.service.dispatch.DomainContext;
+import org.springframework.stereotype.Service;
+
+/**
+ * 复试面试业务服务，管理面试准备数据和面试会话，检查进行状态并完成会话。
+ * <p>调用方式：由接口执行器、Controller 或其他业务组件调用；带权限、事务和调度注解的方法以对应注解为执行边界。</p>
+ * <p>主要协作依赖：{@code RecordRepository db}；{@code CatalogService catalog}。</p>
+ */
+@Service
+public class InterviewService {
+  private final RecordRepository db;
+  private final CatalogService catalog;
+
+  /**
+   * 创建InterviewService实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
+   *
+   * @param db 业务持久化访问组件
+   * @param catalog 公共目录查询服务
+   */
+  public InterviewService(RecordRepository db, CatalogService catalog) {
+    this.db = db;
+    this.catalog = catalog;
+  }
+
+  /**
+   * 根据操作标识分派本领域请求，校验相应输入和资源状态后返回对应业务结果。
+   *
+   * @param op OpenAPI operationId，用于定位契约和业务分支
+   * @param c 领域请求上下文，包含用户及请求参数
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  public JsonNode execute(String op, DomainContext c) {
+    return switch (op) {
+      case "op065" -> {
+        catalog.program(c.b("programId"));
+        ObjectNode question =
+            obj(
+                "id",
+                id(),
+                "text",
+                c.b("mode").equals("english")
+                    ? "Please introduce yourself and explain your research interests."
+                    : c.b("mode").equals("pressure")
+                        ? "如果你的研究方案被否定，你会如何定位问题并改进？"
+                        : "请介绍你的专业背景，并说明一个你最熟悉的项目。",
+                "audioFileId",
+                null);
+        ObjectNode interview =
+            obj(
+                "id",
+                id(),
+                "programId",
+                c.b("programId"),
+                "mode",
+                c.b("mode"),
+                "language",
+                c.b("language"),
+                "duration",
+                c.integer("duration"),
+                "status",
+                "in_progress",
+                "firstQuestion",
+                question,
+                "version",
+                1,
+                "createdAt",
+                now());
+        db.create("interviews", interview.path("id").asText(), c.user(), interview);
+        yield interview;
+      }
+      case "op068" -> db.get("interview_reports", c.path("id"), c.user());
+      default -> throw new IllegalArgumentException(op);
+    };
+  }
+
+  /**
+   * 确认面试会话处于进行状态，拒绝对已结束或不可用会话继续提交。
+   *
+   * @param c 领域请求上下文，包含用户及请求参数
+   */
+  public void ensureRunning(DomainContext c) {
+    ObjectNode i = db.get("interviews", c.path("id"), c.user());
+    if (!i.path("status").asText().equals("in_progress")) throw ApiException.state("复试训练已结束");
+    require(
+        java.time.Instant.parse(i.path("createdAt").asText())
+            .plusSeconds(i.path("duration").asInt())
+            .isAfter(java.time.Instant.now()),
+        "复试训练时间已结束");
+  }
+
+  /**
+   * 结束当前用户面试会话并保存最终状态。
+   *
+   * @param c 领域请求上下文，包含用户及请求参数
+   */
+  public void finish(DomainContext c) {
+    ObjectNode i = db.get("interviews", c.path("id"), c.user());
+    version(i, c.integer("version"));
+    if (!i.path("status").asText().equals("in_progress")) throw ApiException.state("复试训练已结束");
+    int v = i.path("version").asInt();
+    i.put("status", "finished");
+    i.put("version", v + 1);
+    db.update("interviews", c.path("id"), c.user(), i, v);
+    ObjectNode report =
+        obj(
+            "kind",
+            "interviewReport",
+            "interviewId",
+            c.path("id"),
+            "status",
+            "queued",
+            "turns",
+            arr(),
+            "dimensions",
+            arr(),
+            "summary",
+            null,
+            "englishSuggestions",
+            arr(),
+            "rubricVersion",
+            "interview-v1",
+            "version",
+            1);
+    db.create("interview_reports", c.path("id"), c.user(), report);
+  }
+}

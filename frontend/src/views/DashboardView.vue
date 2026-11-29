@@ -1,3 +1,4 @@
+<!-- 文件说明：学习概览页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useAppStore } from '../stores/app';
@@ -109,6 +110,9 @@ const weekMinutes = computed(() =>
     .filter((e) => weekDays.value.includes(e.date))
     .reduce((n, e) => n + e.minutes, 0),
 );
+/**
+ * 按当前页面、面板或筛选条件加载所需后端数据。
+ */
 async function load() {
   if (app.mode === 'live' && app.user) {
     const data = await run(() => backend.dashboard(app.user!.id));

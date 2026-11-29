@@ -1,3 +1,6 @@
+/**
+ * 文件说明：导学助手及聊天端到端测试，验证相关交互和关键边界行为。
+ */
 import { test, expect } from '@playwright/test';
 import { operations } from '../../src/api/schema';
 import fixtures from '../fixtures/responses.json' with { type: 'json' };

@@ -1,3 +1,4 @@
+<!-- 文件说明：练习与错题页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { questions } from '../data/demo';
@@ -42,6 +43,9 @@ watch([subject, topic, kind], () => {
   submitted.value = false;
 });
 watch(subject, () => (topic.value = '全部知识点'));
+/**
+ * 校验当前表单或作答后提交，更新成功结果与失败提示。
+ */
 function submit() {
   if (!question.value || selected.value === null || submitted.value || app.mode !== 'demo') return;
   submitted.value = true;
@@ -53,12 +57,18 @@ function submit() {
     kind: 'practice',
   });
 }
+/**
+ * 保存当前作答状态并切换到下一道题目。
+ */
 function next() {
   if (index.value < pool.value.length - 1) index.value++;
   else index.value = 0;
   selected.value = null;
   submitted.value = false;
 }
+/**
+ * 请求当前错题的相似题，准备后续练习。
+ */
 async function similar() {
   const q = question.value;
   if (!q) return;
@@ -79,6 +89,9 @@ async function similar() {
   submitted.value = false;
   app.notify(`已切换至${q.subject}专项训练，示例题按同学科推荐`);
 }
+/**
+ * 按当前页面、面板或筛选条件加载所需后端数据。
+ */
 async function load() {
   if (app.mode === 'live' && app.user) {
     const data = await run(() => backend.questions(app.user!.id));

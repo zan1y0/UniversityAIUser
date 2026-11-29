@@ -1,3 +1,6 @@
+/**
+ * 文件说明：真实 MySQL 的读写、用户归属、乐观锁、生成键及事务回滚的测试，验证正常流程、关键边界及回归行为。
+ */
 package com.kaoyan.ai;
 
 import static com.kaoyan.ai.common.Jsons.*;
@@ -30,6 +33,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * 使用既有 MySQL 连接的显式验证。只加载持久化层，不执行 Flyway、种子或后台任务；
  * 所有测试写入均回滚，不能因验证触发原有任务恢复或业务数据变更。
+ *
+ * 真实 MySQL 的读写、用户归属、乐观锁、生成键及事务回滚的测试，验证正常流程、关键边界及回归行为。
+ * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
+ * <p>主要协作依赖：{@code DataSource dataSource}；{@code JdbcTemplate verificationJdbc}；{@code PlatformTransactionManager transactionManager}；{@code UserAccountRepository accounts}；{@code RecordRepository records}；{@code IdempotencyRepository idempotency}；{@code EventOutboxRepository outbox}；{@code AggregateMapper aggregates}；{@code AuthTokenMapper tokens}。</p>
  */
 @EnabledIfSystemProperty(named = "mysql.integration", matches = "true")
 @ActiveProfiles({"mysql", "mybatis-persistence-verification"})
@@ -37,6 +44,10 @@ import org.springframework.transaction.support.TransactionTemplate;
     classes = MybatisMysqlIntegrationTests.PersistenceConfiguration.class,
     properties = "spring.flyway.enabled=false")
 class MybatisMysqlIntegrationTests {
+  /**
+   * MySQL 持久化测试依赖配置，装配 Mapper、数据源及事务组件。
+   * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
+   */
   @Configuration(proxyBeanMethods = false)
   @Profile("mybatis-persistence-verification")
   @EnableAutoConfiguration
@@ -55,6 +66,11 @@ class MybatisMysqlIntegrationTests {
   @Autowired AggregateMapper aggregates;
   @Autowired AuthTokenMapper tokens;
 
+  /**
+   * 验证真实 MySQL 读取不会改写既有业务行。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   void actualMysqlReadsExistingRowsWithoutChangingTheirContents() throws Exception {
     try (var connection = dataSource.getConnection()) {
@@ -77,6 +93,9 @@ class MybatisMysqlIntegrationTests {
     }
   }
 
+  /**
+   * 验证真实 MySQL 下读写、归属、乐观锁、生成键与回滚正确。
+   */
   @Test
   void actualMysqlCrudOwnershipOptimisticLockGeneratedKeysAndRollback() {
     String user = id(), other = id(), resource = id(), token = id(), key = id();
@@ -129,6 +148,13 @@ class MybatisMysqlIntegrationTests {
     assertTrue(outbox.after(user, 0).isEmpty());
   }
 
+  /**
+   * 计算测试数据摘要，用于比较数据库记录是否被改写。
+   *
+   * @param rows 待处理记录集合
+   * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   private String digest(List<AggregateRecord> rows) throws Exception {
     var digest = MessageDigest.getInstance("SHA-256");
     for (var row : rows) digest.update(row.toString().getBytes(StandardCharsets.UTF_8));

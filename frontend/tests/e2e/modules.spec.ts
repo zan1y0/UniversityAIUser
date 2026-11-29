@@ -1,3 +1,6 @@
+/**
+ * 文件说明：各业务模块页面端到端测试，验证相关交互和关键边界行为。
+ */
 import { test, expect } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {

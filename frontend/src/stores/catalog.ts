@@ -1,8 +1,14 @@
+/**
+ * 文件说明：学习目录状态仓库，加载和共享公共目录及个人资料关联数据。
+ */
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { isRecord } from '../api/client';
 import type { Profile } from '../api/generated';
 import { enumLabel } from '../domain/contract-ui';
+/**
+ * 契约表单中的资源引用选项，包含可提交的标识及可读名称。
+ */
 export interface ResourceOption {
   value: string;
   text: string;
@@ -14,6 +20,14 @@ export const useCatalogStore = defineStore('contract-catalog', () => {
   const versions = ref<Record<string, number>>({});
   const progressVersions = ref<Record<string, number>>({});
   const answerVersions = ref<Record<string, number>>({});
+  /**
+   * 把选择的附件加入待发送列表，并检查当前限制。
+   *
+   * @param kind 当前流程的 kind 输入，类型为 string
+   * @param value 待校验、转换或保存的当前值
+   * @param text 待展示、解析、发送或朗读的文本
+   * @param record 当前流程的 record 输入，类型为 Record<string, unknown>
+   */
   function add(kind: string, value: unknown, text: string, record: Record<string, unknown> = {}) {
     if (typeof value !== 'string' || !value) return;
     const list = (resources.value[kind] ||= []);
@@ -27,6 +41,13 @@ export const useCatalogStore = defineStore('contract-catalog', () => {
     if (typeof record.version === 'number') versions.value[value] = record.version;
     if (typeof record.contextVersion === 'number') versions.value[value] = record.contextVersion;
   }
+  /**
+   * 从接口或业务记录中收集可供表单选择的资源项。
+   *
+   * @param value 待校验、转换或保存的当前值
+   * @param hint 当前流程的 hint 输入
+   * @param parent 当前流程的 parent 输入，类型为 Record<string, unknown>
+   */
   function collect(value: unknown, hint = '', parent?: Record<string, unknown>) {
     if (Array.isArray(value)) {
       value.forEach((v) => collect(v, hint, parent));
@@ -97,6 +118,13 @@ export const useCatalogStore = defineStore('contract-catalog', () => {
       else if (typeof child === 'object' && child !== null) collect(child, hint, value);
     }
   }
+  /**
+   * 按资源类型取得当前可用的引用选项。
+   *
+   * @param name 字段或显示名称
+   * @param selectedQuestion 当前流程的 selectedQuestion 输入，类型为 string
+   * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+   */
   function options(name: string, selectedQuestion?: string) {
     const key = name === 'programIds' ? 'programId' : name === 'optionIds' ? 'optionId' : name;
     const list = resources.value[key] || [];
@@ -104,6 +132,9 @@ export const useCatalogStore = defineStore('contract-catalog', () => {
       ? list.filter((v) => v.record.questionId === selectedQuestion)
       : list;
   }
+  /**
+   * 恢复当前演示状态或交互的初始值。
+   */
   function reset() {
     resources.value = {};
     versions.value = {};

@@ -1,3 +1,6 @@
+/**
+ * 文件说明：Redis 启动探测器，通过短期键的写入、读取、删除及 PING 检查连接，失败时记录告警并继续启动。
+ */
 package com.kaoyan.ai.infrastructure.cache;
 
 import java.time.Duration;
@@ -14,6 +17,9 @@ import org.springframework.stereotype.Component;
  *
  * <p>Redis 是可选的缓存依赖：连不上时只记录告警，应用继续按数据库启动，避免本机没开 Redis 就无法进入本地联调。
  * 启动日志中的 “Redis 连接成功” 是判断配置是否生效的直接依据。
+ *
+ * Redis 启动探测器，通过短期键的写入、读取、删除及 PING 检查连接，失败时记录告警并继续启动。
+ * <p>主要协作依赖：{@code RedisCache cache}；{@code RedisProperties properties}。</p>
  */
 @Component
 @ConditionalOnProperty(prefix = "app.cache", name = "redis-enabled", havingValue = "true")
@@ -25,11 +31,22 @@ public class RedisConnectivityCheck implements ApplicationRunner {
   private final RedisCache cache;
   private final RedisProperties properties;
 
+  /**
+   * 创建RedisConnectivityCheck实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
+   *
+   * @param cache Redis 查询缓存组件
+   * @param properties 已绑定的 Redis 或服务连接配置
+   */
   public RedisConnectivityCheck(RedisCache cache, RedisProperties properties) {
     this.cache = cache;
     this.properties = properties;
   }
 
+  /**
+   * 在启用缓存时检查 Redis 连接与实际读写，成功记录地址，失败只告警并允许应用继续启动。
+   *
+   * @param args 程序启动参数
+   */
   @Override
   public void run(ApplicationArguments args) {
     String address = properties.getHost() + ":" + properties.getPort();
@@ -43,7 +60,12 @@ public class RedisConnectivityCheck implements ApplicationRunner {
     }
   }
 
-  /** 写入、读回并删除一个短期探测键，确认不只是端口可连。 */
+  /**
+   * 写入、读回并删除一个短期探测键，确认不只是端口可连。
+   * 写入短期随机探测值、读取比对并执行 PING，最终删除探测键，检查完整读写链路。
+   *
+   * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
+   */
   private String probe() {
     String token = Long.toString(System.nanoTime());
     cache.put(PROBE_KEY, token, PROBE_TTL);
@@ -56,6 +78,12 @@ public class RedisConnectivityCheck implements ApplicationRunner {
     }
   }
 
+  /**
+   * 沿异常因果链定位根因，生成便于日志排查的简明错误描述。
+   *
+   * @param ex 待记录和归因的异常
+   * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
+   */
   private static String rootMessage(Throwable ex) {
     Throwable root = ex;
     while (root.getCause() != null && root.getCause() != root) root = root.getCause();

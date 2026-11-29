@@ -1,3 +1,6 @@
+/**
+ * 文件说明：学习业务纯函数单元测试，验证相关交互和关键边界行为。
+ */
 import { describe, expect, it } from 'vitest';
 import { createTasks, gradeQuestions, remainingSeconds } from '../../src/domain/logic';
 import { unwrapResult } from '../../src/api/client';

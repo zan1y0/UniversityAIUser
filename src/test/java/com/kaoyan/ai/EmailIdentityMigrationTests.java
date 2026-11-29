@@ -1,3 +1,6 @@
+/**
+ * 文件说明：历史邮箱身份迁移及既有关系和私有数据保留的测试，验证正常流程、关键边界及回归行为。
+ */
 package com.kaoyan.ai;
 
 import static com.kaoyan.ai.common.Jsons.id;
@@ -8,11 +11,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
+/**
+ * 历史邮箱身份迁移及既有关系和私有数据保留的测试，验证正常流程、关键边界及回归行为。
+ * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
+ */
 class EmailIdentityMigrationTests {
+  /**
+   * 验证旧版本账号迁移不会改写用户关系或私有学习记录。
+   */
   @Test void migratesExistingV12AccountsWithoutChangingRelationshipsOrPrivateData() {
     String url = "jdbc:h2:mem:identity-migration;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
     var ds = new DriverManagerDataSource(url,"sa","");
-    Flyway.configure().dataSource(ds).locations("classpath:db/migration/h2").target("12").load().migrate();
+    Flyway.configure().dataSource(ds).locations("classpath:db/migration/h2", "classpath:com/kaoyan/ai/persistence/migration").target("12").load().migrate();
     var db = new JdbcTemplate(ds);
     String teacher = id(), student = id(), classroom = id(), task = id(), conversation = id();
     String stamp = "2026-11-12T12:00:00Z";
@@ -34,7 +44,7 @@ class EmailIdentityMigrationTests {
     db.update("INSERT INTO teaching_submission_attachments VALUES(?,'original.txt',1,?)",task,new byte[]{42});
     db.update("INSERT INTO conversations(id,owner_id,version,payload) VALUES(?,?,1,'{}')",conversation,student);
 
-    Flyway.configure().dataSource(ds).locations("classpath:db/migration/h2").load().migrate();
+    Flyway.configure().dataSource(ds).locations("classpath:db/migration/h2", "classpath:com/kaoyan/ai/persistence/migration").load().migrate();
 
     assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM app_users WHERE email IS NULL AND account_status='PENDING_ACTIVATION'",Integer.class));
     assertEquals("legacy-teacher-hash",db.queryForObject("SELECT password_hash FROM teacher_accounts WHERE user_id=?",String.class,teacher));

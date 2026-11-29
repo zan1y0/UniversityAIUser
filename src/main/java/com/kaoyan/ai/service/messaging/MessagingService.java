@@ -1,0 +1,310 @@
+/**
+ * 文件说明：站内消息业务服务，处理好友验证、聊天、会话、未读状态和教学通知，并按用户限制访问。
+ */
+package com.kaoyan.ai.service.messaging;
+
+import static com.kaoyan.ai.common.Jsons.*;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.kaoyan.ai.common.ApiException;
+import com.kaoyan.ai.persistence.entity.MessagingModels.*;
+import com.kaoyan.ai.persistence.mapper.MessagingMapper;
+import java.util.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 站内消息业务服务，处理好友验证、聊天、会话、未读状态和教学通知，并按用户限制访问。
+ * <p>调用方式：由接口执行器、Controller 或其他业务组件调用；带权限、事务和调度注解的方法以对应注解为执行边界。</p>
+ * <p>主要协作依赖：{@code MessagingMapper db}。</p>
+ */
+@Service
+public class MessagingService {
+  private final MessagingMapper db;
+  /**
+   * 创建MessagingService实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
+   *
+   * @param db 业务持久化访问组件
+   */
+  public MessagingService(MessagingMapper db) { this.db = db; }
+  /**
+   * 生成消息业务输入错误，供字段校验及非法操作统一返回。
+   *
+   * @param valid 已通过输入或结果校验的数据
+   * @param message 对外或日志使用的错误说明
+   */
+  private void invalid(boolean valid, String message) {
+    if (!valid) throw new ApiException(422, "VALIDATION_FAILED", message);
+  }
+  /**
+   * 读取并校验消息字段的文本类型、长度和必填条件。
+   *
+   * @param body 请求正文或待写入的业务 JSON
+   * @param field 待读取或校验的字段名
+   * @param max 允许的最大值或长度
+   * @param required 该字段是否必填
+   * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
+   */
+  private String text(JsonNode body, String field, int max, boolean required) {
+    invalid(body.path(field).isTextual() || (!required && !body.has(field)), "字段格式不正确：" + field);
+    String value = body.path(field).asText("").trim();
+    invalid(value.length() <= max && (!required || !value.isEmpty()), "请输入有效内容：" + field + "，最多" + max + "字");
+    return value;
+  }
+  /**
+   * 按固定顺序锁定两个用户，减少并发好友和聊天操作的锁顺序冲突。
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param peer 聊天对方用户 ID
+   * @param requireEnabled 是否要求目标账号处于可用状态
+   * @return 处理得到的 {@code String[]} 对象，供调用链后续步骤使用
+   */
+  private String[] lockPair(String user, String peer, boolean requireEnabled) {
+    invalid(!user.equals(peer), "不能对自己执行此操作");
+    var pair = new String[] {user, peer}; Arrays.sort(pair);
+    for (String id : pair) if (db.lockUser(id) == null) throw ApiException.missing();
+    if (requireEnabled && db.person(peer) == null) throw ApiException.missing();
+    return pair;
+  }
+  /**
+   * 检查两个用户是否已有好友关系，或返回当前用户好友列表，具体由参数重载区分。
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param peer 聊天对方用户 ID
+   * @return 对应检查是否满足；true 表示满足，false 表示不满足
+   */
+  private boolean friends(String user, String peer) {
+    return user.compareTo(peer) < 0 ? db.friends(user, peer) > 0 : db.friends(peer, user) > 0;
+  }
+  /**
+   * 汇总当前用户未读聊天、未读通知和好友请求等概览状态。
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  public JsonNode overview(String user) {
+    long chats = db.unreadChats(user), notices = db.unreadNotices(user), requests = db.pending(user);
+    String revision = db.latestChat(user) + ":" + db.latestNotice(user) + ":" + db.requestRevision(user)
+        + ":" + db.readRevision(user) + ":" + db.friendsOf(user).stream().map(Person::id).sorted().toList()
+        + ":" + chats + ":" + notices + ":" + requests;
+    return obj("unreadChats", chats, "unreadNotices", notices, "pendingRequests", requests, "revision", revision);
+  }
+  /**
+   * 按输入检索可联系账号，限制结果范围并避免返回邮箱等不应展示的信息。
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param query 查询条件或查询参数 JSON
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  public JsonNode search(String user, String query) {
+    String q = query.trim().toLowerCase(Locale.ROOT);
+    invalid(q.length() >= 3 && q.length() <= 254, "请输入完整的用户 ID 或邮箱");
+    return obj("items", db.search(user, q).stream().map(p -> obj("id", p.id(), "displayName", p.displayName(),
+        "friend", friends(user, p.id()))).toList());
+  }
+  /**
+   * 检查两个用户是否已有好友关系，或返回当前用户好友列表，具体由参数重载区分。
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  public JsonNode friends(String user) { return obj("items", db.friendsOf(user)); }
+  /**
+   * 读取当前用户相关的好友请求及状态。
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  public JsonNode requests(String user) { return obj("items", db.requests(user)); }
+
+  /**
+   * 校验接收者及留言，在用户配对锁内创建或重新发起好友申请。
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param body 请求正文或待写入的业务 JSON
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  @Transactional
+  public JsonNode apply(String user, JsonNode body) {
+    String peer = text(body, "userId", 36, true), greeting = text(body, "greeting", 200, false);
+    var pair = lockPair(user, peer, true);
+    if (friends(user, peer)) throw ApiException.state("你们已经是好友");
+    var previous = db.pairRequest(pair[0], pair[1]);
+    if (previous != null && previous.status().equals("pending")) {
+      if (previous.senderId().equals(user)) return obj("id", previous.id());
+      throw ApiException.state("对方已向你发出申请，请在新的朋友中处理");
+    }
+    String request = id();
+    if (previous == null) db.insertRequest(request, pair[0], pair[1], user, peer, greeting, now());
+    else db.renewRequest(request, pair[0], pair[1], user, peer, greeting, now());
+    return obj("id", request);
+  }
+  /**
+   * 仅允许接收方处理待确认好友请求，接受时建立好友关系并保存请求状态。
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param id 当前操作定位的资源标识，具体资源类型见方法说明
+   * @param body 请求正文或待写入的业务 JSON
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  @Transactional
+  public JsonNode respond(String user, String id, JsonNode body) {
+    invalid(body.path("accept").isBoolean(), "accept 必须是布尔值");
+    var request = db.request(id);
+    if (request == null || !request.recipientId().equals(user)) throw ApiException.missing();
+    var pair = lockPair(user, request.senderId(), body.path("accept").asBoolean());
+    request = db.request(id);
+    if (request == null || !request.status().equals("pending")) throw ApiException.state("好友申请已经处理，请刷新");
+    boolean accept = body.path("accept").asBoolean();
+    if (accept && !friends(user, request.senderId())) db.addFriend(pair[0], pair[1], now());
+    db.respond(id, accept ? "accepted" : "rejected", now());
+    return obj("id", id);
+  }
+  /**
+   * 在配对锁内移除好友关系，保留已有聊天历史供双方按权限查询。
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param peer 聊天对方用户 ID
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  @Transactional
+  public JsonNode removeFriend(String user, String peer) {
+    var pair = lockPair(user, peer, false);
+    db.removeFriend(pair[0], pair[1]);
+    return obj("id", peer);
+  }
+  /**
+   * 返回当前用户的会话摘要及未读数量。
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  public JsonNode conversations(String user) { return obj("items", db.conversations(user)); }
+  /**
+   * 按双方身份、消息游标和条数上限读取聊天历史，阻止跨会话读取。
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param peer 聊天对方用户 ID
+   * @param before 分页消息游标或变更前值
+   * @param limit 允许返回的最大条数
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  public JsonNode history(String user, String peer, long before, int limit) {
+    int size = pageSize(limit); invalid(before > 0, "历史消息游标无效");
+    // 允许删除好友后查看双方已有历史，但不能以任意用户 ID 枚举账户资料。
+    var rows = db.history(user, peer, before, size + 1);
+    boolean friend = friends(user, peer);
+    if (!friend && rows.isEmpty() && db.history(user, peer, Long.MAX_VALUE, 1).isEmpty()) throw ApiException.missing();
+    boolean more = rows.size() > size;
+    var items = new ArrayList<>(rows.subList(0, Math.min(rows.size(), size)));
+    Collections.reverse(items);
+    Long read = db.readPosition(peer, user);
+    return obj("items", items, "hasMore", more, "friend", friend, "peerReadId", read == null ? 0 : read);
+  }
+  /**
+   * 校验好友关系及消息内容，以客户端消息标识保证发送幂等后持久化聊天记录。
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   * <p>业务拒绝：IDEMPOTENCY_CONFLICT：同一个发送编号不能用于不同消息；NOT_FRIENDS：请先添加好友，通过验证后才能聊天。</p>
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param peer 聊天对方用户 ID
+   * @param body 请求正文或待写入的业务 JSON
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  @Transactional
+  public JsonNode send(String user, String peer, JsonNode body) {
+    String content = text(body, "content", 2000, true), client = text(body, "clientId", 36, true);
+    invalid(client.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"), "clientId 必须为 UUID");
+    lockPair(user, peer, true);
+    var previous = db.byClient(user, client);
+    if (previous != null) {
+      if (!previous.recipientId().equals(peer) || !previous.content().equals(content))
+        throw new ApiException(409, "IDEMPOTENCY_CONFLICT", "同一个发送编号不能用于不同消息");
+      return MAPPER.valueToTree(previous);
+    }
+    if (!friends(user, peer)) throw new ApiException(403, "NOT_FRIENDS", "请先添加好友，通过验证后才能聊天");
+    db.send(user, peer, client, content, now());
+    return MAPPER.valueToTree(db.byClient(user, client));
+  }
+  /**
+   * 检查客户端展示过的消息游标属于当前会话，再单调推进已读位置。
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param peer 聊天对方用户 ID
+   * @param body 请求正文或待写入的业务 JSON
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  @Transactional
+  public JsonNode readChat(String user, String peer, JsonNode body) {
+    invalid(body.path("lastReadId").canConvertToLong() && body.path("lastReadId").isIntegralNumber(), "阅读位置无效");
+    long id = body.path("lastReadId").asLong();
+    lockPair(user, peer, false);
+    if (db.ownsMessage(user, peer, id) != 1) throw ApiException.missing();
+    Long previous = db.readPosition(user, peer);
+    if (previous == null) db.insertRead(user, peer, id);
+    else db.updateRead(user, peer, id);
+    return obj("lastReadId", Math.max(id, previous == null ? 0 : previous));
+  }
+  /**
+   * 按当前用户及游标读取教学通知，并受分页上限约束。
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param before 分页消息游标或变更前值
+   * @param limit 允许返回的最大条数
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  public JsonNode notices(String user, long before, int limit) {
+    int size = pageSize(limit); invalid(before > 0, "通知游标无效");
+    var rows = db.notices(user, before, size + 1);
+    return obj("items", rows.subList(0, Math.min(rows.size(), size)), "hasMore", rows.size() > size);
+  }
+  /**
+   * 校验并限制消息分页大小，避免单次返回过多记录。
+   *
+   * @param limit 允许返回的最大条数
+   * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
+   */
+  private int pageSize(int limit) { invalid(limit >= 1 && limit <= 100, "每页数量必须为 1～100"); return limit; }
+  /**
+   * 仅更新当前用户拥有的单条通知已读状态。
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param id 当前操作定位的资源标识，具体资源类型见方法说明
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  @Transactional
+  public JsonNode readNotice(String user, long id) {
+    if (db.readNotice(user, id) == 0) throw ApiException.missing();
+    return obj("id", id);
+  }
+  /**
+   * 将当前用户尚未读取的教学通知统一标记为已读。
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  @Transactional
+  public JsonNode readAllNotices(String user) { db.readAllNotices(user); return obj("read", true); }
+  /**
+   * 调用方与任务写入共用同一事务；SSE 只在提交后读取到变化。
+   * 在教学写入事务中创建任务相关通知，使用事件标识防止重复通知。
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   *
+   * @param owner 资源所属用户或 public 公开归属
+   * @param actor 执行管理动作的用户 ID
+   * @param task 当前学习或教学任务
+   * @param kind 后台任务或资源的业务种类
+   * @param title 任务、通知或页面标题
+   * @param content 聊天、作业或通知的正文内容
+   */
+  @Transactional
+  public void notifyTask(String owner, String actor, String task, String kind, String title, String content) {
+    db.notifyTask(owner, actor, task, kind, title, content.length() > 2000 ? content.substring(0, 2000) : content, now());
+  }
+}

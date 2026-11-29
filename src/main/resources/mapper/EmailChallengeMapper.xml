@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- 文件说明：邮箱验证码 MyBatis 接口，管理验证挑战、有效期、尝试次数与发送限制相关数据。 本文件定义对应接口的 SQL 与结果映射。 -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kaoyan.ai.persistence.mapper.EmailChallengeMapper">
+  <!-- 结果映射 challenge：将数据库列映射到 Java 构造参数或属性。 -->
   <resultMap id="challenge" type="com.kaoyan.ai.persistence.mapper.EmailChallengeMapper$Challenge">
     <constructor>
       <arg column="digest" javaType="string"/>
@@ -8,16 +10,28 @@
       <arg column="failures" javaType="_int"/>
     </constructor>
   </resultMap>
+  <!-- 可复用 SQL 片段 challengeKey：由 include 引用复用字段或过滤条件。 -->
   <sql id="challengeKey">purpose=#{purpose} AND email=#{email} AND scope_key=#{scope}</sql>
+  <!-- 查询语句 find：对应 EmailChallengeMapper.find 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="find" resultMap="challenge">SELECT digest,expires_at,failures FROM email_challenges WHERE <include refid="challengeKey"/> FOR UPDATE</select>
+  <!-- 删除语句 remove：对应 EmailChallengeMapper.remove 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <delete id="remove">DELETE FROM email_challenges WHERE <include refid="challengeKey"/></delete>
+  <!-- 新增语句 add：对应 EmailChallengeMapper.add 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="add">INSERT INTO email_challenges(purpose,email,scope_key,digest,expires_at) VALUES(#{purpose},#{email},#{scope},#{digest},#{expires})</insert>
+  <!-- 更新语句 fail：对应 EmailChallengeMapper.fail 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="fail">UPDATE email_challenges SET failures=failures+1 WHERE <include refid="challengeKey"/></update>
+  <!-- 可复用 SQL 片段 bucket：由 include 引用复用字段或过滤条件。 -->
   <sql id="bucket">subject_key=#{key} AND period_seconds=#{period} AND window_start=#{start}</sql>
+  <!-- 查询语句 count：对应 EmailChallengeMapper.count 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="count" resultType="int">SELECT send_count FROM email_send_quota WHERE <include refid="bucket"/></select>
+  <!-- 新增语句 createBucket：对应 EmailChallengeMapper.createBucket 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="createBucket">INSERT INTO email_send_quota VALUES(#{key},#{period},#{start},0)</insert>
+  <!-- 更新语句 increment：对应 EmailChallengeMapper.increment 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="increment">UPDATE email_send_quota SET send_count=send_count+1 WHERE <include refid="bucket"/></update>
+  <!-- 更新语句 setCount：对应 EmailChallengeMapper.setCount 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="setCount">UPDATE email_send_quota SET send_count=#{value} WHERE <include refid="bucket"/></update>
+  <!-- 删除语句 cleanQuota：对应 EmailChallengeMapper.cleanQuota 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <delete id="cleanQuota">DELETE FROM email_send_quota WHERE (period_seconds &gt; 1 AND window_start &lt; #{cutoff}) OR (period_seconds=1 AND send_count &lt; #{cutoff}-1700000000)</delete>
+  <!-- 删除语句 cleanChallenges：对应 EmailChallengeMapper.cleanChallenges 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <delete id="cleanChallenges">DELETE FROM email_challenges WHERE expires_at &lt; #{cutoff}</delete>
 </mapper>

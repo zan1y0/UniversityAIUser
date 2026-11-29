@@ -1,17 +1,17 @@
 {
-  "version": "1.6.0",
-  "paths": 128,
-  "operations": 141,
-  "schemas": 336,
-  "examplesValidated": 1448,
+  "version": "1.8.0-school-decisions",
+  "paths": 143,
+  "operations": 158,
+  "schemas": 366,
+  "examplesValidated": 1465,
   "negativeCases": 5,
   "businessModules": 11,
-  "sha256": "60c1a79f4ff6d6fd50c18ff87b22e11c80e31444f2a597cea931e382d33885cc",
+  "sha256": "503a0cdd89bea652622527ab9450b27036fccaba85416ee66a518e432b9a7d0b",
   "status": "contract_validated_routes_matched",
   "moduleOperations": {
-    "00 通用技术接口": 15,
+    "00 通用技术接口": 16,
     "M01 AI数字人陪伴督学": 12,
-    "M02 智能择校与专业分析": 6,
+    "M02 智能择校与专业分析": 7,
     "M03 公共课智能辅导": 6,
     "M04 专业课学习支持": 6,
     "M05 AI答疑与解题": 6,
@@ -23,7 +23,8 @@
     "M11 资讯与政策提醒": 7,
     "T01 教学与指导": 23,
     "AUTH": 7,
-    "ADMIN": 18
+    "ADMIN": 18,
+    "C01 我的消息": 15
   },
   "note": "路由一致和文档校验不代表所有业务、外部模型及 MySQL 已通过真实联调。"
 }

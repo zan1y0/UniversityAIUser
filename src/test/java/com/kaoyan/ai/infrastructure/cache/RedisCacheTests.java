@@ -1,3 +1,6 @@
+/**
+ * 文件说明：Redis 键前缀、真实读写及分布式锁持有者校验的测试，验证正常流程、关键边界及回归行为。
+ */
 package com.kaoyan.ai.infrastructure.cache;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -9,7 +12,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-/** Redis 真实连接测试：本机未启动 Redis 时跳过，其余测试仍只用 H2，不依赖外部服务。 */
+/**
+ * Redis 真实连接测试：本机未启动 Redis 时跳过，其余测试仍只用 H2，不依赖外部服务。
+ * Redis 键前缀、真实读写及分布式锁持有者校验的测试，验证正常流程、关键边界及回归行为。
+ * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
+ * <p>主要协作依赖：{@code RedisCache cache}；{@code org.springframework.data.redis.core.StringRedisTemplate redis}。</p>
+ */
 @SpringBootTest(
     properties = {
       "spring.datasource.url=jdbc:h2:mem:rediscache;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
@@ -17,12 +25,41 @@ import org.springframework.boot.test.context.SpringBootTest;
     })
 class RedisCacheTests {
   @Autowired private RedisCache cache;
+  @Autowired private org.springframework.data.redis.core.StringRedisTemplate redis;
 
+  /**
+   * 验证锁只允许持有者续期和解锁。
+   */
+  @Test
+  void 锁只允许持有者续期和解锁() {
+    Assumptions.assumeTrue(redisUsable(), "本机 Redis 不可用，跳过真实锁测试");
+    CatalogCache catalog = new CatalogCache(redis, true, 60);
+    String key = "test:lease:" + java.util.UUID.randomUUID();
+    try {
+      String token = catalog.tryLock(key, Duration.ofSeconds(1));
+      org.junit.jupiter.api.Assertions.assertNotNull(token);
+      org.junit.jupiter.api.Assertions.assertNull(catalog.tryLock(key, Duration.ofSeconds(1)));
+      org.junit.jupiter.api.Assertions.assertFalse(catalog.renewLock(key, "other-owner", Duration.ofSeconds(5)));
+      catalog.unlock(key, "other-owner");
+      assertEquals(token, redis.opsForValue().get(key));
+      assertTrue(catalog.renewLock(key, token, Duration.ofSeconds(5)));
+      assertTrue(redis.getExpire(key, java.util.concurrent.TimeUnit.MILLISECONDS) > 3000);
+      catalog.unlock(key, token);
+      org.junit.jupiter.api.Assertions.assertNull(redis.opsForValue().get(key));
+    } finally { redis.delete(key); }
+  }
+
+  /**
+   * 验证基础 Redis 键带应用前缀以隔离其他应用。
+   */
   @Test
   void keysCarryApplicationPrefix() {
     assertTrue(cache.key("session:1").startsWith("kaoyan-ai:"));
   }
 
+  /**
+   * 验证真实 Redis 的写入、读取和删除可完成往返校验。
+   */
   @Test
   void setGetDeleteRoundTripOnLiveRedis() {
     Assumptions.assumeTrue(redisUsable(), "本机未启动 Redis 或未配置密码，跳过真实连接测试");
@@ -34,7 +71,12 @@ class RedisCacheTests {
     assertTrue(cache.get(name).isEmpty());
   }
 
-  /** 端口可连还不够：密码不对时 PING 会抛异常，此时跳过而不是让测试失败。 */
+  /**
+   * 端口可连还不够：密码不对时 PING 会抛异常，此时跳过而不是让测试失败。
+   * 探测真实 Redis 连接，作为是否运行真实读写用例的前置条件。
+   *
+   * @return 对应检查是否满足；true 表示满足，false 表示不满足
+   */
   private boolean redisUsable() {
     try {
       cache.ping();

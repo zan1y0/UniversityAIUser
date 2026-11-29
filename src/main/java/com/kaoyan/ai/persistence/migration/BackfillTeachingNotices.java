@@ -1,3 +1,6 @@
+/**
+ * 文件说明：历史教学通知回填工具，根据已有教学数据生成通知，并供 H2 与 MySQL 迁移入口复用。
+ */
 package com.kaoyan.ai.persistence.migration;
 
 import static com.kaoyan.ai.common.Jsons.id;
@@ -8,9 +11,21 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 
+/**
+ * 历史教学通知回填工具，根据已有教学数据生成通知，并供 H2 与 MySQL 迁移入口复用。
+ */
 public final class BackfillTeachingNotices {
+  /**
+   * 创建BackfillTeachingNotices实例，完成默认初始化；工具类的私有构造用于限制外部实例化。
+   */
   private BackfillTeachingNotices() {}
 
+  /**
+   * 在 Flyway 提供的数据库连接上执行当前版本的数据迁移，保持迁移中的关联关系。
+   *
+   * @param connection 当前数据库连接
+   * @throws SQLException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   public static void migrate(Connection connection) throws SQLException {
     String missingNotices = """
         SELECT t.id,t.student_id,t.title,t.deadline,t.created_at,c.class_name,c.class_code

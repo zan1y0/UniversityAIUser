@@ -1,3 +1,4 @@
+<!-- 文件说明：虚拟导学助手页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useAppStore } from '../stores/app';
@@ -19,10 +20,16 @@ const display = computed(
   () =>
     `${String(Math.floor(seconds.value / 60)).padStart(2, '0')}:${String(seconds.value % 60).padStart(2, '0')}`,
 );
+/**
+ * 停止当前语音、播放或助手运行，并清理活动资源。
+ */
 function stop() {
   running.value = false;
   if (timer) clearInterval(timer);
 }
+/**
+ * 切换当前面板、助手或语音交互的展开运行状态。
+ */
 function toggle() {
   if (running.value) {
     stop();
@@ -45,6 +52,9 @@ function toggle() {
     }
   }, 250);
 }
+/**
+ * 恢复当前演示状态或交互的初始值。
+ */
 function reset() {
   stop();
   seconds.value = 25 * 60;

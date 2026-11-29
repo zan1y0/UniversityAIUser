@@ -1,3 +1,6 @@
+/**
+ * 文件说明：管理员业务服务，使用方法权限控制用户管理、角色分配和角色权限维护，防止越权并记录审计。
+ */
 package com.kaoyan.ai.service.auth;
 
 import static com.kaoyan.ai.common.Jsons.*;
@@ -16,8 +19,21 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 管理员业务服务，使用方法权限控制用户管理、角色分配和角色权限维护，防止越权并记录审计。
+ * <p>调用方式：由接口执行器、Controller 或其他业务组件调用；带权限、事务和调度注解的方法以对应注解为执行边界。</p>
+ * <p>主要协作依赖：{@code IdentityMapper accounts}；{@code RbacMapper roles}；{@code AccountLifecycle lifecycle}。</p>
+ */
 @Service
 public class AdminAccounts {
+  /**
+   * 管理操作审计上下文，保存操作者、追踪标识和请求来源。
+   * <p>数据约定：这是不可变数据载体，构造后通过同名访问器读取各字段；业务校验由构造器或使用方负责。</p>
+   *
+   * @param actor 执行管理动作的用户 ID
+   * @param trace 请求追踪标识，供日志和审计关联
+   * @param source 请求来源、数据来源或推理来源标识
+   */
   public record Action(String actor, String trace, String source) {}
   private static final Set<String> ROLES = Set.of("STUDENT", "TEACHER", "ADMIN");
   private static final String SETTING = "platform.announcement";
@@ -25,16 +41,39 @@ public class AdminAccounts {
   private final RbacMapper roles;
   private final AccountLifecycle lifecycle;
 
+  /**
+   * 创建AdminAccounts实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
+   *
+   * @param accounts 账号查询或持久化依赖
+   * @param roles 用户角色持久化或角色集合
+   * @param lifecycle 账号生命周期服务
+   */
   AdminAccounts(IdentityMapper accounts, RbacMapper roles, AccountLifecycle lifecycle) {
     this.accounts = accounts;
     this.roles = roles;
     this.lifecycle = lifecycle;
   }
 
+  /**
+   * 将管理员首次引导请求交给账号生命周期服务，复用邀请、验证和审计流程。
+   *
+   * @param rawEmail 尚未规范化的邮箱输入
+   * @param rawPassword 尚未校验或哈希的口令输入
+   * @param displayName 对外展示名称
+   */
   public void bootstrap(String rawEmail, String rawPassword, String displayName) {
     lifecycle.bootstrap(rawEmail, rawPassword, displayName);
   }
 
+  /**
+   * 校验邮箱与角色筛选条件，分页读取用户并补充各用户的角色列表。
+   * <p>权限前置条件：{@code hasAuthority('user:list')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   *
+   * @param email 待查询、注册、验证或变更的邮箱
+   * @param role 角色编码，例如 STUDENT、TEACHER 或 ADMIN
+   * @param page 从接口读取的页码
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
   @PreAuthorize("hasAuthority('user:list')")
   public Object users(String email, String role, int page) {
     String query = email.strip().toLowerCase(java.util.Locale.ROOT);
@@ -43,6 +82,13 @@ public class AdminAccounts {
     return obj("items", list.stream().map(this::withRoles).toList(), "page", page);
   }
 
+  /**
+   * 读取指定账号、角色与邀请投递信息，账号不存在时返回资源不存在错误。
+   * <p>权限前置条件：{@code hasAuthority('user:list')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   *
+   * @param id 当前操作定位的资源标识，具体资源类型见方法说明
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
   @PreAuthorize("hasAuthority('user:list')")
   public Object user(String id) {
     EmailAccount account = accounts.byId(id);
@@ -53,17 +99,37 @@ public class AdminAccounts {
         "deliveryStatus", invitation == null ? null : invitation.get("status"));
   }
 
+  /**
+   * 查询需要绑定邮箱的历史账号，并为列表结果补充已有角色信息。
+   * <p>权限前置条件：{@code hasAuthority('user:update')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   *
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
   @PreAuthorize("hasAuthority('user:update')")
   public Object legacy() {
     return obj("items", accounts.legacyUsers().stream().map(this::withRoles).toList());
   }
 
+  /**
+   * 将数据库用户行转换为 JSON，并附上该用户的角色编码列表。
+   *
+   * @param row 从数据库或输入读取的记录
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
   private Object withRoles(Map<String,Object> row) {
     var result = MAPPER.valueToTree(row);
     ((com.fasterxml.jackson.databind.node.ObjectNode) result).set("roles", MAPPER.valueToTree(roles.roles((String)row.get("id"))));
     return result;
   }
 
+  /**
+   * 验证邮箱、显示名和操作原因，发起教师账号邀请，由生命周期服务维护账号状态。
+   * <p>权限前置条件：{@code hasAuthority('teacher:create')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   *
+   * @param body 请求正文或待写入的业务 JSON
+   * @param action 包含操作者、追踪标识和来源的管理操作上下文
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
   @PreAuthorize("hasAuthority('teacher:create')")
   public Object createTeacher(JsonNode body, Action action) {
     fields(body,"email","displayName","reason");
@@ -72,6 +138,15 @@ public class AdminAccounts {
         action.actor,reason(body),action.trace,action.source);
   }
 
+  /**
+   * 为历史账号发起邮箱绑定邀请，保留原用户 ID 和关联业务数据。
+   * <p>权限前置条件：{@code hasAuthority('user:update')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param body 请求正文或待写入的业务 JSON
+   * @param action 包含操作者、追踪标识和来源的管理操作上下文
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
   @PreAuthorize("hasAuthority('user:update')")
   public Object bindLegacy(String user, JsonNode body, Action action) {
     fields(body,"email","reason");
@@ -79,12 +154,30 @@ public class AdminAccounts {
         action.actor,reason(body),action.trace,action.source);
   }
 
+  /**
+   * 根据已有邀请重新执行投递，要求具备教师邀请及用户管理权限。
+   * <p>权限前置条件：{@code hasAuthority('teacher:invite') and hasAuthority('user:update')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param body 请求正文或待写入的业务 JSON
+   * @param action 包含操作者、追踪标识和来源的管理操作上下文
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
   @PreAuthorize("hasAuthority('teacher:invite') and hasAuthority('user:update')")
   public Object resend(String user, JsonNode body, Action action) {
     fields(body,"reason");
     return lifecycle.issueInvitation(user,null,null,null,action.actor,reason(body),action.trace,action.source);
   }
 
+  /**
+   * 锁定待激活账号并取消邀请；教师邀请同时撤销教师角色、停用账号并写入审计。
+   * <p>权限前置条件：{@code hasAuthority('teacher:manage') and hasAuthority('user:update')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param body 请求正文或待写入的业务 JSON
+   * @param action 包含操作者、追踪标识和来源的管理操作上下文
+   */
   @PreAuthorize("hasAuthority('teacher:manage') and hasAuthority('user:update')")
   @Transactional
   public void cancel(String user, JsonNode body, Action action) {
@@ -101,6 +194,15 @@ public class AdminAccounts {
     lifecycle.audit(action.actor,"INVITATION_CANCELLED",user,"PENDING","CANCELLED",reason(body),action.trace);
   }
 
+  /**
+   * 锁定账号后更新显示名，记录变更前后值和管理员操作原因。
+   * <p>权限前置条件：{@code hasAuthority('user:update')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param body 请求正文或待写入的业务 JSON
+   * @param action 包含操作者、追踪标识和来源的管理操作上下文
+   */
   @PreAuthorize("hasAuthority('user:update')")
   @Transactional
   public void renameUser(String user, JsonNode body, Action action) {
@@ -111,6 +213,15 @@ public class AdminAccounts {
     lifecycle.audit(action.actor,"USER_RENAMED",user,account.displayName(),name,reason(body),action.trace);
   }
 
+  /**
+   * 停用已启用账号并撤销令牌，检查仍有有效管理员后记录安全审计。
+   * <p>权限前置条件：{@code hasAuthority('user:disable')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param body 请求正文或待写入的业务 JSON
+   * @param action 包含操作者、追踪标识和来源的管理操作上下文
+   */
   @PreAuthorize("hasAuthority('user:disable')")
   @Transactional
   public void disable(String user, JsonNode body, Action action) {
@@ -123,6 +234,15 @@ public class AdminAccounts {
     lifecycle.audit(action.actor,"USER_DISABLED",user,account.status(),"DISABLED",reason(body),action.trace);
   }
 
+  /**
+   * 仅恢复已验证且仍有角色的停用账号，撤销旧凭证并记录状态变更。
+   * <p>权限前置条件：{@code hasAuthority('user:enable')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param body 请求正文或待写入的业务 JSON
+   * @param action 包含操作者、追踪标识和来源的管理操作上下文
+   */
   @PreAuthorize("hasAuthority('user:enable')")
   @Transactional
   public void enable(String user, JsonNode body, Action action) {
@@ -135,6 +255,15 @@ public class AdminAccounts {
     lifecycle.audit(action.actor,"USER_ENABLED",user,account.status(),"ENABLED",reason(body),action.trace);
   }
 
+  /**
+   * 按提交的最终集合增删用户角色，阻止自增角色和超范围管理员授予，保留有效管理员并使目标用户旧登录失效。
+   * <p>权限前置条件：{@code hasAuthority('role:assign')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param body 请求正文或待写入的业务 JSON
+   * @param action 包含操作者、追踪标识和来源的管理操作上下文
+   */
   @PreAuthorize("hasAuthority('role:assign')")
   @Transactional
   public void assign(String user, JsonNode body, Action action) {
@@ -158,12 +287,24 @@ public class AdminAccounts {
     lifecycle.audit(action.actor,"USER_ROLES_CHANGED",user,existing.toString(),requested.toString(),reason(body),action.trace);
   }
 
+  /**
+   * 返回角色目录及每个角色当前绑定的权限编码，供管理端展示和编辑。
+   * <p>权限前置条件：{@code hasAuthority('role:list')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   *
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
   @PreAuthorize("hasAuthority('role:list')")
   public Object roles() {
     return obj("items", accounts.roleCatalog().stream().map(role -> obj("code",role.get("code"),
         "name",role.get("name"),"permissions",roles.permissions((String) role.get("code")))).toList());
   }
 
+  /**
+   * 返回权限目录，附带名称、分类和说明，供管理端选择角色权限。
+   * <p>权限前置条件：{@code hasAuthority('permission:list')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   *
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
   @PreAuthorize("hasAuthority('permission:list')")
   public Object permissions() {
     return obj("items", accounts.permissionCatalog().stream().map(permission -> {
@@ -172,6 +313,15 @@ public class AdminAccounts {
     }).toList());
   }
 
+  /**
+   * 在管理锁保护下修改角色显示名称，角色编码不变，并记录审计。
+   * <p>权限前置条件：{@code hasAuthority('role:update')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   *
+   * @param role 角色编码，例如 STUDENT、TEACHER 或 ADMIN
+   * @param body 请求正文或待写入的业务 JSON
+   * @param action 包含操作者、追踪标识和来源的管理操作上下文
+   */
   @PreAuthorize("hasAuthority('role:update')")
   @Transactional
   public void renameRole(String role, JsonNode body, Action action) {
@@ -184,6 +334,15 @@ public class AdminAccounts {
     lifecycle.audit(action.actor,"ROLE_RENAMED",role,(String)previous.get("name"),name,reason(body),action.trace);
   }
 
+  /**
+   * 校验最终权限集合及新增权限的可授予范围，在事务内替换角色权限，保留必要管理能力并记录审计。
+   * <p>权限前置条件：{@code hasAuthority('permission:assign')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   *
+   * @param role 角色编码，例如 STUDENT、TEACHER 或 ADMIN
+   * @param body 请求正文或待写入的业务 JSON
+   * @param action 包含操作者、追踪标识和来源的管理操作上下文
+   */
   @PreAuthorize("hasAuthority('permission:assign')")
   @Transactional
   public void assignPermissions(String role, JsonNode body, Action action) {
@@ -205,12 +364,33 @@ public class AdminAccounts {
     lifecycle.audit(action.actor,"ROLE_PERMISSIONS_CHANGED",role,previous.toString(),requested.toString(),reason(body),action.trace);
   }
 
+  /**
+   * 按分页偏移读取安全审计记录，要求具备系统日志读取权限。
+   * <p>权限前置条件：{@code hasAuthority('system:log:read')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   *
+   * @param page 从接口读取的页码
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
   @PreAuthorize("hasAuthority('system:log:read')")
   public Object logs(int page) { return obj("items",accounts.auditList(offset(page)),"page",page); }
 
+  /**
+   * 读取平台公告，或校验并保存公告内容；写入分支加管理锁并记录变更原因和前后值。
+   * <p>权限前置条件：{@code hasAuthority('system:config:manage')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   *
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
   @PreAuthorize("hasAuthority('system:config:manage')")
   public Object settings() { return obj("announcement",accounts.setting(SETTING)); }
 
+  /**
+   * 读取平台公告，或校验并保存公告内容；写入分支加管理锁并记录变更原因和前后值。
+   * <p>权限前置条件：{@code hasAuthority('system:config:manage')}，由 Spring 方法安全拦截器在执行前检查。</p>
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   *
+   * @param body 请求正文或待写入的业务 JSON
+   * @param action 包含操作者、追踪标识和来源的管理操作上下文
+   */
   @PreAuthorize("hasAuthority('system:config:manage')")
   @Transactional
   public void settings(JsonNode body, Action action) {
@@ -223,6 +403,12 @@ public class AdminAccounts {
     lifecycle.audit(action.actor,"SETTINGS_CHANGED",SETTING,old,announcement,reason(body),action.trace);
   }
 
+  /**
+   * 先获取管理互斥锁，再锁定指定账号行，统一管理操作的锁顺序。
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @return 处理得到的 {@code EmailAccount} 对象，供调用链后续步骤使用
+   */
   private EmailAccount lock(String user) {
     accounts.lock(1);
     var account = accounts.lockUser(user);
@@ -230,16 +416,31 @@ public class AdminAccounts {
     return account;
   }
 
+  /**
+   * 检查数据库中至少保留一名已启用、已验证且具备必要管理权限的管理员，否则拒绝当前变更。
+   */
   private void guardAdmin() {
     if (accounts.effectiveAdmins() == 0) throw ApiException.state("必须保留至少一名有效管理员和必要的管理权限");
   }
 
+  /**
+   * 检查拟授予的权限均包含在操作者当前有效权限中，避免授予超出自身范围的管理员能力。
+   *
+   * @param permissions 角色权限服务或待处理权限集合
+   */
   private void requireDelegable(List<String> permissions) {
     var current = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
     var effective = current.getAuthorities().stream().map(authority -> authority.getAuthority()).toList();
     if (!effective.containsAll(permissions)) throw escalation();
   }
 
+  /**
+   * 校验 JSON 数组大小及元素格式，并转为保持提交顺序的去重字符串集合。
+   *
+   * @param body 请求正文或待写入的业务 JSON
+   * @param key 业务键、缓存键或字段名称，按当前方法用途解释
+   * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
+   */
   private Set<String> values(JsonNode body, String key) {
     require(body.path(key).isArray() && body.path(key).size() <= 128, "请求集合无效");
     Set<String> values = new LinkedHashSet<>();
@@ -250,17 +451,34 @@ public class AdminAccounts {
     return values;
   }
 
+  /**
+   * 校验页码范围并按每页 50 条计算数据库偏移量。
+   *
+   * @param page 从接口读取的页码
+   * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
+   */
   private int offset(int page) {
     require(page >= 0 && page <= 10000,"页码无效");
     return page * 50;
   }
 
+  /**
+   * 读取并校验 1 至 250 字符的操作原因，供安全审计使用。
+   *
+   * @param body 请求正文或待写入的业务 JSON
+   * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
+   */
   private String reason(JsonNode body) {
     String reason = string(body,"reason").strip();
     require(!reason.isEmpty() && reason.length() <= 250,"填写1～250字符的操作原因");
     return reason;
   }
 
+  /**
+   * 构造超范围授予角色或权限的 403 业务异常。
+   *
+   * @return 处理得到的 {@code ApiException} 对象，供调用链后续步骤使用
+   */
   private ApiException escalation() {
     return new ApiException(403,"FORBIDDEN","不能授予超出当前授权范围的角色或权限");
   }

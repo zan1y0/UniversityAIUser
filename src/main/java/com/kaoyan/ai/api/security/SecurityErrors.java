@@ -1,9 +1,30 @@
+/**
+ * 文件说明：安全错误响应工具，将认证失败、权限不足等错误写为包含追踪标识的统一 JSON 响应。
+ */
 package com.kaoyan.ai.api.security;
 import static com.kaoyan.ai.common.Jsons.*;
+
 import jakarta.servlet.http.*;
 import java.io.IOException;
+
+/**
+ * 安全错误响应工具，将认证失败、权限不足等错误写为包含追踪标识的统一 JSON 响应。
+ */
 public final class SecurityErrors {
+  /**
+   * 创建SecurityErrors实例，完成默认初始化；工具类的私有构造用于限制外部实例化。
+   */
   private SecurityErrors() {}
+  /**
+   * 将错误状态、业务错误码、说明及追踪标识写入 HTTP JSON 响应。
+   *
+   * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
+   * @param w 当前 HTTP 响应，用于写入状态、响应头、Cookie 或正文
+   * @param status HTTP 状态码或业务状态值，具体类型见签名
+   * @param code 业务错误码或待验证编码
+   * @param message 对外或日志使用的错误说明
+   * @throws IOException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   public static void write(HttpServletRequest r,HttpServletResponse w,int status,String code,String message) throws IOException {
     if(r.getAttribute("traceId")==null)r.setAttribute("traceId",id());
     w.setStatus(status);w.setContentType("application/json;charset=UTF-8");

@@ -1,3 +1,6 @@
+/**
+ * 文件说明：角色切换与访问权限单元测试，验证相关交互和关键边界行为。
+ */
 import { afterEach, expect, it, vi } from 'vitest';
 import { roleHome, allowedRolePath } from '../../src/domain/auth';
 import { backend } from '../../src/api/backend';
@@ -15,6 +18,11 @@ it('老师和学生分别进入自己的工作台', () => {
   expect(allowedRolePath(student, '/teaching')).toBe(true);
 });
 it('邮箱登录由服务端确认身份和权限', async () => {
+  /**
+   * 构造成功业务响应，供请求和页面测试复用。
+   *
+   * @param data 接口返回或待转换的业务数据
+   */
   const ok = (data: unknown) => new Response(JSON.stringify({ code: 'OK', message: 'ok', traceId: 'test', data }));
   const fetch = vi.fn()
     .mockResolvedValueOnce(ok({ token: 'csrf', headerName: 'X-CSRF-Token' }))

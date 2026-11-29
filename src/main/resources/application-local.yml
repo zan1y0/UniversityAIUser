@@ -1,15 +1,18 @@
+# 适用场景：不依赖本机 MySQL 的独立本地运行，H2 文件位于 .local-data。
+# 迁移位置：db/migration/h2；本地种子开关开启，新建示例学生账号时需要有效 LOCAL_STUDENT_PASSWORD。
+# 覆盖关系：覆盖 application.yml 的数据源、迁移位置和本地初始化设置。
+# 文件说明：本地独立运行配置，使用文件型 H2 和对应迁移，按配置初始化本地学习数据。
 # 本地独立数据库；不连接、修改电脑已有 MySQL。
 spring:
-  # 本机 Redis 密码等连接值；文件缺失时使用 application.yml 中的默认值（无密码）。
-  config:
-    import: optional:file:./.local-data/redis-local.properties
+  # 数据库连接配置；驱动和 URL 决定 H2 或 MySQL，业务表由 Flyway 迁移创建维护。
   datasource:
     url: jdbc:h2:file:./.local-data/kaoyan;MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=FALSE
     driver-class-name: org.h2.Driver
     username: sa
     password: ${LOCAL_DB_PASSWORD:}
+  # 扫描当前数据库的 SQL 与共用 Java 迁移，统一按版本执行；已有脚本不应随意改写。
   flyway:
-    locations: classpath:db/migration/h2
+    locations: classpath:db/migration/h2,classpath:com/kaoyan/ai/persistence/migration
 app:
   seed-local: true
   local-student-password: ${LOCAL_STUDENT_PASSWORD:}

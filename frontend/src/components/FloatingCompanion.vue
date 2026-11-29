@@ -1,3 +1,4 @@
+<!-- 文件说明：悬浮导学助手及交互入口组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, nextTick, ref } from 'vue';
 import { Mic, Camera, Mail, ArrowUp, Volume2, X, Aperture, Settings } from 'lucide-vue-next';
@@ -30,10 +31,19 @@ const panel = computed(() => ({
     'px',
 }));
 let positioned = false;
+/**
+ * 计算悬浮助手的位置，限制在可见窗口范围内。
+ *
+ * @param a 当前流程的 a 输入，类型为 number
+ * @param b 当前流程的 b 输入，类型为 number
+ */
 function position(a: number, b: number) {
   x.value = Math.max(4, Math.min(a, width.value - size - 4));
   y.value = Math.max(4, Math.min(b, height.value - size - 4));
 }
+/**
+ * 窗口尺寸变化时修正悬浮组件的位置和尺寸。
+ */
 function resize() {
   width.value = innerWidth;
   height.value = innerHeight;
@@ -44,12 +54,22 @@ function resize() {
 }
 let gesture: { id: number; a: number; b: number; sx: number; sy: number } | undefined,
   dragged = false;
+/**
+ * 记录拖拽起点并进入悬浮组件拖动状态。
+ *
+ * @param e 浏览器输入、指针或文件选择事件
+ */
 function down(e: PointerEvent) {
   if (!e.isPrimary || e.button !== 0) return;
   dragged = false;
   gesture = { id: e.pointerId, a: e.clientX, b: e.clientY, sx: x.value, sy: y.value };
   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 }
+/**
+ * 按指针位移更新悬浮位置，并区分拖拽与点击。
+ *
+ * @param e 浏览器输入、指针或文件选择事件
+ */
 function move(e: PointerEvent) {
   if (gesture?.id !== e.pointerId || !gesture) return;
   const dx = e.clientX - gesture.a,
@@ -61,6 +81,11 @@ function move(e: PointerEvent) {
   }
 }
 let timer: ReturnType<typeof setTimeout>;
+/**
+ * 切换当前面板、助手或语音交互的展开运行状态。
+ *
+ * @param e 浏览器输入、指针或文件选择事件
+ */
 function toggle(e: MouseEvent) {
   if (dragged && e.detail) {
     dragged = false;
@@ -75,7 +100,13 @@ function toggle(e: MouseEvent) {
     stopCamera();
   }
 }
+/**
+ * 助手待发送附件及预览信息。
+ */
 type Attachment = { file: File; url: string; id?: string };
+/**
+ * 助手聊天消息的内容、方向和处理状态。
+ */
 type Message = { who: string; text: string; attachments?: Attachment[] };
 const contextId = crypto.randomUUID(),
   cancel = new AbortController(),
@@ -89,16 +120,32 @@ const studyMode = ref<StudyMode>('GENTLE');
 const reminderCount = ref(0);
 const studyMotion = ref<StudyMode>();
 let motionTimer: ReturnType<typeof setTimeout>;
+/**
+ * 把学习督促状态转换为助手可展示的提示。
+ *
+ * @param mode 目标学习模式或运行模式
+ * @param count 当前流程的 count 输入，类型为 number
+ */
 function supervisionStatus(mode: StudyMode, count: number) {
   studyMode.value = mode;
   if (count > reminderCount.value && open.value) log.value?.scrollTo(0, 0);
   reminderCount.value = count;
 }
+/**
+ * 根据学习任务状态切换助手动画或展示状态。
+ *
+ * @param mode 目标学习模式或运行模式
+ */
 function animateStudy(mode: StudyMode) {
   clearTimeout(motionTimer);
   studyMotion.value = mode;
   motionTimer = setTimeout(() => (studyMotion.value = undefined), 560);
 }
+/**
+ * 打开助手偏好或学习模式设置面板。
+ *
+ * @param show 当前流程的 show 输入，类型为 boolean
+ */
 function showSettings(show: boolean) {
   settingsOpen.value = show;
   if (show) void nextTick(() => log.value?.scrollTo(0, 0));
@@ -108,12 +155,20 @@ const files = ref<Attachment[]>([]),
   cameraOpen = ref(false);
 let stream: MediaStream | undefined,
   cameraVersion = 0;
+/**
+ * 停止摄像头媒体轨道并释放预览资源。
+ */
 function stopCamera() {
   cameraVersion++;
   stream?.getTracks().forEach((track) => track.stop());
   stream = undefined;
   cameraOpen.value = false;
 }
+/**
+ * 把选择的附件加入待发送列表，并检查当前限制。
+ *
+ * @param file 用户选择或需要下载的文件
+ */
 function add(file: File) {
   if (!file.size || file.size > 10485760) {
     error.value = '请选择非空且不超过 10 MiB 的文件';
@@ -121,16 +176,29 @@ function add(file: File) {
   }
   files.value.push({ file, url: URL.createObjectURL(file) });
 }
+/**
+ * 移除指定附件、好友或页面条目，更新当前显示状态。
+ *
+ * @param i 当前流程的 i 输入，类型为 number
+ */
 function remove(i: number) {
   const item = files.value.splice(i, 1)[0];
   if (item) URL.revokeObjectURL(item.url);
 }
+/**
+ * 处理文件选择并建立可发送附件或预览。
+ *
+ * @param e 浏览器输入、指针或文件选择事件
+ */
 function select(e: Event) {
   error.value = '';
   const el = e.target as HTMLInputElement;
   Array.from(el.files || []).forEach(add);
   el.value = '';
 }
+/**
+ * 申请摄像头并启动本地预览，处理权限和设备不可用情况。
+ */
 async function startCamera() {
   if (cameraOpen.value) {
     stopCamera();
@@ -158,6 +226,9 @@ async function startCamera() {
     }
   }
 }
+/**
+ * 从摄像头预览取得图像并转换为待发送附件。
+ */
 function capture() {
   const v = video.value;
   if (!v?.videoWidth) return;
@@ -175,6 +246,9 @@ function capture() {
   );
   stopCamera();
 }
+/**
+ * 校验待发送内容并提交消息，维护发送中、成功和失败状态。
+ */
 async function send() {
   const text = draft.value.trim(),
     attachments = [...files.value];

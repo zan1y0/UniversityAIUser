@@ -1,3 +1,4 @@
+<!-- 文件说明：邀请激活页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { request } from '../api/client';
@@ -5,6 +6,9 @@ import { useLoad } from '../composables/useLoad';
 
 const token = new URLSearchParams(window.location.hash.slice(1)).get('token') || '';
 const { error, run, status } = useLoad();
+/**
+ * 账号激活页面读取的邀请状态与展示信息。
+ */
 type Invitation = { email: string; legacy: boolean; bootstrap: boolean };
 const invite = ref<Invitation>();
 const code = ref('');
@@ -21,10 +25,17 @@ onMounted(async () => {
     method: 'POST', body: { token },
   }) as Invitation);
 });
+/**
+ * 为当前邀请激活流程发送所需验证码，维护表单发送状态。
+ */
 async function send() {
   const result = await run(() => request('/auth/email/code', { method: 'POST', body: { token, purpose: 'ACTIVATE' } }));
   if (result) notice.value = '验证码已发到邀请邮箱。';
 }
+/**
+ * 校验邀请激活表单，调用后端完成账号激活。
+ * @returns 异步操作结果；失败时由调用方展示错误或继续抛出
+ */
 async function activate() {
   const result = await run(async () => {
     await request('/auth/invitation/activate', { method: 'POST', body: {

@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- 文件说明：通用聚合表 MyBatis 接口，实现按用户归属的 JSON 资源查询、创建、版本更新和删除。 本文件定义对应接口的 SQL 与结果映射。 -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kaoyan.ai.persistence.mapper.AggregateMapper">
 
   <!-- table 是经过白名单验证的 AggregateTable，业务值全部使用 #{} 绑定。 -->
+  <!-- 结果映射 aggregate：将数据库列映射到 Java 构造参数或属性。 -->
   <resultMap id="aggregate" type="com.kaoyan.ai.persistence.entity.AggregateRecord">
     <constructor>
       <idArg column="id" javaType="java.lang.String"/>
@@ -11,31 +13,40 @@
       <arg column="payload" javaType="java.lang.String"/>
     </constructor>
   </resultMap>
+  <!-- 新增语句 insert：对应 AggregateMapper.insert 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="insert">
     INSERT INTO ${table.name}(id,owner_id,version,payload,created_at,updated_at)
     VALUES (#{row.id},#{row.ownerId},#{row.version},#{row.payload},CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
   </insert>
+  <!-- 查询语句 findPayload：对应 AggregateMapper.findPayload 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="findPayload" resultType="string">
     SELECT payload FROM ${table.name} WHERE id=#{id} AND owner_id=#{owner}
   </select>
+  <!-- 查询语句 findVersion：对应 AggregateMapper.findVersion 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="findVersion" resultType="java.lang.Integer">
     SELECT version FROM ${table.name} WHERE id=#{id} AND owner_id=#{owner}
   </select>
+  <!-- 查询语句 findByOwner：对应 AggregateMapper.findByOwner 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="findByOwner" resultType="string">
     SELECT payload FROM ${table.name} WHERE owner_id=#{owner} ORDER BY created_at,id
   </select>
+  <!-- 查询语句 findPublicProgramOriginals：对应 AggregateMapper.findPublicProgramOriginals 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="findPublicProgramOriginals" resultType="string">
     SELECT a.original_payload FROM program_catalog_archive a
     JOIN programs p ON p.id = a.program_id WHERE p.owner_id = 'public'
   </select>
+  <!-- 更新语句 update：对应 AggregateMapper.update 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="update">
     UPDATE ${table.name} SET payload=#{row.payload},version=#{row.version},updated_at=CURRENT_TIMESTAMP
     WHERE id=#{row.id} AND owner_id=#{row.ownerId} AND version=#{expected}
   </update>
+  <!-- 删除语句 delete：对应 AggregateMapper.delete 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <delete id="delete">DELETE FROM ${table.name} WHERE id=#{id} AND owner_id=#{owner}</delete>
+  <!-- 查询语句 scan：对应 AggregateMapper.scan 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="scan" resultMap="aggregate">
     SELECT id,owner_id,version,payload FROM ${table.name} ORDER BY created_at,id
   </select>
+  <!-- 查询语句 findQueuedJobs：对应 AggregateMapper.findQueuedJobs 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="findQueuedJobs" resultMap="aggregate">
     SELECT id,owner_id,version,payload FROM jobs WHERE payload LIKE '%queued%' ORDER BY created_at LIMIT 10
   </select>

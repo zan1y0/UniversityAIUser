@@ -1,3 +1,4 @@
+<!-- 文件说明：学习督促状态和任务动作组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { Volume2 } from 'lucide-vue-next';
@@ -65,6 +66,11 @@ watch(
   },
 );
 
+/**
+ * 重新加载当前模块状态，保持页面展示与后端一致。
+ *
+ * @param force 当前流程的 force 输入
+ */
 async function refresh(force = false) {
   if (props.demo || cancel.signal.aborted || (!force && (refreshing || pending.value))) return;
   refreshing = true;
@@ -102,10 +108,18 @@ async function refresh(force = false) {
   }
 }
 
+/**
+ * 标记旧的督促请求或结果失效，避免迟到响应覆盖新状态。
+ */
 function invalidate() {
   revision++;
   refreshing = false;
 }
+/**
+ * 选择当前资源、题目或模式，并初始化对应页面状态。
+ *
+ * @param selected 已选资源或对比专业集合
+ */
 async function choose(selected: StudyMode) {
   if (pending.value || (selected === mode.value && (props.demo || modeKnown.value))) return;
   pending.value = true;
@@ -132,6 +146,12 @@ async function choose(selected: StudyMode) {
     pending.value = false;
   }
 }
+/**
+ * 对目标学习任务执行开始、稍后提醒或完成等督促动作。
+ *
+ * @param id 当前操作定位的资源标识
+ * @param action 当前要执行的用户动作
+ */
 async function act(id: string, action: TaskAction) {
   if (pending.value) return;
   pending.value = true;
@@ -150,26 +170,56 @@ async function act(id: string, action: TaskAction) {
     pending.value = false;
   }
 }
+/**
+ * 进入任务时间或表单编辑模式，并填入当前值。
+ *
+ * @param id 当前操作定位的资源标识
+ * @param title 页面、通知或任务标题
+ * @param at 当前流程的 at 输入，类型为 string | null
+ */
 function edit(id: string, title: string, at: string | null) {
   schedule.value = { id, title, at: at ? shanghaiInput(at) : day.value + 'T19:00' };
 }
+/**
+ * 校验并保存任务计划时间，同步督促状态。
+ */
 function saveSchedule() {
   const form = schedule.value;
   if (!form?.at) return;
   void act(form.id, { action: 'SCHEDULE', scheduledAt: form.at + ':00+08:00' });
 }
+/**
+ * 显示当前学习模式下的提醒预览。
+ */
 function showPreview() {
   preview.value = !preview.value;
   previewNote.value = '';
   if (preview.value) emit('motion', mode.value);
 }
+/**
+ * 在演示模式中执行督促交互，避免调用真实写接口。
+ *
+ * @param action 当前要执行的用户动作
+ */
 function demoAction(action: string) {
   previewNote.value = action;
   emit('motion', mode.value);
 }
+/**
+ * 计算当前专注过程剩余时长。
+ *
+ * @param end 当前流程的 end 输入，类型为 string
+ * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+ */
 function remaining(end: string) {
   return Math.max(0, Math.ceil((Date.parse(end) - clock.value) / 1000));
 }
+/**
+ * 将剩余时间转换为倒计时展示字符串。
+ *
+ * @param end 当前流程的 end 输入，类型为 string
+ * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+ */
 function countdown(end: string) {
   const seconds = remaining(end);
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');

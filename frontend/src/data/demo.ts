@@ -1,3 +1,6 @@
+/**
+ * 文件说明：演示模式示例数据，提供院校、课程、题目和通知等页面体验内容。
+ */
 import type { CourseUnit, Notice, Question, School } from '../domain/types';
 
 export const schools: School[] = [

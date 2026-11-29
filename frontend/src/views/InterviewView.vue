@@ -1,3 +1,4 @@
+<!-- 文件说明：复试面试页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import ChatPanel from '../components/ChatPanel.vue';
@@ -33,6 +34,9 @@ const questions = computed(() =>
           '如果得到与预期不同的结果，你会如何验证？',
         ],
 );
+/**
+ * 根据填写资料构造面试自我介绍内容。
+ */
 function buildIntro() {
   if (app.mode === 'live') {
     app.notify('自我介绍生成尚未提供结构化接口，可在对话中请求辅助');
@@ -40,6 +44,9 @@ function buildIntro() {
   }
   introduction.value = `Hello, my name is ${name.value.trim() || '[your name]'}. My academic interest is ${major.value.trim() || '[your major]'}. During my studies, I ${experience.value.trim() || '[describe one relevant experience]'}. I hope to deepen my understanding through graduate study. Thank you for your time.`;
 }
+/**
+ * 提交面试或介绍评价请求，展示结果及不可用状态。
+ */
 function evaluate() {
   if (!answer.value.trim()) return;
   feedback.value =
@@ -47,6 +54,11 @@ function evaluate() {
     answer.value.trim().length +
     ' 个字符。建议检查是否有明确观点、具体例子和清晰总结；此处不评估发音或学术正确性，也不提供虚构评分。';
 }
+/**
+ * 切换当前面试或学习运行方式，重置不适用的旧状态。
+ *
+ * @param value 待校验、转换或保存的当前值
+ */
 function changeMode(value: string) {
   mode.value = value;
   step.value = 0;

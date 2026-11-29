@@ -1,3 +1,4 @@
+<!-- 文件说明：按契约 Schema 渲染单个输入字段组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { displaySchema, type Schema } from '../api/schema';
@@ -59,19 +60,38 @@ watch(
   },
   { immediate: true },
 );
+/**
+ * 把字段的新值向父组件提交，保持表单双向绑定。
+ *
+ * @param value 待校验、转换或保存的当前值
+ */
 function update(value: unknown) {
   emit('update:modelValue', value);
 }
+/**
+ * 更新对象中的指定字段，并向上提交完整新值。
+ *
+ * @param name 字段或显示名称
+ * @param value 待校验、转换或保存的当前值
+ */
 function updateField(name: string, value: unknown) {
   const next = { ...objectValue.value, [name]: value };
   if (name === 'mode' && value === 'english' && 'language' in next) next.language = 'en-US';
   update(next);
 }
+/**
+ * 移除可选对象字段，避免提交未启用的字段。
+ *
+ * @param name 字段或显示名称
+ */
 function removeField(name: string) {
   const next = { ...objectValue.value };
   delete next[name];
   update(next);
 }
+/**
+ * 切换联合类型选项并初始化对应的字段结构。
+ */
 function selectVariant() {
   const s = definition.value.oneOf![variant.value]!;
   const value = defaultValue(s, props.name);
@@ -81,6 +101,11 @@ function selectVariant() {
   }
   update(value);
 }
+/**
+ * 把文本输入转换为契约要求的值并更新模型。
+ *
+ * @param event 浏览器或服务端事件
+ */
 function changeText(event: Event) {
   const text = (event.target as HTMLInputElement).value;
   update(
@@ -93,16 +118,33 @@ function changeText(event: Event) {
         : text,
   );
 }
+/**
+ * 将日期时间输入转换为接口需要的标准时间格式。
+ *
+ * @param value 待校验、转换或保存的当前值
+ * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+ */
 function datetime(value: unknown) {
   if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return '';
   const d = new Date(value);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
+/**
+ * 更新数组表单值，保持字段结构符合 Schema。
+ *
+ * @param index 目标条目在数组中的位置
+ * @param value 待校验、转换或保存的当前值
+ */
 function setArray(index: number, value: unknown) {
   const result = [...arrayValue.value];
   result[index] = value;
   update(result);
 }
+/**
+ * 根据多选状态更新枚举数组。
+ *
+ * @param event 浏览器或服务端事件
+ */
 function selectMany(event: Event) {
   update(Array.from((event.target as HTMLSelectElement).selectedOptions).map((o) => o.value));
 }

@@ -1,3 +1,4 @@
+<!-- 文件说明：公共课程页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { publicCourses } from '../data/demo';

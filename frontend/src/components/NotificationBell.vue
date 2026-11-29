@@ -1,3 +1,4 @@
+<!-- 文件说明：消息入口及未读通知展示组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -25,6 +26,11 @@ const timeFormat = new Intl.DateTimeFormat('zh-CN', {
   timeStyle: 'short',
 });
 
+/**
+ * 按当前页码加载通知或消息列表，维护分页和加载状态。
+ *
+ * @param number 当前流程的 number 输入，类型为 number
+ */
 async function loadPage(number: number) {
   loading.value = true;
   error.value = '';
@@ -40,6 +46,9 @@ async function loadPage(number: number) {
   }
 }
 
+/**
+ * 刷新未读计数，更新全局通知入口。
+ */
 async function refreshUnread() {
   if (document.hidden) return;
   try {
@@ -53,6 +62,9 @@ async function refreshUnread() {
   }
 }
 
+/**
+ * 打开消息中心并加载当前用户的通知或会话。
+ */
 function openInbox() {
   inbox.value?.showModal();
   messages.value = [];
@@ -62,6 +74,11 @@ function openInbox() {
   void refreshUnread();
 }
 
+/**
+ * 打开指定通知或会话，并按需要更新已读状态。
+ *
+ * @param message 消息内容或错误说明
+ */
 async function openMessage(message: Notification) {
   if (openingMessage.value) return;
   openingMessage.value = true;

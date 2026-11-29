@@ -1,15 +1,27 @@
+# 适用场景：显式激活 prod 的部署环境，使用 MySQL 并关闭示例数据初始化。
+# 外部来源：APP_ALLOWED_ORIGINS 必须显式提供，与 Spring Security 的 CORS 规则共同使用。
+# 安全通道：会话 Cookie 启用 Secure；代理传入的协议头用于识别外部 HTTPS，配合安全过滤器要求安全请求。
+# 文件说明：生产环境配置，连接 MySQL、关闭种子数据并要求显式跨域配置及安全会话 Cookie。
 spring:
+  # 数据库连接配置；驱动和 URL 决定 H2 或 MySQL，业务表由 Flyway 迁移创建维护。
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:kaoyan_ai}?characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
     username: ${MYSQL_USER}
     password: ${MYSQL_PASSWORD}
+  # 扫描当前数据库的 SQL 与共用 Java 迁移，统一按版本执行；已有脚本不应随意改写。
   flyway:
-    locations: classpath:db/migration/mysql
+    locations: classpath:db/migration/mysql,classpath:com/kaoyan/ai/persistence/migration
 app:
   seed-local: false
+  # 允许携带认证 Cookie 的前端来源，由 SecurityConfiguration 构造跨域规则。
+  cors:
+    allowed-origins: ${APP_ALLOWED_ORIGINS}
 server:
+  # Tomcat 仅信任内网代理；Nginx 覆写 X-Forwarded-Proto 后才能正确识别外部 HTTPS。
+  forward-headers-strategy: native
   servlet:
+    # HTTP Session 与会话 Cookie 设置，供 CSRF 和兼容会话使用；JWT 会话另由数据库管理。
     session:
       cookie:
         secure: true

@@ -1,3 +1,4 @@
+<!-- 文件说明：账号设置页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -12,11 +13,18 @@ const email = ref('');
 const currentPassword = ref('');
 const code = ref('');
 const sent = ref(false);
+/**
+ * 向拟变更的新邮箱发送验证代码，处理倒计时和错误状态。
+ */
 async function send() {
   sent.value = Boolean(await run(() => request('/auth/email/change-code', {
     method: 'POST', body: { email: email.value, currentPassword: currentPassword.value },
   })));
 }
+/**
+ * 提交新邮箱与验证码，变更成功后同步或重建认证状态。
+ * @returns 异步操作结果；失败时由调用方展示错误或继续抛出
+ */
 async function change() {
   const done = await run(async () => {
     await request('/auth/email/change', { method: 'POST', body: {

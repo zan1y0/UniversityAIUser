@@ -1,3 +1,4 @@
+<!-- 文件说明：异步加载、空结果及错误提示组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import type { LoadState } from '../domain/types';
 defineProps<{ status: LoadState; error?: string; empty?: string }>();

@@ -1,3 +1,4 @@
+<!-- 文件说明：院校专业条件筛选和分页检索组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { execute } from '../api/contract';
@@ -6,6 +7,9 @@ import { useCatalogStore } from '../stores/catalog';
 import SchoolSourceLinks from './SchoolSourceLinks.vue';
 
 const props = defineProps<{ initialYear: number }>();
+/**
+ * 院校专业查询条件，包含筛选与分页所需字段。
+ */
 type Query = Operations['op019']['input']['query'];
 const catalog = useCatalogStore();
 const year = ref(props.initialYear);
@@ -22,6 +26,11 @@ const totalPages = computed(() =>
   Math.ceil((page.value?.total ?? 0) / (page.value?.pageSize || 20)),
 );
 
+/**
+ * 从当前表单状态构造院校专业分页查询条件。
+ *
+ * @param filters 择校筛选表单状态
+ */
 async function query(filters: Query) {
   if (busy.value) return;
   submitted.value = filters;
@@ -39,6 +48,9 @@ async function query(filters: Query) {
     busy.value = false;
   }
 }
+/**
+ * 校验当前表单或作答后提交，更新成功结果与失败提示。
+ */
 function submit() {
   void query({
     year: year.value,
@@ -49,10 +61,21 @@ function submit() {
     page: 1,
   });
 }
+/**
+ * 切换专业检索页码，保持当前筛选条件并重新查询。
+ *
+ * @param offset 当前流程的 offset 输入，类型为 number
+ */
 function move(offset: number) {
   if (submitted.value && page.value)
     void query({ ...submitted.value, page: page.value.page + offset });
 }
+/**
+ * 对院校或专业结果分组，供页面列表展示。
+ *
+ * @param program 单个院校专业候选
+ * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
+ */
 function group(program: Program) {
   if (program.sources.some((source) => source.version.startsWith('official-'))) return '未评级';
   return { easy: '较低', medium: '常规', hard: '较高' }[program.difficulty];

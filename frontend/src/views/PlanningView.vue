@@ -1,3 +1,4 @@
+<!-- 文件说明：学习计划页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useAppStore } from '../stores/app';
@@ -36,6 +37,9 @@ const progress = computed(() =>
     ? Math.round((completed.value / current.value.tasks.length) * 100)
     : 0,
 );
+/**
+ * 根据当前资料请求生成学习计划，并等待异步生成结果。
+ */
 async function generate() {
   if (app.mode === 'live' && app.user) {
     rawPlan.value = '';
@@ -53,6 +57,9 @@ async function generate() {
   };
   app.notify('候选计划已生成，确认后才生效');
 }
+/**
+ * 校验邀请激活表单，调用后端完成账号激活。
+ */
 function activate() {
   if (!draft.value) return;
   if (study.state.plan && !confirm('确认用候选计划替换当前生效计划？原计划的任务进度将被替换。'))
@@ -61,6 +68,9 @@ function activate() {
   draft.value = null;
   app.notify('学习计划已在本地演示中生效');
 }
+/**
+ * 提交计划调整或确认操作，并刷新任务和计划状态。
+ */
 function changePlan() {
   if (!study.state.plan) return;
   study.state.plan.tasks.filter((t) => !t.done).forEach((t) => (t.minutes = adjustment.value));

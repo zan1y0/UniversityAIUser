@@ -1,3 +1,4 @@
+<!-- 文件说明：模拟考试页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { questions } from '../data/demo';
@@ -24,6 +25,9 @@ const display = computed(
 );
 const result = computed(() => gradeQuestions(paper.value, session.value?.answers || {}));
 const answered = computed(() => Object.keys(session.value?.answers || {}).length);
+/**
+ * 按当前试卷和模式创建考试会话，并初始化计时与作答状态。
+ */
 function start() {
   const pool = questions.filter((q) => subject.value === '综合' || q.subject === subject.value);
   study.state.exam = {
@@ -37,6 +41,11 @@ function start() {
   now.value = Date.now();
   review.value = false;
 }
+/**
+ * 保存或提交本次考试答案，等待后台评分并展示完成或部分失败结果。
+ *
+ * @param auto 当前流程的 auto 输入
+ */
 function submit(auto = false) {
   const s = session.value;
   if (!s || s.submittedAt) return;
@@ -58,6 +67,11 @@ function submit(auto = false) {
   });
   app.notify(auto ? '考试时间结束，已自动交卷。' : '演示试卷已交卷并完成客观题评分。');
 }
+/**
+ * 选择待考试卷并初始化试卷展示状态。
+ *
+ * @param value 待校验、转换或保存的当前值
+ */
 function choose(value: number) {
   if (!session.value || session.value.submittedAt) return;
   if (remainingSeconds(session.value) === 0) {
@@ -66,6 +80,9 @@ function choose(value: number) {
   }
   if (question.value) session.value.answers[question.value.id] = value;
 }
+/**
+ * 清理上次考试状态并准备新一轮考试。
+ */
 function again() {
   if (confirm('开始新的演示模考？当前答卷详情将被替换，历史作答统计会保留。')) {
     study.state.exam = null;

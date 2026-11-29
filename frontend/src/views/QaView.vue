@@ -1,3 +1,4 @@
+<!-- 文件说明：智能答疑页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue';
 import { useRoute } from 'vue-router';
@@ -18,6 +19,11 @@ const prompts = [
   '请帮我检查第一步解题思路',
   ...(typeof route.query.question === 'string' ? [route.query.question] : []),
 ];
+/**
+ * 校验选择的答疑附件并上传，保存可供提问引用的文件标识。
+ *
+ * @param event 浏览器或服务端事件
+ */
 function upload(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -38,6 +44,9 @@ function upload(event: Event) {
   recognized.value = '';
   input.value = '';
 }
+/**
+ * 移除指定附件、好友或页面条目，更新当前显示状态。
+ */
 function remove() {
   if (preview.value) URL.revokeObjectURL(preview.value);
   preview.value = '';

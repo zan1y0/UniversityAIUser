@@ -1,7 +1,13 @@
+# 文件说明：前端容器构建上下文忽略规则，排除本机依赖、测试产物及无关文件。
 node_modules
 dist
 .env.local
 .env.*.local
+.env
+.env.*
+!.env.example
+*.pem
+*.key
 test-results
 playwright-report
 tests

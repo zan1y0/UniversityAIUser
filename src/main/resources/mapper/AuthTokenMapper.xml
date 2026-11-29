@@ -1,11 +1,57 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- 文件说明：认证令牌 MyBatis 接口，管理令牌会话、有效性检查、刷新轮换、活跃时间及撤销记录。 本文件定义对应接口的 SQL 与结果映射。 -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kaoyan.ai.persistence.mapper.AuthTokenMapper">
 
+  <!-- 查询语句 countActive：对应 AuthTokenMapper.countActive 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="countActive" resultType="int">
     SELECT COUNT(*) FROM auth_tokens WHERE token_id=#{id} AND user_id=#{user} AND expires_at&gt;#{now}
+      AND last_seen_at&gt;#{cutoff}
   </select>
-  <delete id="deleteExpired">DELETE FROM auth_tokens WHERE expires_at&lt;=#{now}</delete>
+  <!-- 删除语句 deleteExpired：对应 AuthTokenMapper.deleteExpired 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <delete id="deleteExpired">DELETE FROM auth_tokens WHERE COALESCE(refresh_expires_at,expires_at)&lt;=#{now}</delete>
+  <!-- 新增语句 insert：对应 AuthTokenMapper.insert 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="insert">INSERT INTO auth_tokens(token_id,user_id,expires_at) VALUES (#{id},#{user},#{expires})</insert>
+  <!-- 删除语句 delete：对应 AuthTokenMapper.delete 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <delete id="delete">DELETE FROM auth_tokens WHERE token_id=#{id} AND user_id=#{user}</delete>
+  <!-- 更新语句 touch：对应 AuthTokenMapper.touch 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <update id="touch">
+    UPDATE auth_tokens SET last_seen_at=#{now}
+    WHERE token_id=#{id} AND user_id=#{user} AND expires_at&gt;#{now} AND last_seen_at&gt;#{cutoff}
+  </update>
+  <!-- 结果映射 session：将数据库列映射到 Java 构造参数或属性。 -->
+  <resultMap id="session" type="com.kaoyan.ai.persistence.entity.TokenSession">
+    <constructor>
+      <idArg column="token_id" javaType="java.lang.String"/>
+      <arg column="user_id" javaType="java.lang.String"/>
+      <arg column="family_id" javaType="java.lang.String"/>
+      <arg column="refresh_hash" javaType="java.lang.String"/>
+      <arg column="refresh_expires_at" javaType="java.sql.Timestamp"/>
+      <arg column="last_seen_at" javaType="java.sql.Timestamp"/>
+      <arg column="active_role" javaType="java.lang.String"/>
+      <arg column="auth_version" javaType="_long"/>
+    </constructor>
+  </resultMap>
+  <!-- 新增语句 insertSession：对应 AuthTokenMapper.insertSession 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <insert id="insertSession">
+    INSERT INTO auth_tokens(token_id,user_id,expires_at,family_id,refresh_hash,refresh_expires_at,last_seen_at,active_role,auth_version)
+    VALUES(#{row.tokenId},#{row.userId},#{expires},#{row.familyId},#{row.refreshHash},#{row.refreshExpiresAt},#{row.lastSeenAt},#{row.activeRole},#{row.authVersion})
+  </insert>
+  <!-- 查询语句 byRefresh：对应 AuthTokenMapper.byRefresh 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <select id="byRefresh" resultMap="session">SELECT * FROM auth_tokens WHERE refresh_hash=#{hash}</select>
+  <!-- 查询语句 lockRefresh：对应 AuthTokenMapper.lockRefresh 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <select id="lockRefresh" resultMap="session">SELECT * FROM auth_tokens WHERE refresh_hash=#{hash} FOR UPDATE</select>
+  <!-- 更新语句 rotate：对应 AuthTokenMapper.rotate 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <update id="rotate">
+    UPDATE auth_tokens SET token_id=#{row.tokenId},expires_at=#{expires},refresh_hash=#{row.refreshHash},last_seen_at=#{row.lastSeenAt}
+    WHERE refresh_hash=#{oldHash}
+  </update>
+  <!-- 新增语句 remember：对应 AuthTokenMapper.remember 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <insert id="remember">INSERT INTO auth_refresh_history(token_hash,family_id,expires_at) VALUES(#{hash},#{family},#{expires})</insert>
+  <!-- 查询语句 usedFamily：对应 AuthTokenMapper.usedFamily 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <select id="usedFamily" resultType="string">SELECT family_id FROM auth_refresh_history WHERE token_hash=#{hash} FOR UPDATE</select>
+  <!-- 删除语句 revokeFamily：对应 AuthTokenMapper.revokeFamily 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <delete id="revokeFamily">DELETE FROM auth_tokens WHERE family_id=#{family}</delete>
+  <!-- 删除语句 deleteExpiredHistory：对应 AuthTokenMapper.deleteExpiredHistory 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <delete id="deleteExpiredHistory">DELETE FROM auth_refresh_history WHERE expires_at&lt;=#{now}</delete>
 </mapper>

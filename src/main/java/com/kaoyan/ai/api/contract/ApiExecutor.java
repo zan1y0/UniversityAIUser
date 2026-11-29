@@ -1,3 +1,6 @@
+/**
+ * 文件说明：统一接口执行器，按 OpenAPI 操作校验输入、提取身份并分派业务，处理幂等、事务及响应封装。
+ */
 package com.kaoyan.ai.api.contract;
 
 import static com.kaoyan.ai.common.Jsons.*;
@@ -8,7 +11,8 @@ import com.kaoyan.ai.common.*;
 import com.kaoyan.ai.persistence.repository.IdempotencyRepository;
 import com.kaoyan.ai.persistence.repository.RecordRepository;
 import com.kaoyan.ai.service.auth.SessionService;
-import com.kaoyan.ai.service.*;
+import com.kaoyan.ai.service.dispatch.DomainContext;
+import com.kaoyan.ai.service.dispatch.DomainDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.*;
 import java.util.*;
@@ -16,6 +20,10 @@ import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 统一接口执行器，按 OpenAPI 操作校验输入、提取身份并分派业务，处理幂等、事务及响应封装。
+ * <p>主要协作依赖：{@code ContractRegistry contract}；{@code SessionService sessions}；{@code RecordRepository db}；{@code DomainDispatcher domain}；{@code IdempotencyRepository idempotency}。</p>
+ */
 @Service
 public class ApiExecutor {
   private final ContractRegistry contract;
@@ -24,6 +32,15 @@ public class ApiExecutor {
   private final DomainDispatcher domain;
   private final IdempotencyRepository idempotency;
 
+  /**
+   * 创建ApiExecutor实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
+   *
+   * @param contract OpenAPI 契约注册及校验组件
+   * @param sessions 请求身份和会话辅助服务
+   * @param db 业务持久化访问组件
+   * @param domain 业务操作分派器
+   * @param idempotency 幂等请求响应仓储
+   */
   public ApiExecutor(
       ContractRegistry contract,
       SessionService sessions,
@@ -37,6 +54,17 @@ public class ApiExecutor {
     this.idempotency = idempotency;
   }
 
+  /**
+   * 按操作契约校验请求和查询参数，取得当前用户后调用领域分派器，并处理幂等记录及响应校验封装。
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   * <p>业务拒绝：IDEMPOTENCY_MISMATCH：相同幂等键不能提交不同请求。</p>
+   *
+   * @param op OpenAPI operationId，用于定位契约和业务分支
+   * @param paths 接口路径参数集合
+   * @param body 请求正文或待写入的业务 JSON
+   * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
+   * @return 包含 HTTP 状态、响应头及约定正文的接口响应
+   */
   @Transactional
   public ResponseEntity<?> execute(
       String op, Map<String, String> paths, JsonNode body, HttpServletRequest r) {
@@ -44,7 +72,7 @@ public class ApiExecutor {
     contract.request(op, body, paths, r);
     ObjectNode query = contract.query(op, r);
     int status = contract.status(op);
-    String uid = Set.of("op001", "op002").contains(op) ? null : sessions.user(r);
+    String uid = Set.of("op001", "op002", "op003").contains(op) ? null : sessions.user(r);
     boolean write = !r.getMethod().equals("GET");
     if (uid != null && write) db.lockOwner(uid);
     String key = r.getHeader("Idempotency-Key"), fingerprint = null;
@@ -93,6 +121,12 @@ public class ApiExecutor {
     return ResponseEntity.status(status).body(result);
   }
 
+  /**
+   * 递归按字段名排序 JSON 对象并处理数组，形成稳定表示，供请求指纹比较使用。
+   *
+   * @param n 待规范化的 JSON 节点
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
   private JsonNode canonical(JsonNode n) {
     if (n.isObject()) {
       ObjectNode out = obj();
