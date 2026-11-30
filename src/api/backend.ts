@@ -1,5 +1,11 @@
 import { execute, waitJob } from './contract';
 import { clearCsrf, ApiError, isRecord, request } from './client';
+import type {
+  KnowledgeRecommendations,
+  KnowledgeTree,
+  MasteryEstimates,
+  TrainingSequencePage,
+} from './generated';
 import type { User, School, Notice } from '../domain/types';
 
 export const backend = {
@@ -120,6 +126,43 @@ export const backend = {
         timezone: 'Asia/Shanghai',
       },
     });
+  },
+  async subjectTree(
+    subject: 'politics' | 'english' | 'math',
+    examType: string,
+    year: number,
+    signal?: AbortSignal,
+  ): Promise<KnowledgeTree> {
+    return execute('op025', { query: { subject, examType, year } }, { signal });
+  },
+  async masteryEstimates(subjectId: string, signal?: AbortSignal): Promise<MasteryEstimates> {
+    return execute('op139', { query: { subjectId } }, { signal });
+  },
+  async recommendations(
+    subjectId: string,
+    signal?: AbortSignal,
+  ): Promise<KnowledgeRecommendations> {
+    return execute('op140', { query: { subjectId } }, { signal });
+  },
+  async trainingSequence(
+    subjectId: string | undefined,
+    page: number,
+    pageSize: number,
+    asOf?: string,
+    signal?: AbortSignal,
+  ): Promise<TrainingSequencePage> {
+    return execute(
+      'op141',
+      {
+        query: {
+          ...(subjectId ? { subjectId } : {}),
+          page,
+          pageSize,
+          ...(asOf ? { asOf } : {}),
+        },
+      },
+      { signal },
+    );
   },
 };
 

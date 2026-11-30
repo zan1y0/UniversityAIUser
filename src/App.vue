@@ -27,6 +27,7 @@ import { useStudyStore } from './stores/study';
 import AppIcon from './components/AppIcon.vue';
 import NotificationBell from './components/NotificationBell.vue';
 import FloatingCompanion from './components/FloatingCompanion.vue';
+import StudyTimer from './components/StudyTimer.vue';
 const app = useAppStore();
 const study = useStudyStore();
 const route = useRoute();
@@ -180,6 +181,10 @@ function resetDemo() {
     v-if="route.path !== '/login' && (app.mode === 'demo' || app.user?.activeRole === 'STUDENT')"
     :key="`${app.mode}-${app.user?.id ?? ''}`"
     :class="`mode-${app.mode}`"
+  />
+  <StudyTimer
+    v-if="app.mode === 'live' && app.user?.activeRole === 'STUDENT' && route.path !== '/login'"
+    :key="`timer-${app.user.id}`"
   />
   <div v-if="app.toast" class="toast" role="status">
     <AppIcon name="success" :size="18" />{{ app.toast }}

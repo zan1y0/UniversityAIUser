@@ -23,8 +23,8 @@ npm run dev
 
 ## 正式 API 与页面实现
 
-- 唯一接口契约：`contracts/openapi.json` / `openapi.yaml`，对应Apifox“考研 AI 导学系统 · API 契约 v1.5.0”。覆盖邮箱认证、三角色权限、教学管理、督学与聊天附件，导入与调试见 [Apifox联调](https://github.com/zan1y0/UniversityAIUser/blob/main/apifox/README.md)。
-- `src/api/generated.ts`：138 个操作的 TypeScript 输入输出类型及 323 个 Schema 类型；由契约生成。
+- 唯一接口契约：`contracts/openapi.json` / `openapi.yaml`，对应Apifox“考研 AI 导学系统 · API 契约 v1.8.0”。覆盖邮箱认证、三角色权限、教学管理、督学、学习分析与聊天附件，导入与调试见 [Apifox联调](https://github.com/zan1y0/UniversityAIUser/blob/main/apifox/README.md)。
+- `src/api/generated.ts`：158 个操作的 TypeScript 输入输出类型及 366 个 Schema 类型；由契约生成。
 - `src/api/schema.ts` / `contract-data.json`：字段、枚举、必填、边界、条件分支、空值和未知字段的运行时校验。
 - `src/api/client.ts`：JWT Cookie及CSRF Session、注册／登录前CSRF与成功后轮换、统一错误码、traceId、204、FormData、私有下载、请求超时及取消。没有保留旧 `/api/user/login` 适配或数字200成功码兼容。
 - `src/api/contract.ts`：严格操作入口、幂等键、异步任务查询与SSE事件。重试复用原请求体和幂等键，版本冲突不会自动覆盖记录。
@@ -58,10 +58,10 @@ Vite本地代理保留完整 `/api/v1` 路径。所有VITE_变量会进入浏览
 | M07 个性化规划     | `/planning`             | 本人档案、候选计划、任务调整、确认生效、动态调整与进度           |
 | M08 模考估分       | `/exams`                | 试卷、服务端截止倒计时、自动保存与恢复、交卷、成绩/排名/估分     |
 | M09 复试训练       | `/interview`            | 专业/英语/压力模拟、文字或上传录音回答、总结、自我介绍批改与礼仪 |
-| M10 学习仪表盘     | `/dashboard`            | 学习事实、时长/正确率/专注度、曲线、雷达与周报                   |
+| M10 学习仪表盘     | `/dashboard`            | 学习事实、时长/正确率/专注度、曲线、知识点掌握度、推荐练习、训练序列、雷达与周报 |
 | M11 资讯政策       | `/news`                 | 通知、政策差异、关注范围、核验日期和已读通知                     |
 
-拍照答疑的识别文本必须人工核对后发送，只展示思路与方法；练习和模考试题在提交前没有正确答案。无样本指标显示暂无数据，未评分总分和无资料录取概率不会伪造为0。复试同意默认不勾选，录音/语音输入由用户主动操作；停止和离开页面会清理采集、播放、事件订阅和请求。
+拍照答疑的识别文本必须人工核对后发送，只展示思路与方法；练习和模考试题在提交前没有正确答案。无样本指标显示暂无数据，未评分总分和无资料录取概率不会伪造为0。复试同意默认不勾选，录音/语音输入由用户主动操作；停止和离开页面会清理采集、播放、事件订阅和请求。真实模式下在页面学习中会按 5 分钟切片自动上报学习事件（op071，3 分钟无操作即暂停），时长曲线不再依赖手工补录；上报失败只静默跳过，不在本地伪造时长。
 
 ## 校验与独立构建
 

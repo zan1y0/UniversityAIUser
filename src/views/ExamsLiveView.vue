@@ -64,7 +64,7 @@ function message(error: unknown, fallback: string): string {
 
 function savedOf(questionId: string): { answer: Answer; version: number } | null {
   const fromServer = session.value?.answers.find((a) => a.questionId === questionId);
-  if (fromServer) return { answer: fromServer.answer, version: fromServer.version };
+  if (fromServer?.answer) return { answer: fromServer.answer, version: fromServer.version };
   const local = answers.value[questionId];
   return local ? { answer: local, version: versions.value[questionId] ?? session.value?.version ?? 1 } : null;
 }
@@ -107,6 +107,7 @@ async function start(paper: Paper) {
     answers.value = {};
     versions.value = {};
     for (const saved of created.answers) {
+      if (!saved.answer) continue;
       answers.value[saved.questionId] = saved.answer;
       versions.value[saved.questionId] = saved.version;
     }
