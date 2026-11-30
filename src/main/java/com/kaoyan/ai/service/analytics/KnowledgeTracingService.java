@@ -124,7 +124,7 @@ public class KnowledgeTracingService {
     for (JsonNode item : response.path("items")) {
       JsonNode estimate = estimates.get(item.path("knowledgeId").asText());
       if (item.hasNonNull("mastery") && estimate != null
-          && "model".equals(estimate.path("source").asText()) && estimate.hasNonNull("mastery")) {
+          && modelSource(estimate) && estimate.hasNonNull("mastery")) {
         ((ObjectNode) item).set("mastery", estimate.get("mastery"));
         used = true;
       }
@@ -238,7 +238,7 @@ public class KnowledgeTracingService {
     JsonNode output = prediction.orElseGet(() -> obj());
     Map<String, JsonNode> modelItems = new HashMap<>();
     for (JsonNode item : output.path("knowledgeMastery")) {
-      if (unit(item.path("mastery")) != null && "model".equals(item.path("source").asText()))
+      if (unit(item.path("mastery")) != null && modelSource(item))
         modelItems.put(item.path("knowledgeId").asText(), item);
     }
     List<ObjectNode> mastery = new ArrayList<>();
@@ -259,13 +259,14 @@ public class KnowledgeTracingService {
           "confidence", item == null ? null : unit(item.path("confidence")),
           "stddev", item == null ? null : unit(item.path("stddev")),
           "weight", item == null ? null : unit(item.path("weight")),
-          "source", item == null ? "rule" : "model",
+          "source", item == null ? "rule" : item.path("source").asText(),
           "modelVersion", item == null ? RuleMasteryPredictor.VERSION : predictor.version());
       mastery.add(estimate);
       byKnowledge.put(id, estimate);
     }
-    long modelCount = mastery.stream().filter(item -> "model".equals(item.path("source").asText())).count();
-    String masterySource = modelCount == 0 ? "rule" : modelCount == mastery.size() ? "model" : "mixed";
+    long modelCount = mastery.stream().filter(this::modelSource).count();
+    var sources = mastery.stream().map(item -> item.path("source").asText()).distinct().toList();
+    String masterySource = sources.isEmpty() ? "rule" : sources.size() == 1 ? sources.get(0) : "mixed";
     var ranking = rank(questions, output.path("recommendedQuestions"), evidence, byKnowledge);
     Map<String, JsonNode> remoteRecommendations = new HashMap<>();
     for (JsonNode item : output.path("recommendedQuestions"))
@@ -287,7 +288,9 @@ public class KnowledgeTracingService {
           "questionId", question.get("id"), "rank", recommendations.size() + 1,
           "ucbScore", modelRecommendation ? finite(remote.path("ucbScore")) : null,
           "confidence", modelRecommendation ? unit(remote.path("confidence")) : estimate.get("confidence"), "stddev", estimate.get("stddev"),
-          "weight", estimate.get("weight"), "source", ranking.source(), "modelVersion", ranking.version(),
+          "weight", estimate.get("weight"), "source",
+          modelRecommendation && "blend".equals(remote.path("source").asText()) ? "blend" : ranking.source(),
+          "modelVersion", ranking.version(),
           "reason", explanation));
     }
     String unavailable = predictor.enabled() ? "model_unavailable_or_invalid" : "model_disabled";
@@ -328,7 +331,7 @@ public class KnowledgeTracingService {
 
     Comparator<ObjectNode> stable = Comparator.comparing(q -> q.path("versionId").asText());
     var predicted = questions.stream().filter(q -> estimates.containsKey(knowledgeId(q))
-        && "model".equals(estimates.get(knowledgeId(q)).path("source").asText())
+        && modelSource(estimates.get(knowledgeId(q)))
         && estimates.get(knowledgeId(q)).hasNonNull("mastery")).toList();
     if (!predicted.isEmpty()) {
       return new Ranking(predicted.stream().sorted(Comparator.<ObjectNode>comparingDouble(
@@ -381,6 +384,12 @@ public class KnowledgeTracingService {
    */
   private String knowledgeId(JsonNode question) {
     return question.path("knowledgeId").asText();
+  }
+
+  /** 模型估计和模型/规则融合估计均可参与排序，响应保留原始来源与权重。 */
+  private boolean modelSource(JsonNode item) {
+    String source = item.path("source").asText();
+    return "model".equals(source) || "blend".equals(source);
   }
 
   /**

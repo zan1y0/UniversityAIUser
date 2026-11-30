@@ -116,6 +116,7 @@ export const labels: Record<string, string> = {
   attemptNo: '本题提交次数',
   stddev: '预测标准差',
   weight: '模型融合权重',
+  source: '结果来源',
   scoreRatio: '得分率',
   qualityFlags: '数据质量标记',
   calibrationVersion: '校准版本',
@@ -254,6 +255,11 @@ export const labels: Record<string, string> = {
   savedAt: '保存时间',
 };
 export const enumLabels: Record<string, string> = {
+  model: '模型估计',
+  blend: '模型与规则融合',
+  bandit: '探索推荐',
+  greedy: '按掌握度推荐',
+  rule: '规则估计',
   politics: '政治',
   english: '英语',
   math: '数学',

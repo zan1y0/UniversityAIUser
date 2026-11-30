@@ -1,6 +1,3 @@
-# 职责：记录接口路径、方法、参数、请求体、响应模型和错误状态，是契约的 YAML 表示。
-# 协作关系：后端契约校验、前端类型生成及接口联调使用对应 JSON 契约及其同步副本。
-# 文件说明：后端接口契约的 YAML 表示，描述接口路径、操作、数据模型及校验约束；对应 JSON 契约文件。
 openapi: 3.1.0
 info:
   title: 考研 AI 导学系统 · API 契约
@@ -30876,9 +30873,11 @@ components:
           type: string
           enum:
           - model
+          - blend
           - bandit
           - greedy
           - rule
+          description: model：模型估计；blend：模型与规则融合；其余值表示实际降级或推荐策略。融合权重通过 weight 返回。
         modelVersion:
           type: string
           minLength: 1
@@ -30956,9 +30955,11 @@ components:
           type: string
           enum:
           - model
+          - blend
           - bandit
           - greedy
           - rule
+          description: model：模型估计；blend：模型与规则融合；其余值表示实际降级或推荐策略。融合权重通过 weight 返回。
         modelVersion:
           type: string
           minLength: 1

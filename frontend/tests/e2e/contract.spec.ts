@@ -286,6 +286,24 @@ function action(page: Page, title: string) {
 function submit(page: Page, title: string) {
   return page.locator('form.contract-form').getByRole('button', { name: title, exact: true });
 }
+test('学习页自动上报时长，进入数据页前完成同步', async ({ page }) => {
+  const mock = await mockContract(page, { authenticated: true });
+  await page.clock.install();
+  await page.goto('/practice');
+  await expect(page.locator('.contract-nav .chip').first()).toBeVisible();
+  await page.clock.fastForward(60_000);
+  await expect.poll(() => mock.seen.filter(s => s.id === 'op071').length).toBeGreaterThan(0);
+  await page.locator('nav a[href="/dashboard"]').click();
+  await expect(page).toHaveURL(/dashboard/);
+  await expect.poll(() => mock.seen.some(s => s.id === 'op072')).toBe(true);
+  const event = mock.seen.find(s => s.id === 'op071')!;
+  expect(event.body.type).toBe('practice');
+  expect(event.key).toBe(event.body.eventId);
+  expect(Date.parse(String(event.body.endAt)) - Date.parse(String(event.body.startAt))).toBeGreaterThanOrEqual(30_000);
+  expect(mock.seen.indexOf(event)).toBeLessThan(mock.seen.findIndex(s => s.id === 'op072'));
+  expect(mock.violations).toEqual([]);
+});
+
 test('真实登录协议与11个模块的正式页面均能显示', async ({ page }, testInfo) => {
   const mock = await mockContract(page);
   const errors: string[] = [];

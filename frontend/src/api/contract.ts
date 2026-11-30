@@ -3,6 +3,7 @@
  */
 import { operations, assertSchema, schemas, type Schema } from './schema';
 import { request, ApiError } from './client';
+import { flushStudyEvents } from './study-events';
 import type { Operations, Job, EventPayload } from './generated';
 
 /**
@@ -77,6 +78,7 @@ export async function execute(
   }
   if (op.body && !op.multipart) assertSchema(op.body, input.body);
   if (query.size) path += `?${query}`;
+  if (id === 'op072' || id === 'op074') await flushStudyEvents().catch(() => {});
   return request(path, {
     method: op.method,
     body: input.body,

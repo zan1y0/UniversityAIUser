@@ -55,7 +55,7 @@ class KnowledgeTracingIntegrationTests {
         received.set(parse(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
         byte[] bytes = obj("modelVersion", "kt-gkt-v1", "knowledgeMastery", arr(
             obj("knowledgeId", KNOWLEDGE, "mastery", 0.72, "sampleCount", 1,
-                "stddev", 0.1, "weight", 0.8, "source", "model")),
+                "stddev", 0.1, "weight", 0.8, "source", "blend")),
             "recommendedQuestions", arr()).toString().getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json");
         exchange.sendResponseHeaders(200, bytes.length);
@@ -115,7 +115,7 @@ class KnowledgeTracingIntegrationTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @Test
-  void realHttpModelThenClosedServicePreserves200LegacyContractAndAuditsResults() throws Exception {
+  void realHttpBlendThenClosedServicePreserves200LegacyContractAndAuditsResults() throws Exception {
     csrf = call("GET", "/session/csrf", null, 200).path("token").asText();
     call("POST", "/session/login", obj("email", "student@example.test", "password", "LocalStudy2026!"), 200);
     // 用测试数据库中的真实格式记录建立样本，模型数值只由上面的 HTTP 测试替身提供。
@@ -124,6 +124,10 @@ class KnowledgeTracingIntegrationTests {
         "questionVersionId", "51000000-0000-4000-8000-000000000001", "subjectId", MATH,
         "knowledgeId", KNOWLEDGE, "correct", false, "score", 0, "maxScore", 5,
         "answer", obj("kind", "singleChoice", "optionId", "A"), "createdAt", now()));
+    var estimates = call("GET", "/analytics/mastery-estimates?subjectId=" + MATH, null, 200);
+    var blended = estimates.path("items").path(0);
+    assertEquals("blend", blended.path("source").asText());
+    assertEquals(0.8, blended.path("weight").asDouble());
     String path = "/practice/knowledge-progress?subjectId=" + MATH + "&timeRange=all";
     var progress = call("GET", path, null, 200);
     assertEquals("kt-gkt-v1", progress.path("algorithmVersion").asText());

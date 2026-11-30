@@ -1936,7 +1936,7 @@ export type ExamScoreDimension = { "name": string; "score": number; "maxScore": 
  * 字段：knowledgeId、sampleCount、mastery、confidence、stddev、weight、source、modelVersion。
  * 必填：knowledgeId、sampleCount、mastery、confidence、stddev、weight、source、modelVersion；其余字段按契约可选，具体可空性见类型。
  */
-export type MasteryEstimate = { "knowledgeId": string; "sampleCount": number; "mastery": (number) | (null); "confidence": (number) | (null); "stddev": (number) | (null); "weight": (number) | (null); "source": "model" | "bandit" | "greedy" | "rule"; "modelVersion": string };
+export type MasteryEstimate = { "knowledgeId": string; "sampleCount": number; "mastery": (number) | (null); "confidence": (number) | (null); "stddev": (number) | (null); "weight": (number) | (null); "source": "model" | "blend" | "bandit" | "greedy" | "rule"; "modelVersion": string };
 /**
  * RecommendationReason：OpenAPI 业务模型，供前端接口请求、响应和状态处理使用。
  * 字段：code、message、sampleCount、correctCount、prerequisiteId、mastery。
@@ -1948,7 +1948,7 @@ export type RecommendationReason = { "code": string; "message": string; "sampleC
  * 字段：questionVersionId、knowledgeId、confidence、stddev、weight、source、modelVersion、reason、questionId、rank、ucbScore。
  * 必填：questionVersionId、knowledgeId、confidence、stddev、weight、source、modelVersion、reason；其余字段按契约可选，具体可空性见类型。
  */
-export type KnowledgeRecommendation = { "questionVersionId": string; "knowledgeId": string; "confidence": (number) | (null); "stddev": (number) | (null); "weight": (number) | (null); "source": "model" | "bandit" | "greedy" | "rule"; "modelVersion": string; "reason": RecommendationReason; "questionId"?: string; "rank"?: number; "ucbScore"?: (number) | (null) };
+export type KnowledgeRecommendation = { "questionVersionId": string; "knowledgeId": string; "confidence": (number) | (null); "stddev": (number) | (null); "weight": (number) | (null); "source": "model" | "blend" | "bandit" | "greedy" | "rule"; "modelVersion": string; "reason": RecommendationReason; "questionId"?: string; "rank"?: number; "ucbScore"?: (number) | (null) };
 /**
  * TrainingSequenceEvent：OpenAPI 业务模型，供前端接口请求、响应和状态处理使用。
  * 字段：userId、eventId、source、sessionId、seq、questionVersionId、knowledgeId、subjectId、knowledgeVersion、difficultyGrade、status、correct、score、maxScore、scoreRatio、createdAt、scoredAt、durationMs、qualityFlags、attemptNo、changed。

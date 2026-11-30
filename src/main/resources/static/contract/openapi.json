@@ -44491,10 +44491,12 @@
             "type": "string",
             "enum": [
               "model",
+              "blend",
               "bandit",
               "greedy",
               "rule"
-            ]
+            ],
+            "description": "model：模型估计；blend：模型与规则融合；其余值表示实际降级或推荐策略。融合权重通过 weight 返回。"
           },
           "modelVersion": {
             "type": "string",
@@ -44611,10 +44613,12 @@
             "type": "string",
             "enum": [
               "model",
+              "blend",
               "bandit",
               "greedy",
               "rule"
-            ]
+            ],
+            "description": "model：模型估计；blend：模型与规则融合；其余值表示实际降级或推荐策略。融合权重通过 weight 返回。"
           },
           "modelVersion": {
             "type": "string",

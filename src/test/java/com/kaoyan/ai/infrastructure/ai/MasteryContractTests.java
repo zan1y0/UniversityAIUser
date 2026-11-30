@@ -39,6 +39,31 @@ class MasteryContractTests {
   final TrainingSequenceService sequence = mock(TrainingSequenceService.class);
   final MasteryPredictor predictor = mock(MasteryPredictor.class);
 
+  @Test
+  void blendSourceAndWeightSurviveApiAndLegacyAdaptation() {
+    var service = service();
+    var response = output();
+    ((ObjectNode) response.path("knowledgeMastery").path(0))
+        .put("source", "blend").put("weight", 0.63).put("confidence", 0.8);
+    when(predictor.predict(any())).thenReturn(Optional.of(response));
+    var estimate = execute(service, "op139").path("items").path(0);
+    assertEquals("blend", estimate.path("source").asText());
+    assertEquals(0.63, estimate.path("weight").asDouble());
+    assertEquals(0.35, estimate.path("mastery").asDouble());
+    assertEquals("kt-gkt-v1", estimate.path("modelVersion").asText());
+    assertEquals("kt-greedy-v1", execute(service, "op140").path("algorithmVersion").asText());
+    var legacy = obj("items", arr(obj("knowledgeId", knowledge, "mastery", 0.0)));
+    service.applyLegacy("student", subject, LocalDate.now(ZONE).minusDays(1), LocalDate.now(ZONE), "op073", legacy);
+    assertEquals(0.35, legacy.path("items").path(0).path("mastery").asDouble());
+
+    service = service();
+    response.set("recommendedQuestions", arr(obj("questionId", question, "rank", 1, "source", "blend")));
+    when(predictor.predict(any())).thenReturn(Optional.of(response));
+    var recommendation = execute(service, "op140").path("items").path(0);
+    assertEquals("blend", recommendation.path("source").asText());
+    assertEquals(0.63, recommendation.path("weight").asDouble());
+  }
+
   /**
    * 构造测试业务记录或训练行，明确输入字段和边界值。
    *

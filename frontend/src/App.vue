@@ -3,6 +3,8 @@
 import { computed, ref, defineAsyncComponent } from 'vue';
 import { roleHome } from './domain/auth';
 import { backend } from './api/backend';
+import { useStudyTimer } from './composables/useStudyTimer';
+import { flushStudyEvents } from './api/study-events';
 const ContractWorkspace = defineAsyncComponent(() => import('./components/ContractWorkspace.vue'));
 import { useRoute, useRouter } from 'vue-router';
 import { modules } from './router';
@@ -15,6 +17,7 @@ const app = useAppStore();
 const study = useStudyStore();
 const route = useRoute();
 const router = useRouter();
+useStudyTimer();
 const menuOpen = ref(false);
 const visibleModules = computed(() =>
   modules.filter((module) => {
@@ -45,6 +48,7 @@ function switchMode() {
  */
 async function switchWorkspace(workspace: string) {
   try {
+    await flushStudyEvents().catch(() => {});
     const user = await backend.switchWorkspace(workspace);
     app.setMode('live');
     app.user = user;
@@ -57,6 +61,7 @@ async function switchWorkspace(workspace: string) {
  */
 async function logout() {
   try {
+    await flushStudyEvents().catch(() => {});
     await backend.logout();
     app.setMode('live');
     router.push('/login');
