@@ -58,6 +58,33 @@ export interface RequestOptions {
   responseSchema?: (value: unknown) => void;
   binary?: boolean;
 }
+let refreshRequest: Promise<boolean> | undefined;
+/**
+ * 用 HttpOnly REFRESH_TOKEN 续期访问令牌。并发请求同时过期时只发一次刷新，
+ * 避免同一个旧刷新凭证被重复使用而触发服务端撤销会话。
+ */
+async function refreshAccessToken(): Promise<boolean> {
+  refreshRequest ??= (async () => {
+    try {
+      const token = await csrf();
+      const response = await fetch(`${base}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { Accept: 'application/json', 'X-CSRF-Token': token },
+      });
+      if (response.status === 204 || response.ok) return true;
+      clearCsrf();
+      return false;
+    } catch {
+      return false;
+    }
+  })();
+  try {
+    return await refreshRequest;
+  } finally {
+    refreshRequest = undefined;
+  }
+}
 export async function request(path: string, options: RequestOptions = {}): Promise<unknown> {
   try {
     return await attempt(path, options);
@@ -70,9 +97,24 @@ export async function request(path: string, options: RequestOptions = {}): Promi
       error.code === 'CSRF_REJECTED' &&
       !(options.body instanceof FormData) &&
       !options.signal?.aborted;
-    if (!retry) throw error;
-    clearCsrf();
-    return await attempt(path, options);
+    if (retry) {
+      clearCsrf();
+      return await attempt(path, options);
+    }
+    // 访问令牌过期时先用刷新凭证续期再重放；刷新失败才通知全局登录页接管。
+    const expired =
+      error instanceof ApiError &&
+      error.status === 401 &&
+      error.code === 'UNAUTHENTICATED' &&
+      !path.startsWith('/auth/refresh') &&
+      !(options.body instanceof FormData) &&
+      !options.signal?.aborted;
+    if (expired) {
+      clearCsrf();
+      if (await refreshAccessToken()) return await attempt(path, options);
+      globalThis.dispatchEvent?.(new Event('auth-expired'));
+    }
+    throw error;
   }
 }
 async function attempt(path: string, options: RequestOptions = {}): Promise<unknown> {
@@ -119,8 +161,6 @@ async function attempt(path: string, options: RequestOptions = {}): Promise<unkn
       if (response.status === 401 || response.status === 403) clearCsrf();
       if (response.status === 403 && isRecord(raw) && ['FORBIDDEN', 'ROLE_NOT_ASSIGNED'].includes(String(raw.code)))
         window.dispatchEvent(new Event('permissions-changed'));
-      if (response.status === 401 && isRecord(raw) && raw.code === 'UNAUTHENTICATED')
-        globalThis.dispatchEvent?.(new Event('auth-expired'));
       throw new ApiError(
         isRecord(raw) && typeof raw.message === 'string'
           ? raw.message

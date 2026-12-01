@@ -103,6 +103,15 @@ export const modules = [
     group: '资讯',
     subtitle: '及时核对关键事项，让备考有条不紊。',
   },
+  {
+    path: '/messages',
+    title: '消息中心',
+    short: '消息中心',
+    module: 'C01',
+    icon: 'chat',
+    group: '资讯',
+    subtitle: '好友、私聊和教学通知，都在这一页。',
+  },
   { path: '/teacher', title: '教学工作台', short: '教学工作台', module: 'T01', icon: 'book', group: '教学', subtitle: '查看授权学习概况，陪伴学生完成每一步。' },
   { path: '/teaching', title: '老师与任务', short: '老师与任务', module: 'T02', icon: 'calendar', group: '教学', subtitle: '选择指导老师，查看并完成教学任务。' },
 ];
@@ -132,6 +141,7 @@ const router = createRouter({
     { path: '/exams', component: () => import('../views/ExamsView.vue') },
     { path: '/interview', component: () => import('../views/InterviewView.vue') },
     { path: '/news', component: () => import('../views/NewsView.vue') },
+    { path: '/messages', component: () => import('../views/MessagesLiveView.vue') },
     { path: '/:pathMatch(.*)*', component: () => import('../views/NotFoundView.vue') },
   ],
 });

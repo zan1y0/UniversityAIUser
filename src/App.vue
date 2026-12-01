@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, defineAsyncComponent } from 'vue';
+import { computed, ref, defineAsyncComponent, watch } from 'vue';
 import type { Component } from 'vue';
 import { roleHome } from './domain/auth';
 import { backend } from './api/backend';
@@ -23,21 +23,36 @@ const liveViews: Record<string, Component> = {
 import { useRoute, useRouter } from 'vue-router';
 import { modules } from './router';
 import { useAppStore } from './stores/app';
+import { useCatalogStore } from './stores/catalog';
+import { useMessagesStore } from './stores/messages';
 import { useStudyStore } from './stores/study';
 import AppIcon from './components/AppIcon.vue';
 import NotificationBell from './components/NotificationBell.vue';
 import FloatingCompanion from './components/FloatingCompanion.vue';
 import StudyTimer from './components/StudyTimer.vue';
 const app = useAppStore();
+const messages = useMessagesStore();
+const catalog = useCatalogStore();
 const study = useStudyStore();
 const route = useRoute();
 const router = useRouter();
 const menuOpen = ref(false);
+watch(
+  () => (app.mode === 'live' && app.user ? app.user.id : ''),
+  (userId) => {
+    if (!userId) return;
+    void messages.loadOverview();
+    void catalog.loadProfile();
+  },
+  { immediate: true },
+);
 const visibleModules = computed(() =>
   modules.filter((module) => {
     if (app.user?.activeRole === 'ADMIN') return false;
-    if (app.user?.activeRole === 'TEACHER') return module.path === '/teacher';
+    if (app.user?.activeRole === 'TEACHER')
+      return module.path === '/teacher' || module.path === '/messages';
     if (module.path === '/teacher' || module.path === '/companion') return false;
+    if (module.path === '/messages') return app.mode === 'live';
     return app.mode === 'live' || module.path !== '/teaching';
   }),
 );
@@ -102,7 +117,10 @@ function resetDemo() {
             class="nav-item"
             @click="menuOpen = false"
             ><AppIcon :name="m.icon" :size="19" /><span>{{ m.short }}</span
-            ><span v-if="m.module === 'M05'" class="nav-badge">AI</span></RouterLink
+            ><span v-if="m.module === 'M05'" class="nav-badge">AI</span
+            ><span v-if="m.path === '/messages' && messages.unreadTotal" class="nav-badge">{{
+              messages.unreadTotal > 99 ? '99+' : messages.unreadTotal
+            }}</span></RouterLink
           ></template
         >
       </nav>

@@ -2,8 +2,10 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
+import { useCatalogStore } from '../stores/catalog';
 import type { Program, ProgramComparison } from '../api/generated';
 
+const catalog = useCatalogStore();
 const year = ref(new Date().getFullYear() + 1);
 const form = reactive({
   major: '计算机技术',
@@ -20,10 +22,93 @@ const comparison = ref<ProgramComparison | null>(null);
 const compareError = ref('');
 
 const difficultyText: Record<string, string> = { easy: '稳妥', medium: '匹配', hard: '冲刺' };
-const regions = ['全部地区', '华东', '华北', '华南', '华中', '西南', '西北', '东北'];
+const regionOptions = ref<string[]>(['全部地区', '华东', '华北', '华南', '华中', '西南', '西北', '东北']);
+const majorOptions = ref<string[]>([]);
+const yearOptions = ref<number[]>([]);
+const optionsError = ref('');
+
+async function loadOptions() {
+  optionsError.value = '';
+  try {
+    const opts = await execute('schoolOptions', { query: { year: Number(year.value) } });
+    yearOptions.value = opts.years;
+    if (opts.selectedYear) year.value = opts.selectedYear;
+    regionOptions.value = ['全部地区', ...opts.regions];
+    majorOptions.value = opts.majors;
+    if (form.region !== '全部地区' && !opts.regions.includes(form.region))
+      form.region = '全部地区';
+  } catch (error) {
+    optionsError.value =
+      error instanceof ApiError ? error.message : '院校库筛选项读取失败，先按默认值查询';
+  }
+}
 
 const candidateCount = computed(() => (status.value === 'ready' ? total.value : items.value.length));
 const canCompare = computed(() => selected.value.length >= 2);
+
+const profileForm = reactive({
+  major: '',
+  targetDate: '',
+  dailyMinutes: 120,
+  targetProgramId: '',
+});
+const profileBusy = ref(false);
+const profileError = ref('');
+const profileNotice = ref('');
+const programOptions = computed(() => {
+  const map = new Map<string, Program>();
+  for (const item of [...items.value, ...selected.value]) map.set(item.id, item);
+  return [...map.values()];
+});
+
+function syncProfile() {
+  const profile = catalog.profile;
+  if (!profile) return;
+  profileForm.major = profile.undergraduateMajor;
+  profileForm.targetDate = profile.targetDate ?? '';
+  profileForm.dailyMinutes = profile.dailyMinutes;
+  profileForm.targetProgramId = profile.targetProgramId ?? '';
+}
+
+async function loadProfile() {
+  await catalog.loadProfile();
+  syncProfile();
+}
+
+async function saveProfile() {
+  const profile = catalog.profile;
+  if (!profile) {
+    profileError.value = '还没有可编辑的备考档案，先在择校决策里生成一次。';
+    return;
+  }
+  if (!profileForm.major.trim()) {
+    profileError.value = '本科专业不能为空。';
+    return;
+  }
+  profileBusy.value = true;
+  profileError.value = '';
+  profileNotice.value = '';
+  try {
+    const updated = await execute('op005', {
+      body: {
+        undergraduateMajor: profileForm.major.trim(),
+        targetProgramId: profileForm.targetProgramId || null,
+        targetDate: profileForm.targetDate || null,
+        dailyMinutes: Number(profileForm.dailyMinutes),
+        timezone: 'Asia/Shanghai',
+        baseline: profile.baseline,
+        version: profile.version,
+      },
+    });
+    catalog.collect(updated);
+    syncProfile();
+    profileNotice.value = `档案已保存 · 版本 v${updated.version}`;
+  } catch (error) {
+    profileError.value = error instanceof ApiError ? error.message : '档案保存失败，请刷新后重试';
+  } finally {
+    profileBusy.value = false;
+  }
+}
 
 function metaOf(p: Program): string[] {
   return [
@@ -84,7 +169,11 @@ async function compare() {
   }
 }
 
-onMounted(search);
+onMounted(() => {
+  void loadOptions();
+  void search();
+  void loadProfile();
+});
 </script>
 
 <template>
@@ -126,7 +215,10 @@ onMounted(search);
         <div class="dash-toolbar">
           <label class="field">
             <span>本科 / 目标专业</span>
-            <input v-model="form.major" placeholder="例如：计算机技术" />
+            <input v-model="form.major" list="major-options" placeholder="例如：计算机技术" />
+            <datalist id="major-options">
+              <option v-for="m in majorOptions" :key="m" :value="m"></option>
+            </datalist>
           </label>
           <label class="field">
             <span>参考分数</span>
@@ -135,7 +227,7 @@ onMounted(search);
           <label class="field">
             <span>意向地区</span>
             <select v-model="form.region">
-              <option v-for="r in regions" :key="r" :value="r">{{ r }}</option>
+              <option v-for="r in regionOptions" :key="r" :value="r">{{ r }}</option>
             </select>
           </label>
           <label class="field">
@@ -149,12 +241,16 @@ onMounted(search);
           </label>
           <label class="field field-narrow">
             <span>招生年份</span>
-            <input v-model.number="year" type="number" min="2000" max="2100" />
+            <select v-if="yearOptions.length" v-model.number="year" @change="loadOptions">
+              <option v-for="y in yearOptions" :key="y" :value="y">{{ y }}</option>
+            </select>
+            <input v-else v-model.number="year" type="number" min="2000" max="2100" />
           </label>
         </div>
         <p class="dash-notice">
           分数与报录比来自接口返回的院校库；缺失字段会标记为「待补充」，不参与推断。
         </p>
+        <p v-if="optionsError" class="dash-error">{{ optionsError }}</p>
       </section>
 
       <section class="card">
@@ -255,6 +351,44 @@ onMounted(search);
         </button>
         <p v-if="compareError" class="dash-error">{{ compareError }}</p>
         <p v-else-if="selected.length === 1" class="muted small">至少选 2 所才能对比。</p>
+      </section>
+
+      <section class="card rail-card">
+        <div class="card-heading">
+          <h2>备考档案</h2>
+          <span class="muted small">{{ catalog.profile ? `v${catalog.profile.version}` : '未加载' }}</span>
+        </div>
+        <p v-if="!catalog.profile" class="muted small">
+          还没有读到档案。档案建立后，这里可以直接改专业、考试日期与每日学习时长。
+        </p>
+        <template v-else>
+          <label class="field">
+            <span>本科 / 目标专业</span>
+            <input v-model="profileForm.major" placeholder="例如：软件工程" />
+          </label>
+          <label class="field">
+            <span>考试日期</span>
+            <input v-model="profileForm.targetDate" type="date" />
+          </label>
+          <label class="field">
+            <span>每日学习分钟</span>
+            <input v-model.number="profileForm.dailyMinutes" type="number" min="1" max="1440" />
+          </label>
+          <label class="field">
+            <span>目标专业（可选）</span>
+            <select v-model="profileForm.targetProgramId">
+              <option value="">暂不指定</option>
+              <option v-for="p in programOptions" :key="p.id" :value="p.id">
+                {{ p.schoolName }} · {{ p.programName }}
+              </option>
+            </select>
+          </label>
+          <button class="btn secondary block" :disabled="profileBusy" @click="saveProfile">
+            {{ profileBusy ? '保存中…' : '保存档案' }}
+          </button>
+          <p v-if="profileNotice" class="muted small">{{ profileNotice }}</p>
+          <p v-if="profileError" class="dash-error">{{ profileError }}</p>
+        </template>
       </section>
 
       <section class="card rail-card">

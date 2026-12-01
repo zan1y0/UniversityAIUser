@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
+import { useJobTask } from '../composables/useJobTask';
 import type { KnowledgeNode, Question, Subject } from '../api/generated';
 
 const disciplines = [
@@ -27,6 +28,89 @@ const notice = ref('');
 const activeSubject = computed(() => subjects.value.find((s) => s.id === subjectId.value) ?? null);
 const roots = computed(() => nodes.value.filter((n) => n.depth === 0));
 const childrenOf = (id: string) => nodes.value.filter((n) => n.parentId === id);
+
+const bookId = ref('');
+const chapterId = ref('');
+const edition = ref('1');
+const bookQuestion = ref('');
+const bookFormError = ref('');
+const {
+  busy: bookBusy,
+  errorText: bookError,
+  notice: bookNotice,
+  result: bookExplanation,
+  run: runBookExplanation,
+} = useJobTask('explanation');
+
+const fromYear = ref(year.value - 3);
+const toYear = ref(year.value - 1);
+const predictFormError = ref('');
+const {
+  busy: predictBusy,
+  errorText: predictError,
+  notice: predictNotice,
+  result: prediction,
+  run: runPrediction,
+} = useJobTask('prediction');
+
+watch(activeSubject, (subject) => {
+  bookId.value = subject?.bookIds[0] ?? '';
+});
+
+watch(subjectId, () => {
+  chapterId.value = '';
+  predictFormError.value = '';
+  fromYear.value = Number(year.value) - 3;
+  toYear.value = Number(year.value) - 1;
+});
+
+async function explainChapter() {
+  if (!bookId.value) {
+    bookFormError.value = '还没有参考书 ID，先加载学科配置。';
+    return;
+  }
+  if (!chapterId.value) {
+    bookFormError.value = '先选一个章节（来自知识体系）。';
+    return;
+  }
+  if (!bookQuestion.value.trim()) {
+    bookFormError.value = '把想弄明白的那句话写清楚。';
+    return;
+  }
+  bookFormError.value = '';
+  await runBookExplanation(
+    'op033',
+    {
+      body: {
+        bookId: bookId.value,
+        edition: edition.value.trim() || '1',
+        chapterId: chapterId.value,
+        question: bookQuestion.value.trim(),
+      },
+    },
+    { doing: '正在按参考书讲解…', done: '讲解已生成', fallback: '讲解生成失败，请稍后重试' },
+  );
+}
+
+async function predictPoints() {
+  if (!subjectId.value) {
+    predictFormError.value = '先选学科，再来预测考点。';
+    return;
+  }
+  const from = Number(fromYear.value);
+  const to = Number(toYear.value);
+  const target = Number(year.value);
+  if (from > to || to >= target) {
+    predictFormError.value = '历史区间要满足：起始年份 ≤ 结束年份 < 目标年份。';
+    return;
+  }
+  predictFormError.value = '';
+  await runPrediction(
+    'op036',
+    { body: { subjectId: subjectId.value, targetYear: target, historyRange: { fromYear: from, toYear: to } } },
+    { doing: '正在统计历年考点…', done: '预测已生成', fallback: '考点预测失败，请稍后重试' },
+  );
+}
 
 function msg(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
@@ -212,6 +296,110 @@ async function explainQuestion(question: Question) {
         </div>
       </section>
 
+      <section v-if="nodes.length" class="card">
+        <div class="card-heading">
+          <h2>按参考书问一节</h2>
+          <span class="muted small">{{ bookNotice }}</span>
+        </div>
+        <div class="dash-toolbar">
+          <label class="field">
+            <span>参考书</span>
+            <select v-model="bookId">
+              <option value="">先加载学科</option>
+              <option v-for="(id, index) in activeSubject?.bookIds ?? []" :key="id" :value="id">
+                参考书 {{ index + 1 }}
+              </option>
+            </select>
+          </label>
+          <label class="field field-narrow">
+            <span>版次</span>
+            <input v-model="edition" placeholder="例如：3" />
+          </label>
+          <label class="field">
+            <span>章节</span>
+            <select v-model="chapterId">
+              <option value="">选择章节</option>
+              <option v-for="node in nodes" :key="node.id" :value="node.id">
+                {{ '　'.repeat(node.depth) }}{{ node.name }}
+              </option>
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span>想问的那句话</span>
+          <textarea
+            v-model="bookQuestion"
+            rows="3"
+            placeholder="例如：这一章里“成本外部化”和“负外部性”是一回事吗？"
+          ></textarea>
+        </label>
+        <button class="btn" :disabled="bookBusy" @click="explainChapter">
+          {{ bookBusy ? '讲解中…' : '按参考书讲解' }}
+        </button>
+        <p v-if="bookFormError" class="dash-error">{{ bookFormError }}</p>
+        <p v-if="bookError" class="dash-error">{{ bookError }}</p>
+      </section>
+
+      <section v-if="bookExplanation" class="card">
+        <div class="card-heading">
+          <h2>{{ bookExplanation.title }}</h2>
+          <span class="muted small">{{ bookExplanation.method }} · {{ bookExplanation.modelVersion }}</span>
+        </div>
+        <p class="muted">{{ bookExplanation.summary }}</p>
+        <ol class="explain-steps">
+          <li v-for="(step, index) in bookExplanation.steps" :key="index">{{ step }}</li>
+        </ol>
+        <p v-if="bookExplanation.hints.length" class="dash-notice">
+          提示：{{ bookExplanation.hints.join('；') }}
+        </p>
+      </section>
+
+      <section v-if="subjectId" class="card">
+        <div class="card-heading">
+          <h2>考点预测</h2>
+          <span class="muted small">{{ predictNotice }}</span>
+        </div>
+        <div class="dash-toolbar">
+          <label class="field field-narrow">
+            <span>起始年</span>
+            <input v-model.number="fromYear" type="number" min="2000" max="2100" />
+          </label>
+          <label class="field field-narrow">
+            <span>结束年</span>
+            <input v-model.number="toYear" type="number" min="2000" max="2100" />
+          </label>
+          <label class="field field-narrow">
+            <span>目标年</span>
+            <input v-model.number="year" type="number" min="2000" max="2100" />
+          </label>
+          <button class="btn" :disabled="predictBusy" @click="predictPoints">
+            {{ predictBusy ? '统计中…' : '看看会考什么' }}
+          </button>
+        </div>
+        <p class="muted small">按所选学科的历史真题区间统计，结果会注明不是官方命题信息。</p>
+        <p v-if="predictFormError" class="dash-error">{{ predictFormError }}</p>
+        <p v-if="predictError" class="dash-error">{{ predictError }}</p>
+      </section>
+
+      <section v-if="prediction" class="card">
+        <div class="card-heading">
+          <h2>{{ prediction.targetYear }} 年考点预测</h2>
+          <span class="muted small">{{ prediction.modelVersion }}</span>
+        </div>
+        <div class="dash-list">
+          <div v-for="point in prediction.points" :key="point.knowledgeId" class="dash-row">
+            <div class="dash-row-main">
+              <div class="dash-row-title">{{ point.reason }}</div>
+              <div class="dash-row-meta">
+                知识点 {{ point.knowledgeId.slice(0, 8) }} · 出现 {{ point.frequency }} 次 · 置信度
+                {{ Math.round(point.confidence * 100) }}%
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="dash-notice">{{ prediction.disclaimer }}</p>
+      </section>
+
       <section v-if="!subjects.length && !nodes.length" class="card">
         <div class="dash-empty">
           <h3>还没有专业课数据</h3>
@@ -272,5 +460,12 @@ async function explainQuestion(question: Question) {
 .child-row {
   margin-left: 16px;
   background: #fbfbfe;
+}
+.explain-steps {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: #374151;
 }
 </style>

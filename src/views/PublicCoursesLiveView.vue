@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
+import { useJobTask } from '../composables/useJobTask';
 import type { KnowledgeNode } from '../api/generated';
 
 type Subject = 'politics' | 'english' | 'math';
@@ -45,6 +46,84 @@ const activeId = ref('');
 const busy = ref(false);
 const errorText = ref('');
 const notice = ref('');
+
+const taskTypes = {
+  politics: [
+    { value: 'syllabus', label: '大纲梳理' },
+    { value: 'prediction', label: '考点预测' },
+    { value: 'recitation', label: '背诵检查' },
+    { value: 'currentAffairs', label: '时政整理' },
+  ],
+  english: [
+    { value: 'vocabulary', label: '词汇' },
+    { value: 'sentence', label: '长难句' },
+    { value: 'composition', label: '作文' },
+  ],
+  math: [
+    { value: 'derivation', label: '推导' },
+    { value: 'classification', label: '题型分类' },
+    { value: 'guidance', label: '解题指导' },
+  ],
+} as const;
+
+const taskType = ref<string>('syllabus');
+const taskContent = ref('');
+const taskYear = ref(2026);
+const formError = ref('');
+const {
+  busy: taskBusy,
+  errorText: taskError,
+  notice: taskNotice,
+  result: feedback,
+  run: runTask,
+  clear: clearTask,
+} = useJobTask('studyFeedback');
+
+const taskOptions = computed(() => taskTypes[subject.value]);
+const contentNeeded = computed(
+  () => !(subject.value === 'politics' && taskType.value !== 'recitation'),
+);
+
+watch(subject, (value) => {
+  taskType.value = taskTypes[value][0].value;
+  formError.value = '';
+  clearTask();
+});
+
+async function submitTask() {
+  const content = taskContent.value.trim();
+  if (contentNeeded.value && !content) {
+    formError.value = '先把要批改的内容贴进来。';
+    return;
+  }
+  formError.value = '';
+  const fallback = '批改失败，请稍后重试';
+  if (subject.value === 'english') {
+    await runTask(
+      'op028',
+      { body: { type: taskType.value, content } },
+      { doing: '正在批改英语作业…', done: '批改完成', fallback },
+    );
+  } else if (subject.value === 'politics') {
+    await runTask(
+      'op029',
+      {
+        body: {
+          type: taskType.value,
+          year: Number(taskYear.value),
+          ...(content ? { content } : {}),
+        },
+      },
+      { doing: '正在整理政治任务…', done: '整理完成', fallback },
+    );
+  } else {
+    await runTask(
+      'op030',
+      { body: { type: taskType.value, content } },
+      { doing: '正在分析数学题目…', done: '分析完成', fallback },
+    );
+  }
+}
 
 const subjectLabel = computed(() => subjects.find((s) => s.value === subject.value)?.label ?? subject.value);
 const roots = computed(() => nodes.value.filter((n) => n.depth === 0));
@@ -178,6 +257,65 @@ onMounted(load);
 
       <section class="card">
         <div class="card-heading">
+          <h2>三科专项辅导</h2>
+          <span class="muted small">{{ taskNotice }}</span>
+        </div>
+        <div class="dash-toolbar">
+          <label class="field">
+            <span>任务类型</span>
+            <select v-model="taskType">
+              <option v-for="t in taskOptions" :key="t.value" :value="t.value">{{ t.label }}</option>
+            </select>
+          </label>
+          <label v-if="subject === 'politics'" class="field field-narrow">
+            <span>考纲年份</span>
+            <input v-model.number="taskYear" type="number" min="2000" max="2100" />
+          </label>
+        </div>
+        <label class="field">
+          <span>{{ contentNeeded ? '要批改的内容' : '补充说明（可不填）' }}</span>
+          <textarea
+            v-model="taskContent"
+            rows="4"
+            :placeholder="
+              contentNeeded
+                ? '把作文、长难句或推导过程整段贴进来，越完整批改越准。'
+                : '例如：只梳理马原第二章的三条主线。'
+            "
+          ></textarea>
+        </label>
+        <button class="btn" :disabled="taskBusy" @click="submitTask">
+          {{ taskBusy ? '提交中…' : '提交给 AI' }}
+        </button>
+        <p v-if="formError" class="dash-error">{{ formError }}</p>
+        <p v-if="taskError" class="dash-error">{{ taskError }}</p>
+      </section>
+
+      <section v-if="feedback" class="card">
+        <div class="card-heading">
+          <h2>批改结果</h2>
+          <span class="muted small">{{ feedback.modelVersion }}</span>
+        </div>
+        <p class="feedback-text">{{ feedback.content }}</p>
+        <div v-if="feedback.corrections.length" class="feedback-block">
+          <h3>逐条修改</h3>
+          <ul class="rail-notes">
+            <li v-for="(item, index) in feedback.corrections" :key="index">{{ item }}</li>
+          </ul>
+        </div>
+        <div v-if="feedback.suggestions.length" class="feedback-block">
+          <h3>下一步建议</h3>
+          <ul class="rail-notes">
+            <li v-for="(item, index) in feedback.suggestions" :key="index">{{ item }}</li>
+          </ul>
+        </div>
+        <p v-if="feedback.sources.length" class="muted small">
+          参考：{{ feedback.sources.map((s) => s.title).join('、') }}
+        </p>
+      </section>
+
+      <section class="card">
+        <div class="card-heading">
           <h2>知识体系</h2>
           <span class="muted small">{{ activeNode ? activeNode.name : '未选择章节' }}</span>
         </div>
@@ -303,5 +441,20 @@ onMounted(load);
   font-size: 11.5px;
   border: 1px solid #e5e7eb;
   border-radius: 6px;
+}
+.feedback-text {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: #374151;
+  white-space: pre-wrap;
+}
+.feedback-block {
+  margin-top: 10px;
+}
+.feedback-block h3 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--c-accent-ink);
 }
 </style>

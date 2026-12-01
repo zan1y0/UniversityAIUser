@@ -11,6 +11,7 @@ import {
 } from '../domain/live-subjects';
 import type {
   Answer,
+  KnowledgeProgress,
   KnowledgeTree,
   PracticeAttempt,
   PracticeSession,
@@ -37,6 +38,9 @@ const history = ref<PracticeAttempt[]>([]);
 const historyLoading = ref(false);
 const busy = ref(false);
 const errorText = ref('');
+const lastSessionId = ref('');
+const resuming = ref(false);
+const RESUME_KEY = 'kaoyan.practice.lastSession';
 
 const knowledgeOptions = computed(() => tree.value?.nodes ?? []);
 const question = computed<Question | null>(() => session.value?.questions[index.value] ?? null);
@@ -151,10 +155,30 @@ async function start() {
     picked.value = [];
     attempts.value = {};
     if (!session.value.questions.length) errorText.value = '这个条件下题库还没有可用题目。';
+    lastSessionId.value = session.value.id;
+    localStorage.setItem(RESUME_KEY, session.value.id);
   } catch (error) {
     errorText.value = message(error, '创建练习失败，请稍后重试');
   } finally {
     busy.value = false;
+  }
+}
+
+async function resume() {
+  if (!lastSessionId.value) return;
+  resuming.value = true;
+  errorText.value = '';
+  try {
+    session.value = await execute('op044', { path: { id: lastSessionId.value } });
+    index.value = 0;
+    picked.value = [];
+    attempts.value = {};
+  } catch (error) {
+    errorText.value = message(error, '上次练习已经无法恢复，重新生成一组吧');
+    localStorage.removeItem(RESUME_KEY);
+    lastSessionId.value = '';
+  } finally {
+    resuming.value = false;
   }
 }
 
@@ -196,6 +220,61 @@ async function submit() {
   }
 }
 
+const similar = ref<Question[]>([]);
+const similarBusy = ref(false);
+const similarError = ref('');
+const progress = ref<KnowledgeProgress | null>(null);
+const progressRange = ref<'week' | 'month' | 'all'>('week');
+const progressBusy = ref(false);
+const progressError = ref('');
+
+function nodeName(id: string): string {
+  return tree.value?.nodes.find((node) => node.id === id)?.name ?? id.slice(0, 8);
+}
+
+async function loadSimilar() {
+  const current = question.value;
+  if (!current) return;
+  similarBusy.value = true;
+  similarError.value = '';
+  try {
+    const list = await execute('op048', {
+      query: {
+        questionId: current.id,
+        knowledgeId: current.knowledgeId,
+        difficulty: current.difficulty,
+      },
+    });
+    similar.value = list.items;
+    if (!list.items.length) similarError.value = '这个知识点暂时没有更多同类题。';
+  } catch (error) {
+    similar.value = [];
+    similarError.value = message(error, '同类题读取失败，请稍后重试');
+  } finally {
+    similarBusy.value = false;
+  }
+}
+
+async function loadProgress() {
+  const subjectId = session.value?.subjectId ?? tree.value?.subjectId;
+  if (!subjectId) {
+    progressError.value = '先加载一次学科知识体系。';
+    return;
+  }
+  progressBusy.value = true;
+  progressError.value = '';
+  try {
+    progress.value = await execute('op049', {
+      query: { subjectId, timeRange: progressRange.value },
+    });
+  } catch (error) {
+    progress.value = null;
+    progressError.value = message(error, '进度读取失败，请稍后重试');
+  } finally {
+    progressBusy.value = false;
+  }
+}
+
 function next() {
   if (!session.value) return;
   if (index.value < session.value.questions.length - 1) index.value += 1;
@@ -218,6 +297,7 @@ onMounted(() => {
   }
   void loadTree();
   void loadWrongItems();
+  lastSessionId.value = localStorage.getItem(RESUME_KEY) || '';
 });
 </script>
 
@@ -292,6 +372,14 @@ onMounted(() => {
           <button class="btn" :disabled="busy || treeLoading" @click="start">
             {{ busy ? '处理中…' : session ? '重新生成' : '生成练习' }}
           </button>
+          <button
+            v-if="lastSessionId"
+            class="btn secondary"
+            :disabled="resuming || busy"
+            @click="resume"
+          >
+            {{ resuming ? '恢复中…' : '继续上次练习' }}
+          </button>
         </div>
         <p v-if="treeLoading" class="dash-notice">正在读取学科知识体系…</p>
         <p v-else-if="!knowledgeOptions.length" class="dash-notice">
@@ -365,6 +453,62 @@ onMounted(() => {
           </div>
         </template>
       </section>
+      <section v-if="question" class="card">
+        <div class="card-heading">
+          <h2>同类题</h2>
+          <span class="muted small">{{ similarBusy ? '正在找…' : `${similar.length} 道` }}</span>
+        </div>
+        <button class="btn secondary" :disabled="similarBusy" @click="loadSimilar">
+          按当前这道题找同类题
+        </button>
+        <p v-if="similarError" class="dash-error">{{ similarError }}</p>
+        <div v-if="similar.length" class="dash-list similar-list">
+          <div v-for="item in similar" :key="item.id" class="dash-row">
+            <div class="dash-row-main">
+              <div class="dash-row-title">{{ item.stem.slice(0, 46) }}</div>
+              <div class="dash-row-meta">
+                {{ nodeName(item.knowledgeId) }} · {{ difficultyText[item.difficulty] }} ·
+                {{ item.maxScore }} 分
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="tree" class="card">
+        <div class="card-heading">
+          <h2>知识点进度</h2>
+          <span class="muted small">{{ progress ? progress.algorithmVersion : '按时间范围统计' }}</span>
+        </div>
+        <div class="dash-toolbar">
+          <label class="field field-narrow">
+            <span>时间范围</span>
+            <select v-model="progressRange">
+              <option value="week">本周</option>
+              <option value="month">本月</option>
+              <option value="all">全部</option>
+            </select>
+          </label>
+          <button class="btn secondary" :disabled="progressBusy" @click="loadProgress">
+            {{ progressBusy ? '统计中…' : '看掌握情况' }}
+          </button>
+        </div>
+        <p v-if="progressError" class="dash-error">{{ progressError }}</p>
+        <div v-if="progress?.items.length" class="dash-list similar-list">
+          <div v-for="item in progress.items" :key="item.knowledgeId" class="dash-row">
+            <div class="dash-row-main">
+              <div class="dash-row-title">{{ nodeName(item.knowledgeId) }}</div>
+              <div class="dash-row-meta">
+                做了 {{ item.attemptCount }} 题 · 对 {{ item.correctCount }} 题
+              </div>
+            </div>
+            <span class="dash-row-col">
+              {{ item.mastery == null ? '—' : `${Math.round(item.mastery * 100)}%` }}
+            </span>
+          </div>
+        </div>
+        <p v-else-if="progress" class="muted small">这段时间还没有练习记录。</p>
+      </section>
     </div>
 
     <aside class="dash-rail">
@@ -432,6 +576,14 @@ onMounted(() => {
   margin: 8px 0 0;
   font-size: 11.5px;
   color: #b91c1c;
+}
+.similar-list {
+  margin-top: 8px;
+}
+.dash-row-col {
+  min-width: 52px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .question-stem {
   margin: 10px 0 12px;

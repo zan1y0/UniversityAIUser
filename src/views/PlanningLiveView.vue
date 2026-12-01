@@ -20,6 +20,12 @@ const errorText = ref('');
 const adjustReason = ref('进度落后，需要压缩每日任务');
 const adjustBudget = ref(90);
 
+const editingId = ref('');
+const editDate = ref('');
+const editMinutes = ref(60);
+const editContent = ref('');
+const saving = ref(false);
+
 const statusText: Record<string, string> = { draft: '候选计划', active: '执行中', superseded: '已被新计划替代' };
 const taskStatusText: Record<string, string> = { pending: '待完成', completed: '已完成', overdue: '已超期' };
 
@@ -134,8 +140,39 @@ async function complete(task: PlanTask) {
   }
 }
 
-async function confirmPlan() {
+function startEdit(task: PlanTask) {
+  editingId.value = task.id;
+  editDate.value = task.scheduledDate;
+  editMinutes.value = task.minutes;
+  editContent.value = task.content;
+  errorText.value = '';
+}
+
+async function saveEdit(task: PlanTask) {
   if (!plan.value) return;
+  const body: { version: number; scheduledDate?: string; minutes?: number; content?: string } = {
+    version: task.version,
+  };
+  if (editDate.value !== task.scheduledDate) body.scheduledDate = editDate.value;
+  if (Number(editMinutes.value) !== task.minutes) body.minutes = Number(editMinutes.value);
+  if (editContent.value.trim() !== task.content) body.content = editContent.value.trim();
+  if (Object.keys(body).length === 1) {
+    editingId.value = '';
+    return;
+  }
+  saving.value = true;
+  try {
+    await execute('op052', { path: { id: plan.value.id, taskId: task.id }, body });
+    editingId.value = '';
+    await loadPlan();
+  } catch (error) {
+    errorText.value = error instanceof ApiError ? error.message : '任务调整失败，请检查日期与分钟数';
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function confirmPlan() {  if (!plan.value) return;
   try {
     plan.value = await execute(
       'op053',
@@ -258,23 +295,50 @@ onMounted(() => {
           <p>换一个视图，或调整目标日期后重新生成。</p>
         </div>
         <div v-else class="dash-list">
-          <div v-for="task in plan.tasks" :key="task.id" class="dash-row">
-            <div class="dash-row-main">
-              <div class="dash-row-title">
-                {{ task.content || '学习任务' }}
-                <span class="tag">{{ taskStatusText[task.status] || task.status }}</span>
+          <template v-for="task in plan.tasks" :key="task.id">
+            <div class="dash-row">
+              <div class="dash-row-main">
+                <div class="dash-row-title">
+                  {{ task.content || '学习任务' }}
+                  <span class="tag">{{ taskStatusText[task.status] || task.status }}</span>
+                </div>
+                <div class="dash-row-meta">{{ task.scheduledDate }} · {{ task.minutes }} 分钟</div>
               </div>
-              <div class="dash-row-meta">{{ task.scheduledDate }} · {{ task.minutes }} 分钟</div>
+              <button
+                v-if="plan.status === 'draft'"
+                class="btn secondary dash-row-btn"
+                @click="editingId === task.id ? (editingId = '') : startEdit(task)"
+              >
+                调整
+              </button>
+              <button
+                v-if="task.status !== 'completed'"
+                class="btn secondary dash-row-btn"
+                @click="complete(task)"
+              >
+                标记完成
+              </button>
+              <span v-else class="muted small">已完成</span>
             </div>
-            <button
-              v-if="task.status !== 'completed'"
-              class="btn secondary dash-row-btn"
-              @click="complete(task)"
-            >
-              标记完成
-            </button>
-            <span v-else class="muted small">已完成</span>
-          </div>
+            <div v-if="editingId === task.id" class="edit-panel">
+              <label class="field field-narrow">
+                <span>计划日期</span>
+                <input v-model="editDate" type="date" />
+              </label>
+              <label class="field field-narrow">
+                <span>分钟</span>
+                <input v-model.number="editMinutes" type="number" min="1" max="1440" />
+              </label>
+              <label class="field">
+                <span>任务内容</span>
+                <input v-model="editContent" maxlength="2000" />
+              </label>
+              <button class="btn" :disabled="saving" @click="saveEdit(task)">
+                {{ saving ? '保存中…' : '保存' }}
+              </button>
+              <button class="btn secondary" @click="editingId = ''">取消</button>
+            </div>
+          </template>
         </div>
       </section>
     </div>
@@ -332,5 +396,16 @@ onMounted(() => {
 }
 .field-narrow {
   flex: 0 0 150px;
+}
+.edit-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 10px;
+  margin: 4px 0 8px;
+  background: var(--c-surface-soft);
+  border: 1px dashed var(--c-accent-border);
+  border-radius: 8px;
 }
 </style>

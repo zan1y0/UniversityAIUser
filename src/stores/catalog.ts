@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { isRecord } from '../api/client';
+import { execute } from '../api/contract';
 import type { Profile } from '../api/generated';
 import { enumLabel } from '../domain/contract-ui';
 export interface ResourceOption {
@@ -111,6 +112,15 @@ export const useCatalogStore = defineStore('contract-catalog', () => {
     answerVersions.value = {};
     profile.value = null;
   }
+  async function loadProfile(): Promise<Profile | null> {
+    try {
+      const loaded = await execute('op004', {});
+      collect(loaded);
+      return loaded;
+    } catch {
+      return null;
+    }
+  }
   return {
     resources,
     profile,
@@ -121,5 +131,6 @@ export const useCatalogStore = defineStore('contract-catalog', () => {
     collect,
     options,
     reset,
+    loadProfile,
   };
 });
