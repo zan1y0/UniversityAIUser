@@ -67,6 +67,10 @@
     {
       "name": "T01 教学与指导",
       "description": "学生授权老师指导，老师查看授权概况并布置任务"
+    },
+    {
+      "name": "C01 我的消息",
+      "description": "用户好友、私聊及教学通知"
     }
   ],
   "paths": {
@@ -28551,6 +28555,566 @@
           }
         }
       }
+    },
+    "/api/v1/messages/overview": {
+      "get": {
+        "operationId": "msg001",
+        "tags": [
+          "C01 我的消息"
+        ],
+        "summary": "未读数与消息状态摘要",
+        "description": "未读数与消息状态摘要。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_msg001"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/users": {
+      "get": {
+        "operationId": "msg002",
+        "tags": [
+          "C01 我的消息"
+        ],
+        "summary": "按完整邮箱或用户 ID 查找好友",
+        "description": "按完整邮箱或用户 ID 查找好友。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 254
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_msg002"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/friends": {
+      "get": {
+        "operationId": "msg003",
+        "tags": [
+          "C01 我的消息"
+        ],
+        "summary": "查看通讯录",
+        "description": "查看通讯录。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_msg003"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/friends/{id}": {
+      "delete": {
+        "operationId": "msg004",
+        "tags": [
+          "C01 我的消息"
+        ],
+        "summary": "删除好友并保留历史",
+        "description": "删除好友并保留历史。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_msg004"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/requests": {
+      "get": {
+        "operationId": "msg005",
+        "tags": [
+          "C01 我的消息"
+        ],
+        "summary": "查看收发好友申请",
+        "description": "查看收发好友申请。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_msg005"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "msg006",
+        "tags": [
+          "C01 我的消息"
+        ],
+        "summary": "发送好友验证申请",
+        "description": "发送好友验证申请。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_msg006"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MsgApplyInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/requests/{id}/respond": {
+      "post": {
+        "operationId": "msg007",
+        "tags": [
+          "C01 我的消息"
+        ],
+        "summary": "接受或拒绝好友申请",
+        "description": "接受或拒绝好友申请。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_msg007"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MsgRespondInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/conversations": {
+      "get": {
+        "operationId": "msg008",
+        "tags": [
+          "C01 我的消息"
+        ],
+        "summary": "查看最近会话及未读数",
+        "description": "查看最近会话及未读数。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_msg008"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/chats/{id}": {
+      "get": {
+        "operationId": "msg009",
+        "tags": [
+          "C01 我的消息"
+        ],
+        "summary": "分页读取私聊历史",
+        "description": "分页读取私聊历史。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_msg009"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "msg010",
+        "tags": [
+          "C01 我的消息"
+        ],
+        "summary": "向好友发送文字消息",
+        "description": "向好友发送文字消息。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_msg010"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MsgSendInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/chats/{id}/read": {
+      "post": {
+        "operationId": "msg011",
+        "tags": [
+          "C01 我的消息"
+        ],
+        "summary": "更新会话阅读位置",
+        "description": "更新会话阅读位置。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_msg011"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MsgReadInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/notices": {
+      "get": {
+        "operationId": "msg012",
+        "tags": [
+          "C01 我的消息"
+        ],
+        "summary": "分页查看教学通知",
+        "description": "分页查看教学通知。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_msg012"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/notices/{id}/read": {
+      "post": {
+        "operationId": "msg013",
+        "tags": [
+          "C01 我的消息"
+        ],
+        "summary": "阅读本人的教学通知",
+        "description": "阅读本人的教学通知。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_msg013"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/notices/read-all": {
+      "post": {
+        "operationId": "msg014",
+        "tags": [
+          "C01 我的消息"
+        ],
+        "summary": "标记本人教学通知全部已读",
+        "description": "标记本人教学通知全部已读。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_msg014"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/events": {
+      "get": {
+        "operationId": "msg015",
+        "tags": [
+          "C01 我的消息"
+        ],
+        "summary": "订阅消息状态变更 SSE",
+        "description": "订阅消息状态变更 SSE。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "changed 事件仅提示状态变化；重连后重新读取数据库记录，不携带消息正文。",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -41184,11 +41748,22 @@
           "data": {
             "type": "object",
             "properties": {
-              "email": { "type": "string", "format": "email" },
-              "legacy": { "type": "boolean" },
-              "bootstrap": { "type": "boolean" }
+              "email": {
+                "type": "string",
+                "format": "email"
+              },
+              "legacy": {
+                "type": "boolean"
+              },
+              "bootstrap": {
+                "type": "boolean"
+              }
             },
-            "required": ["email", "legacy", "bootstrap"],
+            "required": [
+              "email",
+              "legacy",
+              "bootstrap"
+            ],
             "additionalProperties": false
           }
         },
@@ -42047,6 +42622,812 @@
           "message",
           "traceId",
           "data"
+        ],
+        "additionalProperties": false
+      },
+      "Response_msg002": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MsgSearchPerson"
+                }
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "additionalProperties": false
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_msg013": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_msg004": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_msg009": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MsgHistory"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_msg012": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MsgNoticePage"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_msg001": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MsgOverview"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "MsgApplyInput": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "greeting": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "additionalProperties": false
+      },
+      "MsgReadInput": {
+        "type": "object",
+        "properties": {
+          "lastReadId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "lastReadId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_msg007": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_msg005": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MsgFriendRequest"
+                }
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "additionalProperties": false
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_msg011": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "lastReadId": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "lastReadId"
+            ],
+            "additionalProperties": false
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "MsgRespondInput": {
+        "type": "object",
+        "properties": {
+          "accept": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accept"
+        ],
+        "additionalProperties": false
+      },
+      "Response_msg008": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MsgConversation"
+                }
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "additionalProperties": false
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_msg003": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MsgPerson"
+                }
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "additionalProperties": false
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_msg014": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "read": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "read"
+            ],
+            "additionalProperties": false
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "MsgSendInput": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "clientId",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "Response_msg010": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MsgChat"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_msg006": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "MsgOverview": {
+        "type": "object",
+        "properties": {
+          "unreadChats": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unreadNotices": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pendingRequests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "unreadChats",
+          "unreadNotices",
+          "pendingRequests",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "MsgSearchPerson": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "friend": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "friend"
+        ],
+        "additionalProperties": false
+      },
+      "MsgNoticePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MsgNotice"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      },
+      "MsgChat": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "senderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recipientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "senderId",
+          "recipientId",
+          "clientId",
+          "content",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "MsgHistory": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MsgChat"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "friend": {
+            "type": "boolean"
+          },
+          "peerReadId": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "hasMore",
+          "friend",
+          "peerReadId"
+        ],
+        "additionalProperties": false
+      },
+      "MsgPerson": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "displayName"
+        ],
+        "additionalProperties": false
+      },
+      "MsgFriendRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "senderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recipientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "greeting": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "senderId",
+          "recipientId",
+          "displayName",
+          "greeting",
+          "status",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "MsgConversation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastId": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unread": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "content",
+          "createdAt",
+          "lastId",
+          "unread"
+        ],
+        "additionalProperties": false
+      },
+      "MsgNotice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actorName": {
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "task.assigned",
+              "task.submitted",
+              "task.graded",
+              "task.completed",
+              "task.cancelled"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "read": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "actorId",
+          "actorName",
+          "taskId",
+          "kind",
+          "title",
+          "content",
+          "createdAt",
+          "read"
         ],
         "additionalProperties": false
       }

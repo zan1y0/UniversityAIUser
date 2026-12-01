@@ -10,6 +10,7 @@ export function allowedRolePath(user: User, path: string): boolean {
   if (path === '/account') return Boolean(user.activeRole);
   if (path === '/admin' || path.startsWith('/admin/')) return user.activeRole === 'ADMIN';
   if (user.activeRole === 'ADMIN') return false;
+  if (path === '/messages') return ['STUDENT', 'TEACHER'].includes(user.activeRole || '');
   if (user.activeRole === 'TEACHER') return path === '/teacher';
   return path !== '/teacher';
 }

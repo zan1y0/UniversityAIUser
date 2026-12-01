@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useAppStore } from '../stores/app';
 import { useCatalogStore } from '../stores/catalog';
@@ -117,17 +118,6 @@ function localTime(offsetMinutes: number): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-
-const rangeText = computed(() => {
-  if (!dashboard.value) return '';
-  return `近 ${days.value} 天 · 学习 ${hours(dashboard.value.studyMinutes)} 小时`;
-});
-
-const stripRight = computed(() => {
-  if (loading.value) return '正在读取学习数据…';
-  if (error.value) return '数据读取失败，可稍后重试';
-  return rangeText.value;
-});
 
 const trendOption = computed(() => {
   const curve = dashboard.value?.curve || [];
@@ -313,16 +303,14 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="dash-strip">
+  <section class="study-welcome">
     <div>
-      <span class="dash-strip-dot"></span>
-      <b>{{ app.displayName }}</b>，今天也一起向前吧
-      <span class="dash-strip-sep"></span>
-      <span class="muted small">真实学习数据 · 一个月内可回看</span>
+      <p class="welcome-kicker">研途 · 我的学习空间</p>
+      <h2>把每一天，变成向前的积累。</h2>
+      <p>{{ app.displayName }}，从今天的一项学习任务开始。</p>
+      <RouterLink to="/planning" class="btn">查看学习计划</RouterLink>
     </div>
-    <div class="dash-strip-right">
-      <span>{{ stripRight }}</span>
-    </div>
+    <span class="welcome-symbol" aria-hidden="true"><AppIcon name="book" :size="38" /></span>
   </section>
 
   <div class="dl-tabs" role="tablist" aria-label="数据范围">
@@ -342,26 +330,21 @@ onMounted(() => {
     </button>
   </div>
 
-  <div class="dash-kpi">
+  <div class="dash-kpi three">
     <div class="dash-kpi-item">
       <p>累计学习时长</p>
-      <b>{{ hours(dashboard?.studyMinutes || 0) }}<small>小时</small></b>
+      <b>{{ dashboard ? hours(dashboard.studyMinutes) : '—' }}<small>小时</small></b>
       <span>{{ dashboard?.from || '—' }} 至 {{ dashboard?.to || '—' }}</span>
     </div>
     <div class="dash-kpi-item">
       <p>练习正确率</p>
       <b>{{ percent(dashboard?.correctRate ?? null) }}<small>%</small></b>
-      <span>累计 {{ dashboard?.attemptCount ?? 0 }} 次作答</span>
+      <span>累计 {{ dashboard?.attemptCount ?? '—' }} 次作答</span>
     </div>
     <div class="dash-kpi-item">
       <p>专注学习占比</p>
       <b>{{ percent(dashboard?.focus ?? null) }}<small>%</small></b>
       <span>来自学习记录里的专注自评</span>
-    </div>
-    <div class="dash-kpi-item">
-      <p>数据口径</p>
-      <b class="dl-version">{{ dashboard?.algorithmVersion || '—' }}</b>
-      <span>聚合口径与后台算法版本</span>
     </div>
   </div>
 
@@ -370,53 +353,62 @@ onMounted(() => {
     <button class="text-btn small" type="button" @click="loadDashboard">重试</button>
   </div>
 
-  <section class="card dash-quick-row">
-    <div class="card-heading">
-      <h2>学习快捷入口</h2>
-      <span class="muted small">从这里开始</span>
-    </div>
-    <div class="dash-quick">
-      <RouterLink
-        v-for="item in [
-          { path: '/practice', icon: 'pen', title: '刷题练习' },
-          { path: '/qa', icon: 'chat', title: 'AI 答疑' },
-          { path: '/exams', icon: 'exam', title: '模考估分' },
-          { path: '/planning', icon: 'calendar', title: '学习计划' },
-        ]"
-        :key="item.path"
-        :to="item.path"
-        class="dash-quick-link"
-      >
-        <span class="module-icon"><AppIcon :name="item.icon" :size="16" /></span>
-        <span>{{ item.title }}</span>
-        <AppIcon name="chevron" :size="14" />
-      </RouterLink>
-    </div>
-  </section>
-
-  <div class="dash-body">
-    <div class="dash-main">
-      <section class="card">
+  <WorkspacePanels
+    :tabs="[
+      { id: 'overview', label: '学习概览' },
+      { id: 'analysis', label: '知识掌握' },
+      { id: 'report', label: '本周报告' },
+      { id: 'record', label: '记录学习' },
+    ]"
+    ><template #overview
+      ><section class="card dash-quick-row">
         <div class="card-heading">
-          <h2>学习时长曲线</h2>
-          <span class="muted small">近 {{ days }} 天 · 按天聚合</span>
+          <h2>学习快捷入口</h2>
+          <span class="muted small">从这里开始</span>
         </div>
-        <div v-if="loading" class="dash-empty-compact">正在读取学习数据…</div>
-        <template v-else-if="dashboard && dashboard.studyMinutes > 0">
-          <ChartPanel
-            :option="trendOption"
-            :summary="`近${days}天共学习${dashboard.studyMinutes}分钟，曲线按天展示有效学习时长。`"
-          />
-        </template>
-        <div v-else class="dash-empty">
-          <span class="dash-empty-icon"><AppIcon name="clock" :size="22" /></span>
-          <b>这段时间还没有学习记录</b>
-          <p>在右侧「记录一次学习」里补一条，或先去做一组题，曲线就会长出来。</p>
-          <RouterLink to="/practice" class="btn dash-empty-cta">去刷几道题<AppIcon name="arrow" :size="15" /></RouterLink>
+        <div class="dash-quick">
+          <RouterLink
+            v-for="item in [
+              { path: '/practice', icon: 'pen', title: '刷题练习' },
+              { path: '/qa', icon: 'chat', title: 'AI 答疑' },
+              { path: '/exams', icon: 'exam', title: '模考估分' },
+              { path: '/planning', icon: 'calendar', title: '学习计划' },
+            ]"
+            :key="item.path"
+            :to="item.path"
+            class="dash-quick-link"
+          >
+            <span class="module-icon"><AppIcon :name="item.icon" :size="16" /></span>
+            <span>{{ item.title }}</span>
+            <AppIcon name="chevron" :size="14" />
+          </RouterLink>
         </div>
       </section>
-
-      <div class="dash-duo">
+      <div class="panel-content">
+        <section class="card">
+          <div class="card-heading">
+            <h2>学习时长曲线</h2>
+            <span class="muted small">近 {{ days }} 天 · 按天聚合</span>
+          </div>
+          <div v-if="loading" class="dash-empty-compact">正在读取学习数据…</div>
+          <template v-else-if="dashboard && dashboard.studyMinutes > 0">
+            <ChartPanel
+              :option="trendOption"
+              :summary="`近${days}天共学习${dashboard.studyMinutes}分钟，曲线按天展示有效学习时长。`"
+            />
+          </template>
+          <div v-else class="dash-empty">
+            <span class="dash-empty-icon"><AppIcon name="clock" :size="22" /></span>
+            <b>这段时间还没有学习记录</b>
+            <p>在右侧「记录一次学习」里补一条，或先去做一组题，曲线就会长出来。</p>
+            <RouterLink to="/practice" class="btn dash-empty-cta"
+              >去刷几道题<AppIcon name="arrow" :size="15"
+            /></RouterLink>
+          </div>
+        </section></div
+    ></template>
+    <template #analysis
+      ><div class="panel-content">
         <section class="card">
           <div class="card-heading">
             <h2>薄弱知识点雷达</h2>
@@ -442,23 +434,32 @@ onMounted(() => {
           <div v-else class="dash-empty">
             <span class="dash-empty-icon"><AppIcon name="target" :size="22" /></span>
             <b>{{ subjectId ? '这个学科还没有作答样本' : '还没有可选学科' }}</b>
-            <p>{{ subjectId ? '做几道这个学科的题，掌握度才会被计算。' : '先在「公共课学习」或「学习计划」里加载学科后回到这里。' }}</p>
+            <p>
+              {{
+                subjectId
+                  ? '做几道这个学科的题，掌握度才会被计算。'
+                  : '先在「公共课学习」或「学习计划」里加载学科后回到这里。'
+              }}
+            </p>
             <RouterLink to="/practice" class="btn secondary dash-empty-cta-sm">去练习</RouterLink>
           </div>
         </section>
-
+      </div></template
+    >
+    <template #report
+      ><div class="panel-content">
         <section class="card">
           <div class="card-heading">
             <h2>本周学习报告</h2>
             <span class="tag">{{
-            weekly === null
-              ? '待生成'
-              : weekly.status === 'completed'
-                ? '已生成'
-                : weekly.status === 'failed_retryable'
-                  ? '生成失败'
-                  : '生成中'
-          }}</span>
+              weekly === null
+                ? '待生成'
+                : weekly.status === 'completed'
+                  ? '已生成'
+                  : weekly.status === 'failed_retryable'
+                    ? '生成失败'
+                    : '生成中'
+            }}</span>
           </div>
           <p class="muted small">
             本周累计学习 <strong>{{ hours(weekly?.studyMinutes || 0) }}</strong> 小时，正确率
@@ -468,56 +469,74 @@ onMounted(() => {
           <ul v-if="weeklySuggestions.length" class="dash-steps">
             <li v-for="(item, index) in weeklySuggestions" :key="index">{{ item }}</li>
           </ul>
-          <p class="muted small space-top">
-            报告由后台按周聚合生成；未到生成时间会返回 pending。
-          </p>
+          <p class="muted small space-top">报告由后台按周聚合生成；未到生成时间会返回 pending。</p>
         </section>
-      </div>
-    </div>
+      </div></template
+    >
+    <template #record
+      ><div class="panel-content panel-grid">
+        <section class="card">
+          <div class="card-heading">
+            <h2>记录一次学习</h2>
+            <button
+              class="text-btn small"
+              type="button"
+              @click="
+                form.startAt = localTime(-60);
+                form.endAt = localTime(0);
+              "
+            >
+              用最近一小时
+            </button>
+          </div>
+          <form class="dl-form" @submit.prevent="saveEvent">
+            <div class="dl-field">
+              <label for="dl-type">训练类型</label>
+              <select id="dl-type" v-model="form.type" class="dl-input">
+                <option v-for="item in typeOptions" :key="item.value" :value="item.value">
+                  {{ item.text }}
+                </option>
+              </select>
+            </div>
+            <div class="dl-field">
+              <label for="dl-start">开始时间</label>
+              <input id="dl-start" v-model="form.startAt" class="dl-input" type="datetime-local" />
+            </div>
+            <div class="dl-field">
+              <label for="dl-end">结束时间</label>
+              <input id="dl-end" v-model="form.endAt" class="dl-input" type="datetime-local" />
+            </div>
+            <div class="dl-field">
+              <label for="dl-focus">专注自评（0–1，可选）</label>
+              <input
+                id="dl-focus"
+                v-model="form.focus"
+                class="dl-input"
+                inputmode="decimal"
+                placeholder="例如 0.8"
+              />
+            </div>
+            <p v-if="saveError" class="dl-error">{{ saveError }}</p>
+            <p v-if="savedMinutes !== null" class="dl-ok">
+              已记录，本次计入 {{ savedMinutes }} 分钟。
+            </p>
+            <button class="btn" type="submit" :disabled="saving">
+              {{ saving ? '正在记录…' : '记录一次学习' }}
+            </button>
+            <p class="muted small">单条记录不超过 24 小时；重叠时段会去重后计入。</p>
+          </form>
+        </section>
 
-    <aside class="dash-rail">
-      <section class="card">
-        <div class="card-heading">
-          <h2>记录一次学习</h2>
-          <button class="text-btn small" type="button" @click="form.startAt = localTime(-60); form.endAt = localTime(0)">
-            用最近一小时
-          </button>
-        </div>
-        <form class="dl-form" @submit.prevent="saveEvent">
-          <div class="dl-field">
-            <label for="dl-type">训练类型</label>
-            <select id="dl-type" v-model="form.type" class="dl-input">
-              <option v-for="item in typeOptions" :key="item.value" :value="item.value">{{ item.text }}</option>
-            </select>
+        <section class="card">
+          <div class="card-heading">
+            <h2>数据说明</h2>
           </div>
-          <div class="dl-field">
-            <label for="dl-start">开始时间</label>
-            <input id="dl-start" v-model="form.startAt" class="dl-input" type="datetime-local" />
-          </div>
-          <div class="dl-field">
-            <label for="dl-end">结束时间</label>
-            <input id="dl-end" v-model="form.endAt" class="dl-input" type="datetime-local" />
-          </div>
-          <div class="dl-field">
-            <label for="dl-focus">专注自评（0–1，可选）</label>
-            <input id="dl-focus" v-model="form.focus" class="dl-input" inputmode="decimal" placeholder="例如 0.8" />
-          </div>
-          <p v-if="saveError" class="dl-error">{{ saveError }}</p>
-          <p v-if="savedMinutes !== null" class="dl-ok">已记录，本次计入 {{ savedMinutes }} 分钟。</p>
-          <button class="btn" type="submit" :disabled="saving">{{ saving ? '正在记录…' : '记录一次学习' }}</button>
-          <p class="muted small">单条记录不超过 24 小时；重叠时段会去重后计入。</p>
-        </form>
-      </section>
-
-      <section class="card">
-        <div class="card-heading">
-          <h2>数据说明</h2>
-        </div>
-        <p class="muted small">
-          本页所有数字来自学习数据仪表盘接口，按中国标准时间聚合；没有样本的指标显示「—」，不做估算。
-        </p>
-        <p class="muted small">算法版本：{{ dashboard?.algorithmVersion || '—' }}</p>
-      </section>
-    </aside>
-  </div>
+          <p class="muted small">
+            本页所有数字来自学习数据仪表盘接口，按中国标准时间聚合；没有样本的指标显示「—」，不做估算。
+          </p>
+          <p class="muted small">算法版本：{{ dashboard?.algorithmVersion || '—' }}</p>
+        </section>
+      </div></template
+    ></WorkspacePanels
+  >
 </template>

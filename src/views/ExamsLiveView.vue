@@ -1,9 +1,21 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useClickGuard } from '../composables/useClickGuard';
+import { createDebouncedSaveQueue } from '../composables/debouncedSaveQueue';
+import WorkspacePanels from '../components/WorkspacePanels.vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
-import type { Answer, ExamResult, ExamSession, Paper, PaperPage, Question, Ranking } from '../api/generated';
+import type {
+  Answer,
+  ExamResult,
+  ExamSession,
+  Paper,
+  PaperPage,
+  Question,
+  Ranking,
+} from '../api/generated';
 
+const workspacePanel = ref('main');
 const subjects = [
   { value: 'politics', label: '政治' },
   { value: 'english', label: '英语' },
@@ -29,11 +41,18 @@ let clock = 0;
 let offset = 0;
 
 const stage = computed<'list' | 'taking' | 'scoring' | 'done'>(() => {
-  if (result.value && result.value.scoringStatus !== 'queued' && result.value.scoringStatus !== 'running')
+  if (
+    result.value &&
+    result.value.scoringStatus !== 'queued' &&
+    result.value.scoringStatus !== 'running'
+  )
     return 'done';
   if (result.value) return 'scoring';
   if (session.value) return 'taking';
   return 'list';
+});
+watch(stage, () => {
+  workspacePanel.value = 'main';
 });
 const answeredCount = computed(() => Object.keys(answers.value).length);
 const totalQuestions = computed(() => session.value?.questions.length ?? 0);
@@ -63,10 +82,8 @@ function message(error: unknown, fallback: string): string {
 }
 
 function savedOf(questionId: string): { answer: Answer; version: number } | null {
-  const fromServer = session.value?.answers.find((a) => a.questionId === questionId);
-  if (fromServer) return { answer: fromServer.answer, version: fromServer.version };
   const local = answers.value[questionId];
-  return local ? { answer: local, version: versions.value[questionId] ?? session.value?.version ?? 1 } : null;
+  return local ? { answer: local, version: versions.value[questionId] ?? 0 } : null;
 }
 
 function tick() {
@@ -76,6 +93,7 @@ function tick() {
 }
 
 async function search() {
+  if (busy.value) return;
   busy.value = true;
   errorText.value = '';
   try {
@@ -94,14 +112,16 @@ async function search() {
 }
 
 async function start(paper: Paper) {
+  if (busy.value) return;
   busy.value = true;
   errorText.value = '';
   notice.value = '';
   try {
+    const requestId = uid();
     const created = await execute(
       'op058',
-      { body: { paperVersionId: paper.versionId, requestId: uid() } },
-      { key: uid() },
+      { body: { paperVersionId: paper.versionId, requestId } },
+      { key: requestId },
     );
     session.value = created;
     answers.value = {};
@@ -124,6 +144,7 @@ async function start(paper: Paper) {
 }
 
 function choose(question: Question, optionId: string) {
+  if (busy.value || remaining.value <= 0) return;
   if (question.kind === 'multipleChoice') {
     const current = answers.value[question.id];
     const picked = current && current.kind === 'multipleChoice' ? [...current.optionIds] : [];
@@ -135,7 +156,10 @@ function choose(question: Question, optionId: string) {
   } else {
     answers.value[question.id] = { kind: 'singleChoice', optionId };
   }
-  void save(question);
+  saveQueue.schedule(
+    question.id,
+    JSON.parse(JSON.stringify(answers.value[question.id]!)) as Answer,
+  );
 }
 
 function isChosen(question: Question, optionId: string): boolean {
@@ -146,31 +170,44 @@ function isChosen(question: Question, optionId: string): boolean {
   return false;
 }
 
-async function save(question: Question) {
-  if (!session.value) return;
-  const saved = savedOf(question.id);
-  if (!saved) return;
-  try {
+const saveController = new AbortController();
+const saveQueue = createDebouncedSaveQueue<string, Answer>(
+  async (questionId, answer) => {
+    const current = session.value;
+    if (!current) return;
+    const requestId = uid();
     const stored = await execute(
       'op060',
       {
-        path: { id: session.value.id, qid: question.id },
-        body: { answer: saved.answer, version: saved.version, requestId: uid() },
+        path: { id: current.id, qid: questionId },
+        body: { answer, version: versions.value[questionId] ?? 0, requestId },
       },
-      { key: uid() },
+      { key: requestId, signal: saveController.signal },
     );
-    versions.value[question.id] = stored.version;
+    versions.value[questionId] = stored.version;
+    // 保存答案会更新会话版本；交卷必须使用最新版本。
+    const refreshed = await execute(
+      'op059',
+      { path: { id: current.id } },
+      { signal: saveController.signal },
+    );
+    if (session.value?.id === current.id) session.value = refreshed;
     notice.value = `答案已保存 · ${new Date().toLocaleTimeString('zh-CN', { hour12: false })}`;
-  } catch (error) {
-    errorText.value = message(error, '答案保存失败，请检查网络后重试');
-  }
-}
+  },
+  500,
+  (error) => {
+    errorText.value = message(error, '答案保存失败，请重试');
+  },
+);
+const startGuard = useClickGuard(start, { cooldown: 800 });
+const submitGuard = useClickGuard(submit, { cooldown: 800 });
 
 async function submit() {
-  if (!session.value) return;
+  if (!session.value || busy.value) return;
   busy.value = true;
   errorText.value = '';
   try {
+    await saveQueue.flush();
     const submitted = await execute(
       'op061',
       { path: { id: session.value.id }, body: { version: session.value.version } },
@@ -225,6 +262,7 @@ function canGo(step: number): boolean {
 }
 
 function reset() {
+  if (busy.value) return;
   if (clock) clearInterval(clock);
   session.value = null;
   result.value = null;
@@ -238,6 +276,8 @@ function reset() {
 
 onMounted(search);
 onBeforeUnmount(() => {
+  saveQueue.cancel();
+  saveController.abort();
   if (clock) clearInterval(clock);
 });
 </script>
@@ -256,196 +296,220 @@ onBeforeUnmount(() => {
     </div>
   </div>
 
-  <div class="dash-kpi three">
-    <div class="dash-kpi-item">
-      <span>{{ stage === 'list' ? '可选试卷' : '本卷题量' }}</span>
-      <b>{{ stage === 'list' ? papers.length : totalQuestions }}<small v-if="stage !== 'list'">题</small></b>
-      <em>{{ stage === 'list' ? '按科目与年份筛选' : '客观题自动评分' }}</em>
-    </div>
-    <div class="dash-kpi-item">
-      <span>{{ stage === 'list' ? '卷面时长' : '已作答' }}</span>
-      <b v-if="stage === 'list'">{{ papers[0]?.durationMinutes ?? '—' }}<small>分</small></b>
-      <b v-else>{{ answeredCount }}<small>/{{ totalQuestions }}</small></b>
-      <em>{{ stage === 'list' ? '同一版本可匿名排名' : '每选一次自动保存' }}</em>
-    </div>
-    <div class="dash-kpi-item">
-      <span>{{ stage === 'done' ? '本次得分' : stage === 'taking' ? '剩余时间' : '题量参考' }}</span>
-      <b v-if="stage === 'done'">{{ result?.totalScore ?? '—' }}<small v-if="result?.totalScore != null">/{{ result?.maxScore }}</small></b>
-      <b v-else-if="stage === 'taking'">{{ clockText }}</b>
-      <b v-else>{{ papers[0]?.questionCount ?? '—' }}<small v-if="stage === 'list'">题</small></b>
-      <em>{{ stage === 'done' ? '主观题按评分口径估算' : stage === 'taking' ? '倒计时结束自动交卷' : '题量参考' }}</em>
-    </div>
-  </div>
-
-  <div class="dash-body">
-    <div class="dash-main">
-      <template v-if="stage === 'list'">
-        <section class="card">
-          <div class="card-heading"><h2>选择试卷</h2><span class="muted small">{{ papers.length }} 份可考</span></div>
-          <div class="dash-toolbar">
-            <label class="field">
-              <span>科目</span>
-              <select v-model="subject">
-                <option v-for="s in subjects" :key="s.value" :value="s.value">{{ s.label }}</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>试卷类型</span>
-              <input v-model="examType" placeholder="例如：考研真题" />
-            </label>
-            <label class="field field-narrow">
-              <span>年份（可选）</span>
-              <input v-model="yearText" inputmode="numeric" placeholder="2026" />
-            </label>
-            <button class="btn" :disabled="busy" @click="search">查询试卷</button>
-          </div>
-          <p v-if="errorText" class="dash-error">{{ errorText }}</p>
-          <div v-if="!papers.length" class="dash-empty">
-            <h3>没有匹配的试卷</h3>
-            <p>换一个科目或试卷类型再试；试卷由服务端按版本发布。</p>
-          </div>
-          <div v-else class="dash-list">
-            <div v-for="paper in papers" :key="paper.id" class="dash-row">
-              <div class="dash-row-main">
-                <div class="dash-row-title">{{ paper.title }}</div>
-                <div class="dash-row-meta">
-                  {{ paper.subject }} · {{ paper.examType }} · {{ paper.year }} · {{ paper.questionCount }} 题 ·
-                  {{ paper.durationMinutes }} 分钟 · 满分 {{ paper.maxScore }}
+  <WorkspacePanels
+    v-model="workspacePanel"
+    :tabs="[
+      { id: 'main', label: '试卷与作答' },
+      { id: 'secondary', label: '答题卡与考试说明' },
+    ]"
+    ><template #main
+      ><div class="panel-content">
+        <template v-if="stage === 'list'">
+          <section class="card">
+            <div class="card-heading">
+              <h2>选择试卷</h2>
+              <span class="muted small">{{ papers.length }} 份可考</span>
+            </div>
+            <div class="dash-toolbar">
+              <label class="field">
+                <span>科目</span>
+                <select v-model="subject">
+                  <option v-for="s in subjects" :key="s.value" :value="s.value">
+                    {{ s.label }}
+                  </option>
+                </select>
+              </label>
+              <label class="field">
+                <span>试卷类型</span>
+                <input v-model="examType" placeholder="例如：考研真题" />
+              </label>
+              <label class="field field-narrow">
+                <span>年份（可选）</span>
+                <input v-model="yearText" inputmode="numeric" placeholder="2026" />
+              </label>
+              <button class="btn" :disabled="busy" @click="search">查询试卷</button>
+            </div>
+            <p v-if="errorText" class="dash-error">{{ errorText }}</p>
+            <div v-if="!papers.length" class="dash-empty">
+              <h3>没有匹配的试卷</h3>
+              <p>换一个科目或试卷类型再试；试卷由服务端按版本发布。</p>
+            </div>
+            <div v-else class="dash-list">
+              <div v-for="paper in papers" :key="paper.id" class="dash-row">
+                <div class="dash-row-main">
+                  <div class="dash-row-title">{{ paper.title }}</div>
+                  <div class="dash-row-meta">
+                    {{ paper.subject }} · {{ paper.examType }} · {{ paper.year }} ·
+                    {{ paper.questionCount }} 题 · {{ paper.durationMinutes }} 分钟 · 满分
+                    {{ paper.maxScore }}
+                  </div>
                 </div>
+                <button
+                  class="btn secondary dash-row-btn"
+                  :disabled="busy"
+                  @click="startGuard.trigger(paper)"
+                >
+                  开始模考
+                </button>
               </div>
-              <button class="btn secondary dash-row-btn" :disabled="busy" @click="start(paper)">开始模考</button>
             </div>
-          </div>
-        </section>
-      </template>
+          </section>
+        </template>
 
-      <template v-else-if="stage === 'taking' && active">
-        <section class="card">
-          <div class="card-heading">
-            <h2>第 {{ currentIndex + 1 }} / {{ totalQuestions }} 题</h2>
-            <span class="muted small">{{ active.kind }} · {{ active.maxScore }} 分</span>
-          </div>
-          <p class="question-head">{{ active.stem }}</p>
-          <div class="dash-list">
+        <template v-else-if="stage === 'taking' && active">
+          <section class="card">
+            <div class="card-heading">
+              <h2>第 {{ currentIndex + 1 }} / {{ totalQuestions }} 题</h2>
+              <span class="muted small">{{ active.kind }} · {{ active.maxScore }} 分</span>
+            </div>
+            <p class="question-head">{{ active.stem }}</p>
+            <div class="dash-list">
+              <button
+                v-for="option in active.options"
+                :key="option.id"
+                class="option"
+                :class="{ chosen: isChosen(active, option.id) }"
+                @click="choose(active, option.id)"
+              >
+                <span class="option-key">{{ option.id }}</span
+                >{{ option.text }}
+              </button>
+            </div>
+            <div class="dash-toolbar">
+              <button class="btn secondary" :disabled="!canGo(-1)" @click="go(-1)">上一题</button>
+              <button class="btn secondary" :disabled="!canGo(1)" @click="go(1)">下一题</button>
+              <span class="muted small">{{ notice }}</span>
+            </div>
+            <p v-if="errorText" class="dash-error">{{ errorText }}</p>
+          </section>
+        </template>
+
+        <template v-else-if="stage === 'scoring'">
+          <section class="card">
+            <div class="card-heading">
+              <h2>正在评分</h2>
+              <span class="muted small">异步评分</span>
+            </div>
+            <p class="dash-notice">客观题即时判分，主观题按评分口径估算，出分后这里会自动更新。</p>
+          </section>
+        </template>
+
+        <template v-else>
+          <section class="card">
+            <div class="card-heading">
+              <h2>本次成绩</h2>
+              <span class="muted small">{{ result?.rubricVersion }}</span>
+            </div>
+            <div class="exam-result">
+              <div class="score-circle">
+                <b>{{ result?.totalScore ?? '—' }}</b>
+                <small>满分 {{ result?.maxScore ?? '—' }}</small>
+              </div>
+              <ul class="rail-stats exam-stats">
+                <li>
+                  <span>客观题</span><b>{{ result?.objectiveScore ?? '—' }}</b>
+                </li>
+                <li>
+                  <span>主观题估算</span><b>{{ result?.subjectiveEstimate ?? '—' }}</b>
+                </li>
+                <li>
+                  <span>已作答</span><b>{{ answeredCount }}/{{ totalQuestions }}</b>
+                </li>
+                <li>
+                  <span>我的排名</span
+                  ><b>{{ ranking?.myRank ? `第 ${ranking.myRank} 名` : '—' }}</b>
+                </li>
+              </ul>
+            </div>
+            <div v-if="result?.dimensions.length" class="dash-list">
+              <div v-for="dim in result.dimensions" :key="dim.name" class="dash-row">
+                <div class="dash-row-main">
+                  <div class="dash-row-title">{{ dim.name }}</div>
+                  <div class="dash-row-meta">{{ dim.feedback }}</div>
+                </div>
+                <span class="dash-row-col">{{ dim.score }}/{{ dim.maxScore }}</span>
+              </div>
+            </div>
+            <div class="dash-toolbar">
+              <button class="btn secondary" @click="reset">再考一场</button>
+            </div>
+          </section>
+          <section v-if="ranking?.items.length" class="card">
+            <div class="card-heading">
+              <h2>同卷匿名排名</h2>
+              <span class="muted small">{{ ranking.sampleCount }} 人样本</span>
+            </div>
+            <div class="dash-list">
+              <div v-for="entry in ranking.items" :key="entry.rank" class="dash-row">
+                <div class="dash-row-main">
+                  <div class="dash-row-title">
+                    第 {{ entry.rank }} 名 · {{ entry.anonymousName }}
+                  </div>
+                  <div class="dash-row-meta">
+                    {{ entry.submittedAt.slice(0, 16).replace('T', ' ') }}
+                  </div>
+                </div>
+                <span class="dash-row-col">{{ entry.score }} 分</span>
+              </div>
+            </div>
+          </section>
+        </template>
+      </div></template
+    ><template #secondary
+      ><div class="panel-content panel-grid">
+        <section v-if="stage === 'taking'" class="card rail-card">
+          <div class="card-heading"><h2>答题卡</h2></div>
+          <div class="answer-sheet">
             <button
-              v-for="option in active.options"
-              :key="option.id"
-              class="option"
-              :class="{ chosen: isChosen(active, option.id) }"
-              @click="choose(active, option.id)"
+              v-for="(q, index) in session?.questions"
+              :key="q.id"
+              class="sheet-dot"
+              :class="{ done: !!savedOf(q.id), active: q.id === activeId }"
+              @click="
+                activeId = q.id;
+                workspacePanel = 'main';
+              "
             >
-              <span class="option-key">{{ option.id }}</span>{{ option.text }}
+              {{ index + 1 }}
             </button>
           </div>
-          <div class="dash-toolbar">
-            <button class="btn secondary" :disabled="!canGo(-1)" @click="go(-1)">
-              上一题
-            </button>
-            <button class="btn secondary" :disabled="!canGo(1)" @click="go(1)">
-              下一题
-            </button>
-            <span class="muted small">{{ notice }}</span>
-          </div>
-          <p v-if="errorText" class="dash-error">{{ errorText }}</p>
-        </section>
-      </template>
-
-      <template v-else-if="stage === 'scoring'">
-        <section class="card">
-          <div class="card-heading"><h2>正在评分</h2><span class="muted small">异步评分</span></div>
-          <p class="dash-notice">客观题即时判分，主观题按评分口径估算，出分后这里会自动更新。</p>
-        </section>
-      </template>
-
-      <template v-else>
-        <section class="card">
-          <div class="card-heading"><h2>本次成绩</h2><span class="muted small">{{ result?.rubricVersion }}</span></div>
-          <div class="exam-result">
-            <div class="score-circle">
-              <b>{{ result?.totalScore ?? '—' }}</b>
-              <small>满分 {{ result?.maxScore ?? '—' }}</small>
-            </div>
-            <ul class="rail-stats exam-stats">
-              <li><span>客观题</span><b>{{ result?.objectiveScore ?? '—' }}</b></li>
-              <li><span>主观题估算</span><b>{{ result?.subjectiveEstimate ?? '—' }}</b></li>
-              <li><span>已作答</span><b>{{ answeredCount }}/{{ totalQuestions }}</b></li>
-              <li><span>我的排名</span><b>{{ ranking?.myRank ? `第 ${ranking.myRank} 名` : '—' }}</b></li>
-            </ul>
-          </div>
-          <div v-if="result?.dimensions.length" class="dash-list">
-            <div v-for="dim in result.dimensions" :key="dim.name" class="dash-row">
-              <div class="dash-row-main">
-                <div class="dash-row-title">{{ dim.name }}</div>
-                <div class="dash-row-meta">{{ dim.feedback }}</div>
-              </div>
-              <span class="dash-row-col">{{ dim.score }}/{{ dim.maxScore }}</span>
-            </div>
-          </div>
-          <div class="dash-toolbar">
-            <button class="btn secondary" @click="reset">再考一场</button>
-          </div>
-        </section>
-        <section v-if="ranking?.items.length" class="card">
-          <div class="card-heading"><h2>同卷匿名排名</h2><span class="muted small">{{ ranking.sampleCount }} 人样本</span></div>
-          <div class="dash-list">
-            <div v-for="entry in ranking.items" :key="entry.rank" class="dash-row">
-              <div class="dash-row-main">
-                <div class="dash-row-title">第 {{ entry.rank }} 名 · {{ entry.anonymousName }}</div>
-                <div class="dash-row-meta">{{ entry.submittedAt.slice(0, 16).replace('T', ' ') }}</div>
-              </div>
-              <span class="dash-row-col">{{ entry.score }} 分</span>
-            </div>
-          </div>
-        </section>
-      </template>
-    </div>
-
-    <aside class="dash-rail">
-      <section v-if="stage === 'taking'" class="card rail-card">
-        <div class="card-heading"><h2>答题卡</h2></div>
-        <div class="answer-sheet">
-          <button
-            v-for="(q, index) in session?.questions"
-            :key="q.id"
-            class="sheet-dot"
-            :class="{ done: !!savedOf(q.id), active: q.id === activeId }"
-            @click="activeId = q.id"
-          >
-            {{ index + 1 }}
+          <button class="btn block" :disabled="busy" @click="submitGuard.trigger()">
+            交卷并评分
           </button>
-        </div>
-        <button class="btn block" :disabled="busy" @click="submit">交卷并评分</button>
-        <p class="muted small">交卷后不再允许修改答案。</p>
-      </section>
+          <p class="muted small">交卷后不再允许修改答案。</p>
+        </section>
 
-      <section v-if="stage === 'list'" class="card rail-card">
-        <div class="card-heading"><h2>考前提醒</h2></div>
-        <ul class="rail-notes">
-          <li>开考后计时按服务端时间校准。</li>
-          <li>每选一次自动保存，断网重进可恢复。</li>
-          <li>交卷后客观题即时判分。</li>
-        </ul>
-      </section>
+        <section v-if="stage === 'list'" class="card rail-card">
+          <div class="card-heading"><h2>考前提醒</h2></div>
+          <ul class="rail-notes">
+            <li>开考后计时按服务端时间校准。</li>
+            <li>每选一次自动保存，断网重进可恢复。</li>
+            <li>交卷后客观题即时判分。</li>
+          </ul>
+        </section>
 
-      <section v-if="stage === 'done'" class="card rail-card">
-        <div class="card-heading"><h2>薄弱项</h2></div>
-        <p v-if="!result?.weakSubjectIds.length" class="muted small">本次没有识别到明显薄弱科目。</p>
-        <ul v-else class="rail-notes">
-          <li v-for="id in result?.weakSubjectIds" :key="id">{{ id }}</li>
-        </ul>
-        <RouterLink to="/planning" class="btn secondary block">去调整学习计划</RouterLink>
-      </section>
+        <section v-if="stage === 'done'" class="card rail-card">
+          <div class="card-heading"><h2>薄弱项</h2></div>
+          <p v-if="!result?.weakSubjectIds.length" class="muted small">
+            本次没有识别到明显薄弱科目。
+          </p>
+          <ul v-else class="rail-notes">
+            <li v-for="id in result?.weakSubjectIds" :key="id">{{ id }}</li>
+          </ul>
+          <RouterLink to="/planning" class="btn secondary block">去调整学习计划</RouterLink>
+        </section>
 
-      <section class="card rail-card">
-        <div class="card-heading"><h2>模考怎么用</h2></div>
-        <ul class="rail-notes">
-          <li>先用一套真题定基线，再按薄弱项排计划。</li>
-          <li>每次模考都会生成成绩快照。</li>
-          <li>排名只用同试卷版本样本，不做跨版本比较。</li>
-        </ul>
-      </section>
-    </aside>
-  </div>
+        <section class="card rail-card">
+          <div class="card-heading"><h2>模考怎么用</h2></div>
+          <ul class="rail-notes">
+            <li>先用一套真题定基线，再按薄弱项排计划。</li>
+            <li>每次模考都会生成成绩快照。</li>
+            <li>排名只用同试卷版本样本，不做跨版本比较。</li>
+          </ul>
+        </section>
+      </div></template
+    ></WorkspacePanels
+  >
 </template>
 
 <style scoped>

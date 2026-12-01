@@ -13,6 +13,9 @@ it('老师和学生分别进入自己的工作台', () => {
   expect(allowedRolePath(teacher, '/teacher')).toBe(true);
   expect(allowedRolePath(student, '/teacher')).toBe(false);
   expect(allowedRolePath(student, '/teaching')).toBe(true);
+  expect(allowedRolePath(student, '/messages')).toBe(true);
+  expect(allowedRolePath(teacher, '/messages')).toBe(true);
+  expect(allowedRolePath({ ...student, activeRole: 'ADMIN' }, '/messages')).toBe(false);
 });
 it('邮箱登录由服务端确认身份和权限', async () => {
   const ok = (data: unknown) => new Response(JSON.stringify({ code: 'OK', message: 'ok', traceId: 'test', data }));

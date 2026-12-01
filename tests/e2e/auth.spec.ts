@@ -1,26 +1,22 @@
 import { test, expect } from '@playwright/test';
 
-test('首屏登录注册居中，手机无横向溢出且支持减少动画', async ({ page }, info) => {
+test('登录注册布局清晰，手机无横向溢出', async ({ page }, info) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByRole('heading', { name: '每一份努力，都有微光' })).toBeVisible();
-  await expect(page.locator('.firefly')).toHaveCount(32);
+  await expect(page.getByRole('heading', { name: '欢迎回到研途' })).toBeVisible();
   const card = await page.locator('.auth-card').boundingBox();
   const size = page.viewportSize()!;
-  expect(Math.abs(card!.x + card!.width / 2 - size.width / 2)).toBeLessThan(2);
-  expect(Math.abs(card!.y + card!.height / 2 - size.height / 2)).toBeLessThan(16);
+  if (size.width <= 820) {
+    expect(Math.abs(card!.x + card!.width / 2 - size.width / 2)).toBeLessThan(2);
+  } else {
+    await expect(page.locator('.auth-intro')).toBeVisible();
+    expect(card!.x).toBeGreaterThan(size.width / 2);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('login.png'), fullPage: true });
   await page.getByRole('button', { name: '注册', exact: true }).click();
   await expect(page.getByLabel('确认密码', { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('register.png'), fullPage: true });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  expect(
-    await page
-      .locator('.firefly')
-      .first()
-      .evaluate((el) => getComputedStyle(el).animationName),
-  ).toBe('none');
 });
 
 test('邮箱注册、刷新恢复、退出撤销和重置密码', async ({ page, context }) => {
@@ -30,38 +26,68 @@ test('邮箱注册、刷新恢复、退出撤销和重置密码', async ({ page,
   let active = false;
   let password = 'Study2026!';
   let resetStarted = false;
-  const user = { id: '11111111-1111-4111-8111-111111111111', email: account, displayName: '微光同学',
-    activeRole: 'STUDENT', roles: ['STUDENT'], permissions: ['student:study:use'] };
+  const user = {
+    id: '11111111-1111-4111-8111-111111111111',
+    email: account,
+    displayName: '微光同学',
+    activeRole: 'STUDENT',
+    roles: ['STUDENT'],
+    permissions: ['student:study:use'],
+  };
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = route.request().postDataJSON();
     const envelope = (data: unknown) => ({ code: 'OK', message: 'ok', traceId: 'test', data });
-    if (path.endsWith('/session/csrf')) return route.fulfill({ json: envelope({ token: 'csrf', headerName: 'X-CSRF-Token' }) });
+    if (path.endsWith('/session/csrf'))
+      return route.fulfill({ json: envelope({ token: 'csrf', headerName: 'X-CSRF-Token' }) });
     if (path.endsWith('/auth/email/code')) {
       expect(body.email).toBe(account);
       expect(body.purpose).toBe(resetStarted ? 'RESET' : 'REGISTER');
       return route.fulfill({ status: 202, json: envelope({ accepted: true }) });
     }
     if (path.endsWith('/auth/register')) {
-      expect(body).toMatchObject({ email: account, password, code: '246810', acceptedTerms: true, displayName: user.displayName });
+      expect(body).toMatchObject({
+        email: account,
+        password,
+        code: '246810',
+        acceptedTerms: true,
+        displayName: user.displayName,
+      });
       active = true;
-      return route.fulfill({ status: 201, json: envelope(user), headers: { 'Set-Cookie': 'AUTH_TOKEN=test; Path=/; HttpOnly; SameSite=Lax' } });
+      return route.fulfill({
+        status: 201,
+        json: envelope(user),
+        headers: { 'Set-Cookie': 'AUTH_TOKEN=test; Path=/; HttpOnly; SameSite=Lax' },
+      });
     }
     if (path.endsWith('/auth/logout')) {
       active = false;
-      return route.fulfill({ status: 204, headers: { 'Set-Cookie': 'AUTH_TOKEN=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax' } });
+      return route.fulfill({
+        status: 204,
+        headers: { 'Set-Cookie': 'AUTH_TOKEN=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax' },
+      });
     }
     if (path.endsWith('/auth/password/reset')) {
-      expect(body).toEqual({ email: account, code: '246810', password: 'NewStudy2027!', confirmPassword: 'NewStudy2027!' });
+      expect(body).toEqual({
+        email: account,
+        code: '246810',
+        password: 'NewStudy2027!',
+        confirmPassword: 'NewStudy2027!',
+      });
       password = body.password;
       return route.fulfill({ status: 204 });
     }
     if (path.endsWith('/auth/login')) {
-      if (body.password !== password) return route.fulfill({ status: 401, json: { ...envelope(null), code: 'INVALID_CREDENTIALS', message: '邮箱或密码错误' } });
+      if (body.password !== password)
+        return route.fulfill({
+          status: 401,
+          json: { ...envelope(null), code: 'INVALID_CREDENTIALS', message: '邮箱或密码错误' },
+        });
       active = true;
       return route.fulfill({ json: envelope(user) });
     }
-    if (path.endsWith('/auth/me') && !active) return route.fulfill({ status: 401, json: { ...envelope(null), code: 'UNAUTHENTICATED' } });
+    if (path.endsWith('/auth/me') && !active)
+      return route.fulfill({ status: 401, json: { ...envelope(null), code: 'UNAUTHENTICATED' } });
     return route.fulfill({ json: envelope(path.endsWith('/auth/me') ? user : {}) });
   });
   await page.goto('/');
@@ -113,36 +139,68 @@ test('邮箱注册、刷新恢复、退出撤销和重置密码', async ({ page,
 test('老师邀请缺少原因时不提交，投递失败后可重发', async ({ page }) => {
   const email = 'operator@example.test';
   const teacherEmail = 'teacher@example.test';
-  const user = { id: '11111111-1111-4111-8111-111111111111', email, displayName: '平台管理员',
-    activeRole: 'ADMIN', roles: ['ADMIN'], permissions: ['user:list', 'teacher:create', 'teacher:invite', 'user:update'] };
+  const user = {
+    id: '11111111-1111-4111-8111-111111111111',
+    email,
+    displayName: '平台管理员',
+    activeRole: 'ADMIN',
+    roles: ['ADMIN'],
+    permissions: ['user:list', 'teacher:create', 'teacher:invite', 'user:update'],
+  };
   let loggedIn = false;
   let deliveryStatus: 'FAILED' | 'SENT' | undefined;
   let submissions = 0;
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     const envelope = (data: unknown) => ({ code: 'OK', message: 'ok', traceId: 'test', data });
-    if (path.endsWith('/session/csrf')) return route.fulfill({ json: envelope({ token: 'csrf', headerName: 'X-CSRF-Token' }) });
+    if (path.endsWith('/session/csrf'))
+      return route.fulfill({ json: envelope({ token: 'csrf', headerName: 'X-CSRF-Token' }) });
     if (path.endsWith('/auth/login')) {
       expect(route.request().postDataJSON()).toEqual({ email, password: 'Study2026!' });
       loggedIn = true;
       return route.fulfill({ json: envelope(user) });
     }
-    if (path.endsWith('/auth/me') && !loggedIn) return route.fulfill({ status: 401, json: { ...envelope(null), code: 'UNAUTHENTICATED' } });
+    if (path.endsWith('/auth/me') && !loggedIn)
+      return route.fulfill({ status: 401, json: { ...envelope(null), code: 'UNAUTHENTICATED' } });
     if (path.endsWith('/admin/teachers')) {
       submissions++;
-      expect(route.request().postDataJSON()).toEqual({ email: teacherEmail, displayName: '新老师', reason: '新增指导教师' });
+      expect(route.request().postDataJSON()).toEqual({
+        email: teacherEmail,
+        displayName: '新老师',
+        reason: '新增指导教师',
+      });
       deliveryStatus = 'FAILED';
-      return route.fulfill({ status: 503, json: { ...envelope({ id: user.id, deliveryStatus }),
-        code: 'MAIL_UNAVAILABLE', message: '邀请未发送，可在用户列表重新发送' } });
+      return route.fulfill({
+        status: 503,
+        json: {
+          ...envelope({ id: user.id, deliveryStatus }),
+          code: 'MAIL_UNAVAILABLE',
+          message: '邀请未发送，可在用户列表重新发送',
+        },
+      });
     }
     if (path.endsWith('/invitation/resend')) {
       expect(route.request().postDataJSON()).toEqual({ reason: '新增指导教师' });
       deliveryStatus = 'SENT';
       return route.fulfill({ status: 202, json: envelope({ id: user.id, deliveryStatus }) });
     }
-    if (path.endsWith('/admin/users')) return route.fulfill({ json: envelope({ items: deliveryStatus ? [{
-      id: user.id, email: teacherEmail, displayName: '新老师', status: 'PENDING_ACTIVATION', roles: ['TEACHER'], deliveryStatus,
-    }] : [] }) });
+    if (path.endsWith('/admin/users'))
+      return route.fulfill({
+        json: envelope({
+          items: deliveryStatus
+            ? [
+                {
+                  id: user.id,
+                  email: teacherEmail,
+                  displayName: '新老师',
+                  status: 'PENDING_ACTIVATION',
+                  roles: ['TEACHER'],
+                  deliveryStatus,
+                },
+              ]
+            : [],
+        }),
+      });
     return route.fulfill({ json: envelope(path.endsWith('/auth/me') ? user : {}) });
   });
   await page.goto('/login');
