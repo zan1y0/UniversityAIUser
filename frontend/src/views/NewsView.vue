@@ -1,5 +1,6 @@
 <!-- 文件说明：政策与院校通知页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
+import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onMounted, ref } from 'vue';
 import { notices } from '../data/demo';
 import type { Notice } from '../domain/types';
@@ -25,9 +26,7 @@ const filtered = computed(() =>
       (!followedOnly.value || study.state.followed.includes(n.id)),
   ),
 );
-/**
- * 按当前页面、面板或筛选条件加载所需后端数据。
- */
+
 async function load() {
   if (app.mode === 'live') {
     list.value = [];
@@ -35,11 +34,6 @@ async function load() {
     if (data) list.value = data;
   }
 }
-/**
- * 关注或取消关注通知，提交版本并同步当前列表。
- *
- * @param id 当前操作定位的资源标识
- */
 function follow(id: string) {
   if (app.mode !== 'demo') {
     app.notify('关注与推送接口尚未实现');
@@ -52,105 +46,111 @@ function follow(id: string) {
 onMounted(load);
 </script>
 <template>
-  <div class="split">
-    <div class="stack">
-      <section class="card">
-        <div class="card-heading">
-          <h2>重要事项与政策资讯</h2>
-          <span class="tag">来源可核验</span>
-        </div>
-        <form class="form-grid" @submit.prevent="load">
-          <label class="field"
-            >资讯分类<select v-model="category" @change="load">
-              <option
-                v-for="c in ['全部', '报名提醒', '网上确认', '准考证', '初试提醒', '院校政策']"
-                :key="c"
-              >
-                {{ c }}
-              </option>
-            </select></label
-          ><label class="field"
-            >搜索标题<input v-model="query" placeholder="输入关键词筛选" maxlength="100"
-          /></label>
-        </form>
-        <div class="row between space-top">
-          <label class="inline-label"
-            ><input
-              v-model="followedOnly"
-              type="checkbox"
-              :disabled="app.mode === 'live'"
-            />只看本地关注</label
-          ><button class="text-btn" :disabled="status === 'loading'" @click="load">刷新资讯</button>
-        </div>
-      </section>
-      <AsyncState :status="status" :error="error" @retry="load" />
-      <article v-for="n in filtered" :key="n.id" class="card news-card">
-        <span class="news-date"
-          ><AppIcon name="calendar" :size="23" />
-          <p>{{ n.date }}</p></span
-        >
-        <div class="news-body">
-          <div class="row wrap">
-            <span class="tag" :class="n.important ? 'orange' : ''">{{ n.category }}</span
-            ><span v-if="n.important" class="muted small">优先核对</span>
+  <WorkspacePanels
+    :tabs="[
+      { id: 'main', label: '资讯与政策' },
+      { id: 'secondary', label: '提醒与订阅' },
+    ]"
+    ><template #main
+      ><div class="panel-content">
+        <section class="card">
+          <div class="card-heading">
+            <h2>筛选</h2>
+            <span class="tag">来源可核验</span>
           </div>
-          <h3>{{ n.title }}</h3>
-          <p>来源：{{ n.source }}</p>
-          <p v-if="selected === n.id" class="reading">{{ n.content }}</p>
-          <p v-else>{{ n.content.slice(0, 65) }}…</p>
-          <div class="row between space-top">
-            <button class="text-btn" @click="selected = selected === n.id ? null : n.id">
-              {{ selected === n.id ? '收起详情' : '查看详情' }}</button
-            ><button class="text-btn" @click="follow(n.id)">
-              <AppIcon name="bell" :size="14" />{{
-                study.state.followed.includes(n.id) ? '已关注 · 取消' : '关注事项'
-              }}
+          <form class="dash-toolbar news-toolbar" @submit.prevent="load">
+            <label class="field"
+              >资讯分类<select v-model="category" @change="load">
+                <option
+                  v-for="c in ['全部', '报名提醒', '网上确认', '准考证', '初试提醒', '院校政策']"
+                  :key="c"
+                >
+                  {{ c }}
+                </option>
+              </select></label
+            >
+            <label class="field"
+              >搜索标题<input v-model="query" placeholder="输入关键词筛选" maxlength="100"
+            /></label>
+            <label class="inline-label"
+              ><input
+                v-model="followedOnly"
+                type="checkbox"
+                :disabled="app.mode === 'live'"
+              />只看本地关注</label
+            >
+            <button class="btn secondary" :disabled="status === 'loading'">
+              <AppIcon name="reset" :size="14" />刷新资讯
             </button>
+          </form>
+          <AsyncState :status="status" :error="error" @retry="load" />
+        </section>
+
+        <section class="card">
+          <div class="card-heading">
+            <h2>资讯列表</h2>
+            <span class="muted small">按发布时间展示</span>
           </div>
-        </div>
-      </article>
-      <div v-if="!filtered.length && status !== 'loading'" class="state-box">
-        暂无匹配资讯，试试其他分类或关键词。
-      </div>
-    </div>
-    <div class="stack">
-      <section class="card">
-        <h2>备考事项清单</h2>
-        <div
-          v-for="(s, i) in [
-            '报名信息核对',
-            '报考点确认材料',
-            '准考证与考场信息',
-            '初试时间与考试用品',
-          ]"
-          :key="s"
-          class="task-row"
-        >
-          <span class="number-badge">{{ i + 1 }}</span>
-          <div class="task-info">
-            <h3>{{ s }}</h3>
-            <p>日期待官方公告确认</p>
+          <div v-if="!filtered.length && status !== 'loading'" class="dash-empty">
+            <span class="dash-empty-icon"><AppIcon name="bell" :size="20" /></span>
+            <h3>暂无匹配资讯</h3>
+            <p>试试其他分类或关键词，或者取消「只看本地关注」。</p>
           </div>
-        </div>
-        <p class="muted small space-top">
-          演示不设置虚构官方日期。真实通知应包含来源、发布时间与版本。
-        </p>
-      </section>
-      <section class="card">
-        <h2>提醒与订阅</h2>
-        <p class="muted small space-top">
-          本地关注
-          {{ study.state.followed.length }}
-          项演示事项。真实院校更新、政策变化和实时推送需后端轮询或事件通知。
-        </p>
-        <a
-          class="text-btn space-top"
-          href="https://yz.chsi.com.cn/"
-          target="_blank"
-          rel="noopener noreferrer"
-          >前往中国研究生招生信息网<AppIcon name="arrow" :size="14"
-        /></a>
-      </section>
-    </div>
-  </div>
+          <div v-else class="dash-list">
+            <div v-for="n in filtered" :key="n.id" class="news-row">
+              <div class="news-date">{{ n.date }}</div>
+              <div class="news-body">
+                <div class="news-title">
+                  <span class="tag" :class="n.important ? 'orange' : ''">{{ n.category }}</span>
+                  <h3>{{ n.title }}</h3>
+                  <span v-if="n.important" class="tag orange">优先核对</span>
+                </div>
+                <p class="news-meta">来源：{{ n.source }}</p>
+                <p v-if="selected === n.id" class="reading">{{ n.content }}</p>
+                <p v-else class="news-summary">{{ n.content.slice(0, 65) }}…</p>
+              </div>
+              <div class="news-actions">
+                <button class="text-btn" @click="selected = selected === n.id ? null : n.id">
+                  {{ selected === n.id ? '收起' : '详情' }}
+                </button>
+                <button class="text-btn" @click="follow(n.id)">
+                  <AppIcon name="bell" :size="14" />{{
+                    study.state.followed.includes(n.id) ? '已关注' : '关注'
+                  }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div></template
+    ><template #secondary
+      ><div class="panel-content panel-grid">
+        <section class="card">
+          <div class="card-heading">
+            <h2>备考事项清单</h2>
+            <AppIcon name="calendar" :size="15" />
+          </div>
+          <ol class="rail-steps">
+            <li>报名信息核对<em>日期待官方公告</em></li>
+            <li>报考点确认材料<em>日期待官方公告</em></li>
+            <li>准考证与考场信息<em>日期待官方公告</em></li>
+            <li>初试时间与考试用品<em>日期待官方公告</em></li>
+          </ol>
+          <p class="muted small">演示不设置虚构官方日期。真实通知应包含来源、发布时间与版本。</p>
+        </section>
+        <section class="card">
+          <div class="card-heading"><h2>提醒与订阅</h2></div>
+          <p class="muted small">
+            本地关注 {{ study.state.followed.length }}
+            项演示事项。真实院校更新、政策变化和实时推送需后端轮询或事件通知。
+          </p>
+          <a
+            class="btn secondary stretch"
+            href="https://yz.chsi.com.cn/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >研招网<AppIcon name="arrow" :size="14"
+          /></a>
+        </section></div></template
+  ></WorkspacePanels>
 </template>

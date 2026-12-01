@@ -1,5 +1,6 @@
 <!-- 文件说明：按契约选择操作、填写参数及联调接口组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
+import { createDebouncedSaveQueue } from '../composables/debouncedSaveQueue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { execute, waitJob, subscribeEvents, type OperationId, type Input } from '../api/contract';
@@ -78,7 +79,7 @@ let pendingMessage: string | undefined;
 let activeJobId: string | undefined;
 let jobMessageVersion = 1;
 let runSequence = 0;
-let automaticSave: ReturnType<typeof setTimeout> | undefined;
+
 let clockTimer: ReturnType<typeof setInterval> | undefined;
 const now = ref(Date.now());
 let clockOffset = 0;
@@ -129,11 +130,6 @@ const titleOverrides: Record<string, string> = {
   op141: '导出本人训练序列',
   op078: '设置院校与政策关注',
 };
-/**
- * 根据当前操作和运行状态生成操作按钮文案。
- *
- * @param id 当前操作定位的资源标识
- */
 const buttonTitle = (id: OperationId) => titleOverrides[id] || operations[id]!.title;
 const selectedQuestion = computed(() => {
   const body = isRecord(form.value.body) ? form.value.body : {};
@@ -153,13 +149,6 @@ const latestExam = computed(
     catalog.options('examSessionId').find((v) => v.value === form.value.path?.id) ||
     catalog.options('examSessionId').at(-1),
 );
-/**
- * 将页面考试作答转换为契约要求的答案结构。
- *
- * @param sessionId 当前流程的 sessionId 输入，类型为 unknown
- * @param questionId 当前流程的 questionId 输入，类型为 unknown
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 function examAnswer(sessionId: unknown, questionId: unknown) {
   const session = catalog.options('examSessionId').find((option) => option.value === sessionId);
   const answers = session?.record.answers;
@@ -180,16 +169,10 @@ const timedQuestion = computed(() => {
     ? `practice:${session}:${body.questionVersionId}`
     : '';
 });
-/**
- * 单题作答时间状态，用于累计并提交有效作答时长。
- */
 type Timing = { elapsed: number; previousAnswer?: string; changed: boolean };
 const timings = new Map<string, Timing>();
 let ticking = '';
 let tickStarted = 0;
-/**
- * 更新作答开始时间和累计时长，供提交作答证据使用。
- */
 function updateTiming() {
   const time = performance.now();
   if (ticking) {
@@ -207,11 +190,6 @@ function updateTiming() {
     });
   }
 }
-/**
- * 跟踪当前题目答案变化，维护作答时间信息。
- *
- * @param choice 当前流程的 choice 输入，类型为 boolean
- */
 function trackAnswer(choice: boolean) {
   if (active.value !== 'op045' || !isRecord(form.value.body)) return;
   const answer = form.value.body.answer;
@@ -283,13 +261,6 @@ const radarOption = computed(() => {
     ],
   };
 });
-/**
- * 将资源引用标识转换为便于阅读的展示名称。
- *
- * @param id 当前操作定位的资源标识
- * @param name 字段或显示名称
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 function referenceName(id: OperationId, name: string) {
   if (name === 'qid') return 'questionId';
   if (name !== 'id') return name;
@@ -311,22 +282,9 @@ function referenceName(id: OperationId, name: string) {
   ];
   return pairs.find(([prefix]) => path.includes(prefix!))?.[1] || name;
 }
-/**
- * 整理当前契约操作所需路径和查询参数。
- *
- * @param where 当前流程的 where 输入，类型为 string
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 function parameters(where: string) {
   return op.value.parameters.filter((p) => p.in === where);
 }
-/**
- * 从已知资源中选择可用默认值，减少联调表单手工填写。
- *
- * @param schema 用于校验或构建字段的 Schema
- * @param name 字段或显示名称
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 function selectDefault(schema: Schema, name: string): unknown {
   if (name === 'consent') return false;
   const definition = displaySchema(schema);
@@ -345,12 +303,6 @@ function selectDefault(schema: Schema, name: string): unknown {
   if (name === 'examType') return filters.value.examType;
   return defaultValue(definition, name);
 }
-/**
- * 选择当前资源、题目或模式，并初始化对应页面状态。
- *
- * @param id 当前操作定位的资源标识
- * @param force 当前流程的 force 输入
- */
 function choose(id: OperationId, force = false) {
   if (loading.value && !force) return;
   active.value = id;
@@ -394,25 +346,9 @@ function choose(id: OperationId, force = false) {
   if (id === 'op072' && next.query) next.query.timezone = 'Asia/Shanghai';
   form.value = next;
 }
-/**
- * 更新当前接口操作的路径或查询参数。
- *
- * @param where 当前流程的 where 输入，类型为 'query' | 'path'
- * @param name 字段或显示名称
- * @param value 待校验、转换或保存的当前值
- */
 function updateParameter(where: 'query' | 'path', name: string, value: unknown) {
   form.value = { ...form.value, [where]: { ...form.value[where], [name]: value } };
 }
-/**
- * 合并接口调用所需的版本、游标等技术字段，保持业务输入完整。
- *
- * @param schema 用于校验或构建字段的 Schema
- * @param value 待校验、转换或保存的当前值
- * @param key 字段名或浏览器存储键
- * @param path 待请求或判断的接口、页面路径
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 function mergeTechnical(
   schema: Schema,
   value: unknown,
@@ -461,12 +397,6 @@ function mergeTechnical(
   return value;
 }
 const interactionContext = crypto.randomUUID();
-/**
- * 包装当前异步操作，统一维护加载、错误提示和结果状态。
- *
- * @param retry 当前流程的 retry 输入
- * @param skip 当前流程的 skip 输入
- */
 async function run(retry = false, skip = false) {
   if (loading.value) return;
   if (active.value === 'op060' && closedExam.value) {
@@ -476,7 +406,6 @@ async function run(retry = false, skip = false) {
   const sequence = ++runSequence;
   const timingKey = timedQuestion.value;
   trackAnswer(false);
-  clearTimeout(automaticSave);
   controller = new AbortController();
   loading.value = true;
   error.value = '';
@@ -522,6 +451,7 @@ async function run(retry = false, skip = false) {
         }
       }
       if (id === 'op061' && typeof input.path?.id === 'string') {
+        await answerSaveQueue.flush();
         const latest = await execute(
           'op059',
           { path: { id: input.path.id } },
@@ -531,6 +461,16 @@ async function run(retry = false, skip = false) {
         if (isRecord(input.body)) input.body.version = latest.version;
       }
       last = { id, input, key };
+    }
+    if (id === 'op060') {
+      answerSaveQueue.schedule(`${input.path?.id}:${input.path?.qid}`, {
+        input,
+        key: key!,
+        prepared: retry,
+      });
+      await answerSaveQueue.flush();
+      statusText.value = '答案已保存';
+      return;
     }
     const data: unknown = await execute(id, input, { key, signal: controller.signal });
     if (sequence !== runSequence) return;
@@ -566,14 +506,6 @@ async function run(retry = false, skip = false) {
     }
     if (id === 'op045' && timedQuestion.value === timingKey) {
       timings.set(timingKey, { elapsed: 0, changed: false });
-    }
-    if (id === 'op060' && typeof input.path?.id === 'string') {
-      const latest = await execute(
-        'op059',
-        { path: { id: input.path.id } },
-        { signal: controller.signal },
-      );
-      catalog.collect(latest);
     }
     if (isRecord(data) && typeof data.jobId === 'string') {
       activeJobId = data.jobId;
@@ -638,9 +570,6 @@ async function run(retry = false, skip = false) {
     if (sequence === runSequence) loading.value = false;
   }
 }
-/**
- * 取消当前生成、请求或异步等待，更新页面处理状态。
- */
 async function cancel() {
   activeJobId = undefined;
   controller?.abort();
@@ -668,11 +597,6 @@ const speech = useSpeech((text) => {
   const field = 'text' in body ? 'text' : 'content' in body ? 'content' : null;
   if (field) form.value.body = { ...body, [field]: `${body[field] || ''}${text}` };
 });
-/**
- * 接收文件选择结果，准备上传或 multipart 请求数据。
- *
- * @param event 浏览器或服务端事件
- */
 function fileChosen(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -694,19 +618,12 @@ function fileChosen(event: Event) {
   if (uploadPreview.value) URL.revokeObjectURL(uploadPreview.value);
   uploadPreview.value = image.includes(file.type) ? URL.createObjectURL(file) : '';
 }
-/**
- * 重新读取当前用户资料，同步契约表单的引用和版本。
- * @returns 异步操作结果；失败时由调用方展示错误或继续抛出
- */
 async function refreshProfile() {
   const profile = await execute('op004', {});
   catalog.collect(profile);
   results.value.op004 = profile;
   return profile;
 }
-/**
- * 初始化当前页面所需身份、目录或表单默认状态。
- */
 async function initialize() {
   initializing.value = true;
   initError.value = '';
@@ -721,9 +638,7 @@ async function initialize() {
             { signal: lifetime.signal },
           ),
         );
-      } catch {
-        /* 关联列表失败不阻断无关模块；依赖选择的操作显示空选择。 */
-      }
+      } catch {}
     }
     if (moduleId.value !== 'M03' && !catalog.options('subjectId').length) {
       try {
@@ -792,27 +707,49 @@ async function initialize() {
     initializing.value = false;
   }
 }
+const answerSaveQueue = createDebouncedSaveQueue<
+  string,
+  { input: Input; key: string; prepared?: boolean }
+>(
+  async (_, entry) => {
+    const questionId = String(entry.input.path?.qid);
+    if (!entry.prepared && isRecord(entry.input.body)) {
+      entry.input.body.version = catalog.answerVersions[questionId] || 0;
+      entry.prepared = true;
+    }
+    // 相同幂等键重试时必须复用首次实际发送的版本，不能随本地状态改变请求体。
+    const input = JSON.parse(JSON.stringify(entry.input)) as Input;
+    const sessionId = String(input.path?.id);
+    const data = await execute('op060', input, { key: entry.key, signal: lifetime.signal });
+    catalog.collect(data);
+    const latest = await execute('op059', { path: { id: sessionId } }, { signal: lifetime.signal });
+    catalog.collect(latest);
+    results.value.op060 = data;
+    if (
+      active.value === 'op060' &&
+      form.value.path?.id === sessionId &&
+      form.value.path?.qid === questionId
+    )
+      response.value = data;
+  },
+  800,
+  (failure) => {
+    error.value = failure instanceof Error ? failure.message : '答案自动保存失败，请重试';
+  },
+);
 watch(
-  () => form.value.body,
+  () => [form.value.body, form.value.path],
   () => {
-    clearTimeout(automaticSave);
-    if (active.value !== 'op060' || loading.value || closedExam.value) return;
-    automaticSave = setTimeout(() => {
-      try {
-        const input = isRecord(form.value.body)
-          ? mergeTechnical(
-              op.value.body!,
-              form.value.body,
-              crypto.randomUUID(),
-              form.value.path || {},
-            )
-          : null;
-        assertSchema(op.value.body!, input);
-        void run();
-      } catch {
-        /* 尚未完整作答，不发送半成品。 */
-      }
-    }, 800);
+    if (active.value !== 'op060' || closedExam.value) return;
+    try {
+      const key = crypto.randomUUID();
+      const body = isRecord(form.value.body)
+        ? mergeTechnical(op.value.body!, form.value.body, key, form.value.path || {})
+        : null;
+      assertSchema(op.value.body!, body);
+      const input: Input = { path: { ...form.value.path }, body };
+      answerSaveQueue.schedule(`${input.path?.id}:${input.path?.qid}`, { input, key });
+    } catch {}
   },
   { deep: true },
 );
@@ -860,7 +797,7 @@ onBeforeUnmount(() => {
   lifetime.abort();
   closeEvents?.();
   speech.stop();
-  clearTimeout(automaticSave);
+  answerSaveQueue.cancel();
   clearInterval(clockTimer);
   if (uploadPreview.value) URL.revokeObjectURL(uploadPreview.value);
 });

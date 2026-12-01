@@ -5,22 +5,15 @@ import { ApiError, isRecord } from './errors';
 export { ApiError, isRecord } from './errors';
 
 const base = (import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '');
+const inflight = new Map<string, Promise<unknown>>();
 let csrfToken: string | undefined;
 let csrfRequest: Promise<string> | undefined;
 let refreshRequest: Promise<void> | undefined;
-/**
- * 清除缓存的 CSRF 令牌及在途获取状态，避免会话变化后复用旧令牌。
- */
 export function clearCsrf() {
+  inflight.clear();
   csrfToken = undefined;
   csrfRequest = undefined;
 }
-/**
- * 检查统一响应封装和业务状态，成功返回 data，失败抛出 ApiError。
- *
- * @param value 待校验、转换或保存的当前值
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 export function unwrapResult(value: unknown): unknown {
   if (
     !isRecord(value) ||
@@ -34,12 +27,6 @@ export function unwrapResult(value: unknown): unknown {
     throw new ApiError('后端尚未返回业务数据，请检查对应服务。', 'EMPTY_BACKEND', value.traceId);
   return value.data;
 }
-/**
- * 复用或请求 CSRF 令牌，并合并同时发生的令牌获取请求。
- *
- * @param signal 用于取消请求或异步等待的 AbortSignal
- * @returns 异步操作结果；失败时由调用方展示错误或继续抛出
- */
 async function csrf(signal?: AbortSignal): Promise<string> {
   if (csrfToken) return csrfToken;
   csrfRequest ??= (async () => {
@@ -68,9 +55,6 @@ async function csrf(signal?: AbortSignal): Promise<string> {
     csrfRequest = undefined;
   }
 }
-/**
- * HTTP 请求选项，约定请求方法、正文、中止信号及重试相关控制。
- */
 export interface RequestOptions {
   method?: string;
   body?: unknown;
@@ -80,13 +64,24 @@ export interface RequestOptions {
   responseSchema?: (value: unknown) => void;
   binary?: boolean;
 }
-/**
- * 遇到允许重试的 CSRF 失效时重新获取令牌并重试一次操作。
- *
- * @param path 待请求或判断的接口、页面路径
- * @param options 请求、查询或浏览器能力配置
- * @returns 异步操作结果；失败时由调用方展示错误或继续抛出
- */
+// 相同业务请求在执行期间共用一个 Promise；请求完成后立即移除，不缓存响应。
+export function request(path: string, options: RequestOptions = {}): Promise<unknown> {
+  if (options.signal || options.body instanceof FormData)
+    return performSessionRequest(path, options);
+  const body = isRecord(options.body)
+    ? Object.fromEntries(
+        Object.entries(options.body).filter(([name]) => !['requestId', 'eventId'].includes(name)),
+      )
+    : options.body;
+  const key = JSON.stringify([options.method || 'GET', path, body, !!options.binary]);
+  const existing = inflight.get(key);
+  if (existing) return existing;
+  const promise = performSessionRequest(path, options).finally(() => {
+    if (inflight.get(key) === promise) inflight.delete(key);
+  });
+  inflight.set(key, promise);
+  return promise;
+}
 async function withCsrfRetry(path: string, options: RequestOptions): Promise<unknown> {
   try {
     return await attempt(path, options);
@@ -117,15 +112,8 @@ const publicAuthPaths = new Set([
   '/session/logout',
   '/session/csrf',
 ]);
-
-/**
- * 合并并发刷新请求，避免多个请求同时轮换刷新凭证。
- */
 async function renewSession(): Promise<void> {
   refreshRequest ??= (async () => {
-    /**
-     * 执行一次会话刷新并更新请求层状态。
-     */
     const renew = async () => {
       // 排队期间其他标签页可能已轮换 Cookie，先检查，避免重复提交旧刷新凭证。
       try {
@@ -153,15 +141,7 @@ async function renewSession(): Promise<void> {
     refreshRequest = undefined;
   }
 }
-
-/**
- * 发送带认证 Cookie 的 HTTP 请求，处理 CSRF、会话刷新、取消及统一错误。
- *
- * @param path 待请求或判断的接口、页面路径
- * @param options 请求、查询或浏览器能力配置
- * @returns 异步操作结果；失败时由调用方展示错误或继续抛出
- */
-export async function request(path: string, options: RequestOptions = {}): Promise<unknown> {
+async function performSessionRequest(path: string, options: RequestOptions = {}): Promise<unknown> {
   try {
     try {
       return await withCsrfRetry(path, options);
@@ -184,20 +164,10 @@ export async function request(path: string, options: RequestOptions = {}): Promi
     throw error;
   }
 }
-/**
- * 执行当前请求的一次发送尝试，根据响应状态决定是否重试或抛错。
- *
- * @param path 待请求或判断的接口、页面路径
- * @param options 请求、查询或浏览器能力配置
- * @returns 异步操作结果；失败时由调用方展示错误或继续抛出
- */
 async function attempt(path: string, options: RequestOptions = {}): Promise<unknown> {
   if (!path.startsWith('/') || path.startsWith('//'))
     throw new ApiError('无效请求地址', 'INVALID_REQUEST');
   const controller = new AbortController();
-  /**
-   * 取消当前请求或语音识别过程，停止继续等待结果。
-   */
   const abort = () => controller.abort();
   if (options.signal?.aborted) abort();
   options.signal?.addEventListener('abort', abort, { once: true });

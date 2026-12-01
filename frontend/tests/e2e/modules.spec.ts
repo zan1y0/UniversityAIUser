@@ -39,8 +39,43 @@ test('11个模块可打开且没有浏览器运行错误', async ({ page }, test
       fullPage: true,
       animations: 'disabled',
     });
+    for (const tab of await page.getByRole('tab').all()) {
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+      ).toBe(true);
+    }
   }
   expect(errors).toEqual([]);
+});
+
+test('课程分区支持键盘切换并保留科目选择', async ({ page }) => {
+  await page.goto('/public-courses');
+  await page.getByRole('button', { name: '英语', exact: true }).click();
+  const primary = page.getByRole('tab', { name: '课程学习', exact: true });
+  await primary.focus();
+  await primary.press('ArrowRight');
+  const secondary = page.getByRole('tab', { name: '进度与学习建议', exact: true });
+  await expect(secondary).toBeFocused();
+  await expect(page.getByRole('heading', { name: '学习进度', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '课程单元', exact: true })).not.toBeVisible();
+  await secondary.press('Home');
+  await expect(page.getByRole('button', { name: '英语', exact: true })).toHaveClass(/active/);
+});
+
+test('答题卡选题后返回作答区且保留答案', async ({ page }) => {
+  await page.goto('/exams');
+  await page.getByRole('button', { name: '开始模考' }).click();
+  await page.getByRole('radio').nth(1).check();
+  await page.getByRole('tab', { name: '答题卡与考试说明' }).click();
+  await page.getByRole('button', { name: '第2题未作答', exact: true }).click();
+  await expect(page.getByRole('tab', { name: '试卷与作答' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.getByRole('button', { name: '上一题', exact: true }).click();
+  await expect(page.getByRole('radio').nth(1)).toBeChecked();
 });
 test('计划候选确认、任务勾选和刷新恢复', async ({ page }) => {
   await page.goto('/planning');

@@ -1,6 +1,6 @@
 本仓库包含同一个软件项目的后端 UniversityAIUser 与前端 UniversityAIUserPage：后端位于根目录，最新前端源码收录在 `frontend/`。登录／注册与 JWT 认证说明见 [登录注册与JWT](docs/登录注册与JWT.md)。
 
-学生、老师、管理员统一使用邮箱登录。发码、老师邀请、首位管理员初始化、数据库权限、迁移与验证见 [统一邮箱认证与三角色 RBAC 交付](docs/统一邮箱认证与三角色RBAC-交付.md)。桌面版 `UniversityAIUserPage` 与仓库版 `frontend/` 均已适配。
+学生、老师、管理员统一使用邮箱登录。发码、老师邀请、首位管理员初始化、数据库权限、迁移与验证见 [统一邮箱认证与三角色 RBAC 交付](docs/统一邮箱认证与三角色RBAC-交付.md)。前端统一在 `frontend/` 中维护；桌面的 `UniversityAIUserPage` 仅保留为整合前副本。
 
 后端目录、全部正式类与测试类的简明说明见 [后端目录与类说明](docs/后端目录与类说明.md)，按实际目录排列，并说明 MyBatis、数据库迁移及请求运行顺序。快速阅读见 [包目录与调用顺序](docs/包目录与调用顺序.md)。
 
@@ -35,7 +35,7 @@ local 配置使用 `.local-data/kaoyan.mv.db`，不是你的 MySQL 数据库。F
 
 ## 前端协作
 
-前端启动 Vite 开发服务器后切换“真实接口模式”。开发代理将 `/api/v1` 原路径转发到本后端 8080 端口。前端无需复制到后端，不加入 Maven 构建，也没有新增部署要求。
+前端启动 Vite 开发服务器后切换“真实接口模式”。开发代理将 `/api/v1` 原路径转发到本后端 8080 端口。前端位于 `frontend/`，作为独立 Node.js 项目运行，不加入 Maven 构建。
 
 所有路径、请求方法和字段以 [OpenAPI 契约](contracts/openapi.json) 为准。邮箱认证使用 `/auth` 接口，JWT 经 HttpOnly `AUTH_TOKEN` Cookie 签发；`/session/login` 兼容同一邮箱凭据。注册、登录前获取 CSRF，成功后再获取一次，所有写请求均须携带绑定到会话的 `X-CSRF-Token`。幂等写请求还须携带 UUID `Idempotency-Key`；有 `requestId` 或 `eventId` 时二者必须一致。
 
