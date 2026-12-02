@@ -1,91 +1,120 @@
 <script setup lang="ts">
-import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, ref } from 'vue';
-import { professionalCourses } from '../data/demo';
 import CourseLibrary from '../components/CourseLibrary.vue';
 import AppIcon from '../components/AppIcon.vue';
-import LiveUnavailable from '../components/LiveUnavailable.vue';
+import { professionalCourses } from '../data/demo';
+import { majorLabel } from '../domain/majors';
 import { useAppStore } from '../stores/app';
+
 const app = useAppStore();
-const discipline = ref('计算机');
-const course = computed(() => professionalCourses[discipline.value]!);
+const library = ref<InstanceType<typeof CourseLibrary> | null>(null);
+const current = computed(() => app.major ?? { discipline: '计算机', label: '计算机' });
+const course = computed(
+  () => professionalCourses[current.value.discipline] ?? professionalCourses['计算机']!,
+);
+const minutes = computed(() => course.value.units.reduce((sum, unit) => sum + unit.duration, 0));
 </script>
+
 <template>
-  <LiveUnavailable v-if="app.mode === 'live'" capability="专业知识体系与参考书资料" />
+  <section class="card scope-bar">
+    <span class="scope-mark">{{ current.label[0] }}</span>
+    <div class="scope-main">
+      <div class="scope-title">我的专业 · {{ current.label }}</div>
+      <p class="muted">
+        {{ majorLabel(current.discipline) }}学科 · {{ course.units.length }} 个知识单元 ·
+        {{ minutes }} 分钟
+      </p>
+    </div>
+  </section>
 
-  <WorkspacePanels
-    :tabs="[
-      { id: 'main', label: '知识体系' },
-      { id: 'secondary', label: '参考书与备考建议' },
-    ]"
-    ><template #main
-      ><div class="panel-content">
-        <section class="card">
-          <div class="card-heading">
-            <h2>知识体系</h2>
-            <div class="seg" role="group" aria-label="专业学科">
-              <button
-                v-for="d in Object.keys(professionalCourses)"
-                :key="d"
-                class="seg-item"
-                :class="{ active: discipline === d }"
-                @click="discipline = d"
-              >
-                {{ d }}
-              </button>
-            </div>
-          </div>
-          <div class="dash-list">
-            <div v-for="(unit, i) in course.units" :key="unit.id" class="dash-row prof-row">
-              <span class="course-idx">{{ String(i + 1).padStart(2, '0') }}</span>
-              <div class="dash-row-main">
-                <div class="dash-row-title">{{ unit.title }}</div>
-                <p class="dash-row-meta">{{ unit.points.join(' / ') }}</p>
-              </div>
-              <div class="dash-row-col">
-                <span>时长</span>
-                <b>{{ unit.duration }} 分</b>
-              </div>
-            </div>
-          </div>
-        </section>
+  <section class="card">
+    <div class="card-heading">
+      <h2>知识体系与单元精讲</h2>
+      <div class="head-actions">
+        <RouterLink to="/profile" class="btn secondary">切换科目</RouterLink>
+        <button class="btn" @click="library?.openFirst()"
+          >开始学习<AppIcon name="arrow" :size="14"
+        /></button>
+      </div>
+    </div>
+    <CourseLibrary
+      ref="library"
+      :units="course.units"
+      subject="专业课"
+      :inline-action="false"
+      :meta-duration="false"
+    />
+  </section>
 
-        <section class="card">
-          <div class="card-heading">
-            <h2>单元精讲</h2>
-            <span class="muted small">点开单元可阅读讲解并标记学完</span>
-          </div>
-          <CourseLibrary :units="course.units" subject="专业课" />
-        </section></div></template
-    ><template #secondary
-      ><div class="panel-content panel-grid">
-        <section class="card">
-          <div class="card-heading">
-            <h2>参考书与考点</h2>
-            <AppIcon name="layers" :size="15" />
-          </div>
-          <ul class="rail-notes rail-books">
-            <li v-for="book in course.books" :key="book">{{ book }}</li>
-          </ul>
-          <p class="muted small">
-            此处列出学习方向，不代表目标院校指定书目。选择学校后，应核实正式专业目录、参考书版本及考试范围。
-          </p>
-          <RouterLink to="/schools" class="btn secondary stretch"
-            >先确认目标院校<AppIcon name="arrow" :size="14"
-          /></RouterLink>
-        </section>
+  <div class="panel-grid">
+    <section class="card">
+      <div class="card-heading">
+        <h2>参考书方向</h2>
+        <AppIcon name="layers" :size="15" />
+      </div>
+      <ul class="rail-notes rail-books">
+        <li v-for="book in course.books" :key="book">{{ book }}</li>
+      </ul>
+      <p class="muted small">
+        此处只列出学习方向，不代表目标院校指定书目。正式书目、版本与考试范围要以目标院校当年专业目录为准。
+      </p>
+    </section>
 
-        <section class="card">
-          <div class="card-heading"><h2>备考提醒</h2></div>
-          <ul class="rail-notes">
-            <li>结合知识体系复习，并通过单元练习检验理解。</li>
-            <li>专业课差异大，务必以目标院校当年大纲为准。</li>
-          </ul>
-          <RouterLink to="/practice" class="btn stretch"
-            ><AppIcon name="pen" :size="15" />针对本章刷题</RouterLink
-          >
-        </section>
-      </div></template
-    ></WorkspacePanels
-  >
+    <section class="card">
+      <div class="card-heading"><h2>备考提醒</h2></div>
+      <ul class="rail-notes">
+        <li>先按知识体系过一遍，再用单元练习检验是否真的理解。</li>
+        <li>专业课各校差异大，务必以目标院校当年大纲与参考书版本为准。</li>
+        <li>换专业后这套内容会整体切换，不要混着背。</li>
+      </ul>
+    </section>
+  </div>
 </template>
+
+<style scoped>
+.scope-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.scope-mark {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--c-accent-soft);
+  color: var(--c-accent-dark);
+  font-size: 13px;
+  font-weight: 600;
+}
+.scope-main {
+  flex: 1;
+  min-width: 160px;
+}
+.scope-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.head-actions :deep(.btn) {
+  padding: 6px 11px;
+  font-size: 11.5px;
+}
+:deep(.course-row.selectable) {
+  grid-template-columns: 26px minmax(0, 1fr) 74px;
+  cursor: pointer;
+}
+:deep(.course-row.selectable:hover) {
+  background: #f8fafc;
+}
+:deep(.course-row.selectable.active:hover) {
+  background: var(--c-accent-soft-2);
+}
+</style>

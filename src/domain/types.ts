@@ -1,4 +1,16 @@
 export type AppMode = 'demo' | 'live';
+/** 个人主页选定的报考专业：演示模式只用学科，真实接口模式靠 programId 定位院校专业。 */
+export interface MajorChoice {
+  /** 学科名（计算机 / 教育学 / 经管 / 医学）。 */
+  discipline: string;
+  /** 展示名称：演示模式是学科名，真实接口模式是院校专业名。 */
+  label: string;
+  programId?: string;
+  schoolName?: string;
+  programName?: string;
+  /** 考试年份，真实接口按年份发布专业目录与学科配置。 */
+  year?: number;
+}
 export type Subject = '数学' | '英语' | '政治' | '专业课';
 export type LoadState = 'idle' | 'loading' | 'success' | 'empty' | 'error' | 'cancelled';
 export interface User {

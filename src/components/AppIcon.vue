@@ -32,6 +32,7 @@ import {
   UserRound,
   CheckCircle2,
   AlertCircle,
+  Image as ImageIcon,
 } from 'lucide-vue-next';
 const props = defineProps<{ name: string; size?: number }>();
 const icons = {
@@ -66,6 +67,7 @@ const icons = {
   user: UserRound,
   success: CheckCircle2,
   alert: AlertCircle,
+  image: ImageIcon,
 };
 const icon = computed(() => icons[props.name as keyof typeof icons] || BookOpen);
 </script>

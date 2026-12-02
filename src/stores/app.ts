@@ -1,15 +1,28 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import type { AppMode, User } from '../domain/types';
+import type { AppMode, MajorChoice, User } from '../domain/types';
 import { useCatalogStore } from './catalog';
 import { clearCsrf } from '../api/client';
-import { sessionValue, saveSessionValue } from '../domain/session-storage';
+import { sessionValue, saveSessionValue, removeSessionValue } from '../domain/session-storage';
+
+function readMajor(): MajorChoice | null {
+  const raw = sessionValue('kaoyan-major');
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as MajorChoice;
+    if (typeof parsed?.discipline !== 'string' || typeof parsed?.label !== 'string') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 export const useAppStore = defineStore('app', () => {
   const mode = ref<AppMode>(sessionValue('kaoyan-mode') === 'demo' ? 'demo' : 'live');
   const user = ref<User | null>(null);
   const sessionChecked = ref(false);
   const toast = ref('');
+  const major = ref<MajorChoice | null>(readMajor());
   const displayName = computed(() =>
     mode.value === 'demo' ? '研途同学' : user.value?.nickname || '访客',
   );
@@ -27,5 +40,20 @@ export const useAppStore = defineStore('app', () => {
     clearCsrf();
     saveSessionValue('kaoyan-mode', value);
   }
-  return { mode, user, sessionChecked, toast, displayName, notify, setMode };
+  function setMajor(value: MajorChoice | null) {
+    major.value = value;
+    if (value) saveSessionValue('kaoyan-major', JSON.stringify(value));
+    else removeSessionValue('kaoyan-major');
+  }
+  return {
+    mode,
+    user,
+    sessionChecked,
+    toast,
+    major,
+    displayName,
+    notify,
+    setMode,
+    setMajor,
+  };
 });
