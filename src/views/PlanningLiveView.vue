@@ -21,29 +21,12 @@ const errorText = ref('');
 const adjustReason = ref('进度落后，需要压缩每日任务');
 const adjustBudget = ref(90);
 
-const editingId = ref('');
-const editDate = ref('');
-const editMinutes = ref(60);
-const editContent = ref('');
-const saving = ref(false);
-
-const statusText: Record<string, string> = {
-  draft: '候选计划',
-  active: '执行中',
-  superseded: '已被新计划替代',
-};
 const taskStatusText: Record<string, string> = {
   pending: '待完成',
   completed: '已完成',
   overdue: '已超期',
 };
 
-const pendingTasks = computed(
-  () => plan.value?.tasks.filter((t) => t.status !== 'completed').length ?? 0,
-);
-const doneTasks = computed(
-  () => plan.value?.tasks.filter((t) => t.status === 'completed').length ?? 0,
-);
 const totalMinutes = computed(() => plan.value?.tasks.reduce((n, t) => n + t.minutes, 0) ?? 0);
 const rate = computed(() => progress.value?.completionRate ?? null);
 
@@ -168,39 +151,6 @@ async function complete(task: PlanTask) {
   }
 }
 
-function startEdit(task: PlanTask) {
-  editingId.value = task.id;
-  editDate.value = task.scheduledDate;
-  editMinutes.value = task.minutes;
-  editContent.value = task.content;
-  errorText.value = '';
-}
-
-async function saveEdit(task: PlanTask) {
-  if (!plan.value) return;
-  const body: { version: number; scheduledDate?: string; minutes?: number; content?: string } = {
-    version: task.version,
-  };
-  if (editDate.value !== task.scheduledDate) body.scheduledDate = editDate.value;
-  if (Number(editMinutes.value) !== task.minutes) body.minutes = Number(editMinutes.value);
-  if (editContent.value.trim() !== task.content) body.content = editContent.value.trim();
-  if (Object.keys(body).length === 1) {
-    editingId.value = '';
-    return;
-  }
-  saving.value = true;
-  try {
-    await execute('op052', { path: { id: plan.value.id, taskId: task.id }, body });
-    editingId.value = '';
-    await loadPlan();
-  } catch (error) {
-    errorText.value =
-      error instanceof ApiError ? error.message : '任务调整失败，请检查日期与分钟数';
-  } finally {
-    saving.value = false;
-  }
-}
-
 async function confirmPlan() {
   if (!plan.value) return;
   try {
@@ -245,44 +195,6 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="dash-strip">
-    <div class="strip-left">
-      <span class="strip-dot"></span>学习计划<span class="strip-sep">·</span> 目标 {{ targetDate
-      }}<span class="strip-sep">·</span>每日 {{ dailyMinutes }} 分钟
-    </div>
-    <div class="strip-right">
-      {{
-        plan
-          ? `${statusText[plan.status] || plan.status} · ${doneTasks}/${plan.tasks.length} 项`
-          : '还没有计划'
-      }}
-    </div>
-  </div>
-
-  <div class="dash-kpi three">
-    <div class="dash-kpi-item">
-      <span>计划状态</span>
-      <b class="dash-kpi-word">{{ plan ? statusText[plan.status] || plan.status : '未生成' }}</b>
-      <em>{{ plan ? `版本 v${plan.version}` : '先生成候选计划' }}</em>
-    </div>
-    <div class="dash-kpi-item">
-      <span>任务完成</span>
-      <b
-        >{{ doneTasks }}<small>/{{ plan?.tasks.length ?? 0 }}</small></b
-      >
-      <em>{{ pendingTasks }} 项待完成</em>
-    </div>
-    <div class="dash-kpi-item">
-      <span>本周完成率</span>
-      <b>{{ rate === null ? '—' : Math.round(rate * 100) }}<small v-if="rate !== null">%</small></b>
-      <em>{{
-        progress
-          ? `已完成 ${progress.completedMinutes} / ${progress.plannedMinutes} 分钟`
-          : '按周统计'
-      }}</em>
-    </div>
-  </div>
-
   <WorkspacePanels
     :tabs="[
       { id: 'main', label: '计划与任务' },
@@ -336,9 +248,10 @@ onMounted(() => {
 
           <p v-if="errorText" class="dash-error">{{ errorText }}</p>
           <p class="dash-notice">
-            生成走异步任务：先创建任务、再轮询任务状态，完成后读取计划正文；计划任务的完成与调整都写回服务端。
+            计划生成需要一些时间。候选计划确认后生效，任务完成情况会自动保存。
           </p>
         </section>
+
         <section v-if="plan" class="card">
           <div class="card-heading">
             <h2>任务清单</h2>
@@ -351,52 +264,23 @@ onMounted(() => {
             <p>换一个视图，或调整目标日期后重新生成。</p>
           </div>
           <div v-else class="dash-list">
-            <template v-for="task in plan.tasks" :key="task.id">
-              <div class="dash-row">
-                <div class="dash-row-main">
-                  <div class="dash-row-title">
-                    {{ task.content || '学习任务' }}
-                    <span class="tag">{{ taskStatusText[task.status] || task.status }}</span>
-                  </div>
-                  <div class="dash-row-meta">
-                    {{ task.scheduledDate }} · {{ task.minutes }} 分钟
-                  </div>
+            <div v-for="task in plan.tasks" :key="task.id" class="dash-row">
+              <div class="dash-row-main">
+                <div class="dash-row-title">
+                  {{ task.content || '学习任务' }}
+                  <span class="tag">{{ taskStatusText[task.status] || task.status }}</span>
                 </div>
-                <button
-                  v-if="plan.status === 'draft'"
-                  class="btn secondary dash-row-btn"
-                  @click="editingId === task.id ? (editingId = '') : startEdit(task)"
-                >
-                  调整
-                </button>
-                <button
-                  v-if="task.status !== 'completed'"
-                  class="btn secondary dash-row-btn"
-                  @click="complete(task)"
-                >
-                  标记完成
-                </button>
-                <span v-else class="muted small">已完成</span>
+                <div class="dash-row-meta">{{ task.scheduledDate }} · {{ task.minutes }} 分钟</div>
               </div>
-              <div v-if="editingId === task.id" class="edit-panel">
-                <label class="field field-narrow">
-                  <span>计划日期</span>
-                  <input v-model="editDate" type="date" />
-                </label>
-                <label class="field field-narrow">
-                  <span>分钟</span>
-                  <input v-model.number="editMinutes" type="number" min="1" max="1440" />
-                </label>
-                <label class="field">
-                  <span>任务内容</span>
-                  <input v-model="editContent" maxlength="2000" />
-                </label>
-                <button class="btn" :disabled="saving" @click="saveEdit(task)">
-                  {{ saving ? '保存中…' : '保存' }}
-                </button>
-                <button class="btn secondary" @click="editingId = ''">取消</button>
-              </div>
-            </template>
+              <button
+                v-if="task.status !== 'completed'"
+                class="btn secondary dash-row-btn"
+                @click="complete(task)"
+              >
+                标记完成
+              </button>
+              <span v-else class="muted small">已完成</span>
+            </div>
           </div>
         </section>
       </div></template
@@ -425,6 +309,7 @@ onMounted(() => {
           </div>
           <p class="muted small">按时完成比一次做很多更重要。</p>
         </section>
+
         <section v-if="plan" class="card rail-card">
           <div class="card-heading"><h2>调整计划</h2></div>
           <label class="field">
@@ -439,6 +324,7 @@ onMounted(() => {
             {{ busy ? '调整中…' : '按进度调整' }}
           </button>
         </section>
+
         <section class="card rail-card">
           <div class="card-heading"><h2>计划提醒</h2></div>
           <ul class="rail-notes">
@@ -465,16 +351,5 @@ onMounted(() => {
 }
 .field-narrow {
   flex: 0 0 150px;
-}
-.edit-panel {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: flex-end;
-  padding: 10px;
-  margin: 4px 0 8px;
-  background: var(--c-surface-soft);
-  border: 1px dashed var(--c-accent-border);
-  border-radius: 8px;
 }
 </style>

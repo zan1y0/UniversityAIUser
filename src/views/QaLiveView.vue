@@ -3,7 +3,6 @@ import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { ref } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
-import { useJobTask } from '../composables/useJobTask';
 import type { Conversation, QaMessage } from '../api/generated';
 
 const subjectId = ref('');
@@ -13,24 +12,6 @@ const text = ref('');
 const busy = ref(false);
 const errorText = ref('');
 const notice = ref('');
-
-const fileInput = ref<HTMLInputElement | null>(null);
-const previewUrl = ref('');
-const uploadError = ref('');
-const uploadBusy = ref(false);
-const uploadedId = ref('');
-const deleting = ref(false);
-const pendingId = ref('');
-const pendingVersion = ref(1);
-const cancelling = ref(false);
-let stopped = false;
-const {
-  errorText: recognizeError,
-  notice: recognizeNotice,
-  result: recognition,
-  run: runRecognition,
-  clear: clearRecognition,
-} = useJobTask('recognition');
 
 const statusText: Record<string, string> = {
   queued: '排队中',
@@ -43,89 +24,6 @@ const statusText: Record<string, string> = {
 
 function msg(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
-}
-
-async function pickImage(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = '';
-  if (!file) return;
-  uploadError.value = '';
-  if (!subjectId.value.trim()) {
-    uploadError.value = '先填上面的学科 ID，再传图片。';
-    return;
-  }
-  if (!file.type.startsWith('image/')) {
-    uploadError.value = '只能传图片（jpg / png / webp）。';
-    return;
-  }
-  uploadBusy.value = true;
-  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
-  previewUrl.value = URL.createObjectURL(file);
-  try {
-    const form = new FormData();
-    form.append('file', file);
-    form.append('purpose', 'qaImage');
-    const uploaded = (await execute('op006', { body: form }, { key: crypto.randomUUID() })) as {
-      id: string;
-    };
-    uploadedId.value = uploaded.id;
-    await runRecognition(
-      'op038',
-      { body: { fileId: uploaded.id, subjectId: subjectId.value.trim() } },
-      {
-        doing: '正在识别题目…',
-        done: '识别完成，核对文字后再提问',
-        fallback: '识别失败，换一张清晰一点的图试试',
-      },
-    );
-  } catch (error) {
-    uploadError.value = msg(error, '图片上传失败，请稍后重试');
-  } finally {
-    uploadBusy.value = false;
-  }
-}
-
-function useRecognized() {
-  if (!recognition.value) return;
-  text.value = recognition.value.text;
-  clearRecognition();
-}
-
-async function removeUpload() {
-  if (!uploadedId.value) return;
-  deleting.value = true;
-  uploadError.value = '';
-  try {
-    await execute('op008', { path: { id: uploadedId.value } });
-    uploadedId.value = '';
-    if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
-    previewUrl.value = '';
-    clearRecognition();
-  } catch (error) {
-    uploadError.value = msg(error, '删除失败：识别结果正在引用这张图片，先清空识别结果再删');
-  } finally {
-    deleting.value = false;
-  }
-}
-
-async function cancelGeneration() {
-  if (!pendingId.value) return;
-  cancelling.value = true;
-  stopped = true;
-  try {
-    await execute('op042', {
-      path: { id: pendingId.value },
-      body: { version: pendingVersion.value },
-    });
-    notice.value = '已取消本次生成';
-    pendingId.value = '';
-    await loadMessages();
-  } catch (error) {
-    errorText.value = msg(error, '取消失败：回答可能已经生成完成');
-  } finally {
-    cancelling.value = false;
-  }
 }
 
 async function loadMessages() {
@@ -170,27 +68,17 @@ async function send() {
     );
     notice.value = 'AI 正在整理思路…';
     text.value = '';
-    stopped = false;
-    pendingId.value = accepted.messageId;
     for (let i = 0; i < 20; i += 1) {
       const result = await execute('op041', { path: { id: accepted.messageId } });
       const message =
         (result as unknown as { message?: QaMessage }).message ?? (result as unknown as QaMessage);
-      pendingVersion.value = message.version;
       if (message.status === 'completed') {
         notice.value = '';
-        pendingId.value = '';
         await loadMessages();
         return;
       }
-      if (message.status === 'cancelled') {
-        notice.value = '已取消本次生成';
-        pendingId.value = '';
-        await loadMessages();
-        return;
-      }
-      if (stopped) return;
-      if (message.status === 'failed') throw new Error('答疑生成失败');
+      if (message.status === 'failed' || message.status === 'cancelled')
+        throw new Error('答疑生成失败');
       await new Promise((resolve) => setTimeout(resolve, 1200));
     }
     notice.value = '回答仍在生成，稍后刷新';
@@ -205,34 +93,6 @@ async function send() {
 </script>
 
 <template>
-  <div class="dash-strip">
-    <div class="strip-left">
-      <span class="strip-dot"></span>AI 答疑<span class="strip-sep">·</span>引导式讲解
-      <span class="strip-sep">·</span>{{ conversation ? '会话已建立' : '新会话' }}
-    </div>
-    <div class="strip-right">{{ notice || `${messages.length} 条消息` }}</div>
-  </div>
-
-  <div class="dash-kpi three">
-    <div class="dash-kpi-item">
-      <span>会话状态</span>
-      <b class="dash-kpi-word">{{ conversation ? '进行中' : '未开始' }}</b>
-      <em>{{
-        conversation ? `上下文版本 v${conversation.contextVersion}` : '提第一个问题即创建'
-      }}</em>
-    </div>
-    <div class="dash-kpi-item">
-      <span>消息数</span>
-      <b>{{ messages.length }}<small>条</small></b>
-      <em>含提问与回答</em>
-    </div>
-    <div class="dash-kpi-item">
-      <span>回答方式</span>
-      <b class="dash-kpi-word">先思路后答案</b>
-      <em>可连续追问</em>
-    </div>
-  </div>
-
   <WorkspacePanels
     :tabs="[
       { id: 'main', label: '提问与解答' },
@@ -240,48 +100,6 @@ async function send() {
     ]"
     ><template #main
       ><div class="panel-content">
-        <section class="card">
-          <div class="card-heading">
-            <h2>拍照识题</h2>
-            <span class="muted small">{{ recognizeNotice }}</span>
-          </div>
-          <div class="dash-toolbar">
-            <input
-              ref="fileInput"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              class="file-input"
-              @change="pickImage"
-            />
-            <button class="btn secondary" :disabled="uploadBusy" @click="fileInput?.click()">
-              {{ uploadBusy ? '识别中…' : '选一张题目照片' }}
-            </button>
-            <button
-              v-if="uploadedId"
-              class="btn secondary"
-              :disabled="deleting"
-              @click="removeUpload"
-            >
-              {{ deleting ? '删除中…' : '删除这张图' }}
-            </button>
-            <span class="muted small">图片只用于识别题干，确认文字后才会进入答疑。</span>
-          </div>
-          <p v-if="uploadError" class="dash-error">{{ uploadError }}</p>
-          <p v-if="recognizeError" class="dash-error">{{ recognizeError }}</p>
-          <div v-if="recognition" class="recognized">
-            <img
-              v-if="previewUrl"
-              :src="previewUrl"
-              alt="待识别的题目图片"
-              class="recognized-img"
-            />
-            <textarea v-model="recognition.text" rows="4" class="recognized-text"></textarea>
-            <p class="muted small">
-              识别置信度 {{ Math.round(recognition.confidence * 100) }}%，有错字直接在这里改。
-            </p>
-            <button class="btn secondary" @click="useRecognized">确认，带入下面提问</button>
-          </div>
-        </section>
         <section class="card">
           <div class="card-heading">
             <h2>把问题说清楚</h2>
@@ -302,16 +120,9 @@ async function send() {
           <button class="btn" :disabled="busy || !text.trim()" @click="send">
             {{ busy ? '生成中…' : '提交问题' }}
           </button>
-          <button
-            v-if="pendingId"
-            class="btn secondary"
-            :disabled="cancelling"
-            @click="cancelGeneration"
-          >
-            {{ cancelling ? '取消中…' : '取消生成' }}
-          </button>
           <p v-if="errorText" class="dash-error">{{ errorText }}</p>
         </section>
+
         <section class="card">
           <div class="card-heading">
             <h2>对话记录</h2>
@@ -343,6 +154,7 @@ async function send() {
           </ol>
           <p class="muted small">同一个会话里可以连续追问，上下文会跟着累积。</p>
         </section>
+
         <section class="card rail-card">
           <div class="card-heading"><h2>下一步</h2></div>
           <RouterLink to="/practice" class="btn secondary block">去做同类题</RouterLink>
@@ -396,35 +208,5 @@ async function send() {
   line-height: 1.6;
   color: #374151;
   white-space: pre-wrap;
-}
-.file-input {
-  display: none;
-}
-.recognized {
-  margin-top: 10px;
-  padding: 10px;
-  background: var(--c-surface-soft);
-  border: 1px solid var(--c-line-soft);
-  border-radius: 10px;
-}
-.recognized-img {
-  width: 100%;
-  max-height: 200px;
-  margin-bottom: 8px;
-  object-fit: contain;
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-}
-.recognized-text {
-  width: 100%;
-  padding: 8px 10px;
-  font-family: inherit;
-  font-size: 12.5px;
-  line-height: 1.7;
-  color: #1f2937;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  resize: vertical;
 }
 </style>

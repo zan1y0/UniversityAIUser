@@ -113,15 +113,6 @@ export const modules = [
     subtitle: '及时核对关键事项，让备考有条不紊。',
   },
   {
-    path: '/messages',
-    title: '消息中心',
-    short: '消息中心',
-    module: 'C01',
-    icon: 'chat',
-    group: '资讯',
-    subtitle: '好友、私聊和教学通知，都在这一页。',
-  },
-  {
     path: '/teacher',
     title: '教学工作台',
     short: '教学工作台',

@@ -24,22 +24,12 @@ const liveViews: Record<string, Component> = {
 import { useRoute, useRouter } from 'vue-router';
 import { modules } from './router';
 import { useAppStore } from './stores/app';
-import StudyTimer from './components/StudyTimer.vue';
-import { useCatalogStore } from './stores/catalog';
 import { useStudyStore } from './stores/study';
 import AppIcon from './components/AppIcon.vue';
 import NotificationBell from './components/NotificationBell.vue';
 import FloatingCompanion from './components/FloatingCompanion.vue';
 const app = useAppStore();
 const messages = useMessagesStore();
-const catalog = useCatalogStore();
-watch(
-  () => (app.mode === 'live' ? app.user?.id : undefined),
-  (id) => {
-    if (id) void catalog.loadProfile();
-  },
-  { immediate: true },
-);
 watch(
   () => `${app.mode}:${app.user?.id || ''}:${app.user?.activeRole || ''}`,
   () => {
@@ -261,10 +251,6 @@ function resetDemo() {
   <div v-if="app.toast" class="toast" role="status">
     <AppIcon name="success" :size="18" />{{ app.toast }}
   </div>
-  <StudyTimer
-    v-if="app.mode === 'live' && app.user?.activeRole === 'STUDENT' && route.path !== '/login'"
-    :key="`timer-${app.user.id}`"
-  />
 </template>
 
 <style scoped>

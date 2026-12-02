@@ -5,8 +5,6 @@ import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
-import { useJobTask } from '../composables/useJobTask';
-import { useCatalogStore } from '../stores/catalog';
 import type {
   Answer,
   ExamResult,
@@ -39,46 +37,8 @@ const remaining = ref(0);
 const busy = ref(false);
 const errorText = ref('');
 const notice = ref('');
-const lastExamId = ref('');
-const resuming = ref(false);
-const EXAM_KEY = 'kaoyan.exam.lastSession';
 let clock = 0;
 let offset = 0;
-
-const catalog = useCatalogStore();
-const snapshots = ref<string[]>([]);
-const extraSnapshots = ref('');
-const profileVersion = ref(catalog.profile?.version ?? 1);
-const estimateFormError = ref('');
-const {
-  busy: estimateBusy,
-  errorText: estimateError,
-  notice: estimateNotice,
-  result: estimate,
-  run: runEstimate,
-} = useJobTask('scoreEstimate');
-
-const snapshotList = computed(() => {
-  const manual = extraSnapshots.value
-    .split(/[\s,，;；]+/)
-    .map((id) => id.trim())
-    .filter(Boolean);
-  return Array.from(new Set([...snapshots.value, ...manual])).slice(0, 20);
-});
-
-async function estimateScore() {
-  const ids = snapshotList.value;
-  if (!ids.length) {
-    estimateFormError.value = '先考一场拿到成绩快照，再把快照 ID 贴进来。';
-    return;
-  }
-  estimateFormError.value = '';
-  await runEstimate(
-    'op064',
-    { body: { scoreSnapshotIds: ids, profileVersion: Number(profileVersion.value) } },
-    { doing: '正在按成绩快照估分…', done: '估分完成', fallback: '估分失败，请稍后重试' },
-  );
-}
 
 const stage = computed<'list' | 'taking' | 'scoring' | 'done'>(() => {
   if (
@@ -122,8 +82,6 @@ function message(error: unknown, fallback: string): string {
 }
 
 function savedOf(questionId: string): { answer: Answer; version: number } | null {
-  const fromServer = session.value?.answers.find((a) => a.questionId === questionId);
-  if (fromServer?.answer) return { answer: fromServer.answer, version: fromServer.version };
   const local = answers.value[questionId];
   return local ? { answer: local, version: versions.value[questionId] ?? 0 } : null;
 }
@@ -153,26 +111,6 @@ async function search() {
   }
 }
 
-function applySession(created: ExamSession) {
-  session.value = created;
-  answers.value = {};
-  versions.value = {};
-  for (const saved of created.answers) {
-    if (!saved.answer) continue;
-    answers.value[saved.questionId] = saved.answer;
-    versions.value[saved.questionId] = saved.version;
-  }
-  result.value = null;
-  ranking.value = null;
-  activeId.value = created.questions[0]?.id ?? '';
-  offset = Date.now() - Date.parse(created.serverTime);
-  tick();
-  if (clock) clearInterval(clock);
-  clock = window.setInterval(tick, 1000);
-  lastExamId.value = created.id;
-  localStorage.setItem(EXAM_KEY, created.id);
-}
-
 async function start(paper: Paper) {
   if (busy.value) return;
   busy.value = true;
@@ -185,39 +123,24 @@ async function start(paper: Paper) {
       { body: { paperVersionId: paper.versionId, requestId } },
       { key: requestId },
     );
-    applySession(created);
+    session.value = created;
+    answers.value = {};
+    versions.value = {};
+    for (const saved of created.answers) {
+      answers.value[saved.questionId] = saved.answer;
+      versions.value[saved.questionId] = saved.version;
+    }
+    result.value = null;
+    ranking.value = null;
+    activeId.value = created.questions[0]?.id ?? '';
+    offset = Date.now() - Date.parse(created.serverTime);
+    tick();
+    clock = window.setInterval(tick, 1000);
   } catch (error) {
     errorText.value = message(error, '开始模考失败，请稍后重试');
   } finally {
     busy.value = false;
   }
-}
-
-async function resumeExam() {
-  if (!lastExamId.value) return;
-  resuming.value = true;
-  errorText.value = '';
-  notice.value = '';
-  try {
-    const loaded = await execute('op059', { path: { id: lastExamId.value } });
-    if (loaded.status === 'submitted') {
-      notice.value = '这份模考已经交卷，直接重新选一份吧。';
-      resumeExamId();
-      return;
-    }
-    applySession(loaded);
-    notice.value = '已恢复上次的模考与已存答案';
-  } catch (error) {
-    errorText.value = message(error, '上次模考无法恢复，请重新开始');
-    resumeExamId();
-  } finally {
-    resuming.value = false;
-  }
-}
-
-function resumeExamId() {
-  localStorage.removeItem(EXAM_KEY);
-  lastExamId.value = '';
 }
 
 function choose(question: Question, optionId: string) {
@@ -294,8 +217,6 @@ async function submit() {
       result.value = submitted as unknown as ExamResult;
     }
     if (clock) clearInterval(clock);
-    localStorage.removeItem(EXAM_KEY);
-    lastExamId.value = '';
     await pollResult();
   } catch (error) {
     errorText.value = message(error, '交卷失败，请稍后重试');
@@ -312,8 +233,6 @@ async function pollResult() {
     if (current.scoringStatus === 'completed' || current.scoringStatus === 'failed') break;
     await new Promise((resolve) => setTimeout(resolve, 1500));
   }
-  const snapshotId = result.value?.scoreSnapshotId;
-  if (snapshotId && !snapshots.value.includes(snapshotId)) snapshots.value.push(snapshotId);
   if (result.value?.scoringStatus === 'completed') await loadRanking();
 }
 
@@ -355,10 +274,7 @@ function reset() {
   void search();
 }
 
-onMounted(() => {
-  lastExamId.value = localStorage.getItem(EXAM_KEY) || '';
-  void search();
-});
+onMounted(search);
 onBeforeUnmount(() => {
   saveQueue.cancel();
   saveController.abort();
@@ -377,43 +293,6 @@ onBeforeUnmount(() => {
       <template v-else-if="stage === 'scoring'">评分中…</template>
       <template v-else-if="stage === 'done'">已出分</template>
       <template v-else>{{ papers.length }} 份试卷</template>
-    </div>
-  </div>
-
-  <div class="dash-kpi three">
-    <div class="dash-kpi-item">
-      <span>{{ stage === 'list' ? '可选试卷' : '本卷题量' }}</span>
-      <b
-        >{{ stage === 'list' ? papers.length : totalQuestions
-        }}<small v-if="stage !== 'list'">题</small></b
-      >
-      <em>{{ stage === 'list' ? '按科目与年份筛选' : '客观题自动评分' }}</em>
-    </div>
-    <div class="dash-kpi-item">
-      <span>{{ stage === 'list' ? '卷面时长' : '已作答' }}</span>
-      <b v-if="stage === 'list'">{{ papers[0]?.durationMinutes ?? '—' }}<small>分</small></b>
-      <b v-else
-        >{{ answeredCount }}<small>/{{ totalQuestions }}</small></b
-      >
-      <em>{{ stage === 'list' ? '同一版本可匿名排名' : '每选一次自动保存' }}</em>
-    </div>
-    <div class="dash-kpi-item">
-      <span>{{
-        stage === 'done' ? '本次得分' : stage === 'taking' ? '剩余时间' : '题量参考'
-      }}</span>
-      <b v-if="stage === 'done'"
-        >{{ result?.totalScore ?? '—'
-        }}<small v-if="result?.totalScore != null">/{{ result?.maxScore }}</small></b
-      >
-      <b v-else-if="stage === 'taking'">{{ clockText }}</b>
-      <b v-else>{{ papers[0]?.questionCount ?? '—' }}<small v-if="stage === 'list'">题</small></b>
-      <em>{{
-        stage === 'done'
-          ? '主观题按评分口径估算'
-          : stage === 'taking'
-            ? '倒计时结束自动交卷'
-            : '题量参考'
-      }}</em>
     </div>
   </div>
 
@@ -449,16 +328,7 @@ onBeforeUnmount(() => {
                 <input v-model="yearText" inputmode="numeric" placeholder="2026" />
               </label>
               <button class="btn" :disabled="busy" @click="search">查询试卷</button>
-              <button
-                v-if="lastExamId"
-                class="btn secondary"
-                :disabled="resuming || busy"
-                @click="resumeExam"
-              >
-                {{ resuming ? '恢复中…' : '继续未交卷模考' }}
-              </button>
             </div>
-            <p v-if="notice" class="dash-notice">{{ notice }}</p>
             <p v-if="errorText" class="dash-error">{{ errorText }}</p>
             <div v-if="!papers.length" class="dash-empty">
               <h3>没有匹配的试卷</h3>
@@ -483,8 +353,10 @@ onBeforeUnmount(() => {
                 </button>
               </div>
             </div>
-          </section> </template
-        ><template v-else-if="stage === 'taking' && active">
+          </section>
+        </template>
+
+        <template v-else-if="stage === 'taking' && active">
           <section class="card">
             <div class="card-heading">
               <h2>第 {{ currentIndex + 1 }} / {{ totalQuestions }} 题</h2>
@@ -509,16 +381,20 @@ onBeforeUnmount(() => {
               <span class="muted small">{{ notice }}</span>
             </div>
             <p v-if="errorText" class="dash-error">{{ errorText }}</p>
-          </section> </template
-        ><template v-else-if="stage === 'scoring'">
+          </section>
+        </template>
+
+        <template v-else-if="stage === 'scoring'">
           <section class="card">
             <div class="card-heading">
               <h2>正在评分</h2>
               <span class="muted small">异步评分</span>
             </div>
             <p class="dash-notice">客观题即时判分，主观题按评分口径估算，出分后这里会自动更新。</p>
-          </section> </template
-        ><template v-else>
+          </section>
+        </template>
+
+        <template v-else>
           <section class="card">
             <div class="card-heading">
               <h2>本次成绩</h2>
@@ -558,54 +434,6 @@ onBeforeUnmount(() => {
               <button class="btn secondary" @click="reset">再考一场</button>
             </div>
           </section>
-          <section class="card">
-            <div class="card-heading">
-              <h2>考前估分</h2>
-              <span class="muted small">{{ estimateNotice }}</span>
-            </div>
-            <p class="muted small">
-              用这几次模考的成绩快照推算分数区间，再给一份冲刺安排；不替代任何官方信息。
-            </p>
-            <div v-if="snapshots.length" class="snap-list">
-              <span v-for="id in snapshots" :key="id" class="tag">快照 {{ id.slice(0, 8) }}</span>
-            </div>
-            <label class="field">
-              <span>补充成绩快照 ID（可选，换行或逗号分隔）</span>
-              <textarea
-                v-model="extraSnapshots"
-                rows="2"
-                placeholder="历史模考也会生成成绩快照"
-              ></textarea>
-            </label>
-            <div class="dash-toolbar">
-              <label class="field field-narrow">
-                <span>档案版本</span>
-                <input v-model.number="profileVersion" type="number" min="1" />
-              </label>
-              <button class="btn" :disabled="estimateBusy" @click="estimateScore">
-                {{ estimateBusy ? '估算中…' : '估算分数区间' }}
-              </button>
-            </div>
-            <p v-if="estimateFormError" class="dash-error">{{ estimateFormError }}</p>
-            <p v-if="estimateError" class="dash-error">{{ estimateError }}</p>
-          </section>
-
-          <section v-if="estimate" class="card">
-            <div class="card-heading">
-              <h2>估分结果</h2>
-              <span class="muted small">{{ estimate.methodVersion }}</span>
-            </div>
-            <div class="estimate-band">
-              <b>{{ estimate.estimatedScore }}</b>
-              <em>区间 {{ estimate.lowerBound }} — {{ estimate.upperBound }}</em>
-            </div>
-            <ol class="rail-steps">
-              <li v-for="(step, index) in estimate.strategy" :key="index">
-                <b>第 {{ index + 1 }} 步</b><span>{{ step }}</span>
-              </li>
-            </ol>
-          </section>
-
           <section v-if="ranking?.items.length" class="card">
             <div class="card-heading">
               <h2>同卷匿名排名</h2>
@@ -637,7 +465,10 @@ onBeforeUnmount(() => {
               :key="q.id"
               class="sheet-dot"
               :class="{ done: !!savedOf(q.id), active: q.id === activeId }"
-              @click="activeId = q.id"
+              @click="
+                activeId = q.id;
+                workspacePanel = 'main';
+              "
             >
               {{ index + 1 }}
             </button>
@@ -647,6 +478,7 @@ onBeforeUnmount(() => {
           </button>
           <p class="muted small">交卷后不再允许修改答案。</p>
         </section>
+
         <section v-if="stage === 'list'" class="card rail-card">
           <div class="card-heading"><h2>考前提醒</h2></div>
           <ul class="rail-notes">
@@ -655,6 +487,7 @@ onBeforeUnmount(() => {
             <li>交卷后客观题即时判分。</li>
           </ul>
         </section>
+
         <section v-if="stage === 'done'" class="card rail-card">
           <div class="card-heading"><h2>薄弱项</h2></div>
           <p v-if="!result?.weakSubjectIds.length" class="muted small">
@@ -665,6 +498,7 @@ onBeforeUnmount(() => {
           </ul>
           <RouterLink to="/planning" class="btn secondary block">去调整学习计划</RouterLink>
         </section>
+
         <section class="card rail-card">
           <div class="card-heading"><h2>模考怎么用</h2></div>
           <ul class="rail-notes">
@@ -756,31 +590,5 @@ onBeforeUnmount(() => {
 .sheet-dot.active {
   outline: 2px solid var(--c-accent);
   outline-offset: 1px;
-}
-.snap-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 6px 0 8px;
-}
-.estimate-band {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin: 6px 0 10px;
-  padding: 12px 14px;
-  background: var(--c-accent-soft);
-  border: 1px solid var(--c-accent-border);
-  border-radius: 10px;
-}
-.estimate-band b {
-  font-size: 26px;
-  line-height: 1;
-  color: var(--c-accent-ink);
-}
-.estimate-band em {
-  font-size: 11.5px;
-  font-style: normal;
-  color: var(--c-accent);
 }
 </style>
