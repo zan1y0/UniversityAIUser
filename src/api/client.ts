@@ -2,9 +2,11 @@ import { ApiError, isRecord } from './errors';
 export { ApiError, isRecord } from './errors';
 
 const base = (import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '');
+const inflight = new Map<string, Promise<unknown>>();
 let csrfToken: string | undefined;
 let csrfRequest: Promise<string> | undefined;
 export function clearCsrf() {
+  inflight.clear();
   csrfToken = undefined;
   csrfRequest = undefined;
 }
@@ -85,7 +87,24 @@ async function refreshAccessToken(): Promise<boolean> {
     refreshRequest = undefined;
   }
 }
-export async function request(path: string, options: RequestOptions = {}): Promise<unknown> {
+// 相同业务请求在执行期间共用一个 Promise；请求完成后立即移除，不缓存响应。
+export function request(path: string, options: RequestOptions = {}): Promise<unknown> {
+  if (options.signal || options.body instanceof FormData) return performRequest(path, options);
+  const body = isRecord(options.body)
+    ? Object.fromEntries(
+        Object.entries(options.body).filter(([name]) => !['requestId', 'eventId'].includes(name)),
+      )
+    : options.body;
+  const key = JSON.stringify([options.method || 'GET', path, body, !!options.binary]);
+  const existing = inflight.get(key);
+  if (existing) return existing;
+  const promise = performRequest(path, options).finally(() => {
+    if (inflight.get(key) === promise) inflight.delete(key);
+  });
+  inflight.set(key, promise);
+  return promise;
+}
+async function performRequest(path: string, options: RequestOptions = {}): Promise<unknown> {
   try {
     return await attempt(path, options);
   } catch (error) {
@@ -159,7 +178,11 @@ async function attempt(path: string, options: RequestOptions = {}): Promise<unkn
     }
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) clearCsrf();
-      if (response.status === 403 && isRecord(raw) && ['FORBIDDEN', 'ROLE_NOT_ASSIGNED'].includes(String(raw.code)))
+      if (
+        response.status === 403 &&
+        isRecord(raw) &&
+        ['FORBIDDEN', 'ROLE_NOT_ASSIGNED'].includes(String(raw.code))
+      )
         window.dispatchEvent(new Event('permissions-changed'));
       throw new ApiError(
         isRecord(raw) && typeof raw.message === 'string'

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { execute } from '../api/contract';
@@ -47,9 +48,7 @@ const question = computed<Question | null>(() => session.value?.questions[index.
 const attempt = computed(() => (question.value ? attempts.value[question.value.id] : undefined));
 const answered = computed(() => Object.keys(attempts.value).length);
 const total = computed(() => session.value?.questions.length ?? 0);
-const correctCount = computed(
-  () => Object.values(attempts.value).filter((a) => a.correct).length,
-);
+const correctCount = computed(() => Object.values(attempts.value).filter((a) => a.correct).length);
 
 const typeText = { daily: '每日一练', weekly: '周测', special: '专项训练' } as const;
 const difficultyText = { easy: '简单', medium: '中等', hard: '较难' } as const;
@@ -205,7 +204,10 @@ async function submit() {
   try {
     const result = await execute(
       'op045',
-      { path: { id: session.value.id }, body: { questionVersionId: q.versionId, answer, requestId: uid() } },
+      {
+        path: { id: session.value.id },
+        body: { questionVersionId: q.versionId, answer, requestId: uid() },
+      },
       { key: uid() },
     );
     attempts.value = { ...attempts.value, [q.id]: result };
@@ -305,7 +307,8 @@ onMounted(() => {
   <div class="dash-strip">
     <div class="strip-left">
       <span class="strip-dot"></span>刷题与错题<span class="strip-sep">·</span>
-      {{ subjectLabel(subject) }}<span class="strip-sep">·</span>{{ typeText[type] }}<span class="strip-sep">·</span>{{ difficultyText[difficulty] }}
+      {{ subjectLabel(subject) }}<span class="strip-sep">·</span>{{ typeText[type]
+      }}<span class="strip-sep">·</span>{{ difficultyText[difficulty] }}
     </div>
     <div class="strip-right">
       {{ session ? `第 ${index + 1} / ${total} 题` : `错题本 ${wrongTotal} 条` }}
@@ -330,241 +333,282 @@ onMounted(() => {
     </div>
   </div>
 
-  <div class="dash-body">
-    <div class="dash-main">
-      <section class="card">
-        <div class="card-heading">
-          <h2>开始练习</h2>
-          <span class="muted small">{{ session ? '练习中' : '未开始' }}</span>
-        </div>
-        <div class="dash-toolbar">
-          <label class="field">
-            <span>练习类型</span>
-            <select v-model="type">
-              <option value="daily">每日一练</option>
-              <option value="weekly">周测</option>
-              <option value="special">专项训练</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>学科</span>
-            <select v-model="subject" :disabled="treeLoading" @change="loadTree">
-              <option v-for="s in PUBLIC_SUBJECTS" :key="s.key" :value="s.key">{{ s.label }}</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>知识点（专项训练必选）</span>
-            <select v-model="selectedKnowledge" :disabled="treeLoading">
-              <option value="">全部知识点</option>
-              <option v-for="node in knowledgeOptions" :key="node.id" :value="node.id">
-                {{ node.depth > 0 ? `　${node.name}` : node.name }}
-              </option>
-            </select>
-          </label>
-          <label class="field">
-            <span>难度</span>
-            <select v-model="difficulty">
-              <option value="easy">简单</option>
-              <option value="medium">中等</option>
-              <option value="hard">较难</option>
-            </select>
-          </label>
-          <button class="btn" :disabled="busy || treeLoading" @click="start">
-            {{ busy ? '处理中…' : session ? '重新生成' : '生成练习' }}
-          </button>
-          <button
-            v-if="lastSessionId"
-            class="btn secondary"
-            :disabled="resuming || busy"
-            @click="resume"
-          >
-            {{ resuming ? '恢复中…' : '继续上次练习' }}
-          </button>
-        </div>
-        <p v-if="treeLoading" class="dash-notice">正在读取学科知识体系…</p>
-        <p v-else-if="!knowledgeOptions.length" class="dash-notice">
-          这个学科暂时没有可用的知识点，换一个学科再试。
-        </p>
-        <p v-else class="dash-notice">
-          题目、选项与批改结果全部来自接口；答错会写入错题本，并影响工作台的掌握度估计。
-        </p>
-        <p v-if="errorText" class="dash-error">{{ errorText }}</p>
-      </section>
-
-      <section class="card">
-        <div class="card-heading">
-          <h2>{{ session ? '题目' : '练习预览' }}</h2>
-          <span class="muted small">
-            {{ session ? `${index + 1} / ${total}` : '生成练习后开始作答' }}
-          </span>
-        </div>
-
-        <div v-if="!session" class="dash-empty">
-          <h3>还没有生成练习</h3>
-          <p>选择学科与难度，点「生成练习」，题目会按难度从题库抽取。</p>
-        </div>
-
-        <template v-else-if="question">
-          <div class="question-head">
-            <span class="tag">{{ question.kind === 'multipleChoice' ? '多选' : '单选' }}</span>
-            <span class="tag">{{ difficultyText[question.difficulty] }}</span>
-            <span class="muted small">满分 {{ question.maxScore }}</span>
+  <WorkspacePanels
+    :tabs="[
+      { id: 'main', label: '刷题练习' },
+      { id: 'secondary', label: '错题本与练习建议' },
+    ]"
+    ><template #main
+      ><div class="panel-content">
+        <section class="card">
+          <div class="card-heading">
+            <h2>开始练习</h2>
+            <span class="muted small">{{ session ? '练习中' : '未开始' }}</span>
           </div>
-          <p class="question-stem">{{ question.stem }}</p>
-          <div class="q-options">
+          <div class="dash-toolbar">
+            <label class="field">
+              <span>练习类型</span>
+              <select v-model="type">
+                <option value="daily">每日一练</option>
+                <option value="weekly">周测</option>
+                <option value="special">专项训练</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>学科</span>
+              <select v-model="subject" :disabled="treeLoading" @change="loadTree">
+                <option v-for="s in PUBLIC_SUBJECTS" :key="s.key" :value="s.key">
+                  {{ s.label }}
+                </option>
+              </select>
+            </label>
+            <label class="field">
+              <span>知识点（专项训练必选）</span>
+              <select v-model="selectedKnowledge" :disabled="treeLoading">
+                <option value="">全部知识点</option>
+                <option v-for="node in knowledgeOptions" :key="node.id" :value="node.id">
+                  {{ node.depth > 0 ? `　${node.name}` : node.name }}
+                </option>
+              </select>
+            </label>
+            <label class="field">
+              <span>难度</span>
+              <select v-model="difficulty">
+                <option value="easy">简单</option>
+                <option value="medium">中等</option>
+                <option value="hard">较难</option>
+              </select>
+            </label>
+            <button class="btn" :disabled="busy || treeLoading" @click="start">
+              {{ busy ? '处理中…' : session ? '重新生成' : '生成练习' }}
+            </button>
             <button
-              v-for="option in question.options"
-              :key="option.id"
-              class="q-option"
-              :class="{
-                picked: picked.includes(option.id),
-                right: attempt && correctOptionIds(attempt).includes(option.id),
-                wrong: attempt && !attempt.correct && picked.includes(option.id) && !correctOptionIds(attempt).includes(option.id),
-              }"
-              :disabled="!!attempt"
-              @click="toggleOption(option.id)"
+              v-if="lastSessionId"
+              class="btn secondary"
+              :disabled="resuming || busy"
+              @click="resume"
             >
-              <span class="q-key">{{ option.text }}</span>
-              <span v-if="attempt && correctOptionIds(attempt).includes(option.id)" class="q-badge">正确答案</span>
-              <span v-else-if="attempt && !attempt.correct && picked.includes(option.id)" class="q-badge is-bad">你的选择</span>
+              {{ resuming ? '恢复中…' : '继续上次练习' }}
             </button>
           </div>
-
-          <div v-if="attempt" class="dash-notice" :class="attempt.correct ? 'is-right' : 'is-wrong'">
-            <b>{{ attempt.correct ? '回答正确' : '回答错误' }}</b>
-            · 得分 {{ attempt.score }} / {{ attempt.maxScore }}
-            <span v-if="!attempt.correct && attempt.wrongItemId" class="q-sync">已写入错题本</span>
-            <p>{{ attempt.explanation.summary }}</p>
-            <ul v-if="attempt.explanation.steps.length" class="rail-notes">
-              <li v-for="(step, i) in attempt.explanation.steps" :key="i">{{ step }}</li>
-            </ul>
-            <p v-if="attempt.explanation.hints.length" class="q-hints">
-              提示：{{ attempt.explanation.hints.join('；') }}
-            </p>
-            <RouterLink to="/dashboard" class="q-link">查看掌握度与推荐练习</RouterLink>
-          </div>
-
-          <div class="question-actions">
-            <button class="btn secondary" :disabled="index === 0" @click="prev">上一题</button>
-            <button v-if="!attempt" class="btn" :disabled="busy || !picked.length" @click="submit">
-              提交答案
-            </button>
-            <button v-else class="btn" :disabled="index >= total - 1" @click="next">下一题</button>
-          </div>
-        </template>
-      </section>
-      <section v-if="question" class="card">
-        <div class="card-heading">
-          <h2>同类题</h2>
-          <span class="muted small">{{ similarBusy ? '正在找…' : `${similar.length} 道` }}</span>
-        </div>
-        <button class="btn secondary" :disabled="similarBusy" @click="loadSimilar">
-          按当前这道题找同类题
-        </button>
-        <p v-if="similarError" class="dash-error">{{ similarError }}</p>
-        <div v-if="similar.length" class="dash-list similar-list">
-          <div v-for="item in similar" :key="item.id" class="dash-row">
-            <div class="dash-row-main">
-              <div class="dash-row-title">{{ item.stem.slice(0, 46) }}</div>
-              <div class="dash-row-meta">
-                {{ nodeName(item.knowledgeId) }} · {{ difficultyText[item.difficulty] }} ·
-                {{ item.maxScore }} 分
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section v-if="tree" class="card">
-        <div class="card-heading">
-          <h2>知识点进度</h2>
-          <span class="muted small">{{ progress ? progress.algorithmVersion : '按时间范围统计' }}</span>
-        </div>
-        <div class="dash-toolbar">
-          <label class="field field-narrow">
-            <span>时间范围</span>
-            <select v-model="progressRange">
-              <option value="week">本周</option>
-              <option value="month">本月</option>
-              <option value="all">全部</option>
-            </select>
-          </label>
-          <button class="btn secondary" :disabled="progressBusy" @click="loadProgress">
-            {{ progressBusy ? '统计中…' : '看掌握情况' }}
-          </button>
-        </div>
-        <p v-if="progressError" class="dash-error">{{ progressError }}</p>
-        <div v-if="progress?.items.length" class="dash-list similar-list">
-          <div v-for="item in progress.items" :key="item.knowledgeId" class="dash-row">
-            <div class="dash-row-main">
-              <div class="dash-row-title">{{ nodeName(item.knowledgeId) }}</div>
-              <div class="dash-row-meta">
-                做了 {{ item.attemptCount }} 题 · 对 {{ item.correctCount }} 题
-              </div>
-            </div>
-            <span class="dash-row-col">
-              {{ item.mastery == null ? '—' : `${Math.round(item.mastery * 100)}%` }}
+          <p v-if="treeLoading" class="dash-notice">正在读取学科知识体系…</p>
+          <p v-else-if="!knowledgeOptions.length" class="dash-notice">
+            这个学科暂时没有可用的知识点，换一个学科再试。
+          </p>
+          <p v-else class="dash-notice">
+            题目、选项与批改结果全部来自接口；答错会写入错题本，并影响工作台的掌握度估计。
+          </p>
+          <p v-if="errorText" class="dash-error">{{ errorText }}</p>
+        </section>
+        <section class="card">
+          <div class="card-heading">
+            <h2>{{ session ? '题目' : '练习预览' }}</h2>
+            <span class="muted small">
+              {{ session ? `${index + 1} / ${total}` : '生成练习后开始作答' }}
             </span>
           </div>
-        </div>
-        <p v-else-if="progress" class="muted small">这段时间还没有练习记录。</p>
-      </section>
-    </div>
 
-    <aside class="dash-rail">
-      <section class="card rail-card">
-        <div class="card-heading"><h2>练习概览</h2></div>
-        <ul class="rail-stats">
-          <li><span>本轮题目</span><b>{{ total || '—' }}</b></li>
-          <li><span>已作答</span><b>{{ answered }}</b></li>
-          <li><span>正确</span><b>{{ correctCount }}</b></li>
-          <li><span>错题本</span><b>{{ wrongTotal }}</b></li>
-        </ul>
-        <p class="muted small">
-          {{ answered === 0 ? '还没有作答记录。' : `已完成 ${answered} / ${total} 题。` }}
-        </p>
-      </section>
+          <div v-if="!session" class="dash-empty">
+            <h3>还没有生成练习</h3>
+            <p>选择学科与难度，点「生成练习」，题目会按难度从题库抽取。</p>
+          </div>
 
-      <section class="card rail-card">
-        <div class="card-heading">
-          <h2>错题本</h2>
-          <span class="muted small">最近 5 条 / 共 {{ wrongTotal }} 条</span>
-        </div>
-        <p v-if="!wrongItems.length" class="muted small">还没有错题，先做一组练习吧。</p>
-        <div v-else class="rail-list">
-          <div v-for="item in wrongItems" :key="item.id" class="rail-item">
-            <button class="rail-item-main" type="button" @click="toggleHistory(item)">
-              <b>{{ item.question.stem.slice(0, 18) }}…</b>
-              <span>作答 {{ item.attemptCount }} 次 · {{ item.mastered ? '已掌握' : '待复习' }}</span>
-            </button>
-            <div v-if="historyId === item.id" class="rail-history">
-              <p v-if="historyLoading" class="muted small">正在读取作答历史…</p>
-              <ul v-else-if="history.length">
-                <li v-for="record in history" :key="record.id">
-                  <span>{{ new Date(record.createdAt).toLocaleString('zh-CN') }}</span>
-                  <span :class="record.correct ? 'seq-right' : 'seq-wrong'">
-                    {{ record.correct ? '答对' : '答错' }}
-                  </span>
-                  <span>{{ record.score }} / {{ record.maxScore }} 分</span>
-                </li>
+          <template v-else-if="question">
+            <div class="question-head">
+              <span class="tag">{{ question.kind === 'multipleChoice' ? '多选' : '单选' }}</span>
+              <span class="tag">{{ difficultyText[question.difficulty] }}</span>
+              <span class="muted small">满分 {{ question.maxScore }}</span>
+            </div>
+            <p class="question-stem">{{ question.stem }}</p>
+            <div class="q-options">
+              <button
+                v-for="option in question.options"
+                :key="option.id"
+                class="q-option"
+                :class="{
+                  picked: picked.includes(option.id),
+                  right: attempt && correctOptionIds(attempt).includes(option.id),
+                  wrong:
+                    attempt &&
+                    !attempt.correct &&
+                    picked.includes(option.id) &&
+                    !correctOptionIds(attempt).includes(option.id),
+                }"
+                :disabled="!!attempt"
+                @click="toggleOption(option.id)"
+              >
+                <span class="q-key">{{ option.text }}</span>
+                <span
+                  v-if="attempt && correctOptionIds(attempt).includes(option.id)"
+                  class="q-badge"
+                  >正确答案</span
+                >
+                <span
+                  v-else-if="attempt && !attempt.correct && picked.includes(option.id)"
+                  class="q-badge is-bad"
+                  >你的选择</span
+                >
+              </button>
+            </div>
+
+            <div
+              v-if="attempt"
+              class="dash-notice"
+              :class="attempt.correct ? 'is-right' : 'is-wrong'"
+            >
+              <b>{{ attempt.correct ? '回答正确' : '回答错误' }}</b>
+              · 得分 {{ attempt.score }} / {{ attempt.maxScore }}
+              <span v-if="!attempt.correct && attempt.wrongItemId" class="q-sync"
+                >已写入错题本</span
+              >
+              <p>{{ attempt.explanation.summary }}</p>
+              <ul v-if="attempt.explanation.steps.length" class="rail-notes">
+                <li v-for="(step, i) in attempt.explanation.steps" :key="i">{{ step }}</li>
               </ul>
-              <p v-else class="muted small">这条错题还没有历史记录。</p>
+              <p v-if="attempt.explanation.hints.length" class="q-hints">
+                提示：{{ attempt.explanation.hints.join('；') }}
+              </p>
+              <RouterLink to="/dashboard" class="q-link">查看掌握度与推荐练习</RouterLink>
+            </div>
+
+            <div class="question-actions">
+              <button class="btn secondary" :disabled="index === 0" @click="prev">上一题</button>
+              <button
+                v-if="!attempt"
+                class="btn"
+                :disabled="busy || !picked.length"
+                @click="submit"
+              >
+                提交答案
+              </button>
+              <button v-else class="btn" :disabled="index >= total - 1" @click="next">
+                下一题
+              </button>
+            </div>
+          </template>
+        </section>
+        <section v-if="question" class="card">
+          <div class="card-heading">
+            <h2>同类题</h2>
+            <span class="muted small">{{ similarBusy ? '正在找…' : `${similar.length} 道` }}</span>
+          </div>
+          <button class="btn secondary" :disabled="similarBusy" @click="loadSimilar">
+            按当前这道题找同类题
+          </button>
+          <p v-if="similarError" class="dash-error">{{ similarError }}</p>
+          <div v-if="similar.length" class="dash-list similar-list">
+            <div v-for="item in similar" :key="item.id" class="dash-row">
+              <div class="dash-row-main">
+                <div class="dash-row-title">{{ item.stem.slice(0, 46) }}</div>
+                <div class="dash-row-meta">
+                  {{ nodeName(item.knowledgeId) }} · {{ difficultyText[item.difficulty] }} ·
+                  {{ item.maxScore }} 分
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
-
-      <section class="card rail-card">
-        <div class="card-heading"><h2>让练习更有效</h2></div>
-        <ul class="rail-notes">
-          <li>先做每日一练，再用专项训练补薄弱知识点。</li>
-          <li>错题按最近作答时间排列，优先复习反复错的。</li>
-          <li>批改与解析来自接口，不理解时可在 AI 答疑追问。</li>
-        </ul>
-        <RouterLink to="/qa" class="btn secondary block">去 AI 答疑</RouterLink>
-      </section>
-    </aside>
-  </div>
+        </section>
+        <section v-if="tree" class="card">
+          <div class="card-heading">
+            <h2>知识点进度</h2>
+            <span class="muted small">{{
+              progress ? progress.algorithmVersion : '按时间范围统计'
+            }}</span>
+          </div>
+          <div class="dash-toolbar">
+            <label class="field field-narrow">
+              <span>时间范围</span>
+              <select v-model="progressRange">
+                <option value="week">本周</option>
+                <option value="month">本月</option>
+                <option value="all">全部</option>
+              </select>
+            </label>
+            <button class="btn secondary" :disabled="progressBusy" @click="loadProgress">
+              {{ progressBusy ? '统计中…' : '看掌握情况' }}
+            </button>
+          </div>
+          <p v-if="progressError" class="dash-error">{{ progressError }}</p>
+          <div v-if="progress?.items.length" class="dash-list similar-list">
+            <div v-for="item in progress.items" :key="item.knowledgeId" class="dash-row">
+              <div class="dash-row-main">
+                <div class="dash-row-title">{{ nodeName(item.knowledgeId) }}</div>
+                <div class="dash-row-meta">
+                  做了 {{ item.attemptCount }} 题 · 对 {{ item.correctCount }} 题
+                </div>
+              </div>
+              <span class="dash-row-col">
+                {{ item.mastery == null ? '—' : `${Math.round(item.mastery * 100)}%` }}
+              </span>
+            </div>
+          </div>
+          <p v-else-if="progress" class="muted small">这段时间还没有练习记录。</p>
+        </section>
+      </div></template
+    ><template #secondary
+      ><div class="panel-content panel-grid">
+        <section class="card rail-card">
+          <div class="card-heading"><h2>练习概览</h2></div>
+          <ul class="rail-stats">
+            <li>
+              <span>本轮题目</span><b>{{ total || '—' }}</b>
+            </li>
+            <li>
+              <span>已作答</span><b>{{ answered }}</b>
+            </li>
+            <li>
+              <span>正确</span><b>{{ correctCount }}</b>
+            </li>
+            <li>
+              <span>错题本</span><b>{{ wrongTotal }}</b>
+            </li>
+          </ul>
+          <p class="muted small">
+            {{ answered === 0 ? '还没有作答记录。' : `已完成 ${answered} / ${total} 题。` }}
+          </p>
+        </section>
+        <section class="card rail-card">
+          <div class="card-heading">
+            <h2>错题本</h2>
+            <span class="muted small">最近 5 条 / 共 {{ wrongTotal }} 条</span>
+          </div>
+          <p v-if="!wrongItems.length" class="muted small">还没有错题，先做一组练习吧。</p>
+          <div v-else class="rail-list">
+            <div v-for="item in wrongItems" :key="item.id" class="rail-item">
+              <button class="rail-item-main" type="button" @click="toggleHistory(item)">
+                <b>{{ item.question.stem.slice(0, 18) }}…</b>
+                <span
+                  >作答 {{ item.attemptCount }} 次 · {{ item.mastered ? '已掌握' : '待复习' }}</span
+                >
+              </button>
+              <div v-if="historyId === item.id" class="rail-history">
+                <p v-if="historyLoading" class="muted small">正在读取作答历史…</p>
+                <ul v-else-if="history.length">
+                  <li v-for="record in history" :key="record.id">
+                    <span>{{ new Date(record.createdAt).toLocaleString('zh-CN') }}</span>
+                    <span :class="record.correct ? 'seq-right' : 'seq-wrong'">
+                      {{ record.correct ? '答对' : '答错' }}
+                    </span>
+                    <span>{{ record.score }} / {{ record.maxScore }} 分</span>
+                  </li>
+                </ul>
+                <p v-else class="muted small">这条错题还没有历史记录。</p>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="card rail-card">
+          <div class="card-heading"><h2>让练习更有效</h2></div>
+          <ul class="rail-notes">
+            <li>先做每日一练，再用专项训练补薄弱知识点。</li>
+            <li>错题按最近作答时间排列，优先复习反复错的。</li>
+            <li>批改与解析来自接口，不理解时可在 AI 答疑追问。</li>
+          </ul>
+          <RouterLink to="/qa" class="btn secondary block">去 AI 答疑</RouterLink>
+        </section>
+      </div></template
+    ></WorkspacePanels
+  >
 </template>
 
 <style scoped>
@@ -610,7 +654,9 @@ onMounted(() => {
   font-size: 12.5px;
   color: #1f2937;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
 }
 .q-option:hover:not(:disabled) {
   border-color: var(--c-accent-ring);

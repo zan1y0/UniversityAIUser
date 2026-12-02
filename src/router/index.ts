@@ -5,6 +5,15 @@ import { backend } from '../api/backend';
 import { roleHome, allowedRolePath } from '../domain/auth';
 export const modules = [
   {
+    path: '/messages',
+    title: '我的消息',
+    short: '我的消息',
+    module: 'C01',
+    icon: 'chat',
+    group: '资讯',
+    subtitle: '与好友交流，查看好友申请和教学通知。',
+  },
+  {
     path: '/dashboard',
     title: '学习工作台',
     short: '学习数据',
@@ -112,19 +121,52 @@ export const modules = [
     group: '资讯',
     subtitle: '好友、私聊和教学通知，都在这一页。',
   },
-  { path: '/teacher', title: '教学工作台', short: '教学工作台', module: 'T01', icon: 'book', group: '教学', subtitle: '查看授权学习概况，陪伴学生完成每一步。' },
-  { path: '/teaching', title: '老师与任务', short: '老师与任务', module: 'T02', icon: 'calendar', group: '教学', subtitle: '选择指导老师，查看并完成教学任务。' },
+  {
+    path: '/teacher',
+    title: '教学工作台',
+    short: '教学工作台',
+    module: 'T01',
+    icon: 'book',
+    group: '教学',
+    subtitle: '查看授权学习概况，陪伴学生完成每一步。',
+  },
+  {
+    path: '/teaching',
+    title: '老师与任务',
+    short: '老师与任务',
+    module: 'T02',
+    icon: 'calendar',
+    group: '教学',
+    subtitle: '选择指导老师，查看并完成教学任务。',
+  },
 ];
 const router = createRouter({
   history: createWebHistory(),
   scrollBehavior: () => ({ top: 0 }),
   routes: [
     { path: '/', redirect: '/login' },
+    { path: '/messages', component: () => import('../views/MessagesView.vue') },
     { path: '/login', component: () => import('../views/LoginView.vue'), meta: { title: '登录' } },
-    { path: '/activate', component: () => import('../views/ActivationView.vue'), meta: { public: true, title: '激活账号' } },
-    { path: '/account', component: () => import('../views/AccountView.vue'), meta: { title: '账号设置' } },
-    { path: '/admin', component: () => import('../views/AdminView.vue'), meta: { title: '平台管理' } },
-    { path: '/forbidden', component: () => import('../views/ForbiddenView.vue'), meta: { title: '无访问权限' } },
+    {
+      path: '/activate',
+      component: () => import('../views/ActivationView.vue'),
+      meta: { public: true, title: '激活账号' },
+    },
+    {
+      path: '/account',
+      component: () => import('../views/AccountView.vue'),
+      meta: { title: '账号设置' },
+    },
+    {
+      path: '/admin',
+      component: () => import('../views/AdminView.vue'),
+      meta: { title: '平台管理' },
+    },
+    {
+      path: '/forbidden',
+      component: () => import('../views/ForbiddenView.vue'),
+      meta: { title: '无访问权限' },
+    },
     { path: '/teacher', component: () => import('../views/TeachingView.vue') },
     { path: '/teaching', component: () => import('../views/TeachingView.vue') },
     { path: '/dashboard', component: () => import('../views/DashboardView.vue') },
@@ -141,7 +183,6 @@ const router = createRouter({
     { path: '/exams', component: () => import('../views/ExamsView.vue') },
     { path: '/interview', component: () => import('../views/InterviewView.vue') },
     { path: '/news', component: () => import('../views/NewsView.vue') },
-    { path: '/messages', component: () => import('../views/MessagesLiveView.vue') },
     { path: '/:pathMatch(.*)*', component: () => import('../views/NotFoundView.vue') },
   ],
 });
@@ -158,8 +199,13 @@ router.beforeEach(async (to) => {
   }
   if (app.mode === 'live' && !app.user && to.path !== '/login')
     return { path: '/login', query: { redirect: to.fullPath } };
-  if (app.mode === 'live' && app.user && !allowedRolePath(app.user, to.path)) return to.path === '/admin' ? '/forbidden' : roleHome(app.user);
-  if (app.mode === 'demo' && ['/teacher', '/teaching', '/admin', '/account'].includes(to.path)) return '/login';
+  if (app.mode === 'live' && app.user && !allowedRolePath(app.user, to.path))
+    return to.path === '/admin' ? '/forbidden' : roleHome(app.user);
+  if (
+    app.mode === 'demo' &&
+    ['/teacher', '/teaching', '/admin', '/account', '/messages'].includes(to.path)
+  )
+    return '/login';
 });
 router.afterEach((to) => {
   document.title = `${modules.find((m) => m.path === to.path)?.title || to.meta.title || '页面'} · 研途 AI`;

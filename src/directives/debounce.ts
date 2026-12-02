@@ -30,6 +30,7 @@ function bind(el: HTMLElement, value: unknown, arg: string | undefined): void {
     return;
   }
   if (existing) {
+    existing.run.cancel();
     el.removeEventListener('click', existing.run);
     states.delete(el);
   }
@@ -54,6 +55,7 @@ export const vDebounce: Directive<HTMLElement, unknown> = {
   unmounted(el) {
     const state = states.get(el);
     if (!state) return;
+    state.run.cancel();
     el.removeEventListener('click', state.run);
     states.delete(el);
   },

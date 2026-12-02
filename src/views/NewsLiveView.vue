@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
@@ -166,7 +167,9 @@ async function markRead(item: Notification) {
   notice.value = '正在标记已读…';
   try {
     await execute('op081', { path: { id: item.id }, body: { version: item.version } });
-    notifications.value = notifications.value.map((n) => (n.id === item.id ? { ...n, read: true } : n));
+    notifications.value = notifications.value.map((n) =>
+      n.id === item.id ? { ...n, read: true } : n,
+    );
     notice.value = '';
   } catch (error) {
     errorText.value = msg(error, '标记已读失败');
@@ -207,136 +210,160 @@ onMounted(() => {
     </div>
   </div>
 
-  <div class="dash-body">
-    <div class="dash-main">
-      <section class="card">
-        <div class="card-heading"><h2>筛选范围</h2><span class="muted small">{{ notice }}</span></div>
-        <div class="dash-toolbar">
-          <label class="field field-narrow">
-            <span>年份</span>
-            <input v-model.number="year" type="number" min="2000" max="2100" />
-          </label>
+  <WorkspacePanels
+    :tabs="[
+      { id: 'main', label: '资讯与政策' },
+      { id: 'secondary', label: '提醒与订阅' },
+    ]"
+    ><template #main
+      ><div class="panel-content">
+        <section class="card">
+          <div class="card-heading">
+            <h2>筛选范围</h2>
+            <span class="muted small">{{ notice }}</span>
+          </div>
+          <div class="dash-toolbar">
+            <label class="field field-narrow">
+              <span>年份</span>
+              <input v-model.number="year" type="number" min="2000" max="2100" />
+            </label>
+            <label class="field">
+              <span>院校专业 ID</span>
+              <input v-model="programId" placeholder="可选，来自择校" />
+            </label>
+            <label class="field field-narrow">
+              <span>地区</span>
+              <input v-model="region" placeholder="如 北京" />
+            </label>
+            <button class="btn" :disabled="busy" @click="load">刷新资讯</button>
+          </div>
+          <p v-if="errorText" class="dash-error">{{ errorText }}</p>
+        </section>
+        <section class="card">
+          <div class="card-heading">
+            <h2>政策与院校通知</h2>
+            <span class="muted small">{{ notices.length }} 条</span>
+          </div>
+          <div v-if="!notices.length" class="dash-empty">
+            <h3>还没有资讯</h3>
+            <p>换一个年份或地区再试；来源由服务端按关注范围推送。</p>
+          </div>
+          <div v-else class="dash-list">
+            <div v-for="item in notices" :key="item.id" class="dash-row">
+              <div class="dash-row-main">
+                <div class="dash-row-title">
+                  {{ item.title }}
+                  <span class="tag">{{ categoryText[item.category] || item.category }}</span>
+                </div>
+                <div class="dash-row-meta">
+                  {{ day(item.publishedAt) }} · {{ item.sources[0]?.title || '来源待补充' }}
+                </div>
+                <p class="notice-body">{{ item.content.slice(0, 90) }}</p>
+              </div>
+              <button class="btn secondary dash-row-btn" @click="openCompare(item)">
+                版本记录
+              </button>
+            </div>
+          </div>
+        </section>
+        <section v-if="compareId" class="card">
+          <div class="card-heading">
+            <h2>版本对比</h2>
+            <button class="btn secondary" @click="compareId = ''">关闭</button>
+          </div>
+          <p class="muted small compare-title">{{ compareTitle }}</p>
+          <div class="dash-toolbar">
+            <label class="field field-narrow">
+              <span>起始版本</span>
+              <input v-model.number="fromVersion" type="number" min="1" />
+            </label>
+            <label class="field field-narrow">
+              <span>目标版本</span>
+              <input v-model.number="toVersion" type="number" min="1" />
+            </label>
+            <button class="btn" :disabled="comparing" @click="compare">
+              {{ comparing ? '对比中…' : '开始对比' }}
+            </button>
+          </div>
+          <div v-if="changes && changes.length" class="dash-list">
+            <div v-for="change in changes" :key="change.field" class="dash-row">
+              <div class="dash-row-main">
+                <div class="dash-row-title">{{ changeFields[change.field] || change.field }}</div>
+                <div class="dash-row-meta">
+                  <span class="muted">改前：</span>{{ (change.before || '空').slice(0, 160) }}
+                </div>
+                <div class="dash-row-meta">
+                  <span class="muted">改后：</span>{{ (change.after || '空').slice(0, 160) }}
+                </div>
+              </div>
+            </div>
+          </div>
+          <p v-else-if="changes" class="dash-notice">两个版本内容一致，没有可显示的字段差异。</p>
+        </section>
+      </div></template
+    ><template #secondary
+      ><div class="panel-content panel-grid">
+        <section class="card rail-card">
+          <div class="card-heading">
+            <h2>关注范围</h2>
+            <span class="muted small">决定推送哪些政策</span>
+          </div>
           <label class="field">
             <span>院校专业 ID</span>
-            <input v-model="programId" placeholder="可选，来自择校" />
+            <textarea
+              v-model="followForm.programIds"
+              rows="2"
+              placeholder="逗号分隔的专业 UUID，可留空"
+            ></textarea>
           </label>
-          <label class="field field-narrow">
+          <label class="field">
             <span>地区</span>
-            <input v-model="region" placeholder="如 北京" />
+            <input v-model="followForm.region" placeholder="留空表示全国" />
           </label>
-          <button class="btn" :disabled="busy" @click="load">刷新资讯</button>
-        </div>
-        <p v-if="errorText" class="dash-error">{{ errorText }}</p>
-      </section>
-
-      <section class="card">
-        <div class="card-heading"><h2>政策与院校通知</h2><span class="muted small">{{ notices.length }} 条</span></div>
-        <div v-if="!notices.length" class="dash-empty">
-          <h3>还没有资讯</h3>
-          <p>换一个年份或地区再试；来源由服务端按关注范围推送。</p>
-        </div>
-        <div v-else class="dash-list">
-          <div v-for="item in notices" :key="item.id" class="dash-row">
-            <div class="dash-row-main">
-              <div class="dash-row-title">
-                {{ item.title }}
-                <span class="tag">{{ categoryText[item.category] || item.category }}</span>
-              </div>
-              <div class="dash-row-meta">
-                {{ day(item.publishedAt) }} · {{ item.sources[0]?.title || '来源待补充' }}
-              </div>
-              <p class="notice-body">{{ item.content.slice(0, 90) }}</p>
-            </div>
-            <button class="btn secondary dash-row-btn" @click="openCompare(item)">版本记录</button>
-          </div>
-        </div>
-      </section>
-
-      <section v-if="compareId" class="card">
-        <div class="card-heading">
-          <h2>版本对比</h2>
-          <button class="btn secondary" @click="compareId = ''">关闭</button>
-        </div>
-        <p class="muted small compare-title">{{ compareTitle }}</p>
-        <div class="dash-toolbar">
-          <label class="field field-narrow">
-            <span>起始版本</span>
-            <input v-model.number="fromVersion" type="number" min="1" />
+          <label class="field">
+            <span>年份</span>
+            <input v-model.number="followForm.year" type="number" min="2000" max="2100" />
           </label>
-          <label class="field field-narrow">
-            <span>目标版本</span>
-            <input v-model.number="toVersion" type="number" min="1" />
-          </label>
-          <button class="btn" :disabled="comparing" @click="compare">
-            {{ comparing ? '对比中…' : '开始对比' }}
+          <button
+            class="btn secondary block"
+            :disabled="followBusy || !follows"
+            @click="saveFollows"
+          >
+            {{ followBusy ? '保存中…' : '保存关注范围' }}
           </button>
-        </div>
-        <div v-if="changes && changes.length" class="dash-list">
-          <div v-for="change in changes" :key="change.field" class="dash-row">
-            <div class="dash-row-main">
-              <div class="dash-row-title">{{ changeFields[change.field] || change.field }}</div>
-              <div class="dash-row-meta">
-                <span class="muted">改前：</span>{{ (change.before || '空').slice(0, 160) }}
-              </div>
-              <div class="dash-row-meta">
-                <span class="muted">改后：</span>{{ (change.after || '空').slice(0, 160) }}
-              </div>
-            </div>
+          <p v-if="followNotice" class="muted small">{{ followNotice }}</p>
+          <p v-if="followError" class="dash-error">{{ followError }}</p>
+        </section>
+        <section class="card rail-card">
+          <div class="card-heading"><h2>关键节点</h2></div>
+          <p v-if="!milestones.length" class="muted small">暂无节点，换年份试试。</p>
+          <ul v-else class="rail-notes">
+            <li v-for="m in milestones" :key="m.id">
+              <b>{{ milestoneText[m.type] || m.type }}</b>
+              <span class="muted"
+                >{{ day(m.startsAt) }} → {{ day(m.endsAt)
+                }}{{ m.verified ? '' : '（待核对）' }}</span
+              >
+            </li>
+          </ul>
+        </section>
+        <section class="card rail-card">
+          <div class="card-heading">
+            <h2>提醒</h2>
+            <span class="muted small">{{ unread }} 条未读</span>
           </div>
-        </div>
-        <p v-else-if="changes" class="dash-notice">两个版本内容一致，没有可显示的字段差异。</p>
-      </section>
-    </div>
-
-    <aside class="dash-rail">
-      <section class="card rail-card">
-        <div class="card-heading">
-          <h2>关注范围</h2>
-          <span class="muted small">决定推送哪些政策</span>
-        </div>
-        <label class="field">
-          <span>院校专业 ID</span>
-          <textarea v-model="followForm.programIds" rows="2" placeholder="逗号分隔的专业 UUID，可留空"></textarea>
-        </label>
-        <label class="field">
-          <span>地区</span>
-          <input v-model="followForm.region" placeholder="留空表示全国" />
-        </label>
-        <label class="field">
-          <span>年份</span>
-          <input v-model.number="followForm.year" type="number" min="2000" max="2100" />
-        </label>
-        <button class="btn secondary block" :disabled="followBusy || !follows" @click="saveFollows">
-          {{ followBusy ? '保存中…' : '保存关注范围' }}
-        </button>
-        <p v-if="followNotice" class="muted small">{{ followNotice }}</p>
-        <p v-if="followError" class="dash-error">{{ followError }}</p>
-      </section>
-
-      <section class="card rail-card">
-        <div class="card-heading"><h2>关键节点</h2></div>
-        <p v-if="!milestones.length" class="muted small">暂无节点，换年份试试。</p>
-        <ul v-else class="rail-notes">
-          <li v-for="m in milestones" :key="m.id">
-            <b>{{ milestoneText[m.type] || m.type }}</b>
-            <span class="muted">{{ day(m.startsAt) }} → {{ day(m.endsAt) }}{{ m.verified ? '' : '（待核对）' }}</span>
-          </li>
-        </ul>
-      </section>
-
-      <section class="card rail-card">
-        <div class="card-heading"><h2>提醒</h2><span class="muted small">{{ unread }} 条未读</span></div>
-        <p v-if="!notifications.length" class="muted small">还没有提醒。</p>
-        <ul v-else class="rail-notes">
-          <li v-for="n in notifications.slice(0, 5)" :key="n.id" :class="{ unread: !n.read }">
-            <b>{{ n.title }}</b>
-            <span class="muted">{{ n.content.slice(0, 40) }}</span>
-            <button v-if="!n.read" class="link-btn" @click="markRead(n)">标为已读</button>
-          </li>
-        </ul>
-      </section>
-    </aside>
-  </div>
+          <p v-if="!notifications.length" class="muted small">还没有提醒。</p>
+          <ul v-else class="rail-notes">
+            <li v-for="n in notifications.slice(0, 5)" :key="n.id" :class="{ unread: !n.read }">
+              <b>{{ n.title }}</b>
+              <span class="muted">{{ n.content.slice(0, 40) }}</span>
+              <button v-if="!n.read" class="link-btn" @click="markRead(n)">标为已读</button>
+            </li>
+          </ul>
+        </section>
+      </div></template
+    ></WorkspacePanels
+  >
 </template>
 
 <style scoped>

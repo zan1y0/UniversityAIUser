@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
@@ -125,7 +126,9 @@ async function submitTask() {
   }
 }
 
-const subjectLabel = computed(() => subjects.find((s) => s.value === subject.value)?.label ?? subject.value);
+const subjectLabel = computed(
+  () => subjects.find((s) => s.value === subject.value)?.label ?? subject.value,
+);
 const roots = computed(() => nodes.value.filter((n) => n.depth === 0));
 const activeNode = computed(() => nodes.value.find((n) => n.id === activeId.value) ?? null);
 const childrenOf = (id: string) => nodes.value.filter((n) => n.parentId === id);
@@ -143,11 +146,17 @@ async function load() {
   explanation.value = null;
   try {
     const tree = await execute('op025', {
-      query: { subject: subject.value, examType: examType.value.trim() || '考研大纲', year: Number(year.value) },
+      query: {
+        subject: subject.value,
+        examType: examType.value.trim() || '考研大纲',
+        year: Number(year.value),
+      },
     });
     nodes.value = tree.nodes;
     activeId.value = tree.nodes[0]?.id ?? '';
-    const examPoints = await execute('op027', { query: { subject: subject.value, type: pointType.value } });
+    const examPoints = await execute('op027', {
+      query: { subject: subject.value, type: pointType.value },
+    });
     points.value = examPoints.items;
   } catch (error) {
     errorText.value = msg(error, '知识体系读取失败，请稍后重试');
@@ -158,7 +167,9 @@ async function load() {
 
 async function loadPoints() {
   try {
-    const examPoints = await execute('op027', { query: { subject: subject.value, type: pointType.value } });
+    const examPoints = await execute('op027', {
+      query: { subject: subject.value, type: pointType.value },
+    });
     points.value = examPoints.items;
   } catch (error) {
     errorText.value = msg(error, '考点读取失败，请稍后重试');
@@ -226,176 +237,195 @@ onMounted(load);
     </div>
     <div class="dash-kpi-item">
       <span>讲解层级</span>
-      <b class="dash-kpi-word">{{ level === 'basic' ? '入门' : level === 'standard' ? '标准' : '进阶' }}</b>
+      <b class="dash-kpi-word">{{
+        level === 'basic' ? '入门' : level === 'standard' ? '标准' : '进阶'
+      }}</b>
       <em>按知识点分层生成</em>
     </div>
   </div>
 
-  <div class="dash-body">
-    <div class="dash-main">
-      <section class="card">
-        <div class="card-heading"><h2>选择科目</h2><span class="muted small">{{ notice }}</span></div>
-        <div class="dash-toolbar">
+  <WorkspacePanels
+    :tabs="[
+      { id: 'main', label: '课程学习' },
+      { id: 'secondary', label: '进度与学习建议' },
+    ]"
+    ><template #main
+      ><div class="panel-content">
+        <section class="card">
+          <div class="card-heading">
+            <h2>选择科目</h2>
+            <span class="muted small">{{ notice }}</span>
+          </div>
+          <div class="dash-toolbar">
+            <label class="field">
+              <span>科目</span>
+              <select v-model="subject">
+                <option v-for="s in subjects" :key="s.value" :value="s.value">{{ s.label }}</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>大纲版本</span>
+              <input v-model="examType" placeholder="考研大纲" />
+            </label>
+            <label class="field field-narrow">
+              <span>年份</span>
+              <input v-model.number="year" type="number" min="2000" max="2100" />
+            </label>
+            <button class="btn" :disabled="busy" @click="load">加载知识体系</button>
+          </div>
+          <p v-if="errorText" class="dash-error">{{ errorText }}</p>
+        </section>
+        <section class="card">
+          <div class="card-heading">
+            <h2>三科专项辅导</h2>
+            <span class="muted small">{{ taskNotice }}</span>
+          </div>
+          <div class="dash-toolbar">
+            <label class="field">
+              <span>任务类型</span>
+              <select v-model="taskType">
+                <option v-for="t in taskOptions" :key="t.value" :value="t.value">
+                  {{ t.label }}
+                </option>
+              </select>
+            </label>
+            <label v-if="subject === 'politics'" class="field field-narrow">
+              <span>考纲年份</span>
+              <input v-model.number="taskYear" type="number" min="2000" max="2100" />
+            </label>
+          </div>
           <label class="field">
-            <span>科目</span>
-            <select v-model="subject">
-              <option v-for="s in subjects" :key="s.value" :value="s.value">{{ s.label }}</option>
-            </select>
+            <span>{{ contentNeeded ? '要批改的内容' : '补充说明（可不填）' }}</span>
+            <textarea
+              v-model="taskContent"
+              rows="4"
+              :placeholder="
+                contentNeeded
+                  ? '把作文、长难句或推导过程整段贴进来，越完整批改越准。'
+                  : '例如：只梳理马原第二章的三条主线。'
+              "
+            ></textarea>
           </label>
-          <label class="field">
-            <span>大纲版本</span>
-            <input v-model="examType" placeholder="考研大纲" />
-          </label>
-          <label class="field field-narrow">
-            <span>年份</span>
-            <input v-model.number="year" type="number" min="2000" max="2100" />
-          </label>
-          <button class="btn" :disabled="busy" @click="load">加载知识体系</button>
-        </div>
-        <p v-if="errorText" class="dash-error">{{ errorText }}</p>
-      </section>
-
-      <section class="card">
-        <div class="card-heading">
-          <h2>三科专项辅导</h2>
-          <span class="muted small">{{ taskNotice }}</span>
-        </div>
-        <div class="dash-toolbar">
-          <label class="field">
-            <span>任务类型</span>
-            <select v-model="taskType">
-              <option v-for="t in taskOptions" :key="t.value" :value="t.value">{{ t.label }}</option>
-            </select>
-          </label>
-          <label v-if="subject === 'politics'" class="field field-narrow">
-            <span>考纲年份</span>
-            <input v-model.number="taskYear" type="number" min="2000" max="2100" />
-          </label>
-        </div>
-        <label class="field">
-          <span>{{ contentNeeded ? '要批改的内容' : '补充说明（可不填）' }}</span>
-          <textarea
-            v-model="taskContent"
-            rows="4"
-            :placeholder="
-              contentNeeded
-                ? '把作文、长难句或推导过程整段贴进来，越完整批改越准。'
-                : '例如：只梳理马原第二章的三条主线。'
-            "
-          ></textarea>
-        </label>
-        <button class="btn" :disabled="taskBusy" @click="submitTask">
-          {{ taskBusy ? '提交中…' : '提交给 AI' }}
-        </button>
-        <p v-if="formError" class="dash-error">{{ formError }}</p>
-        <p v-if="taskError" class="dash-error">{{ taskError }}</p>
-      </section>
-
-      <section v-if="feedback" class="card">
-        <div class="card-heading">
-          <h2>批改结果</h2>
-          <span class="muted small">{{ feedback.modelVersion }}</span>
-        </div>
-        <p class="feedback-text">{{ feedback.content }}</p>
-        <div v-if="feedback.corrections.length" class="feedback-block">
-          <h3>逐条修改</h3>
-          <ul class="rail-notes">
-            <li v-for="(item, index) in feedback.corrections" :key="index">{{ item }}</li>
-          </ul>
-        </div>
-        <div v-if="feedback.suggestions.length" class="feedback-block">
-          <h3>下一步建议</h3>
-          <ul class="rail-notes">
-            <li v-for="(item, index) in feedback.suggestions" :key="index">{{ item }}</li>
-          </ul>
-        </div>
-        <p v-if="feedback.sources.length" class="muted small">
-          参考：{{ feedback.sources.map((s) => s.title).join('、') }}
-        </p>
-      </section>
-
-      <section class="card">
-        <div class="card-heading">
-          <h2>知识体系</h2>
-          <span class="muted small">{{ activeNode ? activeNode.name : '未选择章节' }}</span>
-        </div>
-        <div v-if="!nodes.length" class="dash-empty">
-          <h3>还没有知识体系</h3>
-          <p>换一个科目或年份再试；内容由服务端按大纲版本发布。</p>
-        </div>
-        <div v-else class="dash-list">
-          <template v-for="node in roots" :key="node.id">
-            <button class="dash-row node-row" :class="{ active: node.id === activeId }" @click="activeId = node.id">
-              <div class="dash-row-main">
-                <div class="dash-row-title">{{ node.name }}</div>
-                <div class="dash-row-meta">{{ childrenOf(node.id).length }} 个子知识点</div>
-              </div>
+          <button class="btn" :disabled="taskBusy" @click="submitTask">
+            {{ taskBusy ? '提交中…' : '提交给 AI' }}
+          </button>
+          <p v-if="formError" class="dash-error">{{ formError }}</p>
+          <p v-if="taskError" class="dash-error">{{ taskError }}</p>
+        </section>
+        <section v-if="feedback" class="card">
+          <div class="card-heading">
+            <h2>批改结果</h2>
+            <span class="muted small">{{ feedback.modelVersion }}</span>
+          </div>
+          <p class="feedback-text">{{ feedback.content }}</p>
+          <div v-if="feedback.corrections.length" class="feedback-block">
+            <h3>逐条修改</h3>
+            <ul class="rail-notes">
+              <li v-for="(item, index) in feedback.corrections" :key="index">{{ item }}</li>
+            </ul>
+          </div>
+          <div v-if="feedback.suggestions.length" class="feedback-block">
+            <h3>下一步建议</h3>
+            <ul class="rail-notes">
+              <li v-for="(item, index) in feedback.suggestions" :key="index">{{ item }}</li>
+            </ul>
+          </div>
+          <p v-if="feedback.sources.length" class="muted small">
+            参考：{{ feedback.sources.map((s) => s.title).join('、') }}
+          </p>
+        </section>
+        <section class="card">
+          <div class="card-heading">
+            <h2>知识体系</h2>
+            <span class="muted small">{{ activeNode ? activeNode.name : '未选择章节' }}</span>
+          </div>
+          <div v-if="!nodes.length" class="dash-empty">
+            <h3>还没有知识体系</h3>
+            <p>换一个科目或年份再试；内容由服务端按大纲版本发布。</p>
+          </div>
+          <div v-else class="dash-list">
+            <template v-for="node in roots" :key="node.id">
+              <button
+                class="dash-row node-row"
+                :class="{ active: node.id === activeId }"
+                @click="activeId = node.id"
+              >
+                <div class="dash-row-main">
+                  <div class="dash-row-title">{{ node.name }}</div>
+                  <div class="dash-row-meta">{{ childrenOf(node.id).length }} 个子知识点</div>
+                </div>
+              </button>
+              <button
+                v-for="child in childrenOf(node.id)"
+                :key="child.id"
+                class="dash-row node-row child"
+                :class="{ active: child.id === activeId }"
+                @click="activeId = child.id"
+              >
+                <div class="dash-row-main">
+                  <div class="dash-row-title">{{ child.name }}</div>
+                  <div class="dash-row-meta">第 {{ child.depth }} 层</div>
+                </div>
+              </button>
+            </template>
+          </div>
+          <div class="dash-toolbar">
+            <label class="field field-narrow">
+              <span>讲解层级</span>
+              <select v-model="level">
+                <option value="basic">入门</option>
+                <option value="standard">标准</option>
+                <option value="advanced">进阶</option>
+              </select>
+            </label>
+            <button class="btn" :disabled="busy || !activeNode" @click="explain">
+              生成分层讲解
             </button>
-            <button
-              v-for="child in childrenOf(node.id)"
-              :key="child.id"
-              class="dash-row node-row child"
-              :class="{ active: child.id === activeId }"
-              @click="activeId = child.id"
+          </div>
+        </section>
+        <section v-if="explanation" class="card">
+          <div class="card-heading">
+            <h2>{{ explanation.title }}</h2>
+            <span class="muted small"
+              >{{ explanation.method }} · {{ explanation.modelVersion }}</span
             >
-              <div class="dash-row-main">
-                <div class="dash-row-title">{{ child.name }}</div>
-                <div class="dash-row-meta">第 {{ child.depth }} 层</div>
-              </div>
-            </button>
-          </template>
-        </div>
-        <div class="dash-toolbar">
-          <label class="field field-narrow">
-            <span>讲解层级</span>
-            <select v-model="level">
-              <option value="basic">入门</option>
-              <option value="standard">标准</option>
-              <option value="advanced">进阶</option>
-            </select>
-          </label>
-          <button class="btn" :disabled="busy || !activeNode" @click="explain">生成分层讲解</button>
-        </div>
-      </section>
-
-      <section v-if="explanation" class="card">
-        <div class="card-heading">
-          <h2>{{ explanation.title }}</h2>
-          <span class="muted small">{{ explanation.method }} · {{ explanation.modelVersion }}</span>
-        </div>
-        <p class="muted">{{ explanation.summary }}</p>
-        <ol class="explain-steps">
-          <li v-for="(step, index) in explanation.steps" :key="index">{{ step }}</li>
-        </ol>
-        <p v-if="explanation.hints.length" class="dash-notice">提示：{{ explanation.hints.join('；') }}</p>
-      </section>
-    </div>
-
-    <aside class="dash-rail">
-      <section class="card rail-card">
-        <div class="card-heading"><h2>高频考点</h2></div>
-        <select class="rail-select" v-model="pointType" @change="loadPoints">
-          <option v-for="t in pointTypes" :key="t.value" :value="t.value">{{ t.label }}</option>
-        </select>
-        <p v-if="!points.length" class="muted small">暂无内容。</p>
-        <ul v-else class="rail-notes">
-          <li v-for="p in points.slice(0, 6)" :key="p.knowledgeId + p.title">
-            <b>{{ p.title }}</b><br /><span class="muted">{{ p.content.slice(0, 60) }}</span>
-          </li>
-        </ul>
-      </section>
-
-      <section class="card rail-card">
-        <div class="card-heading"><h2>学习建议</h2></div>
-        <ul class="rail-notes">
-          <li>先按章节把知识体系过一遍，再挑一层讲解。</li>
-          <li>背诵点放在早上，易错点放在做题之后。</li>
-          <li>讲解可以换层级重复生成，理解后再做同类题。</li>
-        </ul>
-        <RouterLink to="/practice" class="btn secondary block">去练几道题</RouterLink>
-      </section>
-    </aside>
-  </div>
+          </div>
+          <p class="muted">{{ explanation.summary }}</p>
+          <ol class="explain-steps">
+            <li v-for="(step, index) in explanation.steps" :key="index">{{ step }}</li>
+          </ol>
+          <p v-if="explanation.hints.length" class="dash-notice">
+            提示：{{ explanation.hints.join('；') }}
+          </p>
+        </section>
+      </div></template
+    ><template #secondary
+      ><div class="panel-content panel-grid">
+        <section class="card rail-card">
+          <div class="card-heading"><h2>高频考点</h2></div>
+          <select class="rail-select" v-model="pointType" @change="loadPoints">
+            <option v-for="t in pointTypes" :key="t.value" :value="t.value">{{ t.label }}</option>
+          </select>
+          <p v-if="!points.length" class="muted small">暂无内容。</p>
+          <ul v-else class="rail-notes">
+            <li v-for="p in points.slice(0, 6)" :key="p.knowledgeId + p.title">
+              <b>{{ p.title }}</b
+              ><br /><span class="muted">{{ p.content.slice(0, 60) }}</span>
+            </li>
+          </ul>
+        </section>
+        <section class="card rail-card">
+          <div class="card-heading"><h2>学习建议</h2></div>
+          <ul class="rail-notes">
+            <li>先按章节把知识体系过一遍，再挑一层讲解。</li>
+            <li>背诵点放在早上，易错点放在做题之后。</li>
+            <li>讲解可以换层级重复生成，理解后再做同类题。</li>
+          </ul>
+          <RouterLink to="/practice" class="btn secondary block">去练几道题</RouterLink>
+        </section>
+      </div></template
+    ></WorkspacePanels
+  >
 </template>
 
 <style scoped>

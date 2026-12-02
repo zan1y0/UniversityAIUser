@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { debounce, useClickGuard } from '../composables/useClickGuard';
+import WorkspacePanels from '../components/WorkspacePanels.vue';
+import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { schools } from '../data/demo';
 import type { School } from '../domain/types';
 import { useAppStore } from '../stores/app';
@@ -35,7 +37,9 @@ const groups = computed(() =>
   tiers
     .map((tier) => ({
       ...tier,
-      items: filtered.value.filter((s) => s.difficulty === tier.label).sort((a, b) => b.line - a.line),
+      items: filtered.value
+        .filter((s) => s.difficulty === tier.label)
+        .sort((a, b) => b.line - a.line),
     }))
     .filter((group) => group.items.length > 0),
 );
@@ -45,6 +49,7 @@ function openCompare() {
   window.scrollTo({ top: 0 });
 }
 async function search() {
+  if (status.value === 'loading') return;
   if (app.mode === 'live') {
     view.value = 'list';
     list.value = [];
@@ -53,6 +58,14 @@ async function search() {
     if (result) list.value = result;
   } else app.notify(`已按专业、地区与梯度筛选 ${filtered.value.length} 所示例院校`);
 }
+const searchGuard = useClickGuard(search, { cooldown: 500 });
+const delayedSearch = debounce(() => {
+  void searchGuard.trigger();
+}, 400);
+watch([major, score, region, difficulty], () => {
+  if (app.mode === 'live') delayedSearch();
+});
+onBeforeUnmount(() => delayedSearch.cancel());
 function compare(id: string) {
   if (selected.value.includes(id)) selected.value = selected.value.filter((v) => v !== id);
   else if (selected.value.length < 4) selected.value.push(id);
@@ -61,142 +74,166 @@ function compare(id: string) {
 </script>
 <template>
   <section v-show="view === 'list'">
-    <form class="card school-filters" @submit.prevent="search">
-      <div class="dash-toolbar">
-        <label class="field"
-          >本科 / 目标专业<select v-model="major">
-            <option
-              v-for="m in ['计算机技术', '软件工程', '教育学', '工商管理', '临床医学', '全部专业']"
-              :key="m"
-            >
-              {{ m }}
-            </option>
-          </select></label
-        >
-        <label class="field"
-          >参考分数<input v-model.number="score" type="number" min="0" max="500" required
-        /></label>
-        <label class="field"
-          >意向地区<select v-model="region">
-            <option v-for="r in ['全部地区', '华东', '华北', '华南', '华中', '西部']" :key="r">
-              {{ r }}
-            </option>
-          </select></label
-        >
-        <label class="field"
-          >目标梯度<select v-model="difficulty">
-            <option v-for="d in ['全部梯度', '冲刺', '稳妥', '保底']" :key="d">{{ d }}</option>
-          </select></label
-        >
-        <button class="btn" :disabled="status === 'loading'">
-          <AppIcon name="search" :size="15" />查看推荐
-        </button>
-      </div>
-      <p class="school-note">
-        真实接口当前仅接收专业与分数；地区与梯度在返回结果中筛选。
-      </p>
-    </form>
+    <WorkspacePanels
+      :tabs="[
+        { id: 'main', label: '院校筛选' },
+        { id: 'secondary', label: '院校对比' },
+      ]"
+      ><template #main
+        ><div class="panel-content">
+          <form class="card school-filters" @submit.prevent="searchGuard.trigger()">
+            <div class="card-heading"><h2>筛选条件</h2></div>
+            <div class="dash-toolbar">
+              <label class="field"
+                >本科 / 目标专业<select v-model="major">
+                  <option
+                    v-for="m in [
+                      '计算机技术',
+                      '软件工程',
+                      '教育学',
+                      '工商管理',
+                      '临床医学',
+                      '全部专业',
+                    ]"
+                    :key="m"
+                  >
+                    {{ m }}
+                  </option>
+                </select></label
+              >
+              <label class="field"
+                >参考分数<input v-model.number="score" type="number" min="0" max="500" required
+              /></label>
+              <label class="field"
+                >意向地区<select v-model="region">
+                  <option
+                    v-for="r in ['全部地区', '华东', '华北', '华南', '华中', '西部']"
+                    :key="r"
+                  >
+                    {{ r }}
+                  </option>
+                </select></label
+              >
+              <label class="field"
+                >目标梯度<select v-model="difficulty">
+                  <option v-for="d in ['全部梯度', '冲刺', '稳妥', '保底']" :key="d">
+                    {{ d }}
+                  </option>
+                </select></label
+              >
+              <button class="btn" :disabled="status === 'loading'">
+                <AppIcon name="search" :size="15" />查看推荐
+              </button>
+            </div>
+            <p class="school-note">真实接口当前仅接收专业与分数；地区与梯度在返回结果中筛选。</p>
+          </form>
 
-    <AsyncState :status="status" :error="error" @retry="search" />
+          <AsyncState :status="status" :error="error" @retry="search" />
 
-    <div class="dash-body">
-      <div class="dash-main">
-        <section class="card">
-          <div class="card-heading">
-            <h2>推荐院校</h2>
-            <span class="muted small">{{ filtered.length }} 所 · 按参考线排序展示</span>
-          </div>
-          <div v-if="!filtered.length && status !== 'loading'" class="dash-empty">
-            <span class="dash-empty-icon"><AppIcon name="school" :size="20" /></span>
-            <h3>没有匹配的院校</h3>
-            <p>试试放宽地区或梯度，或者换一个目标专业。</p>
-          </div>
-          <div v-else class="dash-list">
-            <div v-for="group in groups" :key="group.label" class="school-group">
-              <div class="group-head">
-                <span class="tier-dot" :class="group.cls"></span>
-                <b>{{ group.label }}</b>
-                <span class="group-count">{{ group.items.length }} 所</span>
-              </div>
-              <div v-for="s in group.items" :key="s.id" class="dash-row">
-                <div class="dash-row-main">
-                  <div class="dash-row-title">
-                    {{ s.name }}
-                    <span
-                      class="tag"
-                      :class="
-                        s.difficulty === '冲刺' ? 'orange' : s.difficulty === '保底' ? 'green' : ''
-                      "
-                      >{{ s.difficulty }}</span
+          <section class="card">
+            <div class="card-heading">
+              <h2>推荐院校</h2>
+              <span class="muted small">{{ filtered.length }} 所 · 按参考线排序展示</span>
+            </div>
+            <div v-if="!filtered.length && status !== 'loading'" class="dash-empty">
+              <span class="dash-empty-icon"><AppIcon name="school" :size="20" /></span>
+              <h3>没有匹配的院校</h3>
+              <p>试试放宽地区或梯度，或者换一个目标专业。</p>
+            </div>
+            <div v-else class="dash-list">
+              <div v-for="group in groups" :key="group.label" class="school-group">
+                <div class="group-head">
+                  <span class="tier-dot" :class="group.cls"></span>
+                  <b>{{ group.label }}</b>
+                  <span class="group-count">{{ group.items.length }} 所</span>
+                </div>
+                <div v-for="s in group.items" :key="s.id" class="dash-row">
+                  <div class="dash-row-main">
+                    <div class="dash-row-title">
+                      {{ s.name }}
+                      <span
+                        class="tag"
+                        :class="
+                          s.difficulty === '冲刺'
+                            ? 'orange'
+                            : s.difficulty === '保底'
+                              ? 'green'
+                              : ''
+                        "
+                        >{{ s.difficulty }}</span
+                      >
+                    </div>
+                    <p class="dash-row-meta">
+                      {{ s.region }} · {{ s.major }} · 报录比 {{ s.ratio }} · {{ s.scoreRange }}
+                    </p>
+                  </div>
+                  <div class="dash-row-col">
+                    <span>参考线</span>
+                    <b>{{ s.line }}</b>
+                  </div>
+                  <div class="dash-row-col">
+                    <span>招生</span>
+                    <b>{{ s.enrollment }}</b>
+                  </div>
+                  <div class="dash-row-col">
+                    <span>分数差</span>
+                    <b :class="scoreGap(s) >= 0 ? 'ok' : 'warn'"
+                      >{{ scoreGap(s) > 0 ? '+' : '' }}{{ scoreGap(s) }}</b
                     >
                   </div>
-                  <p class="dash-row-meta">
-                    {{ s.region }} · {{ s.major }} · 报录比 {{ s.ratio }} · {{ s.scoreRange }}
-                  </p>
-                </div>
-                <div class="dash-row-col">
-                  <span>参考线</span>
-                  <b>{{ s.line }}</b>
-                </div>
-                <div class="dash-row-col">
-                  <span>招生</span>
-                  <b>{{ s.enrollment }}</b>
-                </div>
-                <div class="dash-row-col">
-                  <span>分数差</span>
-                  <b :class="scoreGap(s) >= 0 ? 'ok' : 'warn'"
-                    >{{ scoreGap(s) > 0 ? '+' : '' }}{{ scoreGap(s) }}</b
+                  <button
+                    class="btn secondary dash-row-btn"
+                    :class="{ light: selected.includes(s.id) }"
+                    @click="compare(s.id)"
                   >
+                    {{ selected.includes(s.id) ? '已加入' : '加入对比' }}
+                  </button>
                 </div>
-                <button
-                  class="btn secondary dash-row-btn"
-                  :class="{ light: selected.includes(s.id) }"
-                  @click="compare(s.id)"
-                >
-                  {{ selected.includes(s.id) ? '已加入' : '加入对比' }}
-                </button>
               </div>
             </div>
-          </div>
-        </section>
-      </div>
-
-      <aside class="dash-rail">
-        <section class="card">
-          <div class="card-heading">
-            <h2>对比清单</h2>
-            <span class="muted small">{{ comparison.length }} / 4</span>
-          </div>
-          <div v-if="!comparison.length" class="rail-hint">
-            还没有加入院校。<br />在左侧列表点「加入对比」，最多 4 所。
-          </div>
-          <ul v-else class="rail-list">
-            <li v-for="s in comparison" :key="s.id">
-              <div>
-                <strong>{{ s.name }}</strong>
-                <span>{{ s.line }} 分 · {{ s.enrollment }} 人</span>
-              </div>
-              <button class="icon-btn" :aria-label="`移除${s.name}`" @click="compare(s.id)">
-                <AppIcon name="close" :size="14" />
-              </button>
-            </li>
-          </ul>
-          <button class="btn secondary stretch" :disabled="!comparison.length" @click="openCompare">
-            查看对比
-          </button>
-          <p class="rail-hint">至少选 2 所才能对比，最多 4 所。</p>
-        </section>
-
-        <section class="card">
-          <div class="card-heading"><h2>择校提醒</h2></div>
-          <ul class="rail-notes">
-            <li>分数线为公开信息整理，以院校当年公告为准。</li>
-            <li>报录比反映竞争强度，不代表个人录取概率。</li>
-            <li>冲刺 / 稳妥 / 保底建议各选 1–2 所，形成梯度。</li>
-          </ul>
-        </section>
-      </aside>
-    </div>
+          </section>
+        </div></template
+      ><template #secondary
+        ><div class="panel-content panel-grid">
+          <section class="card">
+            <div class="card-heading">
+              <h2>对比清单</h2>
+              <span class="muted small">{{ comparison.length }} / 4</span>
+            </div>
+            <div v-if="!comparison.length" class="rail-hint">
+              还没有加入院校。<br />在左侧列表点「加入对比」，最多 4 所。
+            </div>
+            <ul v-else class="rail-list">
+              <li v-for="s in comparison" :key="s.id">
+                <div>
+                  <strong>{{ s.name }}</strong>
+                  <span>{{ s.line }} 分 · {{ s.enrollment }} 人</span>
+                </div>
+                <button class="icon-btn" :aria-label="`移除${s.name}`" @click="compare(s.id)">
+                  <AppIcon name="close" :size="14" />
+                </button>
+              </li>
+            </ul>
+            <button
+              class="btn secondary stretch"
+              :disabled="!comparison.length"
+              @click="openCompare"
+            >
+              查看对比
+            </button>
+            <p class="rail-hint">至少选 2 所才能对比，最多 4 所。</p>
+          </section>
+          <section class="card">
+            <div class="card-heading"><h2>择校提醒</h2></div>
+            <ul class="rail-notes">
+              <li>分数线为公开信息整理，以院校当年公告为准。</li>
+              <li>报录比反映竞争强度，不代表个人录取概率。</li>
+              <li>冲刺 / 稳妥 / 保底建议各选 1–2 所，形成梯度。</li>
+            </ul>
+          </section>
+        </div></template
+      ></WorkspacePanels
+    >
   </section>
 
   <section v-show="view === 'compare'">

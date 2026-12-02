@@ -16,6 +16,7 @@ afterEach(() => {
 describe('正式接口契约边界', () => {
   it('覆盖158个接口与11个业务模块，包含认证、督学、班级作业与学习分析接口', () => {
     expect(Object.keys(operations)).toHaveLength(158);
+    expect(operations.msg010?.path).toBe('/api/v1/messages/chats/{id}');
     expect(operations.op083?.path).toBe('/api/v1/auth/login');
     expect(operations.op086?.multipart).toBe(true);
     expect(operations.op098?.path).toBe('/api/v1/study-mode');
@@ -75,7 +76,16 @@ describe('正式接口契约边界', () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(ok({ token: 'csrf-test', headerName: 'X-CSRF-Token' }))
-      .mockResolvedValueOnce(ok({ id: uuid, email: 'student@example.test', displayName: '同学', activeRole: 'STUDENT', roles: ['STUDENT'], permissions: [] }));
+      .mockResolvedValueOnce(
+        ok({
+          id: uuid,
+          email: 'student@example.test',
+          displayName: '同学',
+          activeRole: 'STUDENT',
+          roles: ['STUDENT'],
+          permissions: [],
+        }),
+      );
     vi.stubGlobal('fetch', fetchMock);
     await execute('op002', { body: { email: 'student@example.test', password: '12345678' } });
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/v1/session/csrf');

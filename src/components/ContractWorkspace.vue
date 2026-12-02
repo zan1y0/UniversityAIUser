@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { createDebouncedSaveQueue } from '../composables/debouncedSaveQueue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { execute, waitJob, subscribeEvents, type OperationId, type Input } from '../api/contract';
@@ -47,7 +48,8 @@ const moduleTitles: Record<string, string> = {
   M10: '学习数据',
   M11: '资讯与政策',
 };
-const moduleName = computed(() => moduleTitles[moduleId.value || ''] || '学习空间');const inlineLearningResults = computed(() =>
+const moduleName = computed(() => moduleTitles[moduleId.value || ''] || '学习空间');
+const inlineLearningResults = computed(() =>
   ['M03', 'M04', 'M05', 'M06', 'M07', 'M08', 'M09', 'M11'].includes(moduleId.value || ''),
 );
 const actionIds = computed(() =>
@@ -90,7 +92,7 @@ let pendingMessage: string | undefined;
 let activeJobId: string | undefined;
 let jobMessageVersion = 1;
 let runSequence = 0;
-let automaticSave: ReturnType<typeof setTimeout> | undefined;
+
 let clockTimer: ReturnType<typeof setInterval> | undefined;
 const now = ref(Date.now());
 let clockOffset = 0;
@@ -388,6 +390,7 @@ async function run(retry = false) {
           input.path || {},
         );
       if (id === 'op061' && typeof input.path?.id === 'string') {
+        await answerSaveQueue.flush();
         const latest = await execute(
           'op059',
           { path: { id: input.path.id } },
@@ -397,6 +400,16 @@ async function run(retry = false) {
         if (isRecord(input.body)) input.body.version = latest.version;
       }
       last = { id, input, key };
+    }
+    if (id === 'op060') {
+      answerSaveQueue.schedule(`${input.path?.id}:${input.path?.qid}`, {
+        input,
+        key: key!,
+        prepared: retry,
+      });
+      await answerSaveQueue.flush();
+      statusText.value = '答案已保存';
+      return;
     }
     const data: unknown = await execute(id, input, { key, signal: controller.signal });
     if (sequence !== runSequence) return;
@@ -430,14 +443,7 @@ async function run(retry = false) {
       clockOffset = Date.parse(String(data.serverTime)) - Date.now();
       if (app.user) saveSessionValue(`kaoyan-exam:${app.user.id}`, String(data.id));
     }
-    if (id === 'op060' && typeof input.path?.id === 'string') {
-      const latest = await execute(
-        'op059',
-        { path: { id: input.path.id } },
-        { signal: controller.signal },
-      );
-      catalog.collect(latest);
-    }
+
     if (isRecord(data) && typeof data.jobId === 'string') {
       activeJobId = data.jobId;
       if (
@@ -640,30 +646,55 @@ async function initialize() {
     initializing.value = false;
   }
 }
+const answerSaveQueue = createDebouncedSaveQueue<
+  string,
+  { input: Input; key: string; prepared?: boolean }
+>(
+  async (_, entry) => {
+    const questionId = String(entry.input.path?.qid);
+    if (!entry.prepared && isRecord(entry.input.body)) {
+      entry.input.body.version = catalog.answerVersions[questionId] || 0;
+      entry.prepared = true;
+    }
+    // 相同幂等键重试时必须复用首次实际发送的版本，不能随本地状态改变请求体。
+    const input = JSON.parse(JSON.stringify(entry.input)) as Input;
+    const sessionId = String(input.path?.id);
+    const data = await execute('op060', input, { key: entry.key, signal: lifetime.signal });
+    catalog.collect(data);
+    const latest = await execute('op059', { path: { id: sessionId } }, { signal: lifetime.signal });
+    catalog.collect(latest);
+    results.value.op060 = data;
+    if (
+      active.value === 'op060' &&
+      form.value.path?.id === sessionId &&
+      form.value.path?.qid === questionId
+    )
+      response.value = data;
+  },
+  800,
+  (failure) => {
+    error.value = failure instanceof Error ? failure.message : '答案自动保存失败，请重试';
+  },
+);
 watch(
-  () => form.value.body,
+  () => [form.value.body, form.value.path],
   () => {
-    clearTimeout(automaticSave);
-    if (active.value !== 'op060' || loading.value || closedExam.value) return;
-    automaticSave = setTimeout(() => {
-      try {
-        const input = isRecord(form.value.body)
-          ? mergeTechnical(
-              op.value.body!,
-              form.value.body,
-              crypto.randomUUID(),
-              form.value.path || {},
-            )
-          : null;
-        assertSchema(op.value.body!, input);
-        void run();
-      } catch {
-        /* 尚未完整作答，不发送半成品。 */
-      }
-    }, 800);
+    if (active.value !== 'op060' || closedExam.value) return;
+    try {
+      const key = crypto.randomUUID();
+      const body = isRecord(form.value.body)
+        ? mergeTechnical(op.value.body!, form.value.body, key, form.value.path || {})
+        : null;
+      assertSchema(op.value.body!, body);
+      const input: Input = { path: { ...form.value.path }, body };
+      answerSaveQueue.schedule(`${input.path?.id}:${input.path?.qid}`, { input, key });
+    } catch {
+      /* 尚未完整作答时不保存。 */
+    }
   },
   { deep: true },
 );
+
 watch(remaining, (seconds) => {
   if (seconds !== 0 || latestExam.value?.record.status !== 'in_progress' || loading.value) return;
   choose('op061');
@@ -699,38 +730,39 @@ onBeforeUnmount(() => {
   lifetime.abort();
   closeEvents?.();
   speech.stop();
-  clearTimeout(automaticSave);
+  answerSaveQueue.cancel();
   clearInterval(clockTimer);
   if (uploadPreview.value) URL.revokeObjectURL(uploadPreview.value);
 });
 </script>
 <template>
   <div class="contract-workspace">
-  <section class="dash-strip">
-    <div class="strip-left">
-      <strong>{{ moduleName }}</strong>
-      <span class="strip-dot">·</span>
-      <span>{{ buttonTitle(active) }}</span>
+    <section class="dash-strip">
+      <div class="strip-left">
+        <strong>{{ moduleName }}</strong>
+        <span class="strip-dot">·</span>
+        <span>{{ buttonTitle(active) }}</span>
+      </div>
+      <span class="strip-right">{{ opCount }} 个可用操作 · 真实接口</span>
+    </section>
+    <div class="dash-kpi three">
+      <div class="dash-kpi-item">
+        <p>当前模块</p>
+        <b class="dash-kpi-word">{{ moduleName }}</b>
+        <span>{{ opCount }} 个契约操作</span>
+      </div>
+      <div class="dash-kpi-item">
+        <p>当前操作</p>
+        <b class="dash-kpi-word">{{ buttonTitle(active) }}</b>
+        <span>{{ initializing ? '正在载入学习资料' : '可随时切换' }}</span>
+      </div>
+      <div class="dash-kpi-item">
+        <p>登录身份</p>
+        <b class="dash-kpi-word">{{ app.user?.activeRole || '—' }}</b>
+        <span>{{ app.user?.nickname || '未登录' }}</span>
+      </div>
     </div>
-    <span class="strip-right">{{ opCount }} 个可用操作 · 真实接口</span>
-  </section>
-  <div class="dash-kpi three">
-    <div class="dash-kpi-item">
-      <p>当前模块</p>
-      <b class="dash-kpi-word">{{ moduleName }}</b>
-      <span>{{ opCount }} 个契约操作</span>
-    </div>
-    <div class="dash-kpi-item">
-      <p>当前操作</p>
-      <b class="dash-kpi-word">{{ buttonTitle(active) }}</b>
-      <span>{{ initializing ? '正在载入学习资料' : '可随时切换' }}</span>
-    </div>
-    <div class="dash-kpi-item">
-      <p>登录身份</p>
-      <b class="dash-kpi-word">{{ app.user?.activeRole || '—' }}</b>
-      <span>{{ app.user?.nickname || '未登录' }}</span>
-    </div>
-  </div>    <ChatPanel
+    <ChatPanel
       v-if="moduleId === 'M01'"
       purpose="陪伴督学"
       greeting="你好，我是研小途。今天想先完成什么小目标？"

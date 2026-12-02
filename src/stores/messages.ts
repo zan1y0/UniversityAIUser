@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { execute } from '../api/contract';
+import { subscribeMessages } from '../api/messages';
 import { ApiError } from '../api/client';
 import type {
   MsgConversation,
@@ -9,8 +10,6 @@ import type {
   MsgOverview,
   MsgPerson,
 } from '../api/generated';
-
-const base = (import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '');
 
 export const useMessagesStore = defineStore('messages-live', () => {
   const overview = ref<MsgOverview | null>(null);
@@ -22,7 +21,8 @@ export const useMessagesStore = defineStore('messages-live', () => {
   const loading = ref(false);
   const error = ref('');
   const connected = ref(false);
-  let source: EventSource | undefined;
+  let close: (() => void) | undefined;
+  let generation = 0;
   let timer = 0;
 
   const unreadChats = computed(() => overview.value?.unreadChats ?? 0);
@@ -39,7 +39,9 @@ export const useMessagesStore = defineStore('messages-live', () => {
 
   async function loadOverview() {
     try {
-      overview.value = await execute('msg001', {});
+      const current = generation;
+      const data = await execute('msg001', {});
+      if (current === generation) overview.value = data;
     } catch (failure) {
       fail(failure, '未读状态读取失败');
     }
@@ -91,27 +93,48 @@ export const useMessagesStore = defineStore('messages-live', () => {
 
   /** 消息 SSE 只有「有变化」这一层语义，收到任何事件都重新拉一次摘要即可。 */
   function connect() {
-    if (source) return;
-    source = new EventSource(`${base}/messages/events`, { withCredentials: true });
-    source.onopen = () => (connected.value = true);
-    source.onerror = () => (connected.value = false);
-    source.onmessage = () => void loadOverview();
-    for (const name of ['messages.changed', 'message.changed', 'chat.changed', 'notice.changed'])
-      source.addEventListener(name, () => void loadOverview());
+    if (close) return;
+    close = subscribeMessages(
+      () => void loadOverview(),
+      (state) => {
+        connected.value = state;
+      },
+    );
     timer = window.setInterval(() => {
       if (!document.hidden) void loadOverview();
     }, 20000);
   }
 
   function disconnect() {
-    source?.close();
-    source = undefined;
+    generation++;
+    close?.();
+    close = undefined;
     connected.value = false;
     if (timer) window.clearInterval(timer);
     timer = 0;
   }
 
+  const revision = computed(() => overview.value?.revision ?? '');
+  function start() {
+    stop();
+    void loadOverview();
+    connect();
+  }
+  function stop() {
+    disconnect();
+    overview.value = null;
+    conversations.value = [];
+    friends.value = [];
+    requests.value = [];
+    notices.value = [];
+    noticeHasMore.value = false;
+    error.value = '';
+  }
   return {
+    revision,
+    start,
+    stop,
+    refresh: loadOverview,
     overview,
     conversations,
     friends,

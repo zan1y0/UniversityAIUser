@@ -1,9 +1,16 @@
 <script setup lang="ts">
+import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { ref } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import { useJobTask } from '../composables/useJobTask';
-import type { Interview, InterviewGuidance, InterviewQuestion, InterviewReport, InterviewTurn } from '../api/generated';
+import type {
+  Interview,
+  InterviewGuidance,
+  InterviewQuestion,
+  InterviewReport,
+  InterviewTurn,
+} from '../api/generated';
 
 const modes = [
   { value: 'professional', label: '专业课面试' },
@@ -195,9 +202,12 @@ async function finish() {
   <div class="dash-strip">
     <div class="strip-left">
       <span class="strip-dot"></span>复试训练<span class="strip-sep">·</span>
-      {{ modes.find((m) => m.value === mode)?.label }}<span class="strip-sep">·</span>{{ duration }} 分钟
+      {{ modes.find((m) => m.value === mode)?.label }}<span class="strip-sep">·</span
+      >{{ duration }} 分钟
     </div>
-    <div class="strip-right">{{ notice || (interview ? `已答 ${turns.length} 轮` : '未开始') }}</div>
+    <div class="strip-right">
+      {{ notice || (interview ? `已答 ${turns.length} 轮` : '未开始') }}
+    </div>
   </div>
 
   <div class="dash-kpi three">
@@ -219,69 +229,137 @@ async function finish() {
     </div>
   </div>
 
-  <div class="dash-body">
-    <div class="dash-main">
-      <section v-if="!interview" class="card">
-        <div class="card-heading"><h2>开始一场模拟面试</h2><span class="muted small">{{ notice }}</span></div>
-        <div class="dash-toolbar">
-          <label class="field">
-            <span>院校专业 ID</span>
-            <input v-model="programId" placeholder="专业 UUID（来自智能择校）" />
-          </label>
-          <label class="field">
-            <span>模式</span>
-            <select v-model="mode">
-              <option v-for="m in modes" :key="m.value" :value="m.value">{{ m.label }}</option>
-            </select>
-          </label>
-          <label class="field field-narrow">
-            <span>时长</span>
-            <input v-model.number="duration" type="number" min="5" max="60" />
-          </label>
-          <button class="btn" :disabled="busy" @click="start">开始复试</button>
-        </div>
-        <p v-if="errorText" class="dash-error">{{ errorText }}</p>
-        <p class="dash-notice">面试由服务端按院校专业出题，回答后生成追问，结束后出维度评分与建议。</p>
-      </section>
-
-      <template v-else>
-        <section class="card">
+  <WorkspacePanels
+    :tabs="[
+      { id: 'main', label: '复试训练' },
+      { id: 'secondary', label: '表达建议' },
+    ]"
+    ><template #main
+      ><div class="panel-content">
+        <section v-if="!interview" class="card">
           <div class="card-heading">
-            <h2>{{ question ? '当前问题' : '面试已结束' }}</h2>
-            <span class="muted small">{{ interview.status === 'finished' ? '已结束' : '进行中' }}</span>
+            <h2>开始一场模拟面试</h2>
+            <span class="muted small">{{ notice }}</span>
           </div>
-          <p v-if="question" class="interview-prompt">{{ question.text }}</p>
-          <p v-else class="muted">这场面试已经结束，可以查看总结或再开一场。</p>
-          <label v-if="question" class="field">
-            <span>你的回答</span>
-            <textarea v-model="answer" rows="4" placeholder="先给结论，再补两点依据"></textarea>
-          </label>
           <div class="dash-toolbar">
-            <button v-if="question" class="btn" :disabled="busy || !answer.trim()" @click="submitAnswer">
-              提交回答
-            </button>
-            <button class="btn secondary" :disabled="busy || !turns.length" @click="finish">结束并看总结</button>
+            <label class="field">
+              <span>院校专业 ID</span>
+              <input v-model="programId" placeholder="专业 UUID（来自智能择校）" />
+            </label>
+            <label class="field">
+              <span>模式</span>
+              <select v-model="mode">
+                <option v-for="m in modes" :key="m.value" :value="m.value">{{ m.label }}</option>
+              </select>
+            </label>
+            <label class="field field-narrow">
+              <span>时长</span>
+              <input v-model.number="duration" type="number" min="5" max="60" />
+            </label>
+            <button class="btn" :disabled="busy" @click="start">开始复试</button>
           </div>
           <p v-if="errorText" class="dash-error">{{ errorText }}</p>
+          <p class="dash-notice">
+            面试由服务端按院校专业出题，回答后生成追问，结束后出维度评分与建议。
+          </p>
         </section>
+        <template v-else>
+          <section class="card">
+            <div class="card-heading">
+              <h2>{{ question ? '当前问题' : '面试已结束' }}</h2>
+              <span class="muted small">{{
+                interview.status === 'finished' ? '已结束' : '进行中'
+              }}</span>
+            </div>
+            <p v-if="question" class="interview-prompt">{{ question.text }}</p>
+            <p v-else class="muted">这场面试已经结束，可以查看总结或再开一场。</p>
+            <label v-if="question" class="field">
+              <span>你的回答</span>
+              <textarea v-model="answer" rows="4" placeholder="先给结论，再补两点依据"></textarea>
+            </label>
+            <div class="dash-toolbar">
+              <button
+                v-if="question"
+                class="btn"
+                :disabled="busy || !answer.trim()"
+                @click="submitAnswer"
+              >
+                提交回答
+              </button>
+              <button class="btn secondary" :disabled="busy || !turns.length" @click="finish">
+                结束并看总结
+              </button>
+            </div>
+            <p v-if="errorText" class="dash-error">{{ errorText }}</p>
+          </section>
 
-        <section v-if="turns.length" class="card">
-          <div class="card-heading"><h2>回答记录</h2><span class="muted small">{{ turns.length }} 轮</span></div>
-          <div class="dash-list">
-            <div v-for="turn in turns" :key="turn.id" class="dash-row">
-              <div class="dash-row-main">
-                <div class="dash-row-title">{{ turn.transcript.slice(0, 40) }}</div>
-                <div class="dash-row-meta">{{ turn.suggestions.join('；') }}</div>
+          <section v-if="turns.length" class="card">
+            <div class="card-heading">
+              <h2>回答记录</h2>
+              <span class="muted small">{{ turns.length }} 轮</span>
+            </div>
+            <div class="dash-list">
+              <div v-for="turn in turns" :key="turn.id" class="dash-row">
+                <div class="dash-row-main">
+                  <div class="dash-row-title">{{ turn.transcript.slice(0, 40) }}</div>
+                  <div class="dash-row-meta">{{ turn.suggestions.join('；') }}</div>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section v-if="report" class="card">
-          <div class="card-heading"><h2>面试总结</h2><span class="muted small">{{ report.rubricVersion }}</span></div>
-          <p class="muted">{{ report.summary || '总结生成中…' }}</p>
-          <div v-if="report.dimensions.length" class="dash-list">
-            <div v-for="dim in report.dimensions" :key="dim.name" class="dash-row">
+          <section v-if="report" class="card">
+            <div class="card-heading">
+              <h2>面试总结</h2>
+              <span class="muted small">{{ report.rubricVersion }}</span>
+            </div>
+            <p class="muted">{{ report.summary || '总结生成中…' }}</p>
+            <div v-if="report.dimensions.length" class="dash-list">
+              <div v-for="dim in report.dimensions" :key="dim.name" class="dash-row">
+                <div class="dash-row-main">
+                  <div class="dash-row-title">{{ dim.name }}</div>
+                  <div class="dash-row-meta">{{ dim.feedback }}</div>
+                </div>
+                <span class="dash-row-col">{{ dim.score }}/{{ dim.maxScore }}</span>
+              </div>
+            </div>
+          </section>
+        </template>
+        <section class="card">
+          <div class="card-heading">
+            <h2>自我介绍批改</h2>
+            <span class="muted small">{{ introNotice }}</span>
+          </div>
+          <div class="dash-toolbar">
+            <label class="field field-narrow">
+              <span>语言</span>
+              <select v-model="introLanguage">
+                <option value="zh-CN">中文</option>
+                <option value="en-US">English</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>你的自我介绍</span>
+            <textarea
+              v-model="intro"
+              rows="5"
+              placeholder="一分钟版：我是谁、为什么考这个专业、做过什么、想做什么。"
+            ></textarea>
+          </label>
+          <button class="btn" :disabled="introBusy" @click="reviewIntroduction">
+            {{ introBusy ? '批改中…' : '批改这份自我介绍' }}
+          </button>
+          <p v-if="introFormError" class="dash-error">{{ introFormError }}</p>
+          <p v-if="introError" class="dash-error">{{ introError }}</p>
+        </section>
+        <section v-if="introReview" class="card">
+          <div class="card-heading">
+            <h2>批改结果</h2>
+            <span class="muted small">{{ introReview.modelVersion }}</span>
+          </div>
+          <div v-if="introReview.dimensions.length" class="dash-list">
+            <div v-for="dim in introReview.dimensions" :key="dim.name" class="dash-row">
               <div class="dash-row-main">
                 <div class="dash-row-title">{{ dim.name }}</div>
                 <div class="dash-row-meta">{{ dim.feedback }}</div>
@@ -289,86 +367,41 @@ async function finish() {
               <span class="dash-row-col">{{ dim.score }}/{{ dim.maxScore }}</span>
             </div>
           </div>
+          <h3 class="intro-label">改后版本</h3>
+          <p class="intro-revised">{{ introReview.revised }}</p>
+          <h3 v-if="introReview.suggestions.length" class="intro-label">还可以这样改</h3>
+          <ul v-if="introReview.suggestions.length" class="rail-notes">
+            <li v-for="(item, index) in introReview.suggestions" :key="index">{{ item }}</li>
+          </ul>
         </section>
-      </template>
-
-      <section class="card">
-        <div class="card-heading">
-          <h2>自我介绍批改</h2>
-          <span class="muted small">{{ introNotice }}</span>
-        </div>
-        <div class="dash-toolbar">
-          <label class="field field-narrow">
-            <span>语言</span>
-            <select v-model="introLanguage">
-              <option value="zh-CN">中文</option>
-              <option value="en-US">English</option>
-            </select>
-          </label>
-        </div>
-        <label class="field">
-          <span>你的自我介绍</span>
-          <textarea
-            v-model="intro"
-            rows="5"
-            placeholder="一分钟版：我是谁、为什么考这个专业、做过什么、想做什么。"
-          ></textarea>
-        </label>
-        <button class="btn" :disabled="introBusy" @click="reviewIntroduction">
-          {{ introBusy ? '批改中…' : '批改这份自我介绍' }}
-        </button>
-        <p v-if="introFormError" class="dash-error">{{ introFormError }}</p>
-        <p v-if="introError" class="dash-error">{{ introError }}</p>
-      </section>
-
-      <section v-if="introReview" class="card">
-        <div class="card-heading">
-          <h2>批改结果</h2>
-          <span class="muted small">{{ introReview.modelVersion }}</span>
-        </div>
-        <div v-if="introReview.dimensions.length" class="dash-list">
-          <div v-for="dim in introReview.dimensions" :key="dim.name" class="dash-row">
-            <div class="dash-row-main">
-              <div class="dash-row-title">{{ dim.name }}</div>
-              <div class="dash-row-meta">{{ dim.feedback }}</div>
-            </div>
-            <span class="dash-row-col">{{ dim.score }}/{{ dim.maxScore }}</span>
-          </div>
-        </div>
-        <h3 class="intro-label">改后版本</h3>
-        <p class="intro-revised">{{ introReview.revised }}</p>
-        <h3 v-if="introReview.suggestions.length" class="intro-label">还可以这样改</h3>
-        <ul v-if="introReview.suggestions.length" class="rail-notes">
-          <li v-for="(item, index) in introReview.suggestions" :key="index">{{ item }}</li>
-        </ul>
-      </section>
-    </div>
-
-    <aside class="dash-rail">
-      <section class="card rail-card">
-        <div class="card-heading"><h2>复试礼仪</h2></div>
-        <p v-if="!guidance" class="muted small">填好专业 ID 后，开始面试时会加载礼仪与流程提示。</p>
-        <template v-else>
-          <p class="dash-kpi-word">{{ guidance.title }}</p>
-          <p class="muted small">{{ guidance.content.slice(0, 160) }}</p>
-        </template>
-      </section>
-
-      <section class="card rail-card">
-        <div class="card-heading"><h2>从容表达的小步骤</h2></div>
-        <ol class="rail-steps">
-          <li><b>听清问题</b><span>没听清就礼貌确认一次。</span></li>
-          <li><b>先给结论</b><span>再补两点依据或例子。</span></li>
-          <li><b>收住时间</b><span>每问控制在 60–90 秒。</span></li>
-        </ol>
-      </section>
-
-      <section class="card rail-card">
-        <div class="card-heading"><h2>下一步</h2></div>
-        <RouterLink to="/news" class="btn secondary block">看院校复试通知</RouterLink>
-      </section>
-    </aside>
-  </div>
+      </div></template
+    ><template #secondary
+      ><div class="panel-content panel-grid">
+        <section class="card rail-card">
+          <div class="card-heading"><h2>复试礼仪</h2></div>
+          <p v-if="!guidance" class="muted small">
+            填好专业 ID 后，开始面试时会加载礼仪与流程提示。
+          </p>
+          <template v-else>
+            <p class="dash-kpi-word">{{ guidance.title }}</p>
+            <p class="muted small">{{ guidance.content.slice(0, 160) }}</p>
+          </template>
+        </section>
+        <section class="card rail-card">
+          <div class="card-heading"><h2>从容表达的小步骤</h2></div>
+          <ol class="rail-steps">
+            <li><b>听清问题</b><span>没听清就礼貌确认一次。</span></li>
+            <li><b>先给结论</b><span>再补两点依据或例子。</span></li>
+            <li><b>收住时间</b><span>每问控制在 60–90 秒。</span></li>
+          </ol>
+        </section>
+        <section class="card rail-card">
+          <div class="card-heading"><h2>下一步</h2></div>
+          <RouterLink to="/news" class="btn secondary block">看院校复试通知</RouterLink>
+        </section>
+      </div></template
+    ></WorkspacePanels
+  >
 </template>
 
 <style scoped>

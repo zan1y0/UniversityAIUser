@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useAppStore } from '../stores/app';
 import { execute, type OperationId } from '../api/contract';
 import { backend } from '../api/backend';
 import { localDate } from '../domain/logic';
-import { PUBLIC_SUBJECTS, resolveSubjectTree, type PublicSubjectKey } from '../domain/live-subjects';
+import {
+  PUBLIC_SUBJECTS,
+  resolveSubjectTree,
+  type PublicSubjectKey,
+} from '../domain/live-subjects';
 import type {
   KnowledgeRecommendations,
   KnowledgeTree,
@@ -493,7 +498,8 @@ onBeforeUnmount(() => {
   <section class="dash-strip">
     <div>
       <span class="dash-strip-dot"></span>
-      <b>{{ app.displayName }}</b>，今天也一起向前吧
+      <b>{{ app.displayName }}</b
+      >，今天也一起向前吧
       <span class="dash-strip-sep"></span>
       <span class="muted small">真实学习数据 · 一个月内可回看</span>
     </div>
@@ -571,301 +577,357 @@ onBeforeUnmount(() => {
     </div>
   </section>
 
-  <div class="dash-body">
-    <div class="dash-main">
-      <section class="card">
-        <div class="card-heading">
-          <h2>学习时长曲线</h2>
-          <span class="muted small">近 {{ days }} 天 · 按天聚合</span>
-        </div>
-        <div v-if="loading" class="dash-empty-compact">正在读取学习数据…</div>
-        <template v-else-if="dashboard && dashboard.studyMinutes > 0">
-          <ChartPanel
-            :option="trendOption"
-            :summary="`近${days}天共学习${dashboard.studyMinutes}分钟，曲线按天展示有效学习时长。`"
-          />
-        </template>
-        <div v-else class="dash-empty">
-          <span class="dash-empty-icon"><AppIcon name="clock" :size="22" /></span>
-          <b>这段时间还没有学习记录</b>
-          <p>在页面里正常学习会自动计时并按段上报，也可以在右侧「记录一次学习」里补一条。</p>
-          <RouterLink to="/practice" class="btn dash-empty-cta">去刷几道题<AppIcon name="arrow" :size="15" /></RouterLink>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="card-heading">
-          <h2>知识点掌握度</h2>
-          <span class="muted small">
-            {{ mastery?.algorithmVersion ? `算法 ${mastery.algorithmVersion}` : '掌握度估计接口' }}
-          </span>
-        </div>
-        <div class="dash-toolbar">
-          <label class="field">
-            <span>学科</span>
-            <select v-model="subjectKey" :disabled="subjectLoading" @change="loadSubjectScope">
-              <option v-for="item in PUBLIC_SUBJECTS" :key="item.key" :value="item.key">
-                {{ item.label }}
-              </option>
-            </select>
-          </label>
-          <span class="muted small">
-            已评估 {{ assessedCount }} / {{ mastery?.items.length ?? 0 }} 个知识点
-          </span>
-          <span class="spacer"></span>
-          <button class="text-btn small" type="button" :disabled="masteryLoading" @click="loadMastery">
-            重新估计
-          </button>
-        </div>
-        <p v-if="subjectError" class="notice">{{ subjectError }}</p>
-        <div v-else-if="masteryLoading" class="dash-empty-compact">正在估计掌握度…</div>
-        <div v-else-if="masteryError" class="notice">
-          {{ masteryError }}
-          <button class="text-btn small" type="button" @click="loadMastery">重试</button>
-        </div>
-        <div v-else-if="!masteredItems.length" class="dash-empty">
-          <span class="dash-empty-icon"><AppIcon name="target" :size="22" /></span>
-          <b>这个学科还没有知识点估计</b>
-          <p>先在「刷题与错题」里完成几道题，掌握度会跟着作答结果更新。</p>
-        </div>
-        <ul v-else class="mastery-list">
-          <li v-for="item in masteredItems" :key="item.knowledgeId" class="mastery-item">
-            <div class="mastery-head">
-              <b>{{ nodeName(item.knowledgeId) }}</b>
-              <span class="mastery-value">
-                {{ item.mastery === null ? '暂无样本' : `${percent(item.mastery)}%` }}
-              </span>
-            </div>
-            <div class="mastery-track">
-              <span
-                class="mastery-fill"
-                :class="{ empty: item.mastery === null }"
-                :style="{ width: item.mastery === null ? '0%' : `${Math.round(item.mastery * 100)}%` }"
-              ></span>
-            </div>
-            <div class="mastery-meta">
-              <span class="tag" :class="`src-${item.source}`">{{ sourceText[item.source] || item.source }}</span>
-              <span>样本 {{ item.sampleCount }}</span>
-              <span>置信度 {{ percent(item.confidence) }}%</span>
-              <span>波动 {{ ratio(item.stddev) }}</span>
-              <span>融合权重 {{ ratio(item.weight) }}</span>
-              <span class="muted small">{{ item.modelVersion }}</span>
-            </div>
-          </li>
-        </ul>
-      </section>
-
-      <section class="card">
-        <div class="card-heading">
-          <h2>推荐练习</h2>
-          <span class="muted small">
-            {{ recommendations?.algorithmVersion ? `算法 ${recommendations.algorithmVersion}` : '推荐接口' }}
-          </span>
-        </div>
-        <p v-if="recommendationLoading" class="dash-empty-compact">正在读取推荐练习…</p>
-        <div v-else-if="recommendationError" class="notice">
-          {{ recommendationError }}
-          <button class="text-btn small" type="button" @click="loadRecommendations">重试</button>
-        </div>
-        <div v-else-if="!recommendations?.items.length" class="dash-empty">
-          <span class="dash-empty-icon"><AppIcon name="sparkles" :size="22" /></span>
-          <b>暂时没有可推荐的题</b>
-          <p>题库或作答历史不足时不会给出推荐，先完成一组练习再来。</p>
-        </div>
-        <div v-else class="recommend-grid">
-          <article
-            v-for="item in recommendations.items"
-            :key="`${item.questionVersionId}-${item.rank ?? 0}`"
-            class="recommend-card"
-          >
-            <div class="recommend-head">
-              <span class="recommend-rank">#{{ item.rank ?? '—' }}</span>
-              <b>{{ nodeName(item.knowledgeId) }}</b>
-              <span class="tag" :class="`src-${item.source}`">{{ sourceText[item.source] || item.source }}</span>
-            </div>
-            <p class="recommend-reason">{{ item.reason.message }}</p>
-            <div class="recommend-meta">
-              <span>置信度 {{ percent(item.confidence) }}%</span>
-              <span>UCB {{ item.ucbScore === null || item.ucbScore === undefined ? '—' : item.ucbScore.toFixed(3) }}</span>
-              <span class="muted small">{{ item.modelVersion }}</span>
-            </div>
-            <RouterLink
-              class="btn secondary small-btn"
-              :to="{ path: '/practice', query: { subject: subjectKey, knowledge: item.knowledgeId } }"
-            >
-              去练这道题
-            </RouterLink>
-          </article>
-        </div>
-      </section>
-
-      <div class="dash-duo">
+  <WorkspacePanels
+    :tabs="[
+      { id: 'main', label: '学习工作台' },
+      { id: 'secondary', label: '学习记录与设置' },
+    ]"
+    ><template #main
+      ><div class="panel-content">
         <section class="card">
           <div class="card-heading">
-            <h2>薄弱知识点雷达</h2>
-            <span class="muted small">掌握度 = 1 - 错误率</span>
+            <h2>学习时长曲线</h2>
+            <span class="muted small">近 {{ days }} 天 · 按天聚合</span>
           </div>
-          <div v-if="subjectLoading" class="dash-empty-compact">正在读取薄弱点…</div>
-          <div v-else-if="radarLoading" class="dash-empty-compact">正在读取薄弱点…</div>
-          <div v-else-if="radarError" class="notice">{{ radarError }}</div>
-          <template v-else-if="radar && radar.items.length">
+          <div v-if="loading" class="dash-empty-compact">正在读取学习数据…</div>
+          <template v-else-if="dashboard && dashboard.studyMinutes > 0">
             <ChartPanel
-              :option="radarOption"
-              :summary="`${radar.items.length}个知识点的掌握度雷达，样本不足的知识点按0处理。`"
+              :option="trendOption"
+              :summary="`近${days}天共学习${dashboard.studyMinutes}分钟，曲线按天展示有效学习时长。`"
             />
           </template>
           <div v-else class="dash-empty">
-            <span class="dash-empty-icon"><AppIcon name="target" :size="22" /></span>
-            <b>这个学科还没有作答样本</b>
-            <p>做几道这个学科的题，掌握度才会被计算。</p>
-            <RouterLink to="/practice" class="btn secondary dash-empty-cta-sm">去练习</RouterLink>
+            <span class="dash-empty-icon"><AppIcon name="clock" :size="22" /></span>
+            <b>这段时间还没有学习记录</b>
+            <p>在页面里正常学习会自动计时并按段上报，也可以在右侧「记录一次学习」里补一条。</p>
+            <RouterLink to="/practice" class="btn dash-empty-cta"
+              >去刷几道题<AppIcon name="arrow" :size="15"
+            /></RouterLink>
           </div>
         </section>
-
         <section class="card">
           <div class="card-heading">
-            <h2>本周学习报告</h2>
-            <span class="tag">{{
-            weekly === null
-              ? '待生成'
-              : weekly.status === 'completed'
-                ? '已生成'
-                : weekly.status === 'failed_retryable'
-                  ? '生成失败'
-                  : '生成中'
-          }}</span>
+            <h2>知识点掌握度</h2>
+            <span class="muted small">
+              {{
+                mastery?.algorithmVersion ? `算法 ${mastery.algorithmVersion}` : '掌握度估计接口'
+              }}
+            </span>
+          </div>
+          <div class="dash-toolbar">
+            <label class="field">
+              <span>学科</span>
+              <select v-model="subjectKey" :disabled="subjectLoading" @change="loadSubjectScope">
+                <option v-for="item in PUBLIC_SUBJECTS" :key="item.key" :value="item.key">
+                  {{ item.label }}
+                </option>
+              </select>
+            </label>
+            <span class="muted small">
+              已评估 {{ assessedCount }} / {{ mastery?.items.length ?? 0 }} 个知识点
+            </span>
+            <span class="spacer"></span>
+            <button
+              class="text-btn small"
+              type="button"
+              :disabled="masteryLoading"
+              @click="loadMastery"
+            >
+              重新估计
+            </button>
+          </div>
+          <p v-if="subjectError" class="notice">{{ subjectError }}</p>
+          <div v-else-if="masteryLoading" class="dash-empty-compact">正在估计掌握度…</div>
+          <div v-else-if="masteryError" class="notice">
+            {{ masteryError }}
+            <button class="text-btn small" type="button" @click="loadMastery">重试</button>
+          </div>
+          <div v-else-if="!masteredItems.length" class="dash-empty">
+            <span class="dash-empty-icon"><AppIcon name="target" :size="22" /></span>
+            <b>这个学科还没有知识点估计</b>
+            <p>先在「刷题与错题」里完成几道题，掌握度会跟着作答结果更新。</p>
+          </div>
+          <ul v-else class="mastery-list">
+            <li v-for="item in masteredItems" :key="item.knowledgeId" class="mastery-item">
+              <div class="mastery-head">
+                <b>{{ nodeName(item.knowledgeId) }}</b>
+                <span class="mastery-value">
+                  {{ item.mastery === null ? '暂无样本' : `${percent(item.mastery)}%` }}
+                </span>
+              </div>
+              <div class="mastery-track">
+                <span
+                  class="mastery-fill"
+                  :class="{ empty: item.mastery === null }"
+                  :style="{
+                    width: item.mastery === null ? '0%' : `${Math.round(item.mastery * 100)}%`,
+                  }"
+                ></span>
+              </div>
+              <div class="mastery-meta">
+                <span class="tag" :class="`src-${item.source}`">{{
+                  sourceText[item.source] || item.source
+                }}</span>
+                <span>样本 {{ item.sampleCount }}</span>
+                <span>置信度 {{ percent(item.confidence) }}%</span>
+                <span>波动 {{ ratio(item.stddev) }}</span>
+                <span>融合权重 {{ ratio(item.weight) }}</span>
+                <span class="muted small">{{ item.modelVersion }}</span>
+              </div>
+            </li>
+          </ul>
+        </section>
+        <section class="card">
+          <div class="card-heading">
+            <h2>推荐练习</h2>
+            <span class="muted small">
+              {{
+                recommendations?.algorithmVersion
+                  ? `算法 ${recommendations.algorithmVersion}`
+                  : '推荐接口'
+              }}
+            </span>
+          </div>
+          <p v-if="recommendationLoading" class="dash-empty-compact">正在读取推荐练习…</p>
+          <div v-else-if="recommendationError" class="notice">
+            {{ recommendationError }}
+            <button class="text-btn small" type="button" @click="loadRecommendations">重试</button>
+          </div>
+          <div v-else-if="!recommendations?.items.length" class="dash-empty">
+            <span class="dash-empty-icon"><AppIcon name="sparkles" :size="22" /></span>
+            <b>暂时没有可推荐的题</b>
+            <p>题库或作答历史不足时不会给出推荐，先完成一组练习再来。</p>
+          </div>
+          <div v-else class="recommend-grid">
+            <article
+              v-for="item in recommendations.items"
+              :key="`${item.questionVersionId}-${item.rank ?? 0}`"
+              class="recommend-card"
+            >
+              <div class="recommend-head">
+                <span class="recommend-rank">#{{ item.rank ?? '—' }}</span>
+                <b>{{ nodeName(item.knowledgeId) }}</b>
+                <span class="tag" :class="`src-${item.source}`">{{
+                  sourceText[item.source] || item.source
+                }}</span>
+              </div>
+              <p class="recommend-reason">{{ item.reason.message }}</p>
+              <div class="recommend-meta">
+                <span>置信度 {{ percent(item.confidence) }}%</span>
+                <span
+                  >UCB
+                  {{
+                    item.ucbScore === null || item.ucbScore === undefined
+                      ? '—'
+                      : item.ucbScore.toFixed(3)
+                  }}</span
+                >
+                <span class="muted small">{{ item.modelVersion }}</span>
+              </div>
+              <RouterLink
+                class="btn secondary small-btn"
+                :to="{
+                  path: '/practice',
+                  query: { subject: subjectKey, knowledge: item.knowledgeId },
+                }"
+              >
+                去练这道题
+              </RouterLink>
+            </article>
+          </div>
+        </section>
+        <div class="dash-duo">
+          <section class="card">
+            <div class="card-heading">
+              <h2>薄弱知识点雷达</h2>
+              <span class="muted small">掌握度 = 1 - 错误率</span>
+            </div>
+            <div v-if="subjectLoading" class="dash-empty-compact">正在读取薄弱点…</div>
+            <div v-else-if="radarLoading" class="dash-empty-compact">正在读取薄弱点…</div>
+            <div v-else-if="radarError" class="notice">{{ radarError }}</div>
+            <template v-else-if="radar && radar.items.length">
+              <ChartPanel
+                :option="radarOption"
+                :summary="`${radar.items.length}个知识点的掌握度雷达，样本不足的知识点按0处理。`"
+              />
+            </template>
+            <div v-else class="dash-empty">
+              <span class="dash-empty-icon"><AppIcon name="target" :size="22" /></span>
+              <b>这个学科还没有作答样本</b>
+              <p>做几道这个学科的题，掌握度才会被计算。</p>
+              <RouterLink to="/practice" class="btn secondary dash-empty-cta-sm">去练习</RouterLink>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-heading">
+              <h2>本周学习报告</h2>
+              <span class="tag">{{
+                weekly === null
+                  ? '待生成'
+                  : weekly.status === 'completed'
+                    ? '已生成'
+                    : weekly.status === 'failed_retryable'
+                      ? '生成失败'
+                      : '生成中'
+              }}</span>
+            </div>
+            <p class="muted small">
+              本周累计学习 <strong>{{ hours(weekly?.studyMinutes || 0) }}</strong> 小时，正确率
+              {{ percent(weekly?.correctRate ?? null) }}%。
+            </p>
+            <p class="dl-report">{{ weeklySummary }}</p>
+            <ul v-if="weeklySuggestions.length" class="dash-steps">
+              <li v-for="(item, index) in weeklySuggestions" :key="index">{{ item }}</li>
+            </ul>
+            <p class="muted small space-top">
+              报告由后台按周聚合生成；未到生成时间会返回 pending。
+            </p>
+          </section>
+        </div>
+        <section class="card">
+          <div class="card-heading">
+            <h2>训练序列</h2>
+            <span class="muted small">
+              共 {{ sequence?.total ?? 0 }} 条 · 第 {{ sequence?.page ?? 1 }} 页
+            </span>
+          </div>
+          <div v-if="sequenceLoading" class="dash-empty-compact">正在读取训练序列…</div>
+          <div v-else-if="sequenceError" class="notice">
+            {{ sequenceError }}
+            <button class="text-btn small" type="button" @click="loadSequence(sequencePage)">
+              重试
+            </button>
+          </div>
+          <div v-else-if="!sequence?.items.length" class="dash-empty">
+            <b>还没有训练记录</b>
+            <p>练习作答与已完成评分的模考会按时间进入训练序列。</p>
+          </div>
+          <div v-else class="sequence-wrap">
+            <table class="sequence-table">
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>来源</th>
+                  <th>知识点</th>
+                  <th>难度</th>
+                  <th>状态</th>
+                  <th>结果</th>
+                  <th>得分</th>
+                  <th>耗时</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in sequence.items" :key="item.eventId">
+                  <td>{{ clock(item.scoredAt || item.createdAt) }}</td>
+                  <td>{{ item.source === 'exam' ? '模考' : '练习' }}</td>
+                  <td>{{ item.knowledgeId ? nodeName(item.knowledgeId) : '未关联知识点' }}</td>
+                  <td>{{ difficultyText(item.difficultyGrade) }}</td>
+                  <td>{{ statusText(item.status) }}</td>
+                  <td>
+                    <span v-if="item.correct === null" class="muted small">待评分</span>
+                    <span v-else :class="item.correct ? 'seq-right' : 'seq-wrong'">
+                      {{ item.correct ? '正确' : '错误' }}
+                    </span>
+                  </td>
+                  <td>
+                    {{ item.score === null ? '—' : `${item.score} / ${item.maxScore ?? '—'}` }}
+                  </td>
+                  <td>{{ seconds(item.durationMs) }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="sequence-actions">
+              <button
+                class="btn secondary small-btn"
+                type="button"
+                :disabled="sequenceLoading || (sequence?.page ?? 1) <= 1"
+                @click="loadSequence((sequence?.page ?? 1) - 1)"
+              >
+                上一页
+              </button>
+              <button
+                class="btn secondary small-btn"
+                type="button"
+                :disabled="
+                  sequenceLoading ||
+                  (sequence?.page ?? 1) * (sequence?.pageSize ?? 10) >= (sequence?.total ?? 0)
+                "
+                @click="loadSequence((sequence?.page ?? 1) + 1)"
+              >
+                下一页
+              </button>
+            </div>
+          </div>
+        </section>
+      </div></template
+    ><template #secondary
+      ><div class="panel-content panel-grid">
+        <section class="card">
+          <div class="card-heading">
+            <h2>记录一次学习</h2>
+            <button
+              class="text-btn small"
+              type="button"
+              @click="
+                form.startAt = localTime(-60);
+                form.endAt = localTime(0);
+              "
+            >
+              用最近一小时
+            </button>
+          </div>
+          <form class="dl-form" @submit.prevent="saveEvent">
+            <div class="dl-field">
+              <label for="dl-type">训练类型</label>
+              <select id="dl-type" v-model="form.type" class="dl-input">
+                <option v-for="item in typeOptions" :key="item.value" :value="item.value">
+                  {{ item.text }}
+                </option>
+              </select>
+            </div>
+            <div class="dl-field">
+              <label for="dl-start">开始时间</label>
+              <input id="dl-start" v-model="form.startAt" class="dl-input" type="datetime-local" />
+            </div>
+            <div class="dl-field">
+              <label for="dl-end">结束时间</label>
+              <input id="dl-end" v-model="form.endAt" class="dl-input" type="datetime-local" />
+            </div>
+            <div class="dl-field">
+              <label for="dl-focus">专注自评（0–1，可选）</label>
+              <input
+                id="dl-focus"
+                v-model="form.focus"
+                class="dl-input"
+                inputmode="decimal"
+                placeholder="例如 0.8"
+              />
+            </div>
+            <p v-if="saveError" class="dl-error">{{ saveError }}</p>
+            <p v-if="savedMinutes !== null" class="dl-ok">
+              已记录，本次计入 {{ savedMinutes }} 分钟。
+            </p>
+            <button class="btn" type="submit" :disabled="saving">
+              {{ saving ? '正在记录…' : '记录一次学习' }}
+            </button>
+            <p class="muted small">单条记录不超过 24 小时；重叠时段会去重后计入。</p>
+          </form>
+        </section>
+        <section class="card">
+          <div class="card-heading">
+            <h2>数据说明</h2>
           </div>
           <p class="muted small">
-            本周累计学习 <strong>{{ hours(weekly?.studyMinutes || 0) }}</strong> 小时，正确率
-            {{ percent(weekly?.correctRate ?? null) }}%。
+            本页所有数字来自学习数据仪表盘、掌握度、推荐与训练序列接口，按中国标准时间聚合；没有样本的指标显示「—」，不做估算。
           </p>
-          <p class="dl-report">{{ weeklySummary }}</p>
-          <ul v-if="weeklySuggestions.length" class="dash-steps">
-            <li v-for="(item, index) in weeklySuggestions" :key="index">{{ item }}</li>
-          </ul>
-          <p class="muted small space-top">
-            报告由后台按周聚合生成；未到生成时间会返回 pending。
-          </p>
+          <p class="muted small">聚合口径：{{ dashboard?.algorithmVersion || '—' }}</p>
+          <p class="muted small">掌握度算法：{{ mastery?.algorithmVersion || '—' }}</p>
+          <p class="muted small">推荐算法：{{ recommendations?.algorithmVersion || '—' }}</p>
         </section>
-      </div>
-
-      <section class="card">
-        <div class="card-heading">
-          <h2>训练序列</h2>
-          <span class="muted small">
-            共 {{ sequence?.total ?? 0 }} 条 · 第 {{ sequence?.page ?? 1 }} 页
-          </span>
-        </div>
-        <div v-if="sequenceLoading" class="dash-empty-compact">正在读取训练序列…</div>
-        <div v-else-if="sequenceError" class="notice">
-          {{ sequenceError }}
-          <button class="text-btn small" type="button" @click="loadSequence(sequencePage)">重试</button>
-        </div>
-        <div v-else-if="!sequence?.items.length" class="dash-empty">
-          <b>还没有训练记录</b>
-          <p>练习作答与已完成评分的模考会按时间进入训练序列。</p>
-        </div>
-        <div v-else class="sequence-wrap">
-          <table class="sequence-table">
-            <thead>
-              <tr>
-                <th>时间</th>
-                <th>来源</th>
-                <th>知识点</th>
-                <th>难度</th>
-                <th>状态</th>
-                <th>结果</th>
-                <th>得分</th>
-                <th>耗时</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="item in sequence.items" :key="item.eventId">
-                <td>{{ clock(item.scoredAt || item.createdAt) }}</td>
-                <td>{{ item.source === 'exam' ? '模考' : '练习' }}</td>
-                <td>{{ item.knowledgeId ? nodeName(item.knowledgeId) : '未关联知识点' }}</td>
-                <td>{{ difficultyText(item.difficultyGrade) }}</td>
-                <td>{{ statusText(item.status) }}</td>
-                <td>
-                  <span v-if="item.correct === null" class="muted small">待评分</span>
-                  <span v-else :class="item.correct ? 'seq-right' : 'seq-wrong'">
-                    {{ item.correct ? '正确' : '错误' }}
-                  </span>
-                </td>
-                <td>{{ item.score === null ? '—' : `${item.score} / ${item.maxScore ?? '—'}` }}</td>
-                <td>{{ seconds(item.durationMs) }}</td>
-              </tr>
-            </tbody>
-          </table>
-          <div class="sequence-actions">
-            <button
-              class="btn secondary small-btn"
-              type="button"
-              :disabled="sequenceLoading || (sequence?.page ?? 1) <= 1"
-              @click="loadSequence((sequence?.page ?? 1) - 1)"
-            >
-              上一页
-            </button>
-            <button
-              class="btn secondary small-btn"
-              type="button"
-              :disabled="sequenceLoading || (sequence?.page ?? 1) * (sequence?.pageSize ?? 10) >= (sequence?.total ?? 0)"
-              @click="loadSequence((sequence?.page ?? 1) + 1)"
-            >
-              下一页
-            </button>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <aside class="dash-rail">
-      <section class="card">
-        <div class="card-heading">
-          <h2>记录一次学习</h2>
-          <button class="text-btn small" type="button" @click="form.startAt = localTime(-60); form.endAt = localTime(0)">
-            用最近一小时
-          </button>
-        </div>
-        <form class="dl-form" @submit.prevent="saveEvent">
-          <div class="dl-field">
-            <label for="dl-type">训练类型</label>
-            <select id="dl-type" v-model="form.type" class="dl-input">
-              <option v-for="item in typeOptions" :key="item.value" :value="item.value">{{ item.text }}</option>
-            </select>
-          </div>
-          <div class="dl-field">
-            <label for="dl-start">开始时间</label>
-            <input id="dl-start" v-model="form.startAt" class="dl-input" type="datetime-local" />
-          </div>
-          <div class="dl-field">
-            <label for="dl-end">结束时间</label>
-            <input id="dl-end" v-model="form.endAt" class="dl-input" type="datetime-local" />
-          </div>
-          <div class="dl-field">
-            <label for="dl-focus">专注自评（0–1，可选）</label>
-            <input id="dl-focus" v-model="form.focus" class="dl-input" inputmode="decimal" placeholder="例如 0.8" />
-          </div>
-          <p v-if="saveError" class="dl-error">{{ saveError }}</p>
-          <p v-if="savedMinutes !== null" class="dl-ok">已记录，本次计入 {{ savedMinutes }} 分钟。</p>
-          <button class="btn" type="submit" :disabled="saving">{{ saving ? '正在记录…' : '记录一次学习' }}</button>
-          <p class="muted small">单条记录不超过 24 小时；重叠时段会去重后计入。</p>
-        </form>
-      </section>
-
-      <section class="card">
-        <div class="card-heading">
-          <h2>数据说明</h2>
-        </div>
-        <p class="muted small">
-          本页所有数字来自学习数据仪表盘、掌握度、推荐与训练序列接口，按中国标准时间聚合；没有样本的指标显示「—」，不做估算。
-        </p>
-        <p class="muted small">聚合口径：{{ dashboard?.algorithmVersion || '—' }}</p>
-        <p class="muted small">掌握度算法：{{ mastery?.algorithmVersion || '—' }}</p>
-        <p class="muted small">推荐算法：{{ recommendations?.algorithmVersion || '—' }}</p>
-      </section>
-    </aside>
-  </div>
+      </div></template
+    ></WorkspacePanels
+  >
 </template>
 
 <style scoped>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, defineAsyncComponent, watch } from 'vue';
+import { computed, ref, defineAsyncComponent, watch, onUnmounted } from 'vue';
+import { useMessagesStore } from './stores/messages';
 import type { Component } from 'vue';
 import { roleHome } from './domain/auth';
 import { backend } from './api/backend';
@@ -23,36 +24,47 @@ const liveViews: Record<string, Component> = {
 import { useRoute, useRouter } from 'vue-router';
 import { modules } from './router';
 import { useAppStore } from './stores/app';
+import StudyTimer from './components/StudyTimer.vue';
 import { useCatalogStore } from './stores/catalog';
-import { useMessagesStore } from './stores/messages';
 import { useStudyStore } from './stores/study';
 import AppIcon from './components/AppIcon.vue';
 import NotificationBell from './components/NotificationBell.vue';
 import FloatingCompanion from './components/FloatingCompanion.vue';
-import StudyTimer from './components/StudyTimer.vue';
 const app = useAppStore();
 const messages = useMessagesStore();
 const catalog = useCatalogStore();
+watch(
+  () => (app.mode === 'live' ? app.user?.id : undefined),
+  (id) => {
+    if (id) void catalog.loadProfile();
+  },
+  { immediate: true },
+);
+watch(
+  () => `${app.mode}:${app.user?.id || ''}:${app.user?.activeRole || ''}`,
+  () => {
+    if (
+      app.mode === 'live' &&
+      app.user &&
+      ['STUDENT', 'TEACHER'].includes(app.user.activeRole || '')
+    )
+      messages.start();
+    else messages.stop();
+  },
+  { immediate: true },
+);
+onUnmounted(() => messages.stop());
 const study = useStudyStore();
 const route = useRoute();
 const router = useRouter();
 const menuOpen = ref(false);
-watch(
-  () => (app.mode === 'live' && app.user ? app.user.id : ''),
-  (userId) => {
-    if (!userId) return;
-    void messages.loadOverview();
-    void catalog.loadProfile();
-  },
-  { immediate: true },
-);
+const roleLabels: Record<string, string> = { STUDENT: '学生', TEACHER: '老师', ADMIN: '管理员' };
 const visibleModules = computed(() =>
   modules.filter((module) => {
     if (app.user?.activeRole === 'ADMIN') return false;
-    if (app.user?.activeRole === 'TEACHER')
-      return module.path === '/teacher' || module.path === '/messages';
-    if (module.path === '/teacher' || module.path === '/companion') return false;
+    if (app.user?.activeRole === 'TEACHER') return ['/teacher', '/messages'].includes(module.path);
     if (module.path === '/messages') return app.mode === 'live';
+    if (module.path === '/teacher' || module.path === '/companion') return false;
     return app.mode === 'live' || module.path !== '/teaching';
   }),
 );
@@ -71,7 +83,9 @@ async function switchWorkspace(workspace: string) {
     app.user = user;
     app.sessionChecked = true;
     await router.replace(roleHome(user));
-  } catch (error) { app.notify(error instanceof Error ? error.message : '切换失败'); }
+  } catch (error) {
+    app.notify(error instanceof Error ? error.message : '切换失败');
+  }
 }
 async function logout() {
   try {
@@ -92,7 +106,11 @@ function resetDemo() {
 <template>
   <a class="skip-link" href="#main-content">跳至主要内容</a>
   <div v-if="['/login', '/activate'].includes(route.path)"><RouterView /></div>
-  <div v-else class="app-shell" :class="`mode-${app.mode}`">
+  <div
+    v-else
+    class="app-shell"
+    :class="[`mode-${app.mode}`, { 'messages-shell': route.path === '/messages' }]"
+  >
     <button
       v-if="menuOpen"
       class="sidebar-backdrop"
@@ -100,15 +118,27 @@ function resetDemo() {
       @click="menuOpen = false"
     ></button>
     <aside class="sidebar" :class="{ open: menuOpen }">
-      <RouterLink :to="app.user ? roleHome(app.user) : '/dashboard'" class="brand" @click="menuOpen = false"
+      <RouterLink
+        :to="app.user ? roleHome(app.user) : '/dashboard'"
+        class="brand"
+        @click="menuOpen = false"
         ><span class="brand-mark"><AppIcon name="sparkles" :size="25" /></span
         ><span>研途 <b>AI</b><small>你的考研成长伙伴</small></span></RouterLink
       >
       <nav aria-label="模块导航">
-        <RouterLink v-if="app.user?.activeRole === 'ADMIN'" to="/admin" class="nav-item" @click="menuOpen = false">
+        <RouterLink
+          v-if="app.user?.activeRole === 'ADMIN'"
+          to="/admin"
+          class="nav-item"
+          @click="menuOpen = false"
+        >
           <AppIcon name="user" :size="19" /><span>平台管理</span>
         </RouterLink>
-        <template v-for="group in ['概览', '学习', '提升', '资讯', '教学'].filter(g => visibleModules.some(m => m.group === g))" :key="group"
+        <template
+          v-for="group in ['概览', '学习', '提升', '资讯', '教学'].filter((g) =>
+            visibleModules.some((m) => m.group === g),
+          )"
+          :key="group"
           ><p class="nav-label">{{ group }}</p>
           <RouterLink
             v-for="m in visibleModules.filter((v) => v.group === group)"
@@ -116,11 +146,7 @@ function resetDemo() {
             :to="m.path"
             class="nav-item"
             @click="menuOpen = false"
-            ><AppIcon :name="m.icon" :size="19" /><span>{{ m.short }}</span
-            ><span v-if="m.module === 'M05'" class="nav-badge">AI</span
-            ><span v-if="m.path === '/messages' && messages.unreadTotal" class="nav-badge">{{
-              messages.unreadTotal > 99 ? '99+' : messages.unreadTotal
-            }}</span></RouterLink
+            ><AppIcon :name="m.icon" :size="19" /><span>{{ m.short }}</span></RouterLink
           ></template
         >
       </nav>
@@ -138,17 +164,45 @@ function resetDemo() {
           }}</strong>
         </div>
         <div class="topbar-actions">
+          <RouterLink
+            v-if="
+              app.mode === 'live' &&
+              app.user &&
+              ['STUDENT', 'TEACHER'].includes(app.user.activeRole || '')
+            "
+            to="/messages"
+            class="message-entry"
+            aria-label="打开我的消息"
+          >
+            <AppIcon name="chat" :size="19" />
+            <span
+              v-if="messages.unreadChats + messages.unreadNotices + messages.pendingRequests"
+              class="message-count"
+              >{{
+                Math.min(
+                  99,
+                  messages.unreadChats + messages.unreadNotices + messages.pendingRequests,
+                )
+              }}</span
+            >
+          </RouterLink>
           <button class="mode-toggle" @click="switchMode">
             <span class="status-dot" :class="{ live: app.mode === 'live' }"></span
-            >{{ app.mode === 'demo' ? '演示模式' : '真实接口模式'
-            }}<span class="small">切换</span></button
-          >
-          <NotificationBell v-if="app.mode === 'live' && app.user && app.user.activeRole === 'STUDENT'" :key="app.user.id" />
+            >{{ app.mode === 'demo' ? '演示模式' : '真实接口模式' }}<span class="small">切换</span>
+          </button>
+          <NotificationBell
+            v-if="app.mode === 'live' && app.user && app.user.activeRole === 'STUDENT'"
+            :key="app.user.id"
+          />
           <RouterLink v-if="app.user" to="/account">账号设置</RouterLink>
-          <select v-if="app.user?.roles && app.user.roles.length > 1" aria-label="切换工作空间"
-            :value="app.user.activeRole" @change="switchWorkspace(($event.target as HTMLSelectElement).value)">
+          <select
+            v-if="app.user?.roles && app.user.roles.length > 1"
+            aria-label="切换工作空间"
+            :value="app.user.activeRole"
+            @change="switchWorkspace(($event.target as HTMLSelectElement).value)"
+          >
             <option v-for="role in app.user.roles" :key="role" :value="role">
-              {{ ({ STUDENT: '学生', TEACHER: '老师', ADMIN: '管理员' } as Record<string, string>)[role] }}
+              {{ roleLabels[role] || role }}
             </option>
           </select>
           <span class="user-avatar">{{ app.displayName[0] }}</span
@@ -159,9 +213,8 @@ function resetDemo() {
         </div>
       </header>
       <main id="main-content" tabindex="-1">
-        <div v-if="!route.meta.title" class="page-heading">
+        <div v-if="!route.meta.title && route.path !== '/messages'" class="page-heading">
           <div>
-            <p class="eyebrow">{{ current?.module }} · KAОYAN LEARNING SPACE</p>
             <h1>{{ current?.title || '页面未找到' }}</h1>
             <p class="muted">{{ current?.subtitle }}</p>
           </div>
@@ -173,20 +226,22 @@ function resetDemo() {
             })
           }}</span>
         </div>
-        <div v-if="app.mode === 'demo'" class="demo-banner">
-          <AppIcon name="alert" :size="16" /><span
-            >当前为前端演示。示例院校、学习资料与 AI
-            回复均不代表真实业务结果；本地学习操作仅保存在本浏览器。</span
-          >
-        </div>
+        <details v-if="app.mode === 'demo'" class="demo-banner demo-disclosure">
+          <summary>当前为前端演示。<span>查看数据说明</span></summary>
+          <p>示例院校、学习资料与 AI 回复均不代表真实业务结果；本地学习操作仅保存在本浏览器。</p>
+        </details>
         <div v-if="study.storageError" class="notice">
           浏览器存储不可用，演示进度仅保留在当前页面会话。
         </div>
-        <component :is="liveView" v-if="liveView" :key="`live-${current?.module}-${route.path}`" /><ContractWorkspace
+        <component
+          :is="liveView"
+          v-if="liveView"
+          :key="`live-${current?.module}-${route.path}`"
+        /><ContractWorkspace
           v-else-if="app.mode === 'live' && current?.module.startsWith('M')"
           :key="route.path"
         /><RouterView v-else :key="`${app.mode}-${route.path}`" />
-        <footer class="page-footer">
+        <footer v-if="route.path !== '/messages'" class="page-footer">
           <span>研途 AI · 把每一次努力，变成看得见的进步</span
           ><button v-if="app.mode === 'demo'" class="text-btn small" @click="resetDemo">
             清空演示数据
@@ -196,17 +251,20 @@ function resetDemo() {
     </div>
   </div>
   <FloatingCompanion
-    v-if="route.path !== '/login' && (app.mode === 'demo' || app.user?.activeRole === 'STUDENT')"
+    v-if="
+      !['/login', '/messages'].includes(route.path) &&
+      (app.mode === 'demo' || app.user?.activeRole === 'STUDENT')
+    "
     :key="`${app.mode}-${app.user?.id ?? ''}`"
     :class="`mode-${app.mode}`"
-  />
-  <StudyTimer
-    v-if="app.mode === 'live' && app.user?.activeRole === 'STUDENT' && route.path !== '/login'"
-    :key="`timer-${app.user.id}`"
   />
   <div v-if="app.toast" class="toast" role="status">
     <AppIcon name="success" :size="18" />{{ app.toast }}
   </div>
+  <StudyTimer
+    v-if="app.mode === 'live' && app.user?.activeRole === 'STUDENT' && route.path !== '/login'"
+    :key="`timer-${app.user.id}`"
+  />
 </template>
 
 <style scoped>

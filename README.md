@@ -4,7 +4,7 @@
 
 # UniversityAIUserPage
 
-大学生考研AI导学系统的独立前端。Vue 3 + TypeScript strict + Vite + Pinia + Vue Router，包含原文11个模块。本次只实现、审查与运行前端，不处理Nginx部署或后端业务。
+大学生考研AI导学系统的独立前端。Vue 3 + TypeScript strict + Vite + Pinia + Vue Router，包含原文11个模块。Nginx 配置已与后端仓库统一，HTTPS、Docker 与 CDN 接入说明见本目录 `deploy/README.md`。
 
 ## 在 VS Code 本地运行
 
@@ -79,4 +79,4 @@ npm run test:e2e
 
 契约更新后可使用可选生成工具：`npm run contract:generate`（需Python 3），之后运行格式化、类型检查与测试。生成器仅同步类型与运行时Schema，不新增接口、不实现后端。
 
-历史说明与旧验证记录保留在docs，当前能力和验证结论以本README及最新审查记录为准。现有deploy/Dockerfile为历史文件，本次没有修改或执行部署。
+历史说明与旧验证记录保留在docs，当前能力和验证结论以本README及最新审查记录为准。当前 `Dockerfile` 和 `deploy/nginx.conf` 已同步后端仓库；Windows 配置由后端仓库的 `scripts/sync-nginx.ps1` 生成，请勿独立维护两份配置。

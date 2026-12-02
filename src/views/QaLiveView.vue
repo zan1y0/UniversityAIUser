@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { ref } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
@@ -216,7 +217,9 @@ async function send() {
     <div class="dash-kpi-item">
       <span>会话状态</span>
       <b class="dash-kpi-word">{{ conversation ? '进行中' : '未开始' }}</b>
-      <em>{{ conversation ? `上下文版本 v${conversation.contextVersion}` : '提第一个问题即创建' }}</em>
+      <em>{{
+        conversation ? `上下文版本 v${conversation.contextVersion}` : '提第一个问题即创建'
+      }}</em>
     </div>
     <div class="dash-kpi-item">
       <span>消息数</span>
@@ -230,101 +233,126 @@ async function send() {
     </div>
   </div>
 
-  <div class="dash-body">
-    <div class="dash-main">
-      <section class="card">
-        <div class="card-heading">
-          <h2>拍照识题</h2>
-          <span class="muted small">{{ recognizeNotice }}</span>
-        </div>
-        <div class="dash-toolbar">
-          <input
-            ref="fileInput"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            class="file-input"
-            @change="pickImage"
-          />
-          <button class="btn secondary" :disabled="uploadBusy" @click="fileInput?.click()">
-            {{ uploadBusy ? '识别中…' : '选一张题目照片' }}
-          </button>
-          <button v-if="uploadedId" class="btn secondary" :disabled="deleting" @click="removeUpload">
-            {{ deleting ? '删除中…' : '删除这张图' }}
-          </button>
-          <span class="muted small">图片只用于识别题干，确认文字后才会进入答疑。</span>
-        </div>
-        <p v-if="uploadError" class="dash-error">{{ uploadError }}</p>
-        <p v-if="recognizeError" class="dash-error">{{ recognizeError }}</p>
-        <div v-if="recognition" class="recognized">
-          <img v-if="previewUrl" :src="previewUrl" alt="待识别的题目图片" class="recognized-img" />
-          <textarea v-model="recognition.text" rows="4" class="recognized-text"></textarea>
-          <p class="muted small">
-            识别置信度 {{ Math.round(recognition.confidence * 100) }}%，有错字直接在这里改。
-          </p>
-          <button class="btn secondary" @click="useRecognized">确认，带入下面提问</button>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="card-heading"><h2>把问题说清楚</h2><span class="muted small">{{ notice }}</span></div>
-        <label class="field">
-          <span>学科 ID</span>
-          <input v-model="subjectId" placeholder="学科 UUID（来自练习/课程页）" />
-        </label>
-        <label class="field">
-          <span>题目或疑问</span>
-          <textarea v-model="text" rows="4" placeholder="例如：求极限时什么时候可以用等价无穷小替换？"></textarea>
-        </label>
-        <button class="btn" :disabled="busy || !text.trim()" @click="send">
-          {{ busy ? '生成中…' : '提交问题' }}
-        </button>
-        <button
-          v-if="pendingId"
-          class="btn secondary"
-          :disabled="cancelling"
-          @click="cancelGeneration"
-        >
-          {{ cancelling ? '取消中…' : '取消生成' }}
-        </button>
-        <p v-if="errorText" class="dash-error">{{ errorText }}</p>
-      </section>
-
-      <section class="card">
-        <div class="card-heading"><h2>对话记录</h2><span class="muted small">{{ messages.length }} 条</span></div>
-        <div v-if="!messages.length" class="dash-empty">
-          <h3>还没有对话</h3>
-          <p>提交第一个问题后，这里会按时间列出提问与回答。</p>
-        </div>
-        <div v-else class="qa-thread">
-          <div v-for="m in messages" :key="m.id" class="qa-msg" :class="m.role">
-            <div class="qa-role">
-              {{ m.role === 'user' ? '我' : '研途 AI' }}
-              <span class="tag">{{ statusText[m.status] || m.status }}</span>
-            </div>
-            <p class="qa-text">{{ m.inputText }}</p>
+  <WorkspacePanels
+    :tabs="[
+      { id: 'main', label: '提问与解答' },
+      { id: 'secondary', label: '解题建议' },
+    ]"
+    ><template #main
+      ><div class="panel-content">
+        <section class="card">
+          <div class="card-heading">
+            <h2>拍照识题</h2>
+            <span class="muted small">{{ recognizeNotice }}</span>
           </div>
-        </div>
-      </section>
-    </div>
-
-    <aside class="dash-rail">
-      <section class="card rail-card">
-        <div class="card-heading"><h2>从思路到理解</h2></div>
-        <ol class="rail-steps">
-          <li><b>先判断题型</b><span>题目在考哪个知识点。</span></li>
-          <li><b>再给思路</b><span>先提示方法，不直接给答案。</span></li>
-          <li><b>最后对照</b><span>自己写一遍再看完整解析。</span></li>
-        </ol>
-        <p class="muted small">同一个会话里可以连续追问，上下文会跟着累积。</p>
-      </section>
-
-      <section class="card rail-card">
-        <div class="card-heading"><h2>下一步</h2></div>
-        <RouterLink to="/practice" class="btn secondary block">去做同类题</RouterLink>
-        <RouterLink to="/professional-courses" class="btn secondary block">回专业课看考点</RouterLink>
-      </section>
-    </aside>
-  </div>
+          <div class="dash-toolbar">
+            <input
+              ref="fileInput"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              class="file-input"
+              @change="pickImage"
+            />
+            <button class="btn secondary" :disabled="uploadBusy" @click="fileInput?.click()">
+              {{ uploadBusy ? '识别中…' : '选一张题目照片' }}
+            </button>
+            <button
+              v-if="uploadedId"
+              class="btn secondary"
+              :disabled="deleting"
+              @click="removeUpload"
+            >
+              {{ deleting ? '删除中…' : '删除这张图' }}
+            </button>
+            <span class="muted small">图片只用于识别题干，确认文字后才会进入答疑。</span>
+          </div>
+          <p v-if="uploadError" class="dash-error">{{ uploadError }}</p>
+          <p v-if="recognizeError" class="dash-error">{{ recognizeError }}</p>
+          <div v-if="recognition" class="recognized">
+            <img
+              v-if="previewUrl"
+              :src="previewUrl"
+              alt="待识别的题目图片"
+              class="recognized-img"
+            />
+            <textarea v-model="recognition.text" rows="4" class="recognized-text"></textarea>
+            <p class="muted small">
+              识别置信度 {{ Math.round(recognition.confidence * 100) }}%，有错字直接在这里改。
+            </p>
+            <button class="btn secondary" @click="useRecognized">确认，带入下面提问</button>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-heading">
+            <h2>把问题说清楚</h2>
+            <span class="muted small">{{ notice }}</span>
+          </div>
+          <label class="field">
+            <span>学科 ID</span>
+            <input v-model="subjectId" placeholder="学科 UUID（来自练习/课程页）" />
+          </label>
+          <label class="field">
+            <span>题目或疑问</span>
+            <textarea
+              v-model="text"
+              rows="4"
+              placeholder="例如：求极限时什么时候可以用等价无穷小替换？"
+            ></textarea>
+          </label>
+          <button class="btn" :disabled="busy || !text.trim()" @click="send">
+            {{ busy ? '生成中…' : '提交问题' }}
+          </button>
+          <button
+            v-if="pendingId"
+            class="btn secondary"
+            :disabled="cancelling"
+            @click="cancelGeneration"
+          >
+            {{ cancelling ? '取消中…' : '取消生成' }}
+          </button>
+          <p v-if="errorText" class="dash-error">{{ errorText }}</p>
+        </section>
+        <section class="card">
+          <div class="card-heading">
+            <h2>对话记录</h2>
+            <span class="muted small">{{ messages.length }} 条</span>
+          </div>
+          <div v-if="!messages.length" class="dash-empty">
+            <h3>还没有对话</h3>
+            <p>提交第一个问题后，这里会按时间列出提问与回答。</p>
+          </div>
+          <div v-else class="qa-thread">
+            <div v-for="m in messages" :key="m.id" class="qa-msg" :class="m.role">
+              <div class="qa-role">
+                {{ m.role === 'user' ? '我' : '研途 AI' }}
+                <span class="tag">{{ statusText[m.status] || m.status }}</span>
+              </div>
+              <p class="qa-text">{{ m.inputText }}</p>
+            </div>
+          </div>
+        </section>
+      </div></template
+    ><template #secondary
+      ><div class="panel-content panel-grid">
+        <section class="card rail-card">
+          <div class="card-heading"><h2>从思路到理解</h2></div>
+          <ol class="rail-steps">
+            <li><b>先判断题型</b><span>题目在考哪个知识点。</span></li>
+            <li><b>再给思路</b><span>先提示方法，不直接给答案。</span></li>
+            <li><b>最后对照</b><span>自己写一遍再看完整解析。</span></li>
+          </ol>
+          <p class="muted small">同一个会话里可以连续追问，上下文会跟着累积。</p>
+        </section>
+        <section class="card rail-card">
+          <div class="card-heading"><h2>下一步</h2></div>
+          <RouterLink to="/practice" class="btn secondary block">去做同类题</RouterLink>
+          <RouterLink to="/professional-courses" class="btn secondary block"
+            >回专业课看考点</RouterLink
+          >
+        </section>
+      </div></template
+    ></WorkspacePanels
+  >
 </template>
 
 <style scoped>

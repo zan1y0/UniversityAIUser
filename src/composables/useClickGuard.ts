@@ -52,7 +52,7 @@ export function throttle<A extends unknown[]>(
   fn: (...args: A) => unknown,
   wait = 300,
 ): Throttled<A> {
-  let lastAt = 0;
+  let lastAt = Number.NEGATIVE_INFINITY;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pendingArgs: A | undefined;
   const throttled = ((...args: A): void => {
@@ -106,7 +106,7 @@ export function useClickGuard<A extends unknown[], R>(
   options: ClickGuardOptions = {},
 ) {
   const pending = ref(false);
-  let lastAt = 0;
+  let lastAt = Number.NEGATIVE_INFINITY;
 
   async function trigger(...args: A): Promise<R | undefined> {
     if (pending.value) return undefined;
