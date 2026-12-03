@@ -130,7 +130,7 @@ public class DomainDispatcher {
       return n == 25 ? catalog.publicTree((ObjectNode) out) : out;
     }
     if (n >= 37 && n <= 42) return qa.execute(op, c);
-    if (n >= 43 && n <= 49) return practice.execute(op, c);
+    if (n >= 43 && n <= 49 || n == 142 || n == 143) return practice.execute(op, c);
     if (n >= 51 && n <= 56) return plans.execute(op, c);
     if (n >= 58 && n <= 64) return exams.execute(op, c);
     if (n >= 65 && n <= 69) return interviews.execute(op, c);

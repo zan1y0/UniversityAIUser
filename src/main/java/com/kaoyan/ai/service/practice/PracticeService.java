@@ -13,6 +13,7 @@ import com.kaoyan.ai.service.analytics.KnowledgeTracingService;
 import com.kaoyan.ai.service.catalog.CatalogService;
 import com.kaoyan.ai.service.dispatch.DomainContext;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.*;
 import org.springframework.stereotype.Service;
@@ -148,6 +149,9 @@ public class PracticeService {
             selected = (ObjectNode) x;
         require(selected != null, "题目不属于当前练习会话");
         validateAnswer(selected, b.path("answer"));
+        ObjectNode duplicate =
+            recentAttempt(user, session.path("id").asText(), c.b("questionVersionId"), b.path("answer"));
+        if (duplicate != null) yield duplicate;
         ObjectNode stored = catalog.questionVersion(c.b("questionVersionId"));
         double awarded;
         boolean ok;
@@ -171,38 +175,39 @@ public class PracticeService {
           awarded = ok ? selected.path("maxScore").asDouble() : 0;
         }
         String wrongId = null;
-        ObjectNode wrong = null;
-        for (ObjectNode x : db.list("wrong_items", user))
-          if (x.path("question").path("versionId").asText().equals(c.b("questionVersionId")))
-            wrong = x;
-        if (!ok || wrong != null) {
+        String source = sourceOf(selected);
+        if (!ok) {
+          ObjectNode wrong = findWrong(user, source, c.b("questionVersionId"));
           if (wrong == null) {
-            wrongId = id();
-            wrong =
-                obj(
-                    "id",
-                    wrongId,
-                    "question",
-                    selected,
-                    "attemptCount",
-                    1,
-                    "lastAttemptAt",
-                    now(),
-                    "mastered",
-                    false,
-                    "knowledgeId",
-                    selected.get("knowledgeId"),
-                    "version",
-                    1);
-            db.create("wrong_items", wrongId, user, wrong);
+            wrongId = wrongKey(user, source, c.b("questionVersionId"));
+            db.create("wrong_items", wrongId, user, wrongItem(wrongId, selected, 1, "pending", false));
           } else {
             wrongId = wrong.path("id").asText();
             int v = wrong.path("version").asInt();
-            wrong.put("attemptCount", wrong.path("attemptCount").asInt() + 1);
+            wrong.put("attemptCount", wrong.path("attemptCount").asInt(1) + 1);
             wrong.put("lastAttemptAt", now());
-            wrong.put("mastered", ok);
+            wrong.put("status", "pending");
+            wrong.put("mastered", false);
+            wrong.put("removed", false);
+            wrong.remove("removedAt");
+            fillCourse(wrong, selected);
             wrong.put("version", v + 1);
             db.update("wrong_items", wrongId, user, wrong, v);
+          }
+        } else {
+          ObjectNode wrong = findWrong(user, source, c.b("questionVersionId"));
+          if (wrong != null) {
+            wrongId = wrong.path("id").asText();
+            String current =
+                wrong.path("status").asText(wrong.path("mastered").asBoolean() ? "mastered" : "pending");
+            if (!"mastered".equals(current)) {
+              int v = wrong.path("version").asInt();
+              wrong.put("status", "mastered");
+              wrong.put("mastered", true);
+              fillCourse(wrong, selected);
+              wrong.put("version", v + 1);
+              db.update("wrong_items", wrongId, user, wrong, v);
+            }
           }
         }
         ObjectNode attempt =
@@ -237,22 +242,60 @@ public class PracticeService {
         db.create("attempts", attempt.path("id").asText(), user, attempt);
         yield attempt;
       }
-      case "op046" ->
-          page(
-              db.list("wrong_items", user).stream()
-                  .filter(
-                      x ->
-                          !q.has("subjectId")
-                              || x.path("question")
-                                  .path("subjectId")
-                                  .asText()
-                                  .equals(c.q("subjectId")))
-                  .filter(
-                      x ->
-                          !q.has("knowledgeId")
-                              || x.path("knowledgeId").asText().equals(c.q("knowledgeId")))
-                  .toList(),
-              q);
+      case "op046" -> {
+        String status = q.has("status") ? c.q("status") : "all";
+        String source = q.has("source") ? c.q("source") : "";
+        String courseName = q.has("courseName") ? c.q("courseName") : "";
+        List<ObjectNode> items = new ArrayList<>();
+        for (ObjectNode stored : db.list("wrong_items", user)) {
+          ObjectNode w = normalizeWrong(stored);
+          if (w.path("removed").asBoolean()) continue;
+          if ("pending".equals(status) && !"pending".equals(w.path("status").asText())) continue;
+          if ("mastered".equals(status) && !"mastered".equals(w.path("status").asText())) continue;
+          if (q.has("subjectId") && !w.path("subjectId").asText().equals(c.q("subjectId"))) continue;
+          if (!source.isEmpty() && !w.path("source").asText().equals(source)) continue;
+          if (!courseName.isEmpty() && !w.path("courseName").asText().contains(courseName)) continue;
+          if (q.has("knowledgeId")
+              && !w.path("knowledgeId").asText().equals(c.q("knowledgeId"))) continue;
+          items.add(w);
+        }
+        items.sort(
+            (left, right) ->
+                right.path("lastAttemptAt").asText().compareTo(left.path("lastAttemptAt").asText()));
+        yield page(items, q);
+      }
+      case "op142" -> {
+        ObjectNode w = db.get("wrong_items", c.path("id"), user);
+        int v = w.path("version").asInt();
+        w.put("removed", true);
+        w.put("removedAt", now());
+        w.put("version", v + 1);
+        db.update("wrong_items", c.path("id"), user, w, v);
+        yield normalizeWrong(w);
+      }
+      case "op143" -> {
+        ObjectNode w = normalizeWrong(db.get("wrong_items", c.path("id"), user));
+        JsonNode question = w.path("question");
+        require(question.hasNonNull("versionId"), "错题缺少题目快照，无法重新作答");
+        ObjectNode session =
+            obj(
+                "id",
+                id(),
+                "type",
+                "special",
+                "subjectId",
+                question.path("subjectId").asText(),
+                "knowledgeId",
+                question.hasNonNull("knowledgeId") ? question.get("knowledgeId").asText() : null,
+                "difficulty",
+                question.hasNonNull("difficulty") ? question.get("difficulty").asText() : null,
+                "questions",
+                arr(question),
+                "createdAt",
+                now());
+        db.create("practice_sessions", session.path("id").asText(), user, session);
+        yield session;
+      }
       case "op047" -> {
         ObjectNode w = db.get("wrong_items", c.path("id"), user);
         yield page(
@@ -352,5 +395,169 @@ public class PracticeService {
     session.put("lastSeq", lastSeq + 1);
     session.set("questionAttempts", counts);
     db.replace("practice_sessions", sessionId, user, session);
+  }
+
+  /**
+   * 生成错题记录主键，使同一学生的同一题库同一道题只可能落一条记录。
+   *
+   * @param user 记录所属学生的 ID
+   * @param source 题库来源类型，必修课或专业课
+   * @param versionId 题目版本标识
+   * @return 稳定的 UUID 主键
+   */
+  private String wrongKey(String user, String source, String versionId) {
+    return UUID.nameUUIDFromBytes(
+            (user + "|" + source + "|" + versionId).getBytes(StandardCharsets.UTF_8))
+        .toString();
+  }
+
+  /**
+   * 先按确定性主键读取错题，兼容早期使用随机主键的记录。
+   *
+   * @param user 当前学生 ID
+   * @param source 题库来源类型
+   * @param versionId 题目版本标识
+   * @return 命中的错题记录，未收录时返回 null
+   */
+  private ObjectNode findWrong(String user, String source, String versionId) {
+    Optional<ObjectNode> hit = db.find("wrong_items", wrongKey(user, source, versionId), user);
+    if (hit.isPresent()) return hit.get();
+    for (ObjectNode x : db.list("wrong_items", user))
+      if (x.path("question").path("versionId").asText().equals(versionId)) return x;
+    return null;
+  }
+
+  /**
+   * 组装错题记录，统一携带复习状态、题库来源和课程名称。
+   *
+   * @param id 错题记录主键
+   * @param question 题目快照
+   * @param count 累计答错次数
+   * @param status 复习状态，pending 待复习或 mastered 已答对
+   * @param removed 是否已手动移出错题本
+   * @return 待写入的错题记录
+   */
+  private ObjectNode wrongItem(
+      String id, JsonNode question, int count, String status, boolean removed) {
+    ObjectNode w =
+        obj(
+            "id",
+            id,
+            "question",
+            question,
+            "attemptCount",
+            count,
+            "lastAttemptAt",
+            now(),
+            "mastered",
+            "mastered".equals(status),
+            "status",
+            status,
+            "removed",
+            removed,
+            "knowledgeId",
+            question.path("knowledgeId").asText(null),
+            "version",
+            1);
+    fillCourse(w, question);
+    return w;
+  }
+
+  /**
+   * 补齐早期错题记录缺失的字段，保证接口输出稳定且可筛选。
+   *
+   * @param w 待输出的错题记录
+   * @return 补全后的错题记录
+   */
+  private ObjectNode normalizeWrong(ObjectNode w) {
+    String status = w.path("status").asText(w.path("mastered").asBoolean() ? "mastered" : "pending");
+    w.put("status", status);
+    w.put("mastered", "mastered".equals(status));
+    if (!w.has("removed")) w.put("removed", false);
+    JsonNode question = w.path("question");
+    String subjectId = w.path("subjectId").asText("");
+    if (subjectId.isEmpty()) subjectId = question.path("subjectId").asText("");
+    w.put("subjectId", subjectId.isEmpty() ? "00000000-0000-4000-8000-000000000000" : subjectId);
+    if (w.path("source").asText("").isEmpty()) w.put("source", sourceOf(question));
+    if (w.path("courseName").asText("").isEmpty()) w.put("courseName", courseName(question));
+    return w;
+  }
+
+  /**
+   * 写入错题所属科目、课程类型与课程名称。
+   *
+   * @param w 待写入的错题记录
+   * @param question 题目快照
+   */
+  private void fillCourse(ObjectNode w, JsonNode question) {
+    String subjectId = question.path("subjectId").asText("");
+    w.put("subjectId", subjectId.isEmpty() ? "00000000-0000-4000-8000-000000000000" : subjectId);
+    w.put("source", sourceOf(question));
+    w.put("courseName", courseName(question));
+  }
+
+  /**
+   * 按知识树分类判断题目属于专业课还是必修课。
+   *
+   * @param question 题目快照
+   * @return required 必修课或 professional 专业课
+   */
+  private String sourceOf(JsonNode question) {
+    String subjectId = question.path("subjectId").asText("");
+    if (subjectId.isEmpty()) return "required";
+    try {
+      ObjectNode tree = catalog.subject(subjectId);
+      String category = tree.path("category").asText("");
+      String examType = tree.path("examType").asText("");
+      return "professional".equals(category) || "professional".equals(examType)
+          ? "professional"
+          : "required";
+    } catch (RuntimeException ignored) {
+      return "required";
+    }
+  }
+
+  /**
+   * 取知识点名称作为课程名称，缺失时回退到学科下的首个知识点。
+   *
+   * @param question 题目快照
+   * @return 课程名称
+   */
+  private String courseName(JsonNode question) {
+    String knowledgeId = question.path("knowledgeId").asText("");
+    try {
+      if (!knowledgeId.isEmpty()) {
+        String name = catalog.knowledge(knowledgeId).path("name").asText("");
+        if (!name.isEmpty()) return name;
+      }
+      String subjectId = question.path("subjectId").asText("");
+      if (!subjectId.isEmpty())
+        for (JsonNode node : catalog.subject(subjectId).path("nodes"))
+          if (!node.path("name").asText("").isEmpty()) return node.path("name").asText();
+    } catch (RuntimeException ignored) {
+      // 题库数据缺失时使用通用课程名。
+    }
+    return "综合练习";
+  }
+
+  /**
+   * 识别短时间内的同题同答案重复提交，避免双击或网络重试重复计错。
+   *
+   * @param user 当前学生 ID
+   * @param sessionId 练习会话 ID
+   * @param versionId 题目版本标识
+   * @param answer 本次提交的答案
+   * @return 命中的原始作答记录，未命中返回 null
+   */
+  private ObjectNode recentAttempt(
+      String user, String sessionId, String versionId, JsonNode answer) {
+    Instant limit = Instant.now().minusSeconds(10);
+    for (ObjectNode a : db.list("attempts", user)) {
+      if (!sessionId.equals(a.path("sessionId").asText())) continue;
+      if (!versionId.equals(a.path("questionVersionId").asText())) continue;
+      if (!a.path("answer").equals(answer)) continue;
+      if (Instant.parse(a.path("createdAt").asText()).isAfter(limit)) return a;
+    }
+    return null;
   }
 }
