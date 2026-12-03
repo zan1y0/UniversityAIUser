@@ -77,6 +77,15 @@ export const modules = [
     subtitle: '每一道错题，都能成为下一次的进步。',
   },
   {
+    path: '/wrong-book',
+    title: '错题本复习',
+    short: '错题本',
+    module: 'M06W',
+    icon: 'pen',
+    group: '提升',
+    subtitle: '把错过的题，一道一道补回来。',
+  },
+  {
     path: '/planning',
     title: '个性化学习规划',
     short: '学习计划',
@@ -170,6 +179,11 @@ const router = createRouter({
     },
     { path: '/qa', component: () => import('../views/QaView.vue') },
     { path: '/practice', component: () => import('../views/PracticeView.vue') },
+    {
+      path: '/wrong-book',
+      component: () => import('../views/WrongBookView.vue'),
+      meta: { title: '错题本复习' },
+    },
     { path: '/planning', component: () => import('../views/PlanningView.vue') },
     { path: '/exams', component: () => import('../views/ExamsView.vue') },
     { path: '/interview', component: () => import('../views/InterviewView.vue') },

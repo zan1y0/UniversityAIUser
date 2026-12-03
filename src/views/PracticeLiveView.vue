@@ -100,13 +100,14 @@ async function submit() {
       ? { kind: 'multipleChoice', optionIds: picked.value }
       : { kind: 'singleChoice', optionId: picked.value[0] };
   try {
+    const requestId = uid();
     const result = await execute(
       'op045',
       {
         path: { id: session.value.id },
-        body: { questionVersionId: q.versionId, answer, requestId: uid() },
+        body: { questionVersionId: q.versionId, answer, requestId },
       },
-      { key: uid() },
+      { key: requestId },
     );
     attempts.value = { ...attempts.value, [q.id]: result };
     if (!result.correct) void loadWrongItems();
@@ -311,6 +312,7 @@ onMounted(() => {
               </div>
             </div>
           </div>
+          <RouterLink to="/wrong-book" class="btn secondary block">去错题本复习</RouterLink>
         </section>
 
         <section class="card rail-card">

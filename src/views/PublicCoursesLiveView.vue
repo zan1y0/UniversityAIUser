@@ -256,6 +256,7 @@ onMounted(load);
             <li>讲解可以换层级重复生成，理解后再做同类题。</li>
           </ul>
           <RouterLink to="/practice" class="btn secondary block">去练几道题</RouterLink>
+          <RouterLink to="/wrong-book" class="btn secondary block">错题本复习</RouterLink>
         </section>
       </div></template
     ></WorkspacePanels

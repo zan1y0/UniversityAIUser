@@ -13,6 +13,7 @@ const liveViews: Record<string, Component> = {
   M04: defineAsyncComponent(() => import('./views/ProfessionalCoursesLiveView.vue')),
   M05: defineAsyncComponent(() => import('./views/QaLiveView.vue')),
   M06: defineAsyncComponent(() => import('./views/PracticeLiveView.vue')),
+  M06W: defineAsyncComponent(() => import('./views/WrongBookView.vue')),
   M07: defineAsyncComponent(() => import('./views/PlanningLiveView.vue')),
   M08: defineAsyncComponent(() => import('./views/ExamsLiveView.vue')),
   M09: defineAsyncComponent(() => import('./views/InterviewLiveView.vue')),
@@ -28,6 +29,7 @@ import { useStudyStore } from './stores/study';
 import AppIcon from './components/AppIcon.vue';
 import NotificationBell from './components/NotificationBell.vue';
 import FloatingCompanion from './components/FloatingCompanion.vue';
+import StudyTimer from './components/StudyTimer.vue';
 const app = useAppStore();
 const messages = useMessagesStore();
 watch(
@@ -247,6 +249,10 @@ function resetDemo() {
     "
     :key="`${app.mode}-${app.user?.id ?? ''}`"
     :class="`mode-${app.mode}`"
+  />
+  <StudyTimer
+    v-if="app.mode === 'live' && app.user?.activeRole === 'STUDENT'"
+    :key="`timer-${app.user?.id ?? ''}`"
   />
   <div v-if="app.toast" class="toast" role="status">
     <AppIcon name="success" :size="18" />{{ app.toast }}

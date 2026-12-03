@@ -250,6 +250,8 @@ async function explainQuestion(question: Question) {
             <li>真题先做近三年，再往前倒推考点。</li>
             <li>看讲解前先自己写一遍思路，对照更有效。</li>
           </ul>
+          <RouterLink to="/practice" class="btn secondary block">去练几道题</RouterLink>
+          <RouterLink to="/wrong-book" class="btn secondary block">错题本复习</RouterLink>
           <RouterLink to="/schools" class="btn secondary block">去选择院校</RouterLink>
         </section>
       </div></template

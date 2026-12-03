@@ -10,7 +10,7 @@ export type LoginInput = { "email": string; "password": string };
 export type File = { "id": string; "purpose": "qaImage" | "avatarAudio" | "interviewAudio"; "mimeType": "image/jpeg" | "image/png" | "image/webp" | "audio/wav" | "audio/mpeg" | "audio/webm" | "audio/ogg"; "sizeBytes": number; "durationSeconds": (number) | (null); "createdAt": string };
 export type FileInput = { "file": string; "purpose": "qaImage" | "avatarAudio" | "interviewAudio" };
 export type Option = { "id": string; "text": string };
-export type Question = { "id": string; "versionId": string; "subjectId": string; "knowledgeId": string; "kind": "singleChoice" | "multipleChoice" | "text" | "numeric"; "stem": string; "options": (Option)[]; "difficulty": "easy" | "medium" | "hard"; "maxScore": number; "sources": (Source)[] };
+export type Question = { "id": string; "versionId": string; "subjectId": string; "knowledgeId": string; "kind": "singleChoice" | "multipleChoice" | "text" | "numeric"; "stem": string; "options": (Option)[]; "difficulty": "easy" | "medium" | "hard"; "maxScore": number; "sources": (Source)[]; "knowledgeVersion"?: (number) | (null); "difficultyGrade"?: ("easy" | "medium" | "hard") | (null) };
 export type Answer = ({ "kind": "singleChoice"; "optionId": string }) | ({ "kind": "multipleChoice"; "optionIds": (string)[] }) | ({ "kind": "text"; "content": string }) | ({ "kind": "numeric"; "value": string });
 export type KnowledgeNode = { "id": string; "parentId": (string) | (null); "name": string; "depth": number; "order": number; "subjectId": string };
 export type KnowledgeTree = { "subjectId": string; "examType": string; "year": number; "edition": string; "nodes": (KnowledgeNode)[]; "sources": (Source)[] };
@@ -39,8 +39,8 @@ export type QaGuidance = { "steps": (string)[]; "hints": (string)[]; "method": s
 export type QaMessage = { "id": string; "conversationId": string; "role": "user" | "assistant"; "inputText": string; "status": "queued" | "running" | "completed" | "failed_retryable" | "failed" | "cancelled"; "guidance": (QaGuidance) | (null); "contextVersion": number; "version": number; "createdAt": string };
 export type QaResult = { "kind": "qa"; "message": QaMessage };
 export type PracticeSession = { "id": string; "type": "daily" | "weekly" | "special"; "subjectId": string; "knowledgeId": (string) | (null); "difficulty": "easy" | "medium" | "hard"; "questions": (Question)[]; "createdAt": string };
-export type PracticeAttempt = { "id": string; "sessionId": string; "questionVersionId": string; "answer": Answer; "correct": boolean; "score": number; "maxScore": number; "correctAnswer": Answer; "explanation": Explanation; "wrongItemId": (string) | (null); "createdAt": string };
-export type WrongItem = { "id": string; "question": Question; "attemptCount": number; "lastAttemptAt": string; "mastered": boolean; "knowledgeId": string; "version": number };
+export type PracticeAttempt = { "id": string; "sessionId": string; "questionVersionId": string; "answer": Answer; "correct": boolean; "score": number; "maxScore": number; "correctAnswer": Answer; "explanation": Explanation; "wrongItemId": (string) | (null); "createdAt": string; "durationMs"?: (number) | (null); "changed"?: (boolean) | (null); "knowledgeId"?: (string) | (null); "subjectId"?: (string) | (null); "knowledgeVersion"?: (number) | (null); "difficultyGrade"?: ("easy" | "medium" | "hard") | (null); "seq"?: (number) | (null); "attemptNo"?: (number) | (null); "submittedAt"?: (string) | (null) };
+export type WrongItem = { "id": string; "question": Question; "attemptCount": number; "lastAttemptAt": string; "mastered": boolean; "knowledgeId": string; "version": number; "subjectId": string; "source": "required" | "professional"; "courseName": string; "status": "pending" | "mastered"; "removed": boolean; "removedAt"?: string | null };
 export type KnowledgeProgress = { "subjectId": string; "timeRange": "week" | "month" | "all"; "items": ({ "knowledgeId": string; "attemptCount": number; "correctCount": number; "mastery": (number) | (null) })[]; "algorithmVersion": string };
 export type PlanTask = { "id": string; "subjectId": string; "knowledgeId": (string) | (null); "scheduledDate": string; "minutes": number; "content": string; "status": "pending" | "completed" | "overdue"; "completedAt": (string) | (null); "version": number };
 export type Plan = { "id": string; "status": "draft" | "active" | "superseded"; "targetDate": string; "dailyMinutes": number; "profileVersion": number; "tasks": (PlanTask)[]; "view": "day" | "week" | "month"; "viewDate": string; "version": number; "createdAt": string };
@@ -350,6 +350,8 @@ export type MsgPerson = { "id": string; "displayName": string };
 export type MsgFriendRequest = { "id": string; "senderId": string; "recipientId": string; "displayName": string; "greeting": string; "status": "pending" | "accepted" | "rejected"; "updatedAt": string };
 export type MsgConversation = { "id": string; "displayName": string; "content": string; "createdAt": string; "lastId": number; "unread": number };
 export type MsgNotice = { "id": number; "actorId": string; "actorName": string; "taskId": string; "kind": "task.assigned" | "task.submitted" | "task.graded" | "task.completed" | "task.cancelled"; "title": string; "content": string; "createdAt": string; "read": boolean };
+export type Response142 = { "code": "OK"; "message": string; "data": WrongItem; "traceId": string };
+export type Response143 = { "code": "OK"; "message": string; "data": PracticeSession; "traceId": string };
 export interface Operations {
   op001: { input: {  }; output: Csrf };
   op002: { input: { body: LoginInput }; output: AuthIdentity };
@@ -396,7 +398,7 @@ export interface Operations {
   op043: { input: { body: PracticeSessionInput }; output: PracticeSession };
   op044: { input: { path: { "id": string } }; output: PracticeSession };
   op045: { input: { path: { "id": string }; body: PracticeAttemptInput }; output: PracticeAttempt };
-  op046: { input: { query?: { "subjectId"?: string; "knowledgeId"?: string; "page"?: number; "pageSize"?: number } }; output: WrongItemPage };
+  op046: { input: { query?: { "subjectId"?: string; "knowledgeId"?: string; "page"?: number; "pageSize"?: number; "status"?: "pending" | "mastered" | "all"; "source"?: "required" | "professional"; "courseName"?: string } }; output: WrongItemPage };
   op047: { input: { path: { "id": string }; query?: { "page"?: number; "pageSize"?: number } }; output: AttemptPage };
   op048: { input: { query: { "questionId": string; "knowledgeId": string; "difficulty": "easy" | "medium" | "hard" } }; output: SimilarQuestions };
   op049: { input: { query: { "subjectId": string; "timeRange": "week" | "month" | "all" } }; output: KnowledgeProgress };
@@ -504,4 +506,6 @@ export interface Operations {
   msg013: { input: { path: { "id": string } }; output: { "id": number } };
   msg014: { input: {  }; output: { "read": boolean } };
   msg015: { input: {  }; output: EventPayload };
+  op142: { input: { path: { "id": string } }; output: WrongItem };
+  op143: { input: { path: { "id": string } }; output: PracticeSession };
 }
