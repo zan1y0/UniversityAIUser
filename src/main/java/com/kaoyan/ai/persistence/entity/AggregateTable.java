@@ -41,6 +41,8 @@ public record AggregateTable(String name) {
           "interview_turns",
           "interview_reports",
           "study_events",
+          "behavior_events",
+          "behavior_features",
           "notices",
           "notice_revisions",
           "news_follows",

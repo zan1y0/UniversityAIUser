@@ -93,6 +93,23 @@ springdoc:
   swagger-ui:
     url: /contract/openapi.json
 app:
+  # 用户行为采集：消息队列开关与特征计算引擎。
+  analytics:
+    # 行为事件队列；关闭时事件直写数据库，不影响启动。
+    rabbit:
+      enabled: ${APP_ANALYTICS_RABBIT_ENABLED:false}
+      exchange: ${APP_ANALYTICS_RABBIT_EXCHANGE:kaoyan.behavior.exchange}
+      routing-key: ${APP_ANALYTICS_RABBIT_ROUTING_KEY:behavior.event}
+      event-queue: ${APP_ANALYTICS_RABBIT_EVENT_QUEUE:kaoyan.behavior.events}
+      flink-queue: ${APP_ANALYTICS_RABBIT_FLINK_QUEUE:kaoyan.behavior.flink}
+      dead-letter-exchange: ${APP_ANALYTICS_RABBIT_DLX:kaoyan.behavior.dlx}
+      dead-letter-queue: ${APP_ANALYTICS_RABBIT_DLQ:kaoyan.behavior.dlq}
+      dead-letter-routing-key: ${APP_ANALYTICS_RABBIT_DLQ_KEY:behavior.dead}
+    feature:
+      # local 为 Spring 定时任务兜底；部署 Flink 后改为 flink
+      engine: ${APP_ANALYTICS_FEATURE_ENGINE:local}
+      interval-ms: ${APP_ANALYTICS_FEATURE_INTERVAL_MS:60000}
+      initial-delay-ms: ${APP_ANALYTICS_FEATURE_INITIAL_DELAY_MS:30000}
   # 查询缓存策略，关联 CatalogCache、QueryCacheInterceptor 和 CatalogWarmup。
   cache:
     # 与同一 Redis 实例上的其他应用隔离；键最终形如 kaoyan-ai:<name>。
