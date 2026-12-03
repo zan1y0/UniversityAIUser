@@ -379,8 +379,8 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 10px -8px 4px;
-  padding: 7px 8px;
+  margin: 0 -8px 4px;
+  padding: 6px 8px;
   border-radius: 6px;
   background: #f7fafc;
   font-size: 12px;
@@ -409,14 +409,36 @@ onBeforeUnmount(() => {
 .tier-dot.easy {
   background: #2f7d5d;
 }
-/* 每档固定露出 5 行（单行约 64px），其余在组内滚动；滚动条默认透明 */
+/* 标题条与梯队条贴合：抵掉 live 主题默认的 18px margin 与 16px flex gap */
+.school-page .dash-body > .dash-main {
+  gap: 10px;
+}
+.school-page .dash-main > .card-heading {
+  margin-bottom: 0;
+}
+/* 每档固定露出 5 整行，第 6 行不露头；行高写死，其余在组内滚动；滚动条默认透明 */
 .school-scroll {
-  max-height: calc(64px * 5 + 2px);
+  --row-h: 64px;
+  max-height: calc(var(--row-h) * 5);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 4px;
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
+}
+.school-scroll .dash-row {
+  height: var(--row-h);
+  box-sizing: border-box;
+  padding: 0;
+  border-top: 1px solid #f1f2f4;
+}
+.school-scroll .dash-row:first-child {
+  border-top: 0;
+}
+.school-scroll .dash-row-meta {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .school-scroll:hover {
   scrollbar-color: rgba(148, 166, 180, 0.55) transparent;
