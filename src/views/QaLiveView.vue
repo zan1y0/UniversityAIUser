@@ -44,8 +44,7 @@ const sizeLabel = ref('');
 const file = ref<File | null>(null);
 const recognized = ref('');
 const recognitionId = ref('');
-const confirmed = ref(false);
-const confirming = ref(false);
+const recognizing = ref(false);
 const fileError = ref('');
 
 function msg(error: unknown, fallback: string): string {
@@ -65,7 +64,6 @@ async function loadSubjects() {
       },
     });
     subjects.value = data.items;
-    if (!data.items.length) errorText.value = '这个院校专业在当前年份下没有可答疑的学科。';
   } catch (error) {
     errorText.value = msg(error, '学科加载失败，请稍后重试');
   } finally {
@@ -112,8 +110,9 @@ function upload(event: Event) {
   file.value = picked;
   recognized.value = '';
   recognitionId.value = '';
-  confirmed.value = false;
   input.value = '';
+  // 选完图直接识别并提问，不需要再手动输入或确认题干。
+  void recognizeAndAsk();
 }
 
 function clearFile() {
@@ -124,40 +123,44 @@ function clearFile() {
   file.value = null;
   recognized.value = '';
   recognitionId.value = '';
-  confirmed.value = false;
   fileError.value = '';
 }
 
-async function confirmText() {
-  if (!recognized.value.trim() || confirming.value) return;
-  if (!subjectId.value) {
-    fileError.value = '还没有可答疑的学科，请先确认院校专业。';
-    return;
-  }
-  confirming.value = true;
+// 上传图片 → 识别题干 → 直接把识别到的题干发给 AI，省掉手动录入与确认。
+async function recognizeAndAsk() {
+  if (!file.value || recognizing.value) return;
+  recognizing.value = true;
   fileError.value = '';
   try {
-    if (!recognitionId.value) {
-      if (!file.value) throw new Error('请重新选择题目图片');
-      const form = new FormData();
-      form.append('file', file.value);
-      form.append('purpose', 'qaImage');
-      const uploaded = await execute('op006', { body: form });
-      const accepted = await execute('op038', {
-        body: { fileId: uploaded.id, subjectId: subjectId.value },
-      });
-      const result = await waitJob(accepted.jobId, controller.value.signal);
-      if (result && result.kind === 'recognition') {
-        recognitionId.value = result.id;
-        if (!recognized.value.trim() && result.text) recognized.value = result.text;
-      }
+    const form = new FormData();
+    form.append('file', file.value);
+    form.append('purpose', 'qaImage');
+    const uploaded = await execute('op006', { body: form }, { key: crypto.randomUUID() });
+    const accepted = await execute(
+      'op038',
+      {
+        body: {
+          fileId: uploaded.id,
+          ...(subjectId.value ? { subjectId: subjectId.value } : {}),
+        },
+      },
+      { key: crypto.randomUUID() },
+    );
+    const result = await waitJob(accepted.jobId, controller.value.signal);
+    if (result && result.kind === 'recognition') {
+      recognitionId.value = result.id;
+      recognized.value = result.text ?? '';
     }
-    confirmed.value = true;
-    app.notify('题干已确认，可以发送');
+    if (!recognized.value.trim()) {
+      fileError.value = '没有从图片里识别出文字，换一张更清晰的图，或者直接在输入框里提问。';
+      return;
+    }
+    await send();
   } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return;
     fileError.value = msg(error, '题目识别失败，可以直接把题干打出来提问');
   } finally {
-    confirming.value = false;
+    recognizing.value = false;
   }
 }
 
@@ -165,41 +168,40 @@ async function send(text = draft.value) {
   if (busy.value) return;
   const question = text.trim();
   const confirmedText = recognized.value.trim();
-  if (!question && !(confirmed.value && confirmedText)) return;
-  if (!subjectId.value) {
-    errorText.value = '还没有可答疑的学科，请先在个人主页确认院校专业。';
-    return;
-  }
+  if (!question && !confirmedText) return;
   busy.value = true;
   errorText.value = '';
   try {
     if (!conversation.value)
       conversation.value = await execute(
         'op037',
-        { body: { subjectId: subjectId.value } },
+        { body: subjectId.value ? { subjectId: subjectId.value } : {} },
         { key: crypto.randomUUID() },
       );
+    const requestId = crypto.randomUUID();
     const body = (
-      confirmed.value && recognitionId.value && confirmedText
+      recognitionId.value && confirmedText
         ? {
-            subjectId: subjectId.value,
+            ...(subjectId.value ? { subjectId: subjectId.value } : {}),
             recognitionId: recognitionId.value,
             confirmedText,
-            requestId: crypto.randomUUID(),
+            requestId,
             contextVersion: conversation.value.contextVersion,
           }
         : {
-            subjectId: subjectId.value,
+            ...(subjectId.value ? { subjectId: subjectId.value } : {}),
             text: question || confirmedText,
-            requestId: crypto.randomUUID(),
+            requestId,
             contextVersion: conversation.value.contextVersion,
           }
     ) as QaMessageInput;
     const accepted = await execute(
       'op039',
       { path: { id: conversation.value.id }, body },
-      { key: crypto.randomUUID() },
+      { key: requestId },
     );
+    // 每条消息都会让服务端 contextVersion 加一，拿到新版本再发下一条。
+    conversation.value.contextVersion = accepted.contextVersion;
     draft.value = '';
     clearFile();
     await loadMessages();
@@ -254,22 +256,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section v-if="!programId" class="card empty">
-    <h2>还没有选定院校专业</h2>
-    <p class="muted">
-      答疑要跟你的专业课对上，先在个人主页选好报考专业和院校，这里才知道该讲哪门课。
-    </p>
-    <RouterLink to="/profile" class="btn secondary">去个人主页选择专业</RouterLink>
-  </section>
-
-  <section v-else class="card chat">
+  <section class="card chat">
     <header class="chat-head">
       <span class="chat-avatar"><AppIcon name="sparkles" :size="17" /></span>
       <div>
         <p class="chat-title">研途 AI</p>
-        <p class="chat-sub">
-          答疑会话 · {{ subject?.name || (loadingSubjects ? '正在读取学科…' : '学科未就绪') }}
-        </p>
+        <p class="chat-sub">答疑会话 · {{ subject?.name || '直接提问，不限学科' }}</p>
       </div>
       <button class="text-btn" @click="newChat">新对话</button>
     </header>
@@ -311,21 +303,24 @@ onBeforeUnmount(() => {
           <span>{{ filename }} · {{ sizeLabel }}</span>
           <button class="text-btn" @click="clearFile">移除</button>
         </div>
-        <p class="muted small">识别结果只作为题干草稿，请核对公式与已知条件后再发送。</p>
+        <p class="muted small">
+          {{
+            recognizing
+              ? '正在识别图片里的题干，识别完会直接提问…'
+              : recognized
+                ? '已按识别到的题干提问；识别不准可以直接改下面的文字再发一次。'
+                : '这张图没有识别出文字，换一张更清晰的图片即可。'
+          }}
+        </p>
         <label class="attach-field">
           <span class="sr-only">题目文字</span>
           <textarea
             v-model="recognized"
             rows="2"
             maxlength="10000"
-            placeholder="把图片里的题干录入这里，核对公式、选项与已知条件"
-            :readonly="confirmed"
-            @input="confirmed = false"
+            placeholder="识别出的题干会出现在这里，也可以直接输入"
           ></textarea>
         </label>
-        <button class="btn tiny" :disabled="!recognized.trim() || confirming" @click="confirmText">
-          {{ confirming ? '识别中…' : confirmed ? '题干已确认' : '确认题干' }}
-        </button>
       </div>
     </div>
     <p v-if="fileError" class="inline-error attach-error" role="alert">{{ fileError }}</p>
@@ -361,21 +356,16 @@ onBeforeUnmount(() => {
           @keydown.ctrl.enter.prevent="send()"
         ></textarea>
         <button
-          type="button"
-          class="icon-btn"
-          :aria-label="speech.listening.value ? '停止录音' : '语音输入'"
-          :class="{ recording: speech.listening.value }"
-          @click="speech.listen('zh-CN')"
+          type="submit"
+          class="btn send"
+          :disabled="busy || (!draft.trim() && !recognized.trim())"
         >
-          <AppIcon name="mic" :size="17" />
-        </button>
-        <button type="submit" class="btn send" :disabled="busy || (!draft.trim() && !confirmed)">
           <AppIcon name="send" :size="15" />发送
         </button>
       </div>
     </form>
     <p class="chat-foot">
-      AI 讲思路不直接给答案，回复可能出错，公式与依据请自己核对；图片识别结果需要你确认后再使用。
+      AI 讲思路不直接给答案，回复可能出错，公式与依据请自己核对；选图后会自动识别题干并直接提问。
     </p>
   </section>
 </template>

@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { useAppStore } from '../stores/app';
 import { useSpeech } from '../composables/useSpeech';
 import AppIcon from '../components/AppIcon.vue';
 import type { Message } from '../domain/types';
 
-const app = useAppStore();
 const route = useRoute();
 const greeting = '我们一起先分析题目条件和解题路径。把你的问题或已尝试的步骤告诉我吧。';
 const messages = ref<Message[]>([
@@ -32,10 +30,7 @@ const prompts = computed(() =>
 const preview = ref('');
 const filename = ref('');
 const sizeLabel = ref('');
-const recognized = ref('');
-const confirmed = ref(false);
 const fileError = ref('');
-const confirming = ref(false);
 
 function pick() {
   document.getElementById('qa-file')?.click();
@@ -58,8 +53,6 @@ function upload(event: Event) {
   preview.value = URL.createObjectURL(file);
   filename.value = file.name;
   sizeLabel.value = `${(file.size / 1024 / 1024).toFixed(1)} MB`;
-  recognized.value = '';
-  confirmed.value = false;
   input.value = '';
 }
 
@@ -68,14 +61,6 @@ function clearFile() {
   preview.value = '';
   filename.value = '';
   sizeLabel.value = '';
-  recognized.value = '';
-  confirmed.value = false;
-}
-
-function confirmText() {
-  if (!recognized.value.trim()) return;
-  confirmed.value = true;
-  app.notify('题干已确认，可以发送');
 }
 
 function demoReply() {
@@ -88,12 +73,12 @@ function demoReply() {
 
 async function send(text = draft.value) {
   if (busy.value) return;
-  const question = text.trim() || (confirmed.value ? recognized.value.trim() : '');
+  const typed = text.trim();
+  const question = typed || (preview.value ? '这题该从哪里入手？' : '');
   if (!question) return;
-  const heading =
-    confirmed.value && recognized.value.trim()
-      ? `题目图片已确认（${filename.value}）\n${recognized.value.trim()}\n\n${text.trim() || '这题该从哪里入手？'}`
-      : question;
+  const heading = preview.value
+    ? `题目图片（${filename.value}）\n\n${typed || '这题该从哪里入手？'}`
+    : question;
   messages.value.push({ id: crypto.randomUUID(), role: 'user', content: heading });
   draft.value = '';
   busy.value = true;
@@ -159,21 +144,9 @@ onBeforeUnmount(() => {
           <span>{{ filename }} · {{ sizeLabel }}</span>
           <button class="text-btn" @click="clearFile">移除</button>
         </div>
-        <p class="muted small">图片只在本机预览，还没有上传；请把题干核对一遍再发送。</p>
-        <label class="attach-field">
-          <span class="sr-only">题目文字</span>
-          <textarea
-            v-model="recognized"
-            rows="2"
-            maxlength="4000"
-            placeholder="把图片里的题干录入这里，核对公式、选项与已知条件"
-            :readonly="confirmed"
-            @input="confirmed = false"
-          ></textarea>
-        </label>
-        <button class="btn tiny" :disabled="!recognized.trim() || confirming" @click="confirmText">
-          {{ confirmed ? '题干已确认' : '确认题干' }}
-        </button>
+        <p class="muted small">
+          图片只在本机预览（演示模式不读取图片内容）；发送时会一起带上这张图。
+        </p>
       </div>
     </div>
     <p v-if="fileError" class="inline-error attach-error" role="alert">{{ fileError }}</p>
@@ -205,16 +178,7 @@ onBeforeUnmount(() => {
           placeholder="接着问：哪一步没懂，你的推导写到这里……"
           @keydown.ctrl.enter.prevent="send()"
         ></textarea>
-        <button
-          type="button"
-          class="icon-btn"
-          :aria-label="speech.listening.value ? '停止录音' : '语音输入'"
-          :class="{ recording: speech.listening.value }"
-          @click="speech.listen('zh-CN')"
-        >
-          <AppIcon name="mic" :size="17" />
-        </button>
-        <button type="submit" class="btn send" :disabled="!draft.trim() && !confirmed">
+        <button type="submit" class="btn send" :disabled="!draft.trim() && !preview">
           <AppIcon name="send" :size="15" />发送
         </button>
       </div>
@@ -318,24 +282,7 @@ onBeforeUnmount(() => {
   color: var(--c-text);
 }
 .attach-body .small {
-  margin: 3px 0 6px;
-}
-.attach-field textarea {
-  width: 100%;
-  min-height: 48px;
-  padding: 7px 9px;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--c-text);
-  background: #fff;
-  border: 1px solid var(--c-line);
-  border-radius: 8px;
-  resize: vertical;
-}
-.attach-body .btn {
-  margin-top: 7px;
-  padding: 5px 12px;
-  font-size: 12px;
+  margin: 3px 0 0;
 }
 .attach-error {
   padding: 0 20px 8px;

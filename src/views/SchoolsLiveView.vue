@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import type { Program, ProgramComparison, ProgramFacts } from '../api/generated';
+import { provinceOptions } from '../domain/regions';
 
 const view = ref<'list' | 'compare'>('list');
 const year = ref(new Date().getFullYear());
@@ -23,7 +24,7 @@ const compareError = ref('');
 const difficultyText: Record<string, string> = { easy: '稳妥', medium: '匹配', hard: '冲刺' };
 const tierOrder = ['hard', 'medium', 'easy'] as const;
 const tierLabel: Record<string, string> = { hard: '冲刺', medium: '匹配', easy: '稳妥' };
-const regions = ['全部地区', '华东', '华北', '华南', '华中', '西南', '西北', '东北'];
+const regions = provinceOptions;
 
 const canCompare = computed(() => selected.value.length >= 2);
 

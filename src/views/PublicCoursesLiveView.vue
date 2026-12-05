@@ -90,6 +90,17 @@ function uid(): string {
   return crypto.randomUUID();
 }
 
+async function loadPoints() {
+  const lists = await Promise.all(
+    pointTypes.map((t) =>
+      execute('op027', { query: { subject: subject.value, type: t.value } })
+        .then((r) => r.items)
+        .catch(() => [] as ExamPointItem[]),
+    ),
+  );
+  points.value = lists.flat();
+}
+
 async function load() {
   busy.value = true;
   errorText.value = '';
@@ -105,15 +116,7 @@ async function load() {
     });
     nodes.value = tree.nodes;
     activeId.value = tree.nodes[0]?.id ?? '';
-
-    const lists = await Promise.all(
-      pointTypes.map((t) =>
-        execute('op027', { query: { subject: subject.value, type: t.value } })
-          .then((r) => r.items)
-          .catch(() => [] as ExamPointItem[]),
-      ),
-    );
-    points.value = lists.flat();
+    await loadPoints();
   } catch (error) {
     errorText.value = msg(error, '知识体系读取失败，请稍后重试');
     nodes.value = [];
@@ -149,12 +152,15 @@ async function explain() {
         if (result && result.kind === 'explanation') {
           explanation.value = result;
           notice.value = '';
+          // 讲解生成时服务端会一起生成这个知识点的考点速记，重新拉取右侧列表。
+          await loadPoints();
         } else {
           notice.value = '讲解已生成，但返回内容为空';
         }
         return;
       }
-      if (job.status === 'failed' || job.status === 'cancelled') throw new Error('讲解生成失败');
+      if (['failed', 'failed_retryable', 'cancelled'].includes(job.status))
+        throw new Error(job.error?.message || '讲解生成失败');
       await new Promise((resolve) => setTimeout(resolve, 1200));
     }
     notice.value = '讲解仍在生成，稍后重试';
@@ -169,6 +175,11 @@ async function explain() {
 function markDone() {
   const node = activeNode.value;
   if (!node) return;
+  if (study.state.completedUnits.includes(node.id)) {
+    study.uncompleteUnit(node.id);
+    app.notify('已把这个知识点改回未学习');
+    return;
+  }
   study.completeUnit(node.id, localSubject(), 0);
   app.notify('已记录本地学习进度，时长按 0 分钟计，不参与真实成绩统计');
 }
@@ -334,9 +345,9 @@ onMounted(load);
           <p v-else class="point-empty">这个知识点暂无该类型考点。</p>
 
           <div class="reader-actions">
-            <button class="btn secondary" :disabled="done(activeNode)" @click="markDone">
-              <AppIcon name="check" :size="15" />{{
-                done(activeNode) ? '已标记学完' : '标记已学完'
+            <button class="btn secondary" @click="markDone">
+              <AppIcon :name="done(activeNode) ? 'arrow' : 'check'" :size="15" />{{
+                done(activeNode) ? '取消学完' : '标记已学完'
               }}
             </button>
             <button class="btn secondary" :disabled="!explanation" @click="readAloud">

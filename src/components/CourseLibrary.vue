@@ -43,10 +43,15 @@ async function openFirst() {
 
 defineExpose({ openFirst });
 function complete() {
-  if (unit.value) {
-    study.completeUnit(unit.value.id, props.subject, unit.value.duration);
-    app.notify('已记录本地课程完成状态，时长为课程预计时长');
+  if (!unit.value) return;
+  const id = unit.value.id;
+  if (study.state.completedUnits.includes(id)) {
+    study.uncompleteUnit(id);
+    app.notify('已把这个单元改回未学习，对应的预计时长也从学习记录里撤掉了');
+    return;
   }
+  study.completeUnit(id, props.subject, unit.value.duration);
+  app.notify('已记录本地课程完成状态，时长为课程预计时长');
 }
 </script>
 <template>
@@ -107,9 +112,9 @@ function complete() {
         <li v-for="point in unit.points" :key="point">{{ point }}</li>
       </ul>
       <div class="form-actions">
-        <button class="btn" :disabled="study.state.completedUnits.includes(unit.id)" @click="complete">
-          <AppIcon name="check" :size="15" />{{
-            study.state.completedUnits.includes(unit.id) ? '已完成学习' : '标记已学完'
+        <button class="btn" @click="complete">
+          <AppIcon :name="study.state.completedUnits.includes(unit.id) ? 'arrow' : 'check'" :size="15" />{{
+            study.state.completedUnits.includes(unit.id) ? '取消学完' : '标记已学完'
           }}</button
         >
         <button

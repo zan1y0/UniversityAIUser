@@ -109,7 +109,8 @@ async function submitAnswer() {
         notice.value = '';
         return;
       }
-      if (job.status === 'failed' || job.status === 'cancelled') throw new Error('追问生成失败');
+      if (['failed', 'failed_retryable', 'cancelled'].includes(job.status))
+        throw new Error(job.error?.message || '追问生成失败');
       await new Promise((resolve) => setTimeout(resolve, 1200));
     }
     notice.value = '追问仍在生成，稍后重试';
@@ -135,13 +136,14 @@ async function finish() {
     for (let i = 0; i < 20; i += 1) {
       const job = await execute('op009', { path: { id: accepted.jobId } });
       if (job.status === 'completed') break;
-      if (job.status === 'failed' || job.status === 'cancelled') throw new Error('总结生成失败');
+      if (['failed', 'failed_retryable', 'cancelled'].includes(job.status))
+        throw new Error(job.error?.message || '总结生成失败');
       await new Promise((resolve) => setTimeout(resolve, 1200));
     }
     for (let i = 0; i < 10; i += 1) {
       const current = await execute('op068', { path: { id: interview.value.id } });
       report.value = current;
-      if (current.status === 'completed' || current.status === 'failed') break;
+      if (['completed', 'failed', 'failed_retryable'].includes(current.status)) break;
       await new Promise((resolve) => setTimeout(resolve, 1500));
     }
     notice.value = report.value?.status === 'completed' ? '' : '总结仍在生成，稍后刷新';

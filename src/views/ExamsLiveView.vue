@@ -127,7 +127,7 @@ async function start(paper: Paper) {
     answers.value = {};
     versions.value = {};
     for (const saved of created.answers) {
-      answers.value[saved.questionId] = saved.answer;
+      if (saved.answer) answers.value[saved.questionId] = saved.answer;
       versions.value[saved.questionId] = saved.version;
     }
     result.value = null;
@@ -230,7 +230,7 @@ async function pollResult() {
   for (let i = 0; i < 15; i += 1) {
     const current = await execute('op062', { path: { id: session.value.id } });
     result.value = current;
-    if (current.scoringStatus === 'completed' || current.scoringStatus === 'failed') break;
+    if (['completed', 'failed', 'failed_retryable'].includes(current.scoringStatus)) break;
     await new Promise((resolve) => setTimeout(resolve, 1500));
   }
   if (result.value?.scoringStatus === 'completed') await loadRanking();

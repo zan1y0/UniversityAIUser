@@ -32,7 +32,13 @@ async function start(u: CourseUnit) {
 
 function complete() {
   if (!unit.value) return;
-  study.completeUnit(unit.value.id, subject.value, unit.value.duration);
+  const id = unit.value.id;
+  if (study.state.completedUnits.includes(id)) {
+    study.uncompleteUnit(id);
+    app.notify('已把这个单元改回未学习，对应的预计时长也从学习记录里撤掉了');
+    return;
+  }
+  study.completeUnit(id, subject.value, unit.value.duration);
   app.notify('已记录本地课程完成状态，时长为课程预计时长');
 }
 
@@ -112,8 +118,10 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
             <li v-for="point in unit.points" :key="point">{{ point }}</li>
           </ul>
           <div class="reader-actions">
-            <button class="btn secondary" :disabled="done(unit)" @click="complete">
-              <AppIcon name="check" :size="15" />{{ done(unit) ? '已完成学习' : '标记已学完' }}
+            <button class="btn secondary" @click="complete">
+              <AppIcon :name="done(unit) ? 'arrow' : 'check'" :size="15" />{{
+                done(unit) ? '取消学完' : '标记已学完'
+              }}
             </button>
             <button class="btn secondary" @click="speak">
               <AppIcon name="volume" :size="15" />{{

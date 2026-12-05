@@ -90,6 +90,8 @@ export interface LearningEvent {
   minutes: number;
   date: string;
   focused: boolean;
+  /** 由「标记已学完」写入的事件记录来源知识点，取消完成状态时据此回退。 */
+  unitId?: string;
 }
 export interface Message {
   id: string;

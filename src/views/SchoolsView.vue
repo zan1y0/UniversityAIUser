@@ -1,9 +1,10 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, ref } from 'vue';
 import { schools } from '../data/demo';
 import type { School } from '../domain/types';
 import { useAppStore } from '../stores/app';
 import { useLoad } from '../composables/useLoad';
+import { provinceOptions } from '../domain/regions';
 import { backend } from '../api/backend';
 import AsyncState from '../components/AsyncState.vue';
 import AppIcon from '../components/AppIcon.vue';
@@ -78,9 +79,7 @@ function compare(id: string) {
         /></label>
         <label class="field"
           >意向地区<select v-model="region">
-            <option v-for="r in ['全部地区', '华东', '华北', '华南', '华中', '西部']" :key="r">
-              {{ r }}
-            </option>
+            <option v-for="r in provinceOptions" :key="r">{{ r }}</option>
           </select></label
         >
         <label class="field"
@@ -93,7 +92,7 @@ function compare(id: string) {
         </button>
       </div>
       <p class="school-note">
-        真实接口当前仅接收专业与分数；地区与梯度在返回结果中筛选。
+        地区按院校库中的省级行政区筛选；示例院校与分数仅用于界面演示。
       </p>
     </form>
 
