@@ -21,6 +21,9 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class QaService {
+  /** 未选学科时的占位值：契约要求 subjectId 是 UUID，这里用全零 UUID 表示「通用答疑」。 */
+  private static final String NO_SUBJECT = "00000000-0000-0000-0000-000000000000";
+
   private final RecordRepository db;
   private final CatalogService catalog;
 
@@ -45,13 +48,16 @@ public class QaService {
   public JsonNode execute(String op, DomainContext c) {
     return switch (op) {
       case "op037" -> {
-        catalog.subject(c.b("subjectId"));
+        // 答疑不要求先选院校专业：带 subjectId 时校验学科存在，不带时记为空学科（全零 UUID）。
+        if (c.body().hasNonNull("subjectId")) catalog.subject(c.b("subjectId"));
+        String conversationSubject =
+            c.body().hasNonNull("subjectId") ? c.b("subjectId") : NO_SUBJECT;
         ObjectNode conversation =
             obj(
                 "id",
                 id(),
                 "subjectId",
-                c.b("subjectId"),
+                conversationSubject,
                 "contextVersion",
                 1,
                 "createdAt",
@@ -107,14 +113,18 @@ public class QaService {
           && Set.of("queued", "running").contains(m.path("status").asText()))
         throw ApiException.state("请等待上一条回复完成或先停止回复");
     ObjectNode conversation = db.get("conversations", c.path("id"), c.user());
-    require(conversation.path("subjectId").asText().equals(c.b("subjectId")), "追问科目不能改变");
+    String conversationSubject = conversation.path("subjectId").asText("");
+    if (!conversationSubject.isBlank() && !NO_SUBJECT.equals(conversationSubject))
+      require(conversationSubject.equals(c.b("subjectId")), "追问科目不能改变");
     int cv = conversation.path("contextVersion").asInt();
     if (cv != c.integer("contextVersion"))
       throw new ApiException(409, "VERSION_CONFLICT", "会话上下文已更新，请刷新消息");
     String text = c.body().has("text") ? c.b("text") : c.b("confirmedText");
     if (c.body().has("recognitionId")) {
       ObjectNode recognition = db.get("recognitions", c.b("recognitionId"), c.user());
-      require(recognition.path("subjectId").asText().equals(c.b("subjectId")), "识别记录科目不匹配");
+      String recognitionSubject = recognition.path("subjectId").asText("");
+      if (!recognitionSubject.isBlank() && !NO_SUBJECT.equals(recognitionSubject))
+        require(recognitionSubject.equals(c.b("subjectId")), "识别记录科目不匹配");
     }
     int recordVersion =
         db.version("conversations", c.path("id"), c.user());

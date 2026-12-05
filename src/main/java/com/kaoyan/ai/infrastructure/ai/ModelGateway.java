@@ -138,12 +138,162 @@ public class ModelGateway {
     String text = response.path("choices").path(0).path("message").path("content").asText();
     try {
       JsonNode result = MAPPER.readTree(text);
-      contract.model(schemaName, result);
-      return result;
+      JsonNode normalized = normalize(schemaName, result);
+      contract.model(schemaName, normalized);
+      return normalized;
     } catch (ApiException e) {
-      throw new ApiException(503, "DEPENDENCY_UNAVAILABLE", "模型返回未通过契约校验");
+      throw new ApiException(503, "DEPENDENCY_UNAVAILABLE", "模型返回未通过契约校验：" + e.getMessage());
     } catch (Exception e) {
       throw new ApiException(503, "DEPENDENCY_UNAVAILABLE", "模型未返回有效 JSON");
+    }
+  }
+
+  /**
+   * 按契约结构整理模型输出：去掉契约未声明的字段、把类型对齐、补齐恒等字段与空数组。
+   * <p>模型经常多返回 answer、analysis 之类的字段，或把数组写成单个字符串，直接校验会整单失败。</p>
+   *
+   * @param schemaName 契约中命名的业务模型
+   * @param raw 模型返回并被解析成 JSON 的对象
+   * @return 只包含契约声明字段的对象
+   */
+  private JsonNode normalize(String schemaName, JsonNode raw) {
+    JsonNode schema = contract.schema(schemaName);
+    JsonNode props = schema.path("properties");
+    if (!raw.isObject() || !props.isObject()) return raw;
+    ObjectNode out = (ObjectNode) normalizeObject(schema, raw);
+    JsonNode required = schema.path("required");
+    List<String> missing = new ArrayList<>();
+    for (JsonNode name : required) {
+      String key = name.asText();
+      JsonNode def = props.path(key);
+      JsonNode value = out.get(key);
+      if (def.has("const")) {
+        out.set(key, def.get("const"));
+      } else if (value == null) {
+        if (def.path("type").asText().equals("array")) out.set(key, arr());
+        else if (def.path("type").asText().equals("string")) missing.add(key);
+      } else if (value.isTextual() && value.asText().isBlank()) {
+        missing.add(key);
+      }
+    }
+    if (missing.contains("modelVersion")) {
+      out.put("modelVersion", model);
+      missing.remove("modelVersion");
+    }
+    if (!missing.isEmpty())
+      throw new ApiException(503, "DEPENDENCY_UNAVAILABLE", "模型返回缺少字段：" + String.join("、", missing));
+    if (out.has("sources")) out.set("sources", sanitizeSources(out.get("sources")));
+    return out;
+  }
+
+  /**
+   * 逐条校验模型给出的来源：链接必须是带协议的有效 URI，时间必须是 UTC ISO 8601（以 Z 结尾）。
+   * <p>来源由模型生成，不合格的直接丢弃，避免一条虚构链接让整份讲解失败。</p>
+   *
+   * @param sources 模型返回的来源数组
+   * @return 校验通过的来源数组
+   */
+  private ArrayNode sanitizeSources(JsonNode sources) {
+    ArrayNode valid = arr();
+    if (!sources.isArray()) return valid;
+    for (JsonNode item : sources) {
+      String url = item.path("url").asText("").trim();
+      String retrievedAt = item.path("retrievedAt").asText("");
+      String publishedAt = item.path("publishedAt").asText("");
+      if (url.isBlank() || !isAbsoluteUri(url)) continue;
+      if (!retrievedAt.endsWith("Z") || !retrievedAt.contains("T")) continue;
+      if (!publishedAt.isBlank() && (!publishedAt.endsWith("Z") || !publishedAt.contains("T")))
+        continue;
+      if (item.path("title").asText("").isBlank() || item.path("publisher").asText("").isBlank())
+        continue;
+      valid.add(item);
+    }
+    return valid;
+  }
+
+  /**
+   * 判断字符串是否为带协议的有效 URI，供来源链接校验使用。
+   *
+   * @param text 待校验的链接
+   * @return 是否可通过 URI 解析
+   */
+  private boolean isAbsoluteUri(String text) {
+    try {
+      return URI.create(text).getScheme() != null;
+    } catch (IllegalArgumentException e) {
+      return false;
+    }
+  }
+
+  /**
+   * 按对象定义裁剪字段，只保留契约声明的属性并递归对齐类型。
+   *
+   * @param schema 对象在契约中的定义
+   * @param raw 模型返回的对象
+   * @return 仅含声明字段的对象
+   */
+  private JsonNode normalizeObject(JsonNode schema, JsonNode raw) {
+    JsonNode props = schema.path("properties");
+    if (!raw.isObject() || !props.isObject()) return raw;
+    ObjectNode out = obj();
+    for (Iterator<String> it = props.fieldNames(); it.hasNext(); ) {
+      String key = it.next();
+      JsonNode value = raw.get(key);
+      if (value == null || value.isNull()) continue;
+      out.set(key, normalizeValue(props.get(key), value));
+    }
+    if (out.has("sources")) out.set("sources", sanitizeSources(out.get("sources")));
+    return out;
+  }
+
+  /**
+   * 按字段定义把单个值转换成声明类型，数组字段支持把单个值包装成数组。
+   *
+   * @param def 字段在契约中的定义
+   * @param value 模型返回的原始值
+   * @return 与字段定义一致的值
+   */
+  private JsonNode normalizeValue(JsonNode def, JsonNode value) {
+    if (def.has("const")) return def.get("const");
+    String type = def.path("type").asText();
+    switch (type) {
+      case "array" -> {
+        ArrayNode list = arr();
+        JsonNode itemDef = def.path("items");
+        int max = def.path("maxItems").asInt(Integer.MAX_VALUE);
+        List<JsonNode> items = new ArrayList<>();
+        if (value.isArray()) value.forEach(items::add);
+        else items.add(value);
+        for (JsonNode item : items) {
+          if (list.size() >= max) break;
+          if (item.isTextual() && item.asText().isBlank()) continue;
+          list.add(normalizeValue(itemDef, item));
+        }
+        return list;
+      }
+      case "object" -> {
+        return normalizeObject(def, value);
+      }
+      case "string" -> {
+        String text =
+            value.isTextual() || value.isNumber() ? value.asText() : value.toString();
+        text = text.trim();
+        int max = def.path("maxLength").asInt(0);
+        if (max > 0 && text.length() > max) text = text.substring(0, max);
+        return MAPPER.valueToTree(text);
+      }
+      case "integer" -> {
+        return value.isNumber() ? value : MAPPER.valueToTree(value.asLong(0));
+      }
+      case "number" -> {
+        return value.isNumber() ? value : MAPPER.valueToTree(value.asDouble(0));
+      }
+      case "boolean" -> {
+        return value.isBoolean() ? value : MAPPER.valueToTree(value.asBoolean());
+      }
+      default -> {
+        return value;
+      }
     }
   }
 
