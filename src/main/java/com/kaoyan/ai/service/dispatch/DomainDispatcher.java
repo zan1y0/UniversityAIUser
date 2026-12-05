@@ -189,7 +189,8 @@ public class DomainDispatcher {
       case "op038" -> {
         kind = "recognition";
         files.metadata(c.b("fileId"), c.user(), "qaImage");
-        catalog.subject(c.b("subjectId"));
+        // 拍照搜题不要求先选学科：未填学科时不再校验目录科目，识别结果用全零 UUID 占位。
+        if (c.body().hasNonNull("subjectId")) catalog.subject(c.b("subjectId"));
       }
       case "op039" -> {
         kind = "qa";
@@ -368,8 +369,12 @@ public class DomainDispatcher {
                 : op.equals("op035")
                     ? catalog.questionVersion(c.b("questionVersionId")).path("question").toString()
                     : db.publicGet("books", c.b("bookId")).toString();
-        yield model.withSchema(
-            "Explanation", "请按学习程度精讲，并仅给解题思路。输入：" + c.body() + "；课程资料：" + context);
+        JsonNode explanation =
+            model.withSchema(
+                "Explanation",
+                "请按学习程度精讲，并仅给解题思路。输入：" + c.body() + "；课程资料：" + context);
+        if (op.equals("op026")) generatePointNotes(c.b("knowledgeId"), context);
+        yield explanation;
       }
       case "op028", "op029", "op030" ->
           model.withSchema(
@@ -419,6 +424,11 @@ public class DomainDispatcher {
       case "op038" -> {
         ObjectNode file = files.metadata(c.b("fileId"), c.user(), "qaImage");
         String rid = id();
+        // 拍照搜题不要求先选学科：缺省时用全零 UUID 占位，与答疑会话的处理保持一致。
+        String recognitionSubject =
+            c.body().hasNonNull("subjectId")
+                ? c.b("subjectId")
+                : "00000000-0000-0000-0000-000000000000";
         JsonNode result =
             model.recognize(
                 "Recognition",
@@ -427,7 +437,7 @@ public class DomainDispatcher {
                     + "，fileId="
                     + c.b("fileId")
                     + "，subjectId="
-                    + c.b("subjectId")
+                    + recognitionSubject
                     + "，requiresConfirmation=true，createdAt="
                     + now(),
                 file.path("mimeType").asText(),
@@ -435,7 +445,7 @@ public class DomainDispatcher {
         ObjectNode n = (ObjectNode) result;
         n.put("id", rid);
         n.put("fileId", c.b("fileId"));
-        n.put("subjectId", c.b("subjectId"));
+        n.put("subjectId", recognitionSubject);
         n.put("requiresConfirmation", true);
         n.put("createdAt", now());
         yield n;
@@ -527,5 +537,30 @@ public class DomainDispatcher {
               "IntroductionReview", "批改自我介绍，original 及 language 必须与输入一致，不编造经历：" + c.body());
       default -> throw new IllegalArgumentException(op);
     };
+  }
+
+  /**
+   * 为公共课知识点生成「高频考点 / 易错点 / 背诵点」三条速记并写入目录缓存，供考点列表在讲解生成后复用。
+   *
+   * <p>考点速记是讲解的附加内容：模型不可用或响应不符合约定时只记录通用提示，不阻断主讲解。</p>
+   *
+   * @param knowledgeId 知识点标识
+   * @param context 课程资料上下文，与主讲解使用同一份输入
+   */
+  private void generatePointNotes(String knowledgeId, String context) {
+    try {
+      JsonNode notes =
+          model.withSchema(
+              "Explanation",
+              "请为这个知识点写三条考点速记：第一条是高频考点，第二条是易错点，第三条是背诵点；每条不超过 40 字，"
+                  + "按顺序放进 steps 数组且恰好 3 项；summary 写一句总述；hints 留空；method 固定写「考点速记」。课程资料："
+                  + context);
+      JsonNode steps = notes.path("steps");
+      catalog.rememberPointNote(knowledgeId, "highFrequency", steps.path(0).asText(""));
+      catalog.rememberPointNote(knowledgeId, "errorProne", steps.path(1).asText(""));
+      catalog.rememberPointNote(knowledgeId, "memorize", steps.path(2).asText(""));
+    } catch (RuntimeException ignored) {
+      // 考点速记失败时保留通用提示文字，讲解本身仍然返回。
+    }
   }
 }

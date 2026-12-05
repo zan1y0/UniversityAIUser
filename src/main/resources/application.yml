@@ -10,7 +10,8 @@ spring:
   config:
     # 本机邮件账号：已被 .gitignore 忽略，授权码不进仓库，也不进 IDEA 运行配置。
     # 文件缺失或留空时只是不注册 JavaMailSender，业务仍可启动。
-    import: optional:file:./.local-data/mail-local.properties,optional:file:./.local-data/redis-local.properties,optional:file:./.local-data/cache-local.properties,optional:file:./.local-data/mq-local.properties
+    # 本机模型账号：密钥只放本地文件，不进仓库；缺失时 AI 生成类功能会提示未配置。
+    import: optional:file:./.local-data/mail-local.properties,optional:file:./.local-data/redis-local.properties,optional:file:./.local-data/cache-local.properties,optional:file:./.local-data/mq-local.properties,optional:file:./.local-data/ai-local.properties
   # 账号邮件 SMTP 连接参数，由 SmtpAccountMail 用于验证码和邀请投递。
   mail:
     host: ${APP_SMTP_HOST:}

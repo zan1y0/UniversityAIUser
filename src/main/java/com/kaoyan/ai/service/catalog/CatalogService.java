@@ -12,6 +12,7 @@ import com.kaoyan.ai.persistence.repository.ProgramQueryRepository;
 import com.kaoyan.ai.persistence.repository.RecordRepository;
 import com.kaoyan.ai.service.dispatch.DomainContext;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
 
 /**
@@ -23,6 +24,10 @@ import org.springframework.stereotype.Service;
 public class CatalogService {
   private final RecordRepository db;
   private final ProgramQueryRepository programs;
+  /**
+   * 模型为知识点生成的考点速记，键为 knowledgeId:type；仅保存在服务进程内，重启后按需重新生成。
+   */
+  private final Map<String, String> pointNotes = new ConcurrentHashMap<>();
 
   /**
    * 创建CatalogService实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
@@ -33,6 +38,31 @@ public class CatalogService {
   public CatalogService(RecordRepository db, ProgramQueryRepository programs) {
     this.db = db;
     this.programs = programs;
+  }
+
+  /**
+   * 给学科补上参考书的书名与版本，供专业课页面直接展示；书目缺失时跳过，不影响学科列表返回。
+   *
+   * @param subject 学科配置记录
+   * @return 附带 books 字段的学科副本
+   */
+  private ObjectNode withBooks(ObjectNode subject) {
+    ObjectNode out = subject.deepCopy();
+    ArrayNode books = arr();
+    for (JsonNode id : subject.path("bookIds")) {
+      try {
+        ObjectNode book = db.publicGet("books", id.asText());
+        books.add(
+            obj(
+                "id", book.path("id").asText(),
+                "title", book.path("title").asText(),
+                "edition", book.path("edition").asText()));
+      } catch (RuntimeException ignored) {
+        // 书目记录被清理时仍保留学科配置可用。
+      }
+    }
+    out.set("books", books);
+    return out;
   }
 
   /**
@@ -65,6 +95,42 @@ public class CatalogService {
    */
   private ObjectNode cachedPublicGet(String table, String id) {
     return db.publicGet(table, id);
+  }
+
+  /**
+   * 记录模型为某个知识点生成的考点速记，供考点列表在讲解生成后直接复用。
+   *
+   * @param knowledgeId 知识点标识
+   * @param type 考点类型，与前端「高频考点 / 易错点 / 背诵点」一致
+   * @param content 模型生成的速记内容，空值时忽略
+   */
+  public void rememberPointNote(String knowledgeId, String type, String content) {
+    if (knowledgeId == null || knowledgeId.isBlank()) return;
+    if (content == null || content.isBlank()) return;
+    pointNotes.put(knowledgeId + ":" + type, content);
+  }
+
+  /**
+   * 读取已生成的考点速记；没有生成过时返回 null，由调用方回退到通用提示。
+   *
+   * @param knowledgeId 知识点标识
+   * @param type 考点类型
+   * @return 速记内容或 null
+   */
+  public String pointNote(String knowledgeId, String type) {
+    return pointNotes.get(knowledgeId + ":" + type);
+  }
+
+  /**
+   * 读取考点速记，未生成过时回退到通用复习提示，保证考点列表始终有内容。
+   *
+   * @param knowledgeId 知识点标识
+   * @param type 考点类型
+   * @return 速记内容或通用提示
+   */
+  private String pointContent(String knowledgeId, String type) {
+    String generated = pointNote(knowledgeId, type);
+    return generated == null ? "结合课程资料复习定义、条件、典型题和常见误区。" : generated;
   }
 
 
@@ -248,6 +314,7 @@ public class CatalogService {
       }
       case "op027" -> {
         Map<String, JsonNode> points = new LinkedHashMap<>();
+        String type = c.q("type");
         for (ObjectNode t : records("knowledge_trees"))
           if (t.path("category").asText().equals(c.q("subject")))
             for (JsonNode n : t.path("nodes"))
@@ -259,28 +326,38 @@ public class CatalogService {
                       "title",
                       n.get("name"),
                       "type",
-                      c.q("type"),
+                      type,
                       "content",
-                      "结合课程资料复习定义、条件、典型题和常见误区。",
+                      pointContent(n.path("id").asText(), type),
                       "sources",
                       t.get("sources")));
         yield obj("items", points.values());
       }
       case "op031" -> {
         program(c.q("programId"));
-        yield obj(
-            "items",
+        // 学科配置按学科门类发布，院校专业只是筛选口径：该专业没有单独配置时回退到同学科同年份的公共配置。
+        var candidates =
             records("subjects").stream()
                 .filter(
                     x ->
                         x.path("discipline").asText().equals(c.q("discipline"))
-                            && x.path("programId").asText().equals(c.q("programId"))
                             && x.path("year").asInt() == q.path("year").asInt())
-                .toList());
+                .toList();
+        var bound =
+            candidates.stream()
+                .filter(x -> x.path("programId").asText().equals(c.q("programId")))
+                .toList();
+        yield obj(
+            "items",
+            (bound.isEmpty() ? candidates : bound).stream().map(this::withBooks).toList());
       }
       case "op032" -> {
         ObjectNode tree = subject(c.q("subjectId"));
-        require(tree.path("edition").asText().equals(c.q("bookEdition")), "参考书版本不匹配");
+        // 未指定参考书版本时按该学科现有知识树加载；指定了才校验版本。
+        require(
+            c.q("bookEdition").isBlank()
+                || tree.path("edition").asText().equals(c.q("bookEdition")),
+            "参考书版本不匹配");
         yield publicTree(tree);
       }
       case "op034" ->

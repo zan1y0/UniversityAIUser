@@ -7800,7 +7800,7 @@
           {
             "name": "bookEdition",
             "in": "query",
-            "required": true,
+            "required": false,
             "description": "文本",
             "schema": {
               "type": "string",
@@ -32896,9 +32896,24 @@
             },
             "minItems": 0,
             "maxItems": 50
-          }
-        },
-        "required": [
+          },
+        "books": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "edition": { "type": "string", "maxLength": 64 }
+            },
+            "required": ["id", "title", "edition"],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 50
+        }
+      },
+      "required": [
           "id",
           "name",
           "discipline",
@@ -33208,7 +33223,6 @@
               }
             },
             "required": [
-              "subjectId",
               "text",
               "requestId",
               "contextVersion"
@@ -33255,7 +33269,6 @@
               }
             },
             "required": [
-              "subjectId",
               "recognitionId",
               "confirmedText",
               "requestId",
@@ -39668,9 +39681,6 @@
             ]
           }
         },
-        "required": [
-          "subjectId"
-        ],
         "additionalProperties": false
       },
       "Response037": {
@@ -39725,8 +39735,7 @@
           }
         },
         "required": [
-          "fileId",
-          "subjectId"
+          "fileId"
         ],
         "additionalProperties": false
       },

@@ -80,7 +80,12 @@ public class SecurityConfiguration {
       .requestCache(c->c.disable()).formLogin(c->c.disable()).httpBasic(c->c.disable()).logout(c->c.disable())
       .exceptionHandling(c->c.authenticationEntryPoint((r,w,e)->SecurityErrors.write(r,w,401,"UNAUTHENTICATED","请先登录"))
         .accessDeniedHandler((r,w,e)->SecurityErrors.write(r,w,403,e instanceof CsrfException?"CSRF_REJECTED":"FORBIDDEN",e instanceof CsrfException?"CSRF校验失败，请重新获取令牌":"当前角色没有此操作权限")))
-      .authorizeHttpRequests(c->c.requestMatchers(HttpMethod.OPTIONS,"/**").permitAll()
+      .authorizeHttpRequests(c->c
+        // SSE 长连接结束时会再走一次 ASYNC/ERROR 派发；此时响应已提交，重新鉴权会触发
+        // "Unable to handle the Spring Security Exception because the response is already committed"。
+        // 首次派发已经校验过身份，这里放行异步与错误派发即可。
+        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC,jakarta.servlet.DispatcherType.ERROR).permitAll()
+        .requestMatchers(HttpMethod.OPTIONS,"/**").permitAll()
         .requestMatchers(SessionFilter.PUBLIC.toArray(String[]::new)).permitAll()
         .requestMatchers("/api/v1/auth/me","/api/v1/auth/logout","/api/v1/auth/workspace",
           "/api/v1/auth/email/change","/api/v1/auth/email/change-code","/api/v1/session/logout").authenticated()

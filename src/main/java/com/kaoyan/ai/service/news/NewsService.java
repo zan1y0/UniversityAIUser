@@ -68,6 +68,7 @@ public class NewsService {
                   .filter(
                       x ->
                           !q.has("programId")
+                              || x.path("programId").isNull()
                               || x.path("programId").asText().equals(c.q("programId")))
                   .filter(x -> !q.has("region") || x.path("region").asText().equals(c.q("region")))
                   .toList(),
@@ -121,6 +122,7 @@ public class NewsService {
                   .filter(
                       x ->
                           !q.has("programId")
+                              || x.path("programId").isNull()
                               || x.path("programId").asText().equals(c.q("programId")))
                   .toList());
       case "op080" ->
