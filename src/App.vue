@@ -197,9 +197,13 @@ function resetDemo() {
               {{ roleLabels[role] || role }}
             </option>
           </select>
-          <span class="user-avatar">{{ app.displayName[0] }}</span
-          ><span class="user-name">{{ app.displayName }}</span
-          ><button v-if="app.user" class="icon-btn" aria-label="退出登录" @click="logout">
+          <span class="profile-slot">
+            <RouterLink to="/profile" class="profile-entry" title="个人主页">
+              <span class="user-avatar">{{ app.displayName[0] }}</span
+              ><span class="user-name">{{ app.displayName }}</span>
+            </RouterLink>
+          </span>
+          <button v-if="app.user" class="icon-btn" aria-label="退出登录" @click="logout">
             <AppIcon name="logout" :size="17" />
           </button>
         </div>

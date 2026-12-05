@@ -4,7 +4,7 @@ export const schools: School[] = [
   {
     id: 's1',
     name: '示例 · 东辰大学',
-    region: '华东',
+    region: '江苏',
     major: '计算机技术',
     difficulty: '冲刺',
     line: 350,
@@ -17,7 +17,7 @@ export const schools: School[] = [
   {
     id: 's2',
     name: '示例 · 江海理工大学',
-    region: '华东',
+    region: '上海',
     major: '计算机技术',
     difficulty: '稳妥',
     line: 320,
@@ -30,7 +30,7 @@ export const schools: School[] = [
   {
     id: 's3',
     name: '示例 · 北川大学',
-    region: '华北',
+    region: '北京',
     major: '软件工程',
     difficulty: '保底',
     line: 300,
@@ -43,7 +43,7 @@ export const schools: School[] = [
   {
     id: 's4',
     name: '示例 · 南岭大学',
-    region: '华南',
+    region: '广东',
     major: '教育学',
     difficulty: '稳妥',
     line: 335,
@@ -56,7 +56,7 @@ export const schools: School[] = [
   {
     id: 's5',
     name: '示例 · 西岳大学',
-    region: '西部',
+    region: '陕西',
     major: '工商管理',
     difficulty: '稳妥',
     line: 310,
@@ -69,7 +69,7 @@ export const schools: School[] = [
   {
     id: 's6',
     name: '示例 · 云湖医学院',
-    region: '华中',
+    region: '湖北',
     major: '临床医学',
     difficulty: '冲刺',
     line: 340,

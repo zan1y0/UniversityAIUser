@@ -153,6 +153,11 @@ const router = createRouter({
       meta: { public: true, title: '激活账号' },
     },
     {
+      path: '/profile',
+      component: () => import('../views/ProfileView.vue'),
+      meta: { title: '个人主页' },
+    },
+    {
       path: '/account',
       component: () => import('../views/AccountView.vue'),
       meta: { title: '账号设置' },

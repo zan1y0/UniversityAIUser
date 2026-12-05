@@ -82,17 +82,26 @@ async function performRequest(path: string, options: RequestOptions = {}): Promi
     return await attempt(path, options);
   } catch (error) {
     // 后端重启或会话过期后，内存里缓存的令牌会失效；CSRF 在进入业务逻辑前就被拒绝，
-    // 因此重取一次令牌再重放不会重复执行业务操作。FormData 已被读取，不重放。
+    // 因此重取一次令牌再重放不会重复执行业务操作。上传等 FormData 请求需要按原条目重建表单再重放。
     const retry =
       error instanceof ApiError &&
       error.status === 403 &&
       error.code === 'CSRF_REJECTED' &&
-      !(options.body instanceof FormData) &&
       !options.signal?.aborted;
     if (!retry) throw error;
     clearCsrf();
-    return await attempt(path, options);
+    return await attempt(path, {
+      ...options,
+      body: options.body instanceof FormData ? cloneForm(options.body) : options.body,
+    });
   }
+}
+
+// FormData 的条目在 fetch 发送后仍可读取，重建一份供 CSRF 失效后的重放使用。
+function cloneForm(form: FormData): FormData {
+  const copy = new FormData();
+  form.forEach((value, name) => copy.append(name, value));
+  return copy;
 }
 async function attempt(path: string, options: RequestOptions = {}): Promise<unknown> {
   if (!path.startsWith('/') || path.startsWith('//'))

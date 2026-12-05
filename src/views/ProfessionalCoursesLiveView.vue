@@ -1,26 +1,26 @@
 <script setup lang="ts">
-import WorkspacePanels from '../components/WorkspacePanels.vue';
-import { computed, ref } from 'vue';
-import { execute } from '../api/contract';
+import { computed, ref, watch } from 'vue';
+import AppIcon from '../components/AppIcon.vue';
+import { execute, waitJob } from '../api/contract';
 import { ApiError } from '../api/client';
-import type { KnowledgeNode, Question, Subject } from '../api/generated';
+import type { Explanation, KnowledgeNode, Question, Subject } from '../api/generated';
+import { apiDiscipline, majorLabel } from '../domain/majors';
+import { useAppStore } from '../stores/app';
 
-const disciplines = [
-  { value: 'computer', label: '计算机' },
-  { value: 'education', label: '教育学' },
-  { value: 'economicsManagement', label: '经济管理' },
-  { value: 'medicine', label: '医学' },
-] as const;
-type Discipline = (typeof disciplines)[number]['value'];
+const app = useAppStore();
+const choice = computed(() => app.major);
+const programId = computed(() => choice.value?.programId ?? '');
+const discipline = computed(() => apiDiscipline(choice.value?.discipline ?? '计算机'));
+const year = computed(() => choice.value?.year ?? 2026);
 
-const discipline = ref<Discipline>('computer');
-const programId = ref('');
-const year = ref(2026);
 const subjects = ref<Subject[]>([]);
 const subjectId = ref('');
-const bookEdition = ref('');
 const nodes = ref<KnowledgeNode[]>([]);
 const questions = ref<Question[]>([]);
+const editions = ref('');
+const expanded = ref<Set<string>>(new Set());
+const explanations = ref<Record<string, Explanation>>({});
+const explaining = ref('');
 const busy = ref(false);
 const errorText = ref('');
 const notice = ref('');
@@ -28,29 +28,54 @@ const notice = ref('');
 const activeSubject = computed(() => subjects.value.find((s) => s.id === subjectId.value) ?? null);
 const roots = computed(() => nodes.value.filter((n) => n.depth === 0));
 const childrenOf = (id: string) => nodes.value.filter((n) => n.parentId === id);
+const books = computed(() => activeSubject.value?.books ?? []);
 
 function msg(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
 }
 
+function reset() {
+  subjects.value = [];
+  subjectId.value = '';
+  nodes.value = [];
+  questions.value = [];
+  editions.value = '';
+  expanded.value = new Set();
+  explanations.value = {};
+  errorText.value = '';
+  notice.value = '';
+}
+
+function toggle(id: string) {
+  const next = new Set(expanded.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  expanded.value = next;
+}
+
 async function loadSubjects() {
+  if (!programId.value) return;
   busy.value = true;
   errorText.value = '';
   try {
     const list = await execute('op031', {
       query: {
         discipline: discipline.value,
-        programId: programId.value.trim(),
+        programId: programId.value,
         year: Number(year.value),
       },
     });
     subjects.value = list.items;
-    if (!subjectId.value && list.items.length) {
-      subjectId.value = list.items[0].id;
+    const first = list.items[0];
+    if (first) {
+      subjectId.value = first.id;
       await loadDetail();
+    } else {
+      nodes.value = [];
+      questions.value = [];
     }
   } catch (error) {
-    errorText.value = msg(error, '学科配置读取失败：请确认已选择院校专业（需要合法的专业 UUID）');
+    errorText.value = msg(error, '学科配置读取失败，请确认个人主页里选择的院校专业仍然有效');
   } finally {
     busy.value = false;
   }
@@ -60,14 +85,14 @@ async function loadDetail() {
   if (!subjectId.value) return;
   busy.value = true;
   errorText.value = '';
+  expanded.value = new Set();
+  explanations.value = {};
   try {
     const tree = (await execute('op032', {
-      query: {
-        subjectId: subjectId.value,
-        ...(bookEdition.value.trim() ? { bookEdition: bookEdition.value.trim() } : {}),
-      },
-    })) as unknown as { nodes: KnowledgeNode[] };
+      query: { subjectId: subjectId.value },
+    })) as unknown as { nodes: KnowledgeNode[]; edition?: string };
     nodes.value = tree.nodes;
+    editions.value = tree.edition ?? '';
     const page = await execute('op034', {
       query: { subjectId: subjectId.value, page: 1, pageSize: 8 },
     });
@@ -80,197 +105,372 @@ async function loadDetail() {
 }
 
 async function explainQuestion(question: Question) {
-  busy.value = true;
+  explaining.value = question.id;
   errorText.value = '';
-  notice.value = '正在生成真题讲解…';
+  notice.value = '';
   try {
     const accepted = await execute(
       'op035',
       { body: { questionVersionId: question.versionId, level: 'standard' } },
       { key: crypto.randomUUID() },
     );
-    for (let i = 0; i < 20; i += 1) {
-      const job = await execute('op009', { path: { id: accepted.jobId } });
-      if (job.status === 'completed') {
-        notice.value = '讲解已生成，可在消息中心查看完整步骤';
-        return;
-      }
-      if (job.status === 'failed' || job.status === 'cancelled') throw new Error('讲解生成失败');
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+    const controller = new AbortController();
+    const result = await waitJob(accepted.jobId, controller.signal);
+    if (result && result.kind === 'explanation') {
+      explanations.value = { ...explanations.value, [question.id]: result };
+    } else {
+      errorText.value = '讲解没有返回可用内容，请稍后重试';
     }
-    notice.value = '讲解仍在生成，稍后重试';
   } catch (error) {
     errorText.value = msg(error, '真题讲解生成失败，请稍后重试');
-    notice.value = '';
   } finally {
-    busy.value = false;
+    explaining.value = '';
   }
 }
+
+watch(
+  [programId, discipline, year],
+  () => {
+    reset();
+    if (programId.value) void loadSubjects();
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
-  <WorkspacePanels
-    :tabs="[
-      { id: 'main', label: '知识体系' },
-      { id: 'secondary', label: '参考书与备考建议' },
-    ]"
-    ><template #main
-      ><div class="panel-content">
-        <section class="card">
-          <div class="card-heading">
-            <h2>学科与大纲</h2>
-            <span class="muted small">{{ notice }}</span>
-          </div>
-          <div class="dash-toolbar">
-            <label class="field">
-              <span>学科门类</span>
-              <select v-model="discipline">
-                <option v-for="d in disciplines" :key="d.value" :value="d.value">
-                  {{ d.label }}
-                </option>
-              </select>
-            </label>
-            <label class="field">
-              <span>院校专业 ID</span>
-              <input v-model="programId" placeholder="专业 UUID（来自择校）" />
-            </label>
-            <label class="field field-narrow">
-              <span>年份</span>
-              <input v-model.number="year" type="number" min="2000" max="2100" />
-            </label>
-            <button class="btn" :disabled="busy" @click="loadSubjects">加载学科</button>
-          </div>
-          <p v-if="errorText" class="dash-error">{{ errorText }}</p>
-          <p v-if="!programId.trim()" class="dash-notice">
-            学科配置按「院校专业」发布，需要先在智能择校里选中一所院校，再把专业 ID
-            带过来；这里不会伪造 ID。
-          </p>
-        </section>
+  <section class="card scope-bar">
+    <span class="scope-mark">{{ (choice?.label ?? '未')[0] }}</span>
+    <div class="scope-main">
+      <div class="scope-title">我的专业 · {{ choice?.label ?? '还没有选择报考专业' }}</div>
+      <p class="muted">
+        <template v-if="programId"
+          >{{ choice?.schoolName }} · {{ majorLabel(choice?.discipline ?? '计算机') }} ·
+          {{ year }} 年 · {{ subjects.length }} 个学科</template
+        >
+        <template v-else>在个人主页选定院校专业后，这里才会加载对应的知识体系。</template>
+      </p>
+    </div>
+    <RouterLink v-if="!programId" to="/profile" class="btn secondary"
+      >去选择专业<AppIcon name="arrow" :size="14"
+    /></RouterLink>
+  </section>
 
-        <section v-if="subjects.length" class="card">
-          <div class="card-heading">
-            <h2>选择学科</h2>
-            <span class="muted small">{{ subjects.length }} 个可选</span>
-          </div>
-          <div class="dash-list">
-            <button
-              v-for="s in subjects"
-              :key="s.id"
-              class="dash-row subject-row"
-              :class="{ active: s.id === subjectId }"
-              @click="
-                subjectId = s.id;
-                loadDetail();
-              "
-            >
-              <div class="dash-row-main">
-                <div class="dash-row-title">{{ s.name }}</div>
-                <div class="dash-row-meta">
-                  {{ s.discipline }} · {{ s.year }} · {{ s.bookIds.length }} 本参考书
-                </div>
-              </div>
-            </button>
-          </div>
-        </section>
+  <section v-if="!programId" class="card">
+    <div class="dash-empty">
+      <h3>还没有选定院校专业</h3>
+      <p>专业课按「院校专业 + 学科门类 + 年份」发布，先去个人主页选一个专业。</p>
+      <RouterLink to="/profile" class="btn">去个人主页选择专业</RouterLink>
+    </div>
+  </section>
 
-        <section v-if="nodes.length" class="card">
-          <div class="card-heading">
-            <h2>知识体系</h2>
-            <span class="muted small">{{ activeSubject?.name }}</span>
-          </div>
-          <div class="dash-list">
-            <template v-for="node in roots" :key="node.id">
-              <div class="dash-row">
-                <div class="dash-row-main">
-                  <div class="dash-row-title">{{ node.name }}</div>
-                  <div class="dash-row-meta">{{ childrenOf(node.id).length }} 个子知识点</div>
-                </div>
-              </div>
-              <div v-for="child in childrenOf(node.id)" :key="child.id" class="dash-row child-row">
-                <div class="dash-row-main">
-                  <div class="dash-row-title">{{ child.name }}</div>
-                  <div class="dash-row-meta">第 {{ child.depth }} 层</div>
-                </div>
-              </div>
-            </template>
-          </div>
-        </section>
+  <template v-else>
+    <p v-if="errorText" class="dash-error">{{ errorText }}</p>
 
-        <section v-if="questions.length" class="card">
-          <div class="card-heading">
-            <h2>历年真题</h2>
-            <span class="muted small">{{ questions.length }} 道</span>
-          </div>
-          <div class="dash-list">
-            <div v-for="q in questions" :key="q.id" class="dash-row">
-              <div class="dash-row-main">
-                <div class="dash-row-title">{{ q.stem.slice(0, 40) }}</div>
-                <div class="dash-row-meta">
-                  {{ q.kind }} · {{ q.maxScore }} 分 · {{ q.difficulty }}
-                </div>
-              </div>
-              <button
-                class="btn secondary dash-row-btn"
-                :disabled="busy"
-                @click="explainQuestion(q)"
-              >
-                看讲解
-              </button>
+    <section v-if="subjects.length > 1" class="card">
+      <div class="card-heading">
+        <h2>院校专业下的学科</h2>
+        <span class="muted small">{{ subjects.length }} 个</span>
+      </div>
+      <div class="dash-list">
+        <button
+          v-for="subject in subjects"
+          :key="subject.id"
+          class="dash-row subject-row"
+          :class="{ active: subject.id === subjectId }"
+          @click="
+            subjectId = subject.id;
+            loadDetail();
+          "
+        >
+          <div class="dash-row-main">
+            <div class="dash-row-title">{{ subject.name }}</div>
+            <div class="dash-row-meta">
+              {{ subject.year }} 年 · {{ subject.bookIds.length }} 本参考书
             </div>
           </div>
-        </section>
+        </button>
+      </div>
+    </section>
 
-        <section v-if="!subjects.length && !nodes.length" class="card">
-          <div class="dash-empty">
-            <h3>还没有专业课数据</h3>
-            <p>填好院校专业 ID 与年份后加载学科，再进入知识体系与真题。</p>
-          </div>
-        </section>
-      </div></template
-    ><template #secondary
-      ><div class="panel-content panel-grid">
-        <section class="card rail-card">
-          <div class="card-heading"><h2>参考书与考点</h2></div>
-          <p class="muted small">
-            {{ activeSubject ? `共 ${activeSubject.bookIds.length} 本参考书` : '选择学科后显示' }}
-          </p>
-          <label class="field">
-            <span>参考书版本</span>
-            <input v-model="bookEdition" placeholder="例如：第 3 版（可选）" />
-          </label>
-          <button class="btn secondary block" :disabled="!subjectId || busy" @click="loadDetail">
-            按版本重载
+    <section v-if="nodes.length" class="card">
+      <div class="card-heading">
+        <h2>知识体系</h2>
+        <div class="head-actions">
+          <span class="muted small">{{ activeSubject?.name }} · {{ nodes.length }} 个知识点</span>
+          <RouterLink to="/profile" class="btn secondary">切换科目</RouterLink>
+        </div>
+      </div>
+      <p class="collapse-hint">点章节展开，再点一次收起。</p>
+      <div class="dash-list">
+        <div v-for="root in roots" :key="root.id" class="node-block">
+          <button class="node-head" :aria-expanded="expanded.has(root.id)" @click="toggle(root.id)">
+            <span class="caret" :class="{ open: expanded.has(root.id) }">
+              <AppIcon name="chevron" :size="13" />
+            </span>
+            <span class="node-name">{{ root.name }}</span>
+            <span class="node-count">{{ childrenOf(root.id).length }} 个子知识点</span>
           </button>
-        </section>
+          <div v-if="expanded.has(root.id)" class="child-list">
+            <div v-for="child in childrenOf(root.id)" :key="child.id" class="child-row">
+              <span class="child-dot"></span>
+              <div class="child-main">
+                <div class="child-name">{{ child.name }}</div>
+                <div class="child-meta">第 {{ child.depth }} 层</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-        <section class="card rail-card">
-          <div class="card-heading"><h2>备考提醒</h2></div>
-          <ul class="rail-notes">
-            <li>专业课以院校指定参考书为准，版本不同章节会有差异。</li>
-            <li>真题先做近三年，再往前倒推考点。</li>
-            <li>看讲解前先自己写一遍思路，对照更有效。</li>
-          </ul>
-          <RouterLink to="/practice" class="btn secondary block">去练几道题</RouterLink>
-          <RouterLink to="/wrong-book" class="btn secondary block">错题本复习</RouterLink>
-          <RouterLink to="/schools" class="btn secondary block">去选择院校</RouterLink>
-        </section>
-      </div></template
-    ></WorkspacePanels
-  >
+<section v-if="questions.length" class="card">
+      <div class="card-heading">
+        <h2>历年真题</h2>
+        <span class="muted small">{{ notice || `${questions.length} 道` }}</span>
+      </div>
+      <div class="dash-list">
+        <div v-for="question in questions" :key="question.id" class="question-block">
+          <div class="dash-row">
+            <div class="dash-row-main">
+              <div class="dash-row-title">{{ question.stem.slice(0, 40) }}</div>
+              <div class="dash-row-meta">
+                {{ question.kind }} · {{ question.maxScore }} 分 · {{ question.difficulty }}
+              </div>
+            </div>
+            <button
+              class="btn secondary dash-row-btn"
+              :disabled="explaining === question.id"
+              @click="explainQuestion(question)"
+            >
+              {{ explaining === question.id ? '生成中…' : '看讲解' }}
+            </button>
+          </div>
+          <div v-if="explanations[question.id]" class="explain-panel">
+            <div class="explain-head">
+              <strong>{{ explanations[question.id].title }}</strong>
+              <span class="explain-tag">{{ explanations[question.id].method }}</span>
+            </div>
+            <p class="explain-summary">{{ explanations[question.id].summary }}</p>
+            <ol class="explain-steps">
+              <li v-for="(step, index) in explanations[question.id].steps" :key="index">
+                {{ step }}
+              </li>
+            </ol>
+            <ul v-if="explanations[question.id].hints.length" class="explain-hints">
+              <li v-for="(hint, index) in explanations[question.id].hints" :key="index">
+                {{ hint }}
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section v-if="busy && !subjects.length" class="card">
+      <div class="dash-empty"><h3>正在加载学科配置…</h3></div>
+    </section>
+
+    <section v-else-if="!busy && !subjects.length" class="card">
+      <div class="dash-empty">
+        <h3>这个专业还没有发布学科配置</h3>
+        <p>换一个院校专业，或确认年份是否对得上（学科配置按年份发布）。</p>
+        <RouterLink to="/profile" class="btn secondary">换一个专业</RouterLink>
+      </div>
+    </section>
+
+    <div v-if="subjects.length" class="panel-grid">
+      <section class="card">
+        <div class="card-heading">
+          <h2>参考书</h2>
+          <span class="muted small">{{ books.length }} 本</span>
+        </div>
+        <ul v-if="books.length" class="book-list">
+          <li v-for="book in books" :key="book.id">
+            <div class="book-title">{{ book.title }}</div>
+            <div class="book-meta">{{ book.edition || '版本未标注' }}</div>
+          </li>
+        </ul>
+        <p v-else class="muted small">这个学科还没有登记参考书。</p>
+        <p class="muted small book-note">
+          知识树版本：{{ editions || '未标注' }}；书名与版本以院校公布为准。
+        </p>
+      </section>
+
+      <section class="card">
+        <div class="card-heading"><h2>备考提醒</h2></div>
+        <ul class="rail-notes">
+          <li>专业课以院校指定参考书为准，版本不同章节会有差异。</li>
+          <li>真题先做近三年，再往前倒推考点。</li>
+          <li>看讲解前先自己写一遍思路，对照更有效。</li>
+        </ul>
+      </section>
+    </div>
+  </template>
 </template>
 
 <style scoped>
-.block {
-  width: 100%;
-  margin-top: 10px;
+.scope-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
 }
-.field-narrow {
-  flex: 0 0 110px;
+.scope-mark {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--c-accent-soft);
+  color: var(--c-accent-dark);
+  font-size: 13px;
+  font-weight: 600;
+}
+.scope-main {
+  flex: 1;
+  min-width: 160px;
+}
+.scope-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.head-actions :deep(.btn) {
+  padding: 6px 11px;
+  font-size: 11.5px;
 }
 .dash-error {
-  margin: 8px 0 0;
+  margin: 0;
   font-size: 11.5px;
   color: #b91c1c;
+}
+.collapse-hint {
+  margin: -2px 0 8px;
+  font-size: 11px;
+  color: var(--c-muted);
+}
+.node-block {
+  border-top: 1px solid #f1f2f4;
+}
+.node-block:first-child {
+  border-top: 0;
+}
+.node-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 4px;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.node-head:hover {
+  background: #fafbfd;
+}
+.caret {
+  display: inline-flex;
+  color: #9aa8b6;
+  transition: transform 0.15s ease;
+}
+.caret.open {
+  transform: rotate(90deg);
+}
+.node-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+.node-count {
+  font-size: 11px;
+  color: var(--c-muted);
+}
+.child-list {
+  padding: 0 0 8px 26px;
+}
+.child-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 6px;
+}
+.child-row + .child-row {
+  margin-top: 2px;
+}
+.child-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #c7d2dc;
+  flex: none;
+}
+.child-main {
+  min-width: 0;
+}
+.child-name {
+  font-size: 12.5px;
+  color: var(--c-text-2);
+}
+.child-meta {
+  margin-top: 1px;
+  font-size: 10.5px;
+  color: #93a2ae;
+}
+.question-block + .question-block {
+  border-top: 1px solid #f1f2f4;
+}
+.explain-panel {
+  margin: 2px 0 14px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f8fafb;
+  border: 1px solid #eef2f5;
+}
+.explain-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.explain-tag {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4b54c7;
+  font-size: 10.5px;
+}
+.explain-summary {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--c-text-2);
+}
+.explain-steps {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--c-text-2);
+}
+.explain-hints {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: #8a6a2f;
 }
 .subject-row {
   width: 100%;
@@ -284,8 +484,29 @@ async function explainQuestion(question: Question) {
   border-color: var(--c-accent-ring);
   background: var(--c-accent-soft);
 }
-.child-row {
-  margin-left: 16px;
-  background: #fbfbfe;
+.book-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.book-list li {
+  padding: 8px 0;
+  border-top: 1px solid #f1f2f4;
+}
+.book-list li:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+.book-title {
+  font-size: 12.5px;
+  color: var(--c-text);
+}
+.book-meta {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--c-muted);
+}
+.book-note {
+  margin: 10px 0 0;
 }
 </style>

@@ -66,7 +66,7 @@ async function waitJob(jobId: string): Promise<unknown> {
     const job = await execute('op009', { path: { id: jobId } });
     jobText.value = `计划生成${jobStatusText[job.status] || job.status} · ${job.progress}%`;
     if (job.status === 'completed') return job.result;
-    if (job.status === 'failed' || job.status === 'cancelled')
+    if (['failed', 'failed_retryable', 'cancelled'].includes(job.status))
       throw new Error(job.error?.message || '计划生成失败');
     await new Promise((resolve) => setTimeout(resolve, 1200));
   }

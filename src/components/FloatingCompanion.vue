@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, nextTick, ref } from 'vue';
-import { Mic, Camera, Mail, ArrowUp, Volume2, X, Aperture, Settings } from 'lucide-vue-next';
+import { Camera, Mail, ArrowUp, Volume2, X, Aperture, Settings } from 'lucide-vue-next';
 import { backend } from '../api/backend';
-import { execute } from '../api/contract';
+import { execute, waitJob } from '../api/contract';
 import { useAppStore } from '../stores/app';
 import { useSpeech } from '../composables/useSpeech';
 import { studyModes, type StudyMode } from '../api/study-supervision';
@@ -11,6 +11,7 @@ const app = useAppStore(),
   open = ref(false),
   blink = ref(false),
   busy = ref(false),
+  busyText = ref('正在发送…'),
   draft = ref(''),
   error = ref('');
 const size = 82,
@@ -182,14 +183,6 @@ async function send() {
   busy.value = true;
   error.value = '';
   try {
-    if (app.mode === 'live')
-      for (const item of attachments) {
-        if (item.id) continue;
-        const body = new FormData();
-        body.append('file', item.file);
-        const data = await execute('op086', { body }, { signal: cancel.signal });
-        item.id = data.id;
-      }
     const history = messages.value
       .slice(-6)
       .map((m) => m.who + '：' + m.text)
@@ -199,11 +192,50 @@ async function send() {
     draft.value = '';
     await nextTick();
     log.value?.scrollTo(0, log.value.scrollHeight);
-    if (!text) return;
+    const image = attachments.find((a) => a.file.type.startsWith('image/'));
+    let recognized = '';
+    if (app.mode === 'live' && image) {
+      busyText.value = '正在识别图片中的题目…';
+      const form = new FormData();
+      form.append('file', image.file);
+      form.append('purpose', 'qaImage');
+      const uploaded = await execute(
+        'op006',
+        { body: form },
+        { key: crypto.randomUUID(), signal: cancel.signal },
+      );
+      const accepted = await execute(
+        'op038',
+        { body: { fileId: uploaded.id } },
+        { key: crypto.randomUUID(), signal: cancel.signal },
+      );
+      const result = await waitJob(accepted.jobId, cancel.signal);
+      recognized = result && result.kind === 'recognition' ? (result.text ?? '').trim() : '';
+    }
+    if (!text) {
+      if (app.mode === 'live' && recognized) {
+        busyText.value = '正在整理答案与解析…';
+        const reply = await backend.avatarChat(
+          `我发来的图片里是一道题：${recognized}\n请直接给出这道题的答案和解析：先给结论，再分步骤说明依据，最后加一句易错提醒。不要说无法查看图片。`,
+          contextId,
+          cancel.signal,
+        );
+        messages.value.push({ who: '研小途', text: reply });
+        return;
+      }
+      messages.value.push({
+        who: '研小途',
+        text: app.mode === 'live'
+          ? '图片我收到了，但没读出里面的题目。换一张更清晰的图，或把题目用文字发给我。'
+          : '演示模式不会识别图片内容。把题目用文字发给我，我会按步骤讲思路。',
+      });
+      return;
+    }
     let reply = '演示回复：我们先选一个今天能完成的小目标吧。';
     if (app.mode === 'live') {
-      const room = 4000 - text.length - 8;
-      const input = history && room > 0 ? history.slice(-room) + '\n当前问题：' + text : text;
+      const ask = recognized ? `${text}\n\n（附图片题目：${recognized}）` : text;
+      const room = 4000 - ask.length - 8;
+      const input = history && room > 0 ? history.slice(-room) + '\n当前问题：' + ask : ask;
       reply = await backend.avatarChat(input, contextId, cancel.signal);
     }
     messages.value.push({ who: '研小途', text: reply });
@@ -211,6 +243,7 @@ async function send() {
     if (!cancel.signal.aborted) error.value = e instanceof Error ? e.message : '发送失败';
   } finally {
     busy.value = false;
+    busyText.value = '正在发送…';
     await nextTick();
     log.value?.scrollTo(0, log.value.scrollHeight);
   }
@@ -328,7 +361,7 @@ onBeforeUnmount(() => {
           <Volume2 :size="15" />
         </button>
       </article>
-      <p v-if="busy">正在发送…</p>
+      <p v-if="busy">{{ busyText }}</p>
     </div>
     <div class="composer">
       <div v-if="cameraOpen" class="preview">
@@ -339,7 +372,9 @@ onBeforeUnmount(() => {
       <small v-if="error || speech.error.value" role="alert">{{
         error || speech.error.value
       }}</small>
-      <small v-if="app.mode === 'live' && files.length">附件会单独上传，AI 回复只读取文字。</small>
+      <small v-if="files.length"
+        >研小途只读文字，附件不会上传；读图请用「AI 答疑」的拍照搜题。</small
+      >
       <div class="chips">
         <span v-for="(item, i) in files" :key="item.url"
           >{{ item.file.name }}
@@ -356,14 +391,7 @@ onBeforeUnmount(() => {
         @keydown.ctrl.enter.prevent="send"
       />
       <div class="tools">
-        <button
-          class="pill"
-          :aria-pressed="speech.listening.value"
-          :title="speech.listening.value ? '结束录音' : '语音输入'"
-          @click="speech.listening.value ? speech.stop() : speech.listen()"
-        >
-          <Mic :size="18" />{{ speech.listening.value ? '录音中' : '语音' }}</button
-        ><button class="pill" :disabled="busy" :aria-pressed="cameraOpen" @click="startCamera">
+        <button class="pill" :disabled="busy" :aria-pressed="cameraOpen" @click="startCamera">
           <Camera :size="18" />拍照
         </button>
         <button
@@ -424,8 +452,8 @@ onBeforeUnmount(() => {
   min-width: 21px;
   padding: 2px 4px;
   border-radius: 12px;
-  background: #FEF3C7;
-  color: #92400E;
+  background: #fef3c7;
+  color: #92400e;
   font-weight: 700;
 }
 .orb-panel .mode-badge {
@@ -439,8 +467,8 @@ onBeforeUnmount(() => {
   background: var(--c-accent-soft);
 }
 .orb-panel .mode-badge[data-mode='STRICT'] {
-  color: #92400E;
-  background: #FEF3C7;
+  color: #92400e;
+  background: #fef3c7;
 }
 @media (prefers-reduced-motion: no-preference) {
   .orb[data-study-motion='SCHOLAR'] svg {
@@ -469,12 +497,12 @@ onBeforeUnmount(() => {
   }
 }
 .eyes {
-  fill: #6B7280;
+  fill: #6b7280;
   transform-box: fill-box;
   transform-origin: center;
 }
 .smile {
-  stroke: #6B7280;
+  stroke: #6b7280;
 }
 .awake .eyes {
   fill: #69fbff;
@@ -501,8 +529,8 @@ onBeforeUnmount(() => {
   flex-direction: column;
   overflow: auto;
   background: #fff;
-  color: #1F2937;
-  border: 1px solid #E5E7EB;
+  color: #1f2937;
+  border: 1px solid #e5e7eb;
   border-radius: 24px;
   box-shadow: 0 16px 64px #223a5a26;
   font-size: 15px;
@@ -518,7 +546,7 @@ onBeforeUnmount(() => {
 .orb-panel header {
   gap: 10px;
   padding: 18px 22px;
-  border-bottom: 1px solid #F3F4F6;
+  border-bottom: 1px solid #f3f4f6;
 }
 .dot {
   width: 9px;
@@ -527,7 +555,7 @@ onBeforeUnmount(() => {
   border-radius: 50%;
 }
 .orb-panel small {
-  color: #4B5563;
+  color: #4b5563;
 }
 .orb-panel button,
 .mail {
@@ -560,7 +588,7 @@ onBeforeUnmount(() => {
 }
 .welcome {
   margin: auto;
-  color: #6B7280;
+  color: #6b7280;
 }
 .orb-log article {
   display: flex;
@@ -575,7 +603,7 @@ onBeforeUnmount(() => {
   align-items: flex-end;
 }
 .bubble {
-  background: #F9FAFB;
+  background: #f9fafb;
   border-radius: 4px 16px 16px;
   padding: 10px 14px;
   line-height: 1.65;
@@ -595,7 +623,7 @@ onBeforeUnmount(() => {
 .composer {
   margin: 8px 16px 16px;
   padding: 14px;
-  border: 1px solid #E5E7EB;
+  border: 1px solid #e5e7eb;
   border-radius: 20px;
   box-shadow: 0 3px 12px #1e345709;
   flex: none;
@@ -658,7 +686,7 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
   font-size: 12px;
   padding: 4px;
-  background: #F9FAFB;
+  background: #f9fafb;
 }
 .preview video {
   width: 100%;
@@ -670,7 +698,7 @@ onBeforeUnmount(() => {
 }
 .composer small[role='alert'] {
   display: block;
-  color: #B91C1C;
+  color: #b91c1c;
   margin-bottom: 8px;
 }
 </style>

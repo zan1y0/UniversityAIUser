@@ -2979,6 +2979,33 @@ textarea:focus {
   color: #5b9aa4;
   font-size: 10.5px;
 }
+/* 头像 + 名字合成个人主页入口：用外层 .profile-slot 避开 topbar 链接的通用描边样式。 */
+.app-shell:is(.mode-demo, .mode-live) .profile-slot {
+  display: inline-flex;
+  min-width: 0;
+}
+.app-shell:is(.mode-demo, .mode-live) .profile-slot .profile-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px 3px 3px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.app-shell:is(.mode-demo, .mode-live) .profile-slot .profile-entry:hover {
+  border-color: #d3e8ea;
+  background: #f2fafb;
+}
+.mode-live .profile-slot .profile-entry:hover {
+  border-color: var(--c-accent-border);
+  background: var(--c-accent-soft);
+}
 .app-shell:is(.mode-demo, .mode-live) .user-avatar {
   width: 34px;
   height: 34px;
@@ -3629,6 +3656,13 @@ textarea:focus {
   }
   .app-shell:is(.mode-demo, .mode-live) .topbar-actions > a {
     display: none;
+  }
+  /* 个人主页入口是小屏上唯一的专业设置入口，保留头像。 */
+  .app-shell:is(.mode-demo, .mode-live) .topbar-actions > .profile-slot {
+    display: inline-flex;
+  }
+  .app-shell:is(.mode-demo, .mode-live) .profile-slot .profile-entry {
+    padding-right: 3px;
   }
   .app-shell:is(.mode-demo, .mode-live) .mode-toggle {
     padding: 5px 8px;

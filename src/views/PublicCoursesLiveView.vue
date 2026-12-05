@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onMounted, ref } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import type { KnowledgeNode } from '../api/generated';
+import type { Subject as DomainSubject } from '../domain/types';
+import { useAppStore } from '../stores/app';
+import { useStudyStore } from '../stores/study';
+import { useSpeech } from '../composables/useSpeech';
+import AppIcon from '../components/AppIcon.vue';
 
-type Subject = 'politics' | 'english' | 'math';
-const subjects: { value: Subject; label: string }[] = [
-  { value: 'politics', label: '政治' },
-  { value: 'english', label: '英语' },
-  { value: 'math', label: '数学' },
+type ApiSubject = 'politics' | 'english' | 'math';
+const subjects: { value: ApiSubject; label: string; local: DomainSubject }[] = [
+  { value: 'math', label: '数学', local: '数学' },
+  { value: 'english', label: '英语', local: '英语' },
+  { value: 'politics', label: '政治', local: '政治' },
 ];
 const pointTypes = [
   { value: 'highFrequency', label: '高频考点' },
@@ -34,9 +38,16 @@ interface Explanation {
   modelVersion: string;
 }
 
-const subject = ref<Subject>('politics');
+const app = useAppStore();
+const study = useStudyStore();
+const speech = useSpeech();
+
+const thisYear = new Date().getFullYear();
+const years = [thisYear, thisYear - 1, thisYear - 2];
+
+const subject = ref<ApiSubject>('math');
 const examType = ref('考研大纲');
-const year = ref(2026);
+const year = ref(thisYear);
 const nodes = ref<KnowledgeNode[]>([]);
 const points = ref<ExamPointItem[]>([]);
 const pointType = ref<(typeof pointTypes)[number]['value']>('highFrequency');
@@ -49,18 +60,51 @@ const notice = ref('');
 
 const roots = computed(() => nodes.value.filter((n) => n.depth === 0));
 const activeNode = computed(() => nodes.value.find((n) => n.id === activeId.value) ?? null);
-const childrenOf = (id: string) => nodes.value.filter((n) => n.parentId === id);
+const activePoints = computed(() =>
+  points.value.filter((p) => p.knowledgeId === activeId.value && p.type === pointType.value),
+);
+const pointTotal = computed(() => points.value.length);
 
-function uid(): string {
-  return crypto.randomUUID();
+function childrenOf(id: string) {
+  return nodes.value.filter((n) => n.parentId === id);
+}
+function pointCount(id: string): number {
+  return points.value.filter((p) => p.knowledgeId === id).length;
+}
+function tagOf(node: KnowledgeNode): string {
+  if (node.depth === 0) return '章节';
+  const own = points.value.find((p) => p.knowledgeId === node.id);
+  if (!own) return '';
+  return pointTypes.find((t) => t.value === own.type)?.label ?? '';
+}
+function localSubject(): DomainSubject {
+  return subjects.find((s) => s.value === subject.value)?.local ?? '数学';
+}
+function done(node: KnowledgeNode): boolean {
+  return study.state.completedUnits.includes(node.id);
 }
 function msg(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
+}
+function uid(): string {
+  return crypto.randomUUID();
+}
+
+async function loadPoints() {
+  const lists = await Promise.all(
+    pointTypes.map((t) =>
+      execute('op027', { query: { subject: subject.value, type: t.value } })
+        .then((r) => r.items)
+        .catch(() => [] as ExamPointItem[]),
+    ),
+  );
+  points.value = lists.flat();
 }
 
 async function load() {
   busy.value = true;
   errorText.value = '';
+  notice.value = '';
   explanation.value = null;
   try {
     const tree = await execute('op025', {
@@ -72,26 +116,21 @@ async function load() {
     });
     nodes.value = tree.nodes;
     activeId.value = tree.nodes[0]?.id ?? '';
-    const examPoints = await execute('op027', {
-      query: { subject: subject.value, type: pointType.value },
-    });
-    points.value = examPoints.items;
+    await loadPoints();
   } catch (error) {
     errorText.value = msg(error, '知识体系读取失败，请稍后重试');
+    nodes.value = [];
+    points.value = [];
   } finally {
     busy.value = false;
   }
 }
 
-async function loadPoints() {
-  try {
-    const examPoints = await execute('op027', {
-      query: { subject: subject.value, type: pointType.value },
-    });
-    points.value = examPoints.items;
-  } catch (error) {
-    errorText.value = msg(error, '考点读取失败，请稍后重试');
-  }
+function choose(node: KnowledgeNode) {
+  activeId.value = node.id;
+  explanation.value = null;
+  notice.value = '';
+  speech.stop();
 }
 
 async function explain() {
@@ -113,12 +152,15 @@ async function explain() {
         if (result && result.kind === 'explanation') {
           explanation.value = result;
           notice.value = '';
+          // 讲解生成时服务端会一起生成这个知识点的考点速记，重新拉取右侧列表。
+          await loadPoints();
         } else {
           notice.value = '讲解已生成，但返回内容为空';
         }
         return;
       }
-      if (job.status === 'failed' || job.status === 'cancelled') throw new Error('讲解生成失败');
+      if (['failed', 'failed_retryable', 'cancelled'].includes(job.status))
+        throw new Error(job.error?.message || '讲解生成失败');
       await new Promise((resolve) => setTimeout(resolve, 1200));
     }
     notice.value = '讲解仍在生成，稍后重试';
@@ -130,181 +172,494 @@ async function explain() {
   }
 }
 
+function markDone() {
+  const node = activeNode.value;
+  if (!node) return;
+  if (study.state.completedUnits.includes(node.id)) {
+    study.uncompleteUnit(node.id);
+    app.notify('已把这个知识点改回未学习');
+    return;
+  }
+  study.completeUnit(node.id, localSubject(), 0);
+  app.notify('已记录本地学习进度，时长按 0 分钟计，不参与真实成绩统计');
+}
+
+function readAloud() {
+  if (!explanation.value) return;
+  if (speech.speaking.value) {
+    speech.stop();
+    return;
+  }
+  const text = [explanation.value.summary, ...explanation.value.steps].join('。');
+  speech.speak(text);
+}
+
 onMounted(load);
 </script>
 
 <template>
-  <WorkspacePanels
-    :tabs="[
-      { id: 'main', label: '课程学习' },
-      { id: 'secondary', label: '进度与学习建议' },
-    ]"
-    ><template #main
-      ><div class="panel-content">
-        <section class="card">
-          <div class="card-heading">
-            <h2>选择科目</h2>
-            <span class="muted small">{{ notice }}</span>
-          </div>
-          <div class="dash-toolbar">
-            <label class="field">
-              <span>科目</span>
-              <select v-model="subject">
-                <option v-for="s in subjects" :key="s.value" :value="s.value">{{ s.label }}</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>大纲版本</span>
-              <input v-model="examType" placeholder="考研大纲" />
-            </label>
-            <label class="field field-narrow">
-              <span>年份</span>
-              <input v-model.number="year" type="number" min="2000" max="2100" />
-            </label>
-            <button class="btn" :disabled="busy" @click="load">加载知识体系</button>
-          </div>
-          <p v-if="errorText" class="dash-error">{{ errorText }}</p>
-        </section>
+  <div class="pc-page">
+    <section class="card units-card">
+      <div class="card-heading">
+        <h2>课程单元</h2>
+        <span class="card-hint">共 {{ nodes.length }} 个知识点 · {{ pointTotal }} 条考点</span>
+        <div class="top-filters">
+          <select v-model="subject" class="subject-select" aria-label="科目" @change="load">
+            <option v-for="s in subjects" :key="s.value" :value="s.value">{{ s.label }}</option>
+          </select>
+          <select v-model.number="year" class="subject-select" aria-label="招生年份" @change="load">
+            <option v-for="y in years" :key="y" :value="y">{{ y }}</option>
+          </select>
+          <input
+            v-model="examType"
+            class="mini-input"
+            aria-label="大纲版本"
+            placeholder="考研大纲"
+          />
+          <button class="text-btn" :disabled="busy" @click="load">刷新</button>
+        </div>
+      </div>
 
-        <section class="card">
-          <div class="card-heading">
-            <h2>知识体系</h2>
-            <span class="muted small">{{ activeNode ? activeNode.name : '未选择章节' }}</span>
+      <p v-if="errorText" class="dash-error">{{ errorText }}</p>
+
+      <div v-if="!nodes.length" class="units-empty">
+        <template v-if="busy">正在读取知识体系…</template>
+        <template v-else-if="!errorText">还没有知识体系，换一个科目或年份再试。</template>
+      </div>
+
+      <div v-else class="units">
+        <template v-for="node in roots" :key="node.id">
+          <div
+            class="unit"
+            :class="{ active: node.id === activeId }"
+            role="button"
+            tabindex="0"
+            @click="choose(node)"
+            @keydown.enter="choose(node)"
+          >
+            <span class="unit-idx">{{ roots.indexOf(node) + 1 }}</span>
+            <div class="unit-body">
+              <p class="unit-title">
+                {{ node.name }}
+                <span class="tag">{{ tagOf(node) }}</span>
+              </p>
+              <p class="unit-meta">{{ childrenOf(node.id).length }} 个子知识点</p>
+            </div>
+            <span class="unit-count" :class="{ empty: !pointCount(node.id) }">
+              {{ pointCount(node.id) ? pointCount(node.id) + ' 条考点' : '—' }}
+            </span>
+            <button class="btn secondary unit-btn" @click.stop="choose(node)">查看</button>
           </div>
-          <div v-if="!nodes.length" class="dash-empty">
-            <h3>还没有知识体系</h3>
-            <p>换一个科目或年份再试；内容由服务端按大纲版本发布。</p>
+
+          <div
+            v-for="child in childrenOf(node.id)"
+            :key="child.id"
+            class="unit child"
+            :class="{ active: child.id === activeId }"
+            role="button"
+            tabindex="0"
+            @click="choose(child)"
+            @keydown.enter="choose(child)"
+          >
+            <span class="unit-idx"></span>
+            <div class="unit-body">
+              <p class="unit-title">
+                {{ child.name }}
+              </p>
+            </div>
+            <span class="unit-count" :class="{ empty: !pointCount(child.id) }">
+              {{ pointCount(child.id) ? pointCount(child.id) + ' 条考点' : '—' }}
+            </span>
+            <button class="btn secondary unit-btn" @click.stop="choose(child)">查看</button>
           </div>
-          <div v-else class="dash-list">
-            <template v-for="node in roots" :key="node.id">
-              <button
-                class="dash-row node-row"
-                :class="{ active: node.id === activeId }"
-                @click="activeId = node.id"
-              >
-                <div class="dash-row-main">
-                  <div class="dash-row-title">{{ node.name }}</div>
-                  <div class="dash-row-meta">{{ childrenOf(node.id).length }} 个子知识点</div>
-                </div>
-              </button>
-              <button
-                v-for="child in childrenOf(node.id)"
-                :key="child.id"
-                class="dash-row node-row child"
-                :class="{ active: child.id === activeId }"
-                @click="activeId = child.id"
-              >
-                <div class="dash-row-main">
-                  <div class="dash-row-title">{{ child.name }}</div>
-                  <div class="dash-row-meta">第 {{ child.depth }} 层</div>
-                </div>
-              </button>
-            </template>
+        </template>
+      </div>
+
+      <p class="units-note">章节下含子知识点，列表内滚动查看其余条目 · 数据来自知识体系接口</p>
+    </section>
+
+    <section v-if="activeNode" class="card reader-card">
+      <div class="card-heading">
+        <h2>{{ activeNode.name }}</h2>
+        <div class="reader-tools">
+          <select v-model="level" class="subject-select" aria-label="讲解层级">
+            <option value="basic">入门</option>
+            <option value="standard">标准</option>
+            <option value="advanced">进阶</option>
+          </select>
+          <button class="btn" :disabled="busy" @click="explain">
+            <AppIcon name="spark" :size="15" />生成分层讲解
+          </button>
+        </div>
+      </div>
+
+      <p class="reader-meta">
+        <span v-if="tagOf(activeNode)" class="tag">{{ tagOf(activeNode) }}</span>
+        <span>{{ subjects.find((s) => s.value === subject)?.label }}</span>
+        <span>{{ examType }} {{ year }}</span>
+        <span>{{ pointCount(activeNode.id) }} 条考点</span>
+        <span v-if="notice" class="reader-notice">{{ notice }}</span>
+      </p>
+
+      <div class="reader-grid">
+        <div class="reader-main">
+          <p class="block-title">分层讲解</p>
+
+          <template v-if="explanation">
+            <p class="summary">{{ explanation.summary }}</p>
+            <ol class="explain-steps">
+              <li v-for="(step, index) in explanation.steps" :key="index">{{ step }}</li>
+            </ol>
+            <p v-if="explanation.hints.length" class="explain-hint">
+              提示：{{ explanation.hints.join('；') }}
+            </p>
+            <p class="explain-meta">{{ explanation.method }} · {{ explanation.modelVersion }}</p>
+          </template>
+          <div v-else class="explain-empty">
+            <p>尚未生成这个知识点的讲解。</p>
+            <p>选择层级后点击右上角「生成分层讲解」，服务端大约需要几秒钟。</p>
           </div>
-          <div class="dash-toolbar">
-            <label class="field field-narrow">
-              <span>讲解层级</span>
-              <select v-model="level">
-                <option value="basic">入门</option>
-                <option value="standard">标准</option>
-                <option value="advanced">进阶</option>
-              </select>
-            </label>
-            <button class="btn" :disabled="busy || !activeNode" @click="explain">
-              生成分层讲解
+
+          <p class="explain-meta">讲解由服务端按知识点生成，仅供参考，不代表考试范围。</p>
+        </div>
+
+        <aside class="reader-side">
+          <p class="block-title">本单元考点</p>
+          <div class="point-tabs">
+            <button
+              v-for="t in pointTypes"
+              :key="t.value"
+              class="point-tab"
+              :class="{ on: pointType === t.value }"
+              @click="pointType = t.value"
+            >
+              {{ t.label }}
             </button>
           </div>
-        </section>
-
-        <section v-if="explanation" class="card">
-          <div class="card-heading">
-            <h2>{{ explanation.title }}</h2>
-            <span class="muted small"
-              >{{ explanation.method }} · {{ explanation.modelVersion }}</span
-            >
-          </div>
-          <p class="muted">{{ explanation.summary }}</p>
-          <ol class="explain-steps">
-            <li v-for="(step, index) in explanation.steps" :key="index">{{ step }}</li>
-          </ol>
-          <p v-if="explanation.hints.length" class="dash-notice">
-            提示：{{ explanation.hints.join('；') }}
-          </p>
-        </section>
-      </div></template
-    ><template #secondary
-      ><div class="panel-content panel-grid">
-        <section class="card rail-card">
-          <div class="card-heading"><h2>高频考点</h2></div>
-          <select class="rail-select" v-model="pointType" @change="loadPoints">
-            <option v-for="t in pointTypes" :key="t.value" :value="t.value">{{ t.label }}</option>
-          </select>
-          <p v-if="!points.length" class="muted small">暂无内容。</p>
-          <ul v-else class="rail-notes">
-            <li v-for="p in points.slice(0, 6)" :key="p.knowledgeId + p.title">
-              <b>{{ p.title }}</b
-              ><br /><span class="muted">{{ p.content.slice(0, 60) }}</span>
+          <ul v-if="activePoints.length" class="point-list">
+            <li v-for="p in activePoints" :key="p.knowledgeId + p.title">
+              <b>{{ p.title }}</b>
+              <span>{{ p.content }}</span>
             </li>
           </ul>
-        </section>
+          <p v-else class="point-empty">这个知识点暂无该类型考点。</p>
 
-        <section class="card rail-card">
-          <div class="card-heading"><h2>学习建议</h2></div>
-          <ul class="rail-notes">
-            <li>先按章节把知识体系过一遍，再挑一层讲解。</li>
-            <li>背诵点放在早上，易错点放在做题之后。</li>
-            <li>讲解可以换层级重复生成，理解后再做同类题。</li>
-          </ul>
-          <RouterLink to="/practice" class="btn secondary block">去练几道题</RouterLink>
-          <RouterLink to="/wrong-book" class="btn secondary block">错题本复习</RouterLink>
-        </section>
-      </div></template
-    ></WorkspacePanels
-  >
+<div class="reader-actions">
+            <button class="btn secondary" @click="markDone">
+              <AppIcon :name="done(activeNode) ? 'arrow' : 'check'" :size="15" />{{
+                done(activeNode) ? '取消学完' : '标记已学完'
+              }}
+            </button>
+            <button class="btn secondary" :disabled="!explanation" @click="readAloud">
+              <AppIcon name="volume" :size="15" />{{
+                speech.speaking.value ? '停止朗读' : '带读讲解'
+              }}
+            </button>
+          </div>
+          <p v-if="speech.error.value" class="inline-error">{{ speech.error.value }}</p>
+          <p class="side-note">只记录本浏览器的学习进度，不参与真实成绩统计。</p>
+        </aside>
+      </div>
+    </section>
+  </div>
 </template>
 
 <style scoped>
-.block {
-  width: 100%;
-  margin-top: 10px;
+.pc-page {
+  display: grid;
+  gap: 18px;
 }
-.field-narrow {
-  flex: 0 0 110px;
+.card-hint {
+  margin-right: auto;
+  font-size: 11px;
+  color: #7d8e9d;
+}
+.top-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.subject-select {
+  height: 28px;
+  padding: 0 26px 0 10px;
+  border: 1px solid #e8eef3;
+  border-radius: 7px;
+  background: #fff;
+  font-size: 12px;
+  color: #243447;
+  cursor: pointer;
+}
+.mini-input {
+  width: 96px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #e8eef3;
+  border-radius: 7px;
+  font-size: 12px;
+  color: #243447;
+}
+.text-btn {
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--c-accent-dark, #347e8c);
+  cursor: pointer;
+}
+.text-btn:disabled {
+  color: #9aa9b5;
+  cursor: default;
+}
+.units-empty {
+  margin-top: 8px;
+  padding: 26px 0;
+  border: 1px dashed #e2e9ef;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 12px;
+  color: #7d8e9d;
+}
+.units {
+  margin-top: 8px;
+  max-height: calc(62px * 4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.units:hover {
+  scrollbar-color: rgba(148, 166, 180, 0.55) transparent;
+}
+.units::-webkit-scrollbar {
+  width: 8px;
+}
+.units::-webkit-scrollbar-track {
+  background: transparent;
+}
+.units::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 8px;
+}
+.units:hover::-webkit-scrollbar-thumb {
+  background: rgba(148, 166, 180, 0.55);
+}
+.unit {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 62px;
+  padding: 0 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+.unit + .unit {
+  box-shadow: inset 0 1px 0 #f1f4f7;
+}
+.unit:hover {
+  background: #fbfcfd;
+}
+.unit.active {
+  background: #eef6f7;
+}
+.unit.child {
+  padding-left: 46px;
+}
+.unit-idx {
+  width: 22px;
+  font-size: 11px;
+  color: #9aa9b5;
+  font-variant-numeric: tabular-nums;
+}
+.unit-body {
+  min-width: 0;
+  flex: 1;
+}
+.unit-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #243447;
+}
+.unit-meta {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: #7d8e9d;
+}
+.unit-count {
+  flex: none;
+  font-size: 11.5px;
+  color: #6f8291;
+  font-variant-numeric: tabular-nums;
+}
+.unit-count.empty {
+  color: #b6c2cc;
+}
+.unit-btn {
+  flex: none;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+.units-note {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed #e8eef3;
+  font-size: 11px;
+  color: #7d8e9d;
+}
+.reader-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.reader-meta {
+  margin: 0 0 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: #7d8e9d;
+}
+.reader-notice {
+  color: var(--c-accent-dark, #347e8c);
 }
 .dash-error {
   margin: 8px 0 0;
   font-size: 11.5px;
   color: #b91c1c;
 }
-.node-row {
-  width: 100%;
-  text-align: left;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+.reader-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 30px;
+}
+.block-title {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #6f8291;
+}
+.summary {
+  margin: 0;
+  padding: 14px 16px;
   border-radius: 8px;
-  cursor: pointer;
-}
-.node-row.child {
-  margin-left: 16px;
-  background: #fbfbfe;
-}
-.node-row.active {
-  border-color: var(--c-accent-ring);
-  background: var(--c-accent-soft);
+  background: #f7fafc;
+  font-size: 12.5px;
+  line-height: 1.9;
+  color: #35495c;
 }
 .explain-steps {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   padding-left: 18px;
   font-size: 12px;
-  line-height: 1.8;
-  color: #374151;
+  line-height: 1.9;
+  color: #3d5164;
 }
-.rail-select {
-  width: 100%;
-  height: 30px;
-  margin-bottom: 8px;
-  font-size: 11.5px;
-  border: 1px solid #e5e7eb;
+.explain-hint {
+  margin: 10px 0 0;
+  padding: 8px 10px;
   border-radius: 6px;
+  background: #fdf6ec;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: #8a5a1f;
+}
+.explain-empty {
+  padding: 22px 16px;
+  border: 1px dashed #e2e9ef;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.9;
+  color: #7d8e9d;
+}
+.explain-empty p {
+  margin: 0;
+}
+.explain-meta {
+  margin: 10px 0 0;
+  font-size: 10.5px;
+  color: #9aa9b5;
+}
+.point-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.point-tab {
+  padding: 3px 9px;
+  border: 1px solid #e8eef3;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 11px;
+  color: #6f8291;
+  cursor: pointer;
+}
+.point-tab.on {
+  border-color: var(--c-accent-border, #cfe6e9);
+  background: var(--c-accent-soft, #eaf5f5);
+  color: var(--c-accent-dark, #347e8c);
+}
+.point-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.point-list li {
+  padding: 8px 0;
+  border-top: 1px solid #f1f4f7;
+  font-size: 12px;
+  line-height: 1.75;
+}
+.point-list li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.point-list b {
+  display: block;
+  font-weight: 600;
+  color: #243447;
+}
+.point-list span {
+  color: #5b6f80;
+}
+.point-empty {
+  margin: 0;
+  padding: 16px 0;
+  font-size: 11.5px;
+  color: #9aa9b5;
+}
+.reader-actions {
+  margin-top: 14px;
+  display: flex;
+  gap: 8px;
+}
+.reader-actions .btn {
+  flex: 1;
+  justify-content: center;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.side-note {
+  margin: 10px 0 0;
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: #9aa9b5;
+}
+.inline-error {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: #b91c1c;
+}
+@media (max-width: 1100px) {
+  .reader-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

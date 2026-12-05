@@ -82,7 +82,8 @@ async function talk() {
         if (result && typeof result.text === 'string') answer = result.text;
         break;
       }
-      if (job.status === 'failed' || job.status === 'cancelled') break;
+      if (['failed', 'failed_retryable', 'cancelled'].includes(job.status))
+        throw new Error(job.error?.message || '研小途暂时没有回应');
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
     reply.value = answer;

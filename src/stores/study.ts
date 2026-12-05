@@ -153,8 +153,12 @@ export const useStudyStore = defineStore('study', () => {
   function completeUnit(id: string, subject: Subject, minutes: number) {
     if (!state.value.completedUnits.includes(id)) {
       state.value.completedUnits.push(id);
-      state.value.events.push({ subject, minutes, date: localDate(), focused: false });
+      state.value.events.push({ subject, minutes, date: localDate(), focused: false, unitId: id });
     }
+  }
+  function uncompleteUnit(id: string) {
+    state.value.completedUnits = state.value.completedUnits.filter((item) => item !== id);
+    state.value.events = state.value.events.filter((event) => event.unitId !== id);
   }
   function reset() {
     state.value = defaults();
@@ -169,6 +173,7 @@ export const useStudyStore = defineStore('study', () => {
     storageError,
     checkin,
     completeUnit,
+    uncompleteUnit,
     reset,
   };
 });

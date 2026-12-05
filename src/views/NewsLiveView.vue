@@ -1,9 +1,16 @@
 <script setup lang="ts">
-import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onMounted, ref } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
-import type { Milestone, Notice, Notification } from '../api/generated';
+import type { Milestone, Notice } from '../api/generated';
+import AppIcon from '../components/AppIcon.vue';
+import { useAppStore } from '../stores/app';
+
+const app = useAppStore();
+const track = ref<HTMLElement | null>(null);
+const dragging = ref(false);
+let startX = 0;
+let startLeft = 0;
 
 const categoryText: Record<string, string> = {
   policy: '政策',
@@ -14,55 +21,82 @@ const categoryText: Record<string, string> = {
   exam: '考试',
 };
 const milestoneText: Record<string, string> = {
-  registration: '报名',
-  confirmation: '报名确认',
-  admissionTicket: '准考证',
+  registration: '网上报名',
+  confirmation: '材料核验',
+  admissionTicket: '打印准考证',
   exam: '初试',
 };
+const milestoneNote: Record<string, string> = {
+  registration: '材料核验（原网上确认）随报名一并提交，2027 年起不再设单独确认窗口。',
+};
 
-const year = ref(new Date().getFullYear() + 1);
-const programId = ref('');
-const region = ref('');
-const notices = ref<Notice[]>([]);
+const year = computed(() => new Date().getFullYear() + 1);
 const milestones = ref<Milestone[]>([]);
-const notifications = ref<Notification[]>([]);
+const notices = ref<Notice[]>([]);
 const busy = ref(false);
 const errorText = ref('');
-const notice = ref('');
 
-const unread = computed(() => notifications.value.filter((n) => !n.read).length);
+const now = Date.now();
 
 function msg(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
 }
-function day(value: string | null): string {
-  return value ? value.slice(0, 10) : '待公布';
+function pad(n: number) {
+  return String(n).padStart(2, '0');
 }
+function fmt(iso: string | null) {
+  if (!iso) return '待公布';
+  const d = new Date(iso);
+  return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+}
+function fmtRange(startIso: string | null, endIso: string | null) {
+  if (!startIso) return '待公布';
+  if (!endIso) return fmt(startIso);
+  const s = new Date(startIso);
+  const e = new Date(endIso);
+  const sameMonth = s.getFullYear() === e.getFullYear() && s.getMonth() === e.getMonth();
+  return `${fmt(startIso)} – ${sameMonth ? pad(e.getDate()) : `${pad(e.getMonth() + 1)}.${pad(e.getDate())}`}`;
+}
+
+const nodes = computed(() =>
+  [...milestones.value]
+    .filter((m) => m.startsAt)
+    .sort((a, b) => (a.startsAt ?? '').localeCompare(b.startsAt ?? ''))
+    .map((m) => {
+      const start = m.startsAt ? new Date(m.startsAt).getTime() : 0;
+      const end = m.endsAt ? new Date(m.endsAt).getTime() : start;
+      const state = end < now ? 'done' : start <= now ? 'now' : 'soon';
+      return {
+        id: m.id,
+        name: milestoneText[m.type] ?? m.type,
+        range: fmtRange(m.startsAt, m.endsAt),
+        state,
+        stateText:
+          state === 'done'
+            ? '已结束'
+            : state === 'now'
+              ? '进行中'
+              : `${Math.ceil((start - now) / 86400000)} 天后开始`,
+        note: m.type === 'registration' ? milestoneNote.registration : undefined,
+      };
+    }),
+);
+
+const innerWidth = computed(() => Math.max(0, nodes.value.length - 1) * 296 + 280);
 
 async function load() {
   busy.value = true;
   errorText.value = '';
+  const programId = app.major?.programId;
   try {
-    const page = await execute('op075', {
-      query: {
-        year: Number(year.value),
-        page: 1,
-        pageSize: 20,
-        ...(programId.value.trim() ? { programId: programId.value.trim() } : {}),
-        ...(region.value.trim() ? { region: region.value.trim() } : {}),
-      },
-    });
-    notices.value = page.items;
     const marks = await execute('op079', {
-      query: {
-        year: Number(year.value),
-        ...(programId.value.trim() ? { programId: programId.value.trim() } : {}),
-        ...(region.value.trim() ? { region: region.value.trim() } : {}),
-      },
+      query: { year: year.value, ...(programId ? { programId } : {}) },
     });
     milestones.value = marks.items;
-    const feed = await execute('op080', { query: { unreadOnly: false, page: 1, pageSize: 10 } });
-    notifications.value = feed.items;
+    const page = await execute('op075', {
+      query: { year: year.value, page: 1, pageSize: 20, ...(programId ? { programId } : {}) },
+    });
+    notices.value = page.items;
   } catch (error) {
     errorText.value = msg(error, '资讯读取失败，请稍后重试');
   } finally {
@@ -70,140 +104,362 @@ async function load() {
   }
 }
 
-async function markRead(item: Notification) {
-  if (item.read) return;
-  notice.value = '正在标记已读…';
-  try {
-    await execute('op081', { path: { id: item.id }, body: { version: item.version } });
-    notifications.value = notifications.value.map((n) =>
-      n.id === item.id ? { ...n, read: true } : n,
-    );
-    notice.value = '';
-  } catch (error) {
-    errorText.value = msg(error, '标记已读失败');
-    notice.value = '';
-  }
+function onPointerDown(e: PointerEvent) {
+  const el = track.value;
+  if (!el) return;
+  dragging.value = true;
+  startX = e.clientX;
+  startLeft = el.scrollLeft;
+  el.setPointerCapture?.(e.pointerId);
+}
+function onPointerMove(e: PointerEvent) {
+  const el = track.value;
+  if (!el || !dragging.value) return;
+  el.scrollLeft = startLeft - (e.clientX - startX);
+}
+function onPointerUp(e: PointerEvent) {
+  const el = track.value;
+  dragging.value = false;
+  el?.releasePointerCapture?.(e.pointerId);
+}
+function onWheel(e: WheelEvent) {
+  const el = track.value;
+  if (!el || !e.deltaY) return;
+  if (el.scrollWidth <= el.clientWidth) return;
+  e.preventDefault();
+  el.scrollLeft += e.deltaY;
 }
 
 onMounted(load);
 </script>
 
 <template>
-  <WorkspacePanels
-    :tabs="[
-      { id: 'main', label: '资讯与政策' },
-      { id: 'secondary', label: '提醒与订阅' },
-    ]"
-    ><template #main
-      ><div class="panel-content">
-        <section class="card">
-          <div class="card-heading">
-            <h2>筛选范围</h2>
-            <span class="muted small">{{ notice }}</span>
-          </div>
-          <div class="dash-toolbar">
-            <label class="field field-narrow">
-              <span>年份</span>
-              <input v-model.number="year" type="number" min="2000" max="2100" />
-            </label>
-            <label class="field">
-              <span>院校专业 ID</span>
-              <input v-model="programId" placeholder="可选，来自择校" />
-            </label>
-            <label class="field field-narrow">
-              <span>地区</span>
-              <input v-model="region" placeholder="如 北京" />
-            </label>
-            <button class="btn" :disabled="busy" @click="load">刷新资讯</button>
-          </div>
-          <p v-if="errorText" class="dash-error">{{ errorText }}</p>
-        </section>
+  <div class="news-page">
+    <section class="card m11-card">
+      <div class="card-heading">
+        <h2>关键节点</h2>
+        <span class="muted small">{{ year }} 年 · 全国{{ app.major ? ` · 已关注院校` : '' }}</span>
+      </div>
 
-        <section class="card">
-          <div class="card-heading">
-            <h2>政策与院校通知</h2>
-            <span class="muted small">{{ notices.length }} 条</span>
-          </div>
-          <div v-if="!notices.length" class="dash-empty">
-            <h3>还没有资讯</h3>
-            <p>换一个年份或地区再试；来源由服务端按关注范围推送。</p>
-          </div>
-          <div v-else class="dash-list">
-            <div v-for="item in notices" :key="item.id" class="dash-row">
-              <div class="dash-row-main">
-                <div class="dash-row-title">
-                  {{ item.title }}
-                  <span class="tag">{{ categoryText[item.category] || item.category }}</span>
-                </div>
-                <div class="dash-row-meta">
-                  {{ day(item.publishedAt) }} · {{ item.sources[0]?.title || '来源待补充' }}
-                </div>
-                <p class="notice-body">{{ item.content.slice(0, 90) }}</p>
-              </div>
+      <p v-if="errorText" class="dash-error">{{ errorText }}</p>
+      <p v-else-if="busy && !nodes.length" class="muted small">正在读取关键节点…</p>
+
+      <div v-if="nodes.length" class="tl-wrap">
+        <div
+          ref="track"
+          class="tl-track"
+          :class="{ dragging }"
+          @pointerdown="onPointerDown"
+          @pointermove="onPointerMove"
+          @pointerup="onPointerUp"
+          @pointercancel="onPointerUp"
+          @wheel="onWheel"
+        >
+          <div class="tl-inner" :style="{ width: `${innerWidth}px` }">
+            <div class="tl-line"></div>
+            <div
+              v-for="(n, i) in nodes"
+              :key="n.id"
+              class="tl-item"
+              :class="n.state"
+              :style="{ left: `${i * 296}px` }"
+            >
+              <span class="tl-dot"></span>
+              <div class="tl-name">{{ n.name }}</div>
+              <div class="tl-date">{{ n.range }}</div>
+              <span class="tl-state">{{ n.stateText }}</span>
+              <p v-if="n.note" class="tl-note">{{ n.note }}</p>
             </div>
           </div>
-        </section>
-      </div></template
-    ><template #secondary
-      ><div class="panel-content panel-grid">
-        <section class="card rail-card">
-          <div class="card-heading"><h2>关键节点</h2></div>
-          <p v-if="!milestones.length" class="muted small">暂无节点，换年份试试。</p>
-          <ul v-else class="rail-notes">
-            <li v-for="m in milestones" :key="m.id">
-              <b>{{ milestoneText[m.type] || m.type }}</b>
-              <span class="muted"
-                >{{ day(m.startsAt) }} → {{ day(m.endsAt)
-                }}{{ m.verified ? '' : '（待核对）' }}</span
-              >
-            </li>
-          </ul>
-        </section>
+        </div>
+        <p class="tl-hint">
+          <AppIcon name="arrow" :size="13" />
+          按住时间轴左右拖动，查看更早或更晚的节点
+        </p>
+      </div>
+      <div v-else-if="!busy && !errorText" class="dash-empty">
+        <h3>还没有 {{ year }} 年的节点数据</h3>
+        <p>节点由后台维护，公布后会自动出现在这里。</p>
+      </div>
+    </section>
 
-        <section class="card rail-card">
-          <div class="card-heading">
-            <h2>提醒</h2>
-            <span class="muted small">{{ unread }} 条未读</span>
+    <section class="card m11-card">
+      <div class="card-heading">
+        <h2>政策与院校通知</h2>
+        <span class="muted small">{{ notices.length }} 条 · 按发布时间</span>
+      </div>
+
+      <div v-if="notices.length" class="feed-scroll">
+        <div v-for="(n, i) in notices" :key="n.id" class="feed-row">
+          <span class="feed-tag" :class="`tag-${n.category}`">
+            {{ categoryText[n.category] ?? n.category }}
+          </span>
+          <div>
+            <div class="feed-title">
+              <h3>{{ n.title }}</h3>
+              <span v-if="i === 0" class="feed-latest">最新</span>
+            </div>
+            <div class="feed-meta">
+              {{ n.publishedAt.slice(0, 10) }} ·
+              {{ n.sources.map((s) => s.publisher).join('、') || '来源待补充' }}
+            </div>
+            <p class="feed-text">{{ n.content }}</p>
           </div>
-          <p v-if="!notifications.length" class="muted small">还没有提醒。</p>
-          <ul v-else class="rail-notes">
-            <li v-for="n in notifications.slice(0, 5)" :key="n.id" :class="{ unread: !n.read }">
-              <b>{{ n.title }}</b>
-              <span class="muted">{{ n.content.slice(0, 40) }}</span>
-              <button v-if="!n.read" class="link-btn" @click="markRead(n)">标为已读</button>
-            </li>
-          </ul>
-        </section>
-      </div></template
-    ></WorkspacePanels
-  >
+        </div>
+      </div>
+      <div v-else-if="!busy" class="dash-empty">
+        <h3>暂无通知</h3>
+        <p>政策与院校通知发布后会显示在这里。</p>
+      </div>
+
+      <p class="feed-foot">
+        院校通知按你关注的院校推送；未关注时只显示全国与所在地区的政策。超过 5
+        条时列表内滚动，滚动条平时透明，悬停才显示。
+      </p>
+    </section>
+  </div>
 </template>
 
 <style scoped>
-.field-narrow {
-  flex: 0 0 110px;
+.news-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
-.dash-error {
-  margin: 8px 0 0;
+
+/* 避开全局 .news-card 的 flex 规则 */
+.m11-card {
+  display: block;
+}
+
+.tl-wrap {
+  position: relative;
+  margin-top: 4px;
+}
+.tl-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 138px;
+  background: linear-gradient(270deg, #fff 10%, rgb(255 255 255 / 0));
+  pointer-events: none;
+}
+.tl-track {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  cursor: grab;
+  -ms-overflow-style: none;
+}
+.tl-track::-webkit-scrollbar {
+  height: 0;
+}
+.tl-track.dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+.tl-inner {
+  position: relative;
+  height: 138px;
+  margin: 0 4px;
+}
+.tl-line {
+  position: absolute;
+  top: 9px;
+  left: 6px;
+  right: 6px;
+  height: 1px;
+  background: #e4ecf1;
+}
+.tl-item {
+  position: absolute;
+  top: 10px;
+  width: 280px;
+  padding-top: 24px;
+}
+.tl-dot {
+  position: absolute;
+  top: -7px;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #cddbe4;
+  box-sizing: border-box;
+}
+.tl-item.done .tl-dot {
+  background: #e6eef3;
+  border-color: #d3e0e8;
+}
+.tl-item.now .tl-dot {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 4px var(--c-accent-soft);
+}
+.tl-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--c-text);
+  white-space: nowrap;
+}
+.tl-item.done .tl-name {
+  color: #8b96a1;
+}
+.tl-date {
+  margin-top: 5px;
   font-size: 11.5px;
-  color: #b91c1c;
+  color: var(--c-text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.notice-body {
+.tl-state {
+  display: inline-block;
+  margin-top: 7px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  background: #f4f7f9;
+  color: #8495a3;
+}
+.tl-item.now .tl-state {
+  background: var(--c-accent-soft);
+  color: var(--c-accent-text);
+}
+.tl-note {
+  margin: 7px 0 0;
+  max-width: 250px;
+  font-size: 11px;
+  line-height: 1.55;
+  color: #7b8895;
+}
+.tl-hint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 10px 0 0;
+  padding-top: 9px;
+  border-top: 1px dashed #eef2f5;
+  font-size: 11px;
+  color: #93a2ae;
+}
+
+.feed-scroll {
+  --row-h: 84px;
+  max-height: calc(var(--row-h) * 5);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 0.2s;
+}
+.feed-scroll:hover {
+  scrollbar-color: rgb(148 166 180 / 55%) transparent;
+}
+.feed-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.feed-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 3px;
+}
+.feed-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgb(148 166 180 / 55%);
+}
+.feed-row {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 12px;
+  height: var(--row-h);
+  box-sizing: border-box;
+  padding: 10px 0;
+  border-top: 1px solid #f1f4f7;
+}
+.feed-row:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+.feed-tag {
+  align-self: start;
+  justify-self: start;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.tag-admissionTicket {
+  background: #e8f4f5;
+  color: #347e8c;
+}
+.tag-policy {
+  background: #eef2ff;
+  color: #4b54c7;
+}
+.tag-exam {
+  background: #fff7ed;
+  color: #b45309;
+}
+.tag-registration {
+  background: #ecfdf5;
+  color: #047857;
+}
+.tag-confirmation {
+  background: #f0f9ff;
+  color: #0369a1;
+}
+.tag-schoolNotice {
+  background: #f5f3ff;
+  color: #7c3aed;
+}
+.feed-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.feed-title h3 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--c-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.feed-latest {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #fff7ed;
+  color: #b45309;
+  font-size: 10px;
+  line-height: 16px;
+  border: 1px solid #fde3c8;
+}
+.feed-meta {
+  margin-top: 3px;
+  font-size: 11px;
+  color: #9aa6b1;
+  font-variant-numeric: tabular-nums;
+}
+.feed-text {
   margin: 4px 0 0;
   font-size: 11.5px;
   line-height: 1.6;
-  color: #6b7280;
+  color: #7b8895;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
-.rail-notes li.unread b {
-  color: var(--c-accent-dark);
-}
-.link-btn {
-  margin-top: 4px;
-  padding: 0;
+.feed-foot {
+  margin: 10px 0 0;
+  padding-top: 9px;
+  border-top: 1px dashed #eef2f5;
   font-size: 11px;
-  color: var(--c-accent);
-  background: none;
-  border: 0;
-  cursor: pointer;
+  color: #93a2ae;
+  line-height: 1.6;
 }
 </style>
