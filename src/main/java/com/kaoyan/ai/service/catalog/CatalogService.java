@@ -247,11 +247,12 @@ public class CatalogService {
         yield cachedPublicGet("knowledge_trees", key);
       }
       case "op027" -> {
-        List<JsonNode> points = new ArrayList<>();
+        Map<String, JsonNode> points = new LinkedHashMap<>();
         for (ObjectNode t : records("knowledge_trees"))
           if (t.path("category").asText().equals(c.q("subject")))
             for (JsonNode n : t.path("nodes"))
-              points.add(
+              points.putIfAbsent(
+                  n.path("id").asText(),
                   obj(
                       "knowledgeId",
                       n.get("id"),
@@ -263,7 +264,7 @@ public class CatalogService {
                       "结合课程资料复习定义、条件、典型题和常见误区。",
                       "sources",
                       t.get("sources")));
-        yield obj("items", points);
+        yield obj("items", points.values());
       }
       case "op031" -> {
         program(c.q("programId"));
@@ -332,7 +333,18 @@ public class CatalogService {
   public ObjectNode publicTree(ObjectNode t) {
     ObjectNode out = t.deepCopy();
     out.remove("category");
-    out.set("nodes", MAPPER.valueToTree(learningNodes(t)));
+    ArrayNode nodes = MAPPER.createArrayNode();
+    for (ObjectNode node : learningNodes(t)) {
+      ObjectNode item = MAPPER.createObjectNode();
+      item.set("id", node.get("id"));
+      item.set("parentId", node.get("parentId"));
+      item.set("name", node.get("name"));
+      item.set("depth", node.get("depth"));
+      item.set("order", node.get("order"));
+      item.set("subjectId", node.get("subjectId"));
+      nodes.add(item);
+    }
+    out.set("nodes", nodes);
     return out;
   }
 
