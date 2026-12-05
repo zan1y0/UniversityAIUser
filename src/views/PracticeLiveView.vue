@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import WorkspacePanels from '../components/WorkspacePanels.vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import { useCatalogStore } from '../stores/catalog';
+import { PUBLIC_SUBJECTS, resolveSubjectTree } from '../domain/live-subjects';
 import type {
   Answer,
   PracticeAttempt,
@@ -19,15 +20,21 @@ const route = useRoute();
 const type = ref<'daily' | 'weekly' | 'special'>('daily');
 const difficulty = ref<'easy' | 'medium' | 'hard'>('medium');
 const subjectId = ref('');
+const knowledgeId = ref('');
+const trees = ref<Record<string, Array<{ id: string; name: string; depth: number }>>>({});
 const session = ref<PracticeSession | null>(null);
 const index = ref(0);
 const picked = ref<string[]>([]);
 const attempts = ref<Record<string, PracticeAttempt>>({});
 const wrongItems = ref<WrongItem[]>([]);
 const busy = ref(false);
+const loadingSubjects = ref(false);
 const errorText = ref('');
 
 const subjects = computed(() => catalog.options('subjectId'));
+const knowledgePoints = computed(() =>
+  (trees.value[subjectId.value] || []).filter((n) => n.depth > 0),
+);
 const question = computed<Question | null>(() => session.value?.questions[index.value] ?? null);
 const attempt = computed(() => (question.value ? attempts.value[question.value.id] : undefined));
 const answered = computed(() => Object.keys(attempts.value).length);
@@ -35,6 +42,13 @@ const total = computed(() => session.value?.questions.length ?? 0);
 const correctCount = computed(() => Object.values(attempts.value).filter((a) => a.correct).length);
 
 const difficultyText = { easy: '简单', medium: '中等', hard: '较难' } as const;
+
+function defaultKnowledge(): string {
+  const list = knowledgePoints.value;
+  if (!list.length) return '';
+  const max = Math.max(...list.map((n) => n.depth));
+  return list.find((n) => n.depth === max)?.id ?? list[0]!.id;
+}
 
 function uid(): string {
   return crypto.randomUUID();
@@ -49,9 +63,39 @@ async function loadWrongItems() {
   }
 }
 
+async function loadSubjects() {
+  if (subjects.value.length) {
+    if (!subjectId.value) subjectId.value = String(subjects.value[0]?.value ?? '');
+    return;
+  }
+  loadingSubjects.value = true;
+  await Promise.all(
+    PUBLIC_SUBJECTS.map(async (item) => {
+      try {
+        const tree = await resolveSubjectTree(item.key);
+        catalog.add('subjectId', tree.subjectId, item.label, tree as unknown as Record<string, unknown>);
+        trees.value[tree.subjectId] = tree.nodes.map((n) => ({
+          id: n.id,
+          name: n.name,
+          depth: n.depth,
+        }));
+      } catch {
+        // 单科加载失败不影响其它科目
+      }
+    }),
+  );
+  loadingSubjects.value = false;
+  if (!subjectId.value) subjectId.value = String(subjects.value[0]?.value ?? '');
+  if (!knowledgeId.value) knowledgeId.value = defaultKnowledge();
+}
+
 async function start() {
   if (!subjectId.value) {
     errorText.value = '请先从学科列表里选择学科（可在公共课学习页加载后回来）。';
+    return;
+  }
+  if (type.value === 'special' && !knowledgeId.value) {
+    errorText.value = '专项训练需要先选择知识点，可在公共课学习页加载知识体系后重试。';
     return;
   }
   busy.value = true;
@@ -63,7 +107,7 @@ async function start() {
         body: {
           type: type.value,
           subjectId: subjectId.value,
-          knowledgeId: null,
+          knowledgeId: type.value === 'special' ? knowledgeId.value : null,
           difficulty: difficulty.value,
         },
       },
@@ -129,9 +173,14 @@ function prev() {
   picked.value = [];
 }
 
+watch(subjectId, () => {
+  knowledgeId.value = defaultKnowledge();
+});
+
 onMounted(() => {
   const fromQuery = route.query.subjectId;
   if (typeof fromQuery === 'string' && fromQuery) subjectId.value = fromQuery;
+  void loadSubjects();
   void loadWrongItems();
 });
 </script>
@@ -167,6 +216,15 @@ onMounted(() => {
                 </option>
               </select>
             </label>
+            <label v-if="type === 'special'" class="field">
+              <span>知识点</span>
+              <select v-model="knowledgeId">
+                <option value="">请选择知识点</option>
+                <option v-for="k in knowledgePoints" :key="k.id" :value="k.id">
+                  {{ k.name }}
+                </option>
+              </select>
+            </label>
             <label class="field">
               <span>难度</span>
               <select v-model="difficulty">
@@ -180,10 +238,7 @@ onMounted(() => {
             </button>
           </div>
           <p v-if="!subjects.length" class="dash-notice">
-            还没有可选学科：先去
-            <RouterLink to="/public-courses">公共课学习</RouterLink>
-            或 <RouterLink to="/professional-courses">专业课学习</RouterLink>
-            加载学科，再回来开始练习。
+            {{ loadingSubjects ? '正在加载可选学科…' : '暂时没有可选学科，稍后重试或刷新页面。' }}
           </p>
           <p v-else class="dash-notice">题目、选项与批改结果全部来自接口；答错会自动写入错题本。</p>
           <p v-if="errorText" class="dash-error">{{ errorText }}</p>

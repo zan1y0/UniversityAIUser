@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import { useCatalogStore } from '../stores/catalog';
@@ -8,6 +9,7 @@ import { localDate } from '../domain/logic';
 import type { Plan, PlanProgress, PlanTask } from '../api/generated';
 
 const catalog = useCatalogStore();
+const route = useRoute();
 
 const targetDate = ref(localDate(new Date(Date.now() + 60 * 86400000)));
 const dailyMinutes = ref(120);
@@ -189,7 +191,14 @@ async function adjust() {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  const fromQuery = route.query.planId;
+  if (typeof fromQuery === 'string' && fromQuery) planId.value = fromQuery;
+  if (!planId.value) {
+    const profile = catalog.profile ?? (await catalog.loadProfile());
+    const active = profile?.activePlanId;
+    if (typeof active === 'string' && active) planId.value = active;
+  }
   if (planId.value) void loadPlan();
 });
 </script>

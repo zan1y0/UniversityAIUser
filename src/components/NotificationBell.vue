@@ -110,10 +110,16 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <button class="icon-btn bell-button" type="button"
-    :aria-label="unread ? `消息通知，${unread} 条未读` : '消息通知'" @click="openInbox">
+  <button
+    class="icon-btn bell-button"
+    type="button"
+    :aria-label="unread ? `消息通知，${unread} 条未读` : '消息通知'"
+    @click="openInbox"
+  >
     <AppIcon name="bell" />
-    <span v-if="unread" class="bell-badge" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
+    <span v-if="unread" class="bell-badge" aria-hidden="true">{{
+      unread > 99 ? '99+' : unread
+    }}</span>
   </button>
   <dialog ref="inbox" class="inbox" aria-labelledby="inbox-title">
     <header>
@@ -128,34 +134,123 @@ onUnmounted(() => {
     <p v-else-if="!messages.length && !error" class="muted">暂无消息。</p>
     <ul v-if="messages.length" class="inbox-list">
       <li v-for="message in messages" :key="message.id">
-        <button class="message" type="button" :disabled="openingMessage" @click="openMessage(message)">
+        <button
+          class="message"
+          type="button"
+          :disabled="openingMessage"
+          @click="openMessage(message)"
+        >
           <strong>{{ message.title }} <small v-if="!message.read">未读</small></strong>
           <span class="message-content">{{ message.content }}</span>
-          <time :datetime="message.createdAt">通知时间 {{ timeFormat.format(new Date(message.createdAt)) }}（北京时间）</time>
+          <time :datetime="message.createdAt"
+            >通知时间 {{ timeFormat.format(new Date(message.createdAt)) }}（北京时间）</time
+          >
         </button>
       </li>
     </ul>
     <footer v-if="total > pageSize">
-      <button class="btn" type="button" :disabled="loading || page <= 1" @click="loadPage(page - 1)">上一页</button>
+      <button
+        class="btn"
+        type="button"
+        :disabled="loading || page <= 1"
+        @click="loadPage(page - 1)"
+      >
+        上一页
+      </button>
       <span>第 {{ page }} 页</span>
-      <button class="btn" type="button" :disabled="loading || page * pageSize >= total" @click="loadPage(page + 1)">下一页</button>
+      <button
+        class="btn"
+        type="button"
+        :disabled="loading || page * pageSize >= total"
+        @click="loadPage(page + 1)"
+      >
+        下一页
+      </button>
     </footer>
   </dialog>
 </template>
 
 <style scoped>
-button.icon-btn.bell-button { position: relative; display: inline-flex; }
-.bell-badge { position: absolute; top: -4px; right: -5px; min-width: 17px; padding: 1px 4px; border-radius: 20px; background: #B91C1C; color: white; font-size: 10px; text-align: center; }
-.inbox { box-sizing: border-box; position: fixed; inset: 64px 16px auto auto; margin: 0; width: min(420px, calc(100% - 32px)); max-height: calc(100dvh - 82px); padding: 18px; overflow: auto; border: 1px solid #CBD5E1; border-radius: 16px; color: #1F2937; }
-.inbox::backdrop { background: rgb(16 37 30 / 26%); }
-.inbox header, .inbox footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.inbox h2 { margin: 0; font-size: 1.15rem; }
-.inbox-list { list-style: none; padding: 0; margin: 12px 0; }
-.inbox-list li + li { border-top: 1px solid #E5E7EB; }
-.message { display: grid; gap: 5px; width: 100%; padding: 12px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.message:hover, .message:focus-visible { background: var(--c-accent-soft); }
-.message small { color: var(--c-accent-dark); }
-.message time { font-size: .8rem; color: #4B5563; }
-.message-content { white-space: pre-wrap; }
-.inbox-error { color: #B91C1C; }
+button.icon-btn.bell-button {
+  position: relative;
+  display: inline-flex;
+}
+.bell-badge {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  min-width: 17px;
+  padding: 1px 4px;
+  border-radius: 20px;
+  background: #b91c1c;
+  color: white;
+  font-size: 10px;
+  text-align: center;
+}
+.inbox {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 64px 16px auto auto;
+  margin: 0;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100dvh - 82px);
+  padding: 18px;
+  overflow: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  color: #1f2937;
+}
+.inbox::backdrop {
+  background: rgb(16 37 30 / 26%);
+}
+.inbox header,
+.inbox footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.inbox h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.inbox-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+.inbox-list li + li {
+  border-top: 1px solid #e5e7eb;
+}
+.message {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 12px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.message:hover,
+.message:focus-visible {
+  background: var(--c-accent-soft);
+}
+.message small {
+  color: var(--c-accent-dark);
+}
+.message time {
+  font-size: 0.8rem;
+  color: #4b5563;
+}
+.message-content {
+  white-space: pre-wrap;
+}
+.inbox-error {
+  color: #b91c1c;
+}
 </style>

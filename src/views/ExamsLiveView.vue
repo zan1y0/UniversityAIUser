@@ -24,7 +24,8 @@ const subjects = [
 type Subject = (typeof subjects)[number]['value'];
 
 const subject = ref<Subject>('politics');
-const examType = ref('考研真题');
+const PAPER_TYPES = ['自编模拟卷', '考研真题'] as const;
+const examType = ref<string>(PAPER_TYPES[0]);
 const yearText = ref('');
 const papers = ref<Paper[]>([]);
 const session = ref<ExamSession | null>(null);
@@ -321,7 +322,9 @@ onBeforeUnmount(() => {
               </label>
               <label class="field">
                 <span>试卷类型</span>
-                <input v-model="examType" placeholder="例如：考研真题" />
+                <select v-model="examType">
+                  <option v-for="t in PAPER_TYPES" :key="t" :value="t">{{ t }}</option>
+                </select>
               </label>
               <label class="field field-narrow">
                 <span>年份（可选）</span>

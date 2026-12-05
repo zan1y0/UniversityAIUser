@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { nextTick, onMounted, ref } from 'vue';
 import { request } from '../api/client';
 import { useAppStore } from '../stores/app';
 
@@ -20,6 +20,7 @@ const logs = ref<Audit[]>([]);
 const panel = ref('users');
 const reason = ref('');
 const reasonInput = ref<HTMLInputElement | null>(null);
+const detailCard = ref<HTMLElement | null>(null);
 const search = ref('');
 const roleFilter = ref('');
 const name = ref('');
@@ -83,7 +84,19 @@ function selectPanel(value: string) {
   selected.value = undefined;
   void run(load);
 }
-function detail(user: UserRow) { return run(async () => { selected.value = await request(userPath(user.id)) as UserRow; }); }
+async function detail(user: UserRow) {
+  await run(async () => { selected.value = await request(userPath(user.id)) as UserRow; });
+  if (selected.value?.id === user.id) await revealDetail();
+}
+async function revealDetail() {
+  await nextTick();
+  detailCard.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+async function openLegacy(user: UserRow) {
+  selected.value = user;
+  candidate.value = '';
+  await revealDetail();
+}
 function findRole(role: string) {
   roleFilter.value = role;
   selectPanel('users');
@@ -122,31 +135,11 @@ onMounted(() => {
         <label>角色 <select v-model="roleFilter"><option value="">全部</option><option v-for="role in roles" :key="role">{{ role }}</option></select></label>
         <button class="btn" :disabled="busy">查询</button>
       </form>
-      <article v-for="user in users" :key="user.id" class="identity-card">
-        <strong>{{ user.displayName || user.teacherLogin || user.legacyLogin || user.id }}</strong>
-        <span>{{ user.email }} {{ user.status === 'PENDING_ACTIVATION' ? '待激活' : user.status }} {{ user.roles.join('、') }}</span>
-        <span v-if="user.deliveryStatus">{{ invitationLabels[user.deliveryStatus] ?? user.deliveryStatus }}</span>
-        <span v-else-if="user.status === 'PENDING_ACTIVATION' && !user.email">尚未绑定邮箱，可在「历史账号」发起认领。</span>
+      <article v-if="selected" ref="detailCard" class="identity-card">
         <div class="admin-actions">
-          <button v-if="has('user:list')" class="btn" @click="detail(user)">详情</button>
-          <button v-if="has('user:disable') && user.status === 'ENABLED'" class="btn" @click="run(() =>
-            mutate(userPath(user.id) + '/disable', 'POST'), true)">禁用</button>
-          <button v-if="has('user:enable') && user.status === 'DISABLED' && user.verified" class="btn" @click="run(() =>
-            mutate(userPath(user.id) + '/enable', 'POST'), true)">恢复</button>
-          <template v-if="user.deliveryStatus && user.status === 'PENDING_ACTIVATION'">
-            <button v-if="has('teacher:invite') && has('user:update')" class="btn" @click="run(() =>
-              mutate(userPath(user.id) + '/invitation/resend', 'POST'), true, '邮件服务已接收重发的邀请，请使用最新邮件中的链接。')">重发邀请</button>
-            <button v-if="has('teacher:manage') && has('user:update')" class="btn" @click="run(() =>
-              mutate(userPath(user.id) + '/invitation/cancel', 'POST'), true)">取消邀请</button>
-          </template>
-          <button v-if="panel === 'legacy'" class="btn" @click="selected = user; candidate = ''">发起邮箱认领</button>
+          <strong>用户详情</strong>
+          <button class="text-btn small" type="button" @click="selected = undefined">关闭</button>
         </div>
-      </article>
-      <div v-if="panel === 'users' && has('user:list')" class="admin-actions">
-        <button class="btn" :disabled="busy || page === 0" @click="page--; run(load)">上一页</button>
-        <button class="btn" :disabled="busy || users.length < 50" @click="page++; run(load)">下一页</button>
-      </div>
-      <article v-if="selected" class="identity-card">
         <h2>{{ selected.displayName || selected.legacyLogin || selected.id }}</h2>
         <p>用户 ID {{ selected.id }} · {{ selected.email || '待绑定邮箱' }} · {{ selected.status }}</p>
         <form v-if="panel === 'legacy'" @submit.prevent="run(() =>
@@ -166,6 +159,30 @@ onMounted(() => {
           </form>
         </template>
       </article>
+      <article v-for="user in users" :key="user.id" class="identity-card">
+        <strong>{{ user.displayName || user.teacherLogin || user.legacyLogin || user.id }}</strong>
+        <span>{{ user.email }} {{ user.status === 'PENDING_ACTIVATION' ? '待激活' : user.status }} {{ user.roles.join('、') }}</span>
+        <span v-if="user.deliveryStatus">{{ invitationLabels[user.deliveryStatus] ?? user.deliveryStatus }}</span>
+        <span v-else-if="user.status === 'PENDING_ACTIVATION' && !user.email">尚未绑定邮箱，可在「历史账号」发起认领。</span>
+        <div class="admin-actions">
+          <button v-if="has('user:list')" class="btn" @click="detail(user)">详情</button>
+          <button v-if="has('user:disable') && user.status === 'ENABLED'" class="btn" @click="run(() =>
+            mutate(userPath(user.id) + '/disable', 'POST'), true)">禁用</button>
+          <button v-if="has('user:enable') && user.status === 'DISABLED' && user.verified" class="btn" @click="run(() =>
+            mutate(userPath(user.id) + '/enable', 'POST'), true)">恢复</button>
+          <template v-if="user.deliveryStatus && user.status === 'PENDING_ACTIVATION'">
+            <button v-if="has('teacher:invite') && has('user:update')" class="btn" @click="run(() =>
+              mutate(userPath(user.id) + '/invitation/resend', 'POST'), true, '邮件服务已接收重发的邀请，请使用最新邮件中的链接。')">重发邀请</button>
+            <button v-if="has('teacher:manage') && has('user:update')" class="btn" @click="run(() =>
+              mutate(userPath(user.id) + '/invitation/cancel', 'POST'), true)">取消邀请</button>
+          </template>
+          <button v-if="panel === 'legacy'" class="btn" @click="openLegacy(user)">发起邮箱认领</button>
+        </div>
+      </article>
+      <div v-if="panel === 'users' && has('user:list')" class="admin-actions">
+        <button class="btn" :disabled="busy || page === 0" @click="page--; run(load)">上一页</button>
+        <button class="btn" :disabled="busy || users.length < 50" @click="page++; run(load)">下一页</button>
+      </div>
     </template>
     <template v-if="panel === 'roles'">
       <article v-for="role in catalog" :key="role.code" class="identity-card">
