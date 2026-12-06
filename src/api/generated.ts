@@ -1,5 +1,5 @@
 // 从 contracts/openapi.json 生成；禁止手工修改。
-export const CONTRACT_VERSION = "1.8.0-school-decisions";
+export const CONTRACT_VERSION = "1.9.0-teaching-assignments";
 export type Source = { "title": string; "url": string; "publisher": string; "publishedAt": (string) | (null); "retrievedAt": string; "version": string };
 export type CurrentUser = { "id": string; "loginName": string; "displayName": string };
 export type Baseline = { "subjectId": string; "score": number; "maxScore": number };
@@ -223,7 +223,7 @@ export type ChatAttachmentCreated = { "id": string };
 export type AuthUserResponse = { "code": "OK"; "message": string; "data": AuthIdentity; "traceId": string };
 export type ChatAttachmentResponse = { "code": "OK"; "message": string; "data": ChatAttachmentCreated; "traceId": string };
 export type AuthIdentity = { "id": string; "email": string; "displayName": string; "activeRole": "STUDENT" | "TEACHER" | "ADMIN"; "roles": ("STUDENT" | "TEACHER" | "ADMIN")[]; "permissions": (string)[] };
-export type TeachingTask = { "id": string; "teacherId": string; "studentId": string; "title": string; "description": string; "deadline": string; "status": "pending" | "completed" | "cancelled" | "submitted" | "graded"; "version": number; "createdAt": string; "completedAt": string | null; "classId"?: string | null; "requiresSubmission"?: boolean; "submission"?: (TeachingSubmission) | (null); "publicationId"?: string };
+export type TeachingTask = { "id": string; "teacherId": string; "studentId": string; "title": string; "description": string; "assignment"?: string | null; "attachments"?: (TeachingTaskAttachment)[]; "deadline": string; "status": "pending" | "completed" | "cancelled" | "submitted" | "graded"; "version": number; "createdAt": string; "completedAt": string | null; "classId"?: string | null; "requiresSubmission"?: boolean; "submission"?: (TeachingSubmission) | (null); "publicationId"?: string };
 export type TeacherStudent = { "id": string; "displayName": string; "loginName": string };
 export type TeachingTeacher = { "id": string; "displayName": string; "connected": boolean };
 export type TeacherStudentList = { "items": (TeacherStudent)[] };
@@ -231,7 +231,7 @@ export type TeachingTeacherList = { "items": (TeachingTeacher)[] };
 export type TeachingTaskList = { "items": (TeachingTask)[] };
 export type TeacherConnection = { "teacherId": string; "connected": boolean };
 export type TeacherStudentSummary = { "studentId": string; "statistics": Dashboard; "planTaskCount": number; "completedPlanTaskCount": number; "examScores": ({ "id": string; "totalScore": number | null })[] };
-export type TeachingTaskInput = { "studentId": string; "title": string; "description": string; "deadline": string; "requiresSubmission"?: boolean };
+export type TeachingTaskInput = { "studentId": string; "title": string; "description": string; "assignment"?: string | null; "attachments"?: (TeachingTaskAttachmentInput)[]; "deadline": string; "requiresSubmission"?: boolean };
 export type TeachingVersionInput = { "version": number };
 export type op087Response = { "code": "OK"; "message": string; "data": TeacherStudentList; "traceId": string };
 export type op088Response = { "code": "OK"; "message": string; "data": TeacherStudentSummary; "traceId": string };
@@ -258,7 +258,7 @@ export type Response98 = { "code": "OK"; "message": string; "data": StudyModeSet
 export type Response99 = { "code": "OK"; "message": string; "data": StudySupervisionState; "traceId": string };
 export type Response100 = { "code": "OK"; "message": string; "data": StudySupervisionTaskResult; "traceId": string };
 export type TeachingSubmission = { "taskId": string; "content": string; "submittedAt": string; "score": number | null; "feedback": string | null; "gradedAt": string | null; "attachment"?: (TeachingAttachment) | (null) };
-export type TeachingClassTaskInput = { "title": string; "description": string; "deadline": string; "requiresSubmission"?: boolean };
+export type TeachingClassTaskInput = { "title": string; "description": string; "assignment"?: string | null; "attachments"?: (TeachingTaskAttachmentInput)[]; "deadline": string; "requiresSubmission"?: boolean };
 export type TeachingClass = { "id": string; "name": string; "code": string; "teacherName": string; "memberCount": number };
 export type TeachingClassList = { "items": (TeachingClass)[] };
 export type TeachingClassInput = { "name": string; "code": string };
@@ -278,7 +278,7 @@ export type op108Response = { "code": "OK"; "message": string; "data": TeachingC
 export type EventTeachingTaskAssigned = { "eventId": string; "type": "teaching.task.assigned"; "resourceId": string; "version": number; "occurredAt": string; "data": { "taskId": string } };
 export type TeachingAttachment = { "fileName": string; "sizeBytes": number };
 export type TeachingPublishClassTarget = { "classId": string; "studentIds"?: (string)[] };
-export type TeachingBatchInput = { "title": string; "description": string; "deadline": string; "requiresSubmission"?: boolean; "classes"?: (TeachingPublishClassTarget)[]; "studentIds"?: (string)[] };
+export type TeachingBatchInput = { "title": string; "description": string; "assignment"?: string | null; "attachments"?: (TeachingTaskAttachmentInput)[]; "deadline": string; "requiresSubmission"?: boolean; "classes"?: (TeachingPublishClassTarget)[]; "studentIds"?: (string)[] };
 export type TeachingAttachmentSubmissionInput = { "version": number; "content"?: string; "file": string };
 export type op109Response = { "code": "OK"; "message": string; "data": TeacherStudentList; "traceId": string };
 export type op110Response = { "code": "OK"; "message": string; "data": TeachingClassPublishResult; "traceId": string };
@@ -368,6 +368,8 @@ export type SchoolOptions = { "years": (number)[]; "selectedYear": (number) | (n
 export type ResponseSchoolOptions = { "code": "OK"; "message": string; "data": SchoolOptions; "traceId": string };
 export type Response142 = { "code": "OK"; "message": string; "data": WrongItem; "traceId": string };
 export type Response143 = { "code": "OK"; "message": string; "data": PracticeSession; "traceId": string };
+export type TeachingTaskAttachmentInput = { "fileName": string; "contentType": string; "data": string };
+export type TeachingTaskAttachment = { "id": string; "fileName": string; "contentType": string; "sizeBytes": number };
 export interface Operations {
   op001: { input: {  }; output: Csrf };
   op002: { input: { body: LoginInput }; output: AuthIdentity };
@@ -529,4 +531,5 @@ export interface Operations {
   schoolOptions: { input: { query?: { "year"?: number } }; output: SchoolOptions };
   op142: { input: { path: { "id": string } }; output: WrongItem };
   op143: { input: { path: { "id": string } }; output: PracticeSession };
+  op144: { input: { path: { "id": string; "attachmentId": string } }; output: Blob };
 }
