@@ -1,8 +1,0 @@
-# 文件说明：前端 Git 忽略规则，排除依赖、构建产物和本机文件。
-node_modules/
-dist/
-.env.local
-.env.*.local
-playwright-report/
-test-results/
-*.tsbuildinfo
