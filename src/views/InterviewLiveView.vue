@@ -21,7 +21,7 @@ type Mode = (typeof modes)[number]['value'];
 const programId = ref('');
 const mode = ref<Mode>('professional');
 const language = ref<'zh-CN' | 'en-US'>('zh-CN');
-const duration = ref(15);
+const duration = ref(60);
 const interview = ref<Interview | null>(null);
 const question = ref<InterviewQuestion | null>(null);
 const turns = ref<InterviewTurn[]>([]);
@@ -55,6 +55,8 @@ async function start() {
     errorText.value = '请先填写院校专业 ID（来自智能择校）';
     return;
   }
+  const minutes = Math.min(3600, Math.max(60, Math.round(Number(duration.value) || 60)));
+  duration.value = minutes;
   busy.value = true;
   errorText.value = '';
   notice.value = '正在准备复试问题…';
@@ -92,10 +94,11 @@ async function submitAnswer() {
   errorText.value = '';
   notice.value = '正在生成追问…';
   try {
+    const requestId = uid();
     const accepted = await execute(
       'op066',
-      { path: { id: interview.value.id }, body: { text: content, requestId: uid() } },
-      { key: uid() },
+      { path: { id: interview.value.id }, body: { text: content, requestId } },
+      { key: requestId },
     );
     answer.value = '';
     for (let i = 0; i < 20; i += 1) {
@@ -181,8 +184,8 @@ async function finish() {
               </select>
             </label>
             <label class="field field-narrow">
-              <span>时长</span>
-              <input v-model.number="duration" type="number" min="5" max="60" />
+              <span>时长（分钟）</span>
+              <input v-model.number="duration" type="number" min="60" max="3600" step="5" />
             </label>
             <button class="btn" :disabled="busy" @click="start">开始复试</button>
           </div>

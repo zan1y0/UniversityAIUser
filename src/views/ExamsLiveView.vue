@@ -38,8 +38,10 @@ const remaining = ref(0);
 const busy = ref(false);
 const errorText = ref('');
 const notice = ref('');
+const timeUp = ref(false);
 let clock = 0;
 let offset = 0;
+let autoSubmitAttempts = 0;
 
 const stage = computed<'list' | 'taking' | 'scoring' | 'done'>(() => {
   if (
@@ -91,6 +93,15 @@ function tick() {
   if (!session.value) return;
   const deadline = Date.parse(session.value.deadlineAt);
   remaining.value = Math.floor((deadline - (Date.now() - offset)) / 1000);
+  if (remaining.value <= 0) autoSubmit();
+}
+
+function autoSubmit() {
+  if (stage.value !== 'taking' || busy.value || autoSubmitAttempts >= 5) return;
+  autoSubmitAttempts += 1;
+  timeUp.value = true;
+  notice.value = '考试时间到，正在自动交卷…';
+  void submit();
 }
 
 async function search() {
@@ -117,6 +128,8 @@ async function start(paper: Paper) {
   busy.value = true;
   errorText.value = '';
   notice.value = '';
+  timeUp.value = false;
+  autoSubmitAttempts = 0;
   try {
     const requestId = uid();
     const created = await execute(
@@ -220,7 +233,14 @@ async function submit() {
     if (clock) clearInterval(clock);
     await pollResult();
   } catch (error) {
-    errorText.value = message(error, '交卷失败，请稍后重试');
+    if (error instanceof ApiError && error.status === 409) {
+      // 服务端定时任务已按截止时间关闭本次考试，这里只等结果，不再重复交卷。
+      if (clock) clearInterval(clock);
+      if (!result.value) result.value = { scoringStatus: 'queued' } as unknown as ExamResult;
+      await pollResult();
+    } else {
+      errorText.value = message(error, '交卷失败，请稍后重试');
+    }
   } finally {
     busy.value = false;
   }
@@ -229,9 +249,13 @@ async function submit() {
 async function pollResult() {
   if (!session.value) return;
   for (let i = 0; i < 15; i += 1) {
-    const current = await execute('op062', { path: { id: session.value.id } });
-    result.value = current;
-    if (['completed', 'failed', 'failed_retryable'].includes(current.scoringStatus)) break;
+    try {
+      const current = await execute('op062', { path: { id: session.value.id } });
+      result.value = current;
+      if (['completed', 'failed', 'failed_retryable'].includes(current.scoringStatus)) break;
+    } catch {
+      // 结果快照尚未生成，继续等待下一次轮询。
+    }
     await new Promise((resolve) => setTimeout(resolve, 1500));
   }
   if (result.value?.scoringStatus === 'completed') await loadRanking();
@@ -272,6 +296,8 @@ function reset() {
   versions.value = {};
   activeId.value = '';
   notice.value = '';
+  timeUp.value = false;
+  autoSubmitAttempts = 0;
   void search();
 }
 
@@ -380,7 +406,10 @@ onBeforeUnmount(() => {
             </div>
             <div class="dash-toolbar">
               <button class="btn secondary" :disabled="!canGo(-1)" @click="go(-1)">上一题</button>
-              <button class="btn secondary" :disabled="!canGo(1)" @click="go(1)">下一题</button>
+              <button v-if="canGo(1)" class="btn secondary" @click="go(1)">下一题</button>
+              <button v-else class="btn" :disabled="busy" @click="submitGuard.trigger()">
+                {{ busy ? '交卷中…' : '交卷并评分' }}
+              </button>
               <span class="muted small">{{ notice }}</span>
             </div>
             <p v-if="errorText" class="dash-error">{{ errorText }}</p>
@@ -394,6 +423,7 @@ onBeforeUnmount(() => {
               <span class="muted small">异步评分</span>
             </div>
             <p class="dash-notice">客观题即时判分，主观题按评分口径估算，出分后这里会自动更新。</p>
+            <p v-if="timeUp" class="dash-notice">考试时间到，已自动交卷，等待评分结果。</p>
           </section>
         </template>
 

@@ -267,11 +267,12 @@ async function saveEvent(): Promise<void> {
   }
   saving.value = true;
   try {
+    const eventId = crypto.randomUUID();
     const result = (await execute(
       'op071' as OperationId,
       {
         body: {
-          eventId: crypto.randomUUID(),
+          eventId,
           type: form.value.type,
           startAt: start.toISOString(),
           endAt: end.toISOString(),
@@ -279,7 +280,7 @@ async function saveEvent(): Promise<void> {
           focusSelfReport,
         },
       },
-      { key: crypto.randomUUID() },
+      { key: eventId },
     )) as { effectiveMinutes: number };
     savedMinutes.value = result.effectiveMinutes;
     app.notify(`已记录一次学习，计入 ${result.effectiveMinutes} 分钟`);

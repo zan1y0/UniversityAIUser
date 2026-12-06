@@ -5,7 +5,9 @@ import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import type { Program, ProgramComparison, ProgramFacts } from '../api/generated';
 import { provinceOptions } from '../domain/regions';
+import { useAppStore } from '../stores/app';
 
+const app = useAppStore();
 const view = ref<'list' | 'compare'>('list');
 const year = ref(new Date().getFullYear());
 const form = reactive({
@@ -72,13 +74,20 @@ const FIELD_LABELS: Record<string, string> = {
   admissionRatio: '报录比',
 };
 
-function metricOf(fact: ProgramFacts, type: 'scoreLine' | 'enrollment' | 'admissionRatio'): number | null {
+function metricOf(
+  fact: ProgramFacts,
+  type: 'scoreLine' | 'enrollment' | 'admissionRatio',
+): number | null {
   const rows = fact.metrics.filter((m) => m.type === type && m.value !== null);
   if (!rows.length) return null;
   return rows.reduce((best, cur) => (cur.year > best.year ? cur : best)).value;
 }
 
-function metricText(fact: ProgramFacts, type: 'scoreLine' | 'enrollment' | 'admissionRatio', suffix = ''): string {
+function metricText(
+  fact: ProgramFacts,
+  type: 'scoreLine' | 'enrollment' | 'admissionRatio',
+  suffix = '',
+): string {
   const value = metricOf(fact, type);
   return value === null ? '—' : `${value}${suffix}`;
 }
@@ -127,6 +136,15 @@ function toggle(p: Program) {
 
 function isSelected(p: Program) {
   return selected.value.some((p2) => p2.id === p.id);
+}
+
+async function copyId(p: Program) {
+  try {
+    await navigator.clipboard.writeText(p.id);
+    app.notify('院校专业 UUID 已复制，可填入复试训练');
+  } catch {
+    app.notify('复制失败，可手动选中 UUID 复制');
+  }
 }
 
 async function openCompare() {
@@ -232,6 +250,13 @@ onBeforeUnmount(() => {
                       <span class="tag">{{ difficultyText[p.difficulty] || p.difficulty }}</span>
                     </div>
                     <div class="dash-row-meta">{{ metaOf(p).join(' · ') }}</div>
+                    <div
+                      class="dash-row-id"
+                      title="点击复制 UUID，可粘贴到复试训练的院校专业 ID"
+                      @click="copyId(p)"
+                    >
+                      {{ p.id }}
+                    </div>
                   </div>
                   <div class="dash-row-col">
                     <span>参考线</span>
@@ -313,7 +338,9 @@ onBeforeUnmount(() => {
           <thead>
             <tr>
               <th>对比项</th>
-              <th v-for="f in comparison.programs" :key="f.program.id">{{ f.program.schoolName }}</th>
+              <th v-for="f in comparison.programs" :key="f.program.id">
+                {{ f.program.schoolName }}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -352,7 +379,8 @@ onBeforeUnmount(() => {
           </tbody>
         </table>
         <p class="table-note">
-          数据年份 {{ comparison.year }}；「分数差」= 你的参考分 {{ form.score }} − 该校分数线，正值表示高于参考线。
+          数据年份 {{ comparison.year }}；「分数差」= 你的参考分 {{ form.score }} −
+          该校分数线，正值表示高于参考线。
         </p>
       </div>
     </section>
@@ -419,7 +447,7 @@ onBeforeUnmount(() => {
 }
 /* 每档固定露出 5 整行，第 6 行不露头；行高写死，其余在组内滚动；滚动条默认透明 */
 .school-scroll {
-  --row-h: 64px;
+  --row-h: 76px;
   max-height: calc(var(--row-h) * 5);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -440,6 +468,22 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.school-scroll .dash-row-id {
+  margin-top: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #4b5563;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.school-scroll .dash-row-id:hover {
+  color: var(--c-text);
+  text-decoration: underline dotted;
 }
 .school-scroll:hover {
   scrollbar-color: rgba(148, 166, 180, 0.55) transparent;

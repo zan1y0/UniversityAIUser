@@ -132,13 +132,14 @@ async function setView(next: 'day' | 'week' | 'month') {
 async function complete(task: PlanTask) {
   if (!plan.value) return;
   try {
+    const eventId = uid();
     const updated = await execute(
       'op055',
       {
         path: { id: plan.value.id, taskId: task.id },
-        body: { version: task.version, eventId: uid() },
+        body: { version: task.version, eventId },
       },
-      { key: uid() },
+      { key: eventId },
     );
     plan.value = {
       ...plan.value,
