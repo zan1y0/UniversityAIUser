@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- 文件说明：师生教学 MyBatis 接口，维护指导关系、班级成员、任务发布、作业和附件，并支持归属检查。 本文件定义对应接口的 SQL 与结果映射。 -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kaoyan.ai.persistence.mapper.TeachingMapper">
 
+  <!-- 结果映射 task：将数据库列映射到 Java 构造参数或属性。 -->
   <resultMap id="task" type="com.kaoyan.ai.persistence.entity.TeachingTask">
     <constructor>
       <idArg column="id" javaType="string"/><arg column="teacher_id" javaType="string"/>
@@ -13,16 +15,19 @@
       <arg column="publication_id" javaType="string"/>
     </constructor>
   </resultMap>
+  <!-- 结果映射 attachment：将数据库列映射到 Java 构造参数或属性。 -->
   <resultMap id="attachment" type="com.kaoyan.ai.persistence.entity.TeachingAttachment">
     <constructor>
       <arg column="file_name" javaType="string"/><arg column="size_bytes" javaType="_int"/>
     </constructor>
   </resultMap>
+  <!-- 结果映射 attachmentContent：将数据库列映射到 Java 构造参数或属性。 -->
   <resultMap id="attachmentContent" type="com.kaoyan.ai.persistence.entity.TeachingAttachmentContent">
     <constructor>
       <arg column="file_content" javaType="[B" jdbcType="BLOB"/>
     </constructor>
   </resultMap>
+  <!-- 结果映射 teachingClass：将数据库列映射到 Java 构造参数或属性。 -->
   <resultMap id="teachingClass" type="com.kaoyan.ai.persistence.entity.TeachingClass">
     <constructor>
       <idArg column="id" javaType="string"/><arg column="teacher_id" javaType="string"/>
@@ -30,6 +35,7 @@
       <arg column="teacher_name" javaType="string"/><arg column="member_count" javaType="_long"/>
     </constructor>
   </resultMap>
+  <!-- 结果映射 submission：将数据库列映射到 Java 构造参数或属性。 -->
   <resultMap id="submission" type="com.kaoyan.ai.persistence.entity.TeachingSubmission">
     <constructor>
       <idArg column="task_id" javaType="string"/><arg column="content" javaType="string"/>
@@ -37,9 +43,11 @@
       <arg column="feedback" javaType="string"/><arg column="graded_at" javaType="string"/>
     </constructor>
   </resultMap>
+  <!-- 查询语句 teachers：对应 TeachingMapper.teachers 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="teachers" resultMap="com.kaoyan.ai.persistence.mapper.UserAccountMapper.account">
     SELECT u.* FROM app_users u JOIN sys_user_roles r ON u.id=r.user_id WHERE r.role_code='TEACHER' ORDER BY u.display_name,u.id LIMIT 200
   </select>
+  <!-- 查询语句 students：对应 TeachingMapper.students 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="students" resultMap="com.kaoyan.ai.persistence.mapper.UserAccountMapper.account">
     SELECT u.* FROM app_users u
     JOIN sys_user_roles r ON u.id=r.user_id AND r.role_code='STUDENT'
@@ -51,7 +59,9 @@
     )
     ORDER BY u.display_name,u.id
   </select>
+  <!-- 查询语句 connectedTeachers：对应 TeachingMapper.connectedTeachers 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="connectedTeachers" resultType="string">SELECT teacher_id FROM teacher_students WHERE student_id=#{student} AND status='active'</select>
+  <!-- 查询语句 related：对应 TeachingMapper.related 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="related" resultType="int">
     SELECT COUNT(*) FROM teacher_students ts
     JOIN sys_user_roles tr ON tr.user_id=ts.teacher_id AND tr.role_code='TEACHER'
@@ -63,58 +73,78 @@
       )
     )
   </select>
+  <!-- 更新语句 activate：对应 TeachingMapper.activate 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="activate">UPDATE teacher_students SET status='active' WHERE teacher_id=#{teacher} AND student_id=#{student}</update>
+  <!-- 新增语句 connect：对应 TeachingMapper.connect 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="connect">INSERT INTO teacher_students(teacher_id,student_id,status) VALUES (#{teacher},#{student},'active')</insert>
+  <!-- 更新语句 disconnect：对应 TeachingMapper.disconnect 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="disconnect">UPDATE teacher_students SET status='inactive' WHERE teacher_id=#{teacher} AND student_id=#{student}</update>
+  <!-- 查询语句 hasRelationRow：对应 TeachingMapper.hasRelationRow 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="hasRelationRow" resultType="boolean">
     SELECT COUNT(*) &gt; 0 FROM teacher_students WHERE teacher_id=#{teacher} AND student_id=#{student}
   </select>
+  <!-- 新增语句 insertRelationAnchor：对应 TeachingMapper.insertRelationAnchor 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="insertRelationAnchor">
     INSERT INTO teacher_students(teacher_id,student_id,status) VALUES (#{teacher},#{student},'inactive')
   </insert>
+  <!-- 新增语句 insertClass：对应 TeachingMapper.insertClass 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="insertClass">
     INSERT INTO teaching_classes(id,teacher_id,class_code,class_name) VALUES (#{id},#{teacherId},#{code},#{name})
   </insert>
+  <!-- 查询语句 lockClassByCode：对应 TeachingMapper.lockClassByCode 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="lockClassByCode" resultMap="teachingClass">
     SELECT c.*, NULL AS teacher_name, 0 AS member_count FROM teaching_classes c WHERE c.class_code=#{code} FOR UPDATE
   </select>
+  <!-- 查询语句 lockClassById：对应 TeachingMapper.lockClassById 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="lockClassById" resultMap="teachingClass">
     SELECT c.*, NULL AS teacher_name, 0 AS member_count FROM teaching_classes c WHERE c.id=#{id} FOR UPDATE
   </select>
+  <!-- 可复用 SQL 片段 classDetails：由 include 引用复用字段或过滤条件。 -->
   <sql id="classDetails">
     SELECT c.*, u.display_name AS teacher_name,
       (SELECT COUNT(*) FROM teaching_class_members roster WHERE roster.class_id=c.id) AS member_count
     FROM teaching_classes c JOIN app_users u ON u.id=c.teacher_id
   </sql>
+  <!-- 查询语句 teacherClasses：对应 TeachingMapper.teacherClasses 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="teacherClasses" resultMap="teachingClass">
     <include refid="classDetails"/> WHERE c.teacher_id=#{user} ORDER BY c.class_name,c.id
   </select>
+  <!-- 查询语句 studentClasses：对应 TeachingMapper.studentClasses 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="studentClasses" resultMap="teachingClass">
     <include refid="classDetails"/>
     JOIN teaching_class_members m ON m.class_id=c.id AND m.student_id=#{user}
     ORDER BY c.class_name,c.id
   </select>
+  <!-- 查询语句 classStudents：对应 TeachingMapper.classStudents 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="classStudents" resultMap="com.kaoyan.ai.persistence.mapper.UserAccountMapper.account">
     SELECT u.* FROM teaching_class_members m JOIN app_users u ON u.id=m.student_id
     JOIN sys_user_roles r ON r.user_id=m.student_id AND r.role_code='STUDENT'
     WHERE m.class_id=#{id} ORDER BY u.display_name,u.id
   </select>
+  <!-- 查询语句 ownsClass：对应 TeachingMapper.ownsClass 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="ownsClass" resultType="boolean">
     SELECT COUNT(*) &gt; 0 FROM teaching_classes WHERE id=#{id} AND teacher_id=#{teacher}
   </select>
+  <!-- 查询语句 classMember：对应 TeachingMapper.classMember 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="classMember" resultType="boolean">
     SELECT COUNT(*) &gt; 0 FROM teaching_class_members WHERE class_id=#{id} AND student_id=#{student}
   </select>
+  <!-- 新增语句 joinClass：对应 TeachingMapper.joinClass 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="joinClass">INSERT INTO teaching_class_members(class_id,student_id) VALUES (#{id},#{student})</insert>
+  <!-- 删除语句 leaveClass：对应 TeachingMapper.leaveClass 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <delete id="leaveClass">DELETE FROM teaching_class_members WHERE class_id=#{id} AND student_id=#{student}</delete>
+  <!-- 新增语句 insertPublication：对应 TeachingMapper.insertPublication 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="insertPublication">
     INSERT INTO teaching_publications(id,teacher_id,created_at) VALUES (#{id},#{teacher},#{createdAt})
   </insert>
+  <!-- 新增语句 insertTask：对应 TeachingMapper.insertTask 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="insertTask">
     INSERT INTO teaching_tasks(id,teacher_id,student_id,title,description,deadline,status,version,created_at,completed_at,class_id,requires_submission,publication_id)
     VALUES (#{id},#{teacherId},#{studentId},#{title},#{description},#{deadline},#{status},#{version},#{createdAt},#{completedAt},#{classId},#{requiresSubmission},#{publicationId})
   </insert>
+  <!-- 查询语句 task：对应 TeachingMapper.task 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="task" resultMap="task">SELECT * FROM teaching_tasks WHERE id=#{id}</select>
+  <!-- 可复用 SQL 片段 activeRelation：由 include 引用复用字段或过滤条件。 -->
   <sql id="activeRelation">
     (
       (t.class_id IS NULL AND EXISTS (
@@ -126,26 +156,35 @@
       )
     )
   </sql>
+  <!-- 查询语句 teacherTasks：对应 TeachingMapper.teacherTasks 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="teacherTasks" resultMap="task">SELECT t.* FROM teaching_tasks t WHERE t.teacher_id=#{user} AND <include refid="activeRelation"/> ORDER BY t.created_at DESC,t.id</select>
+  <!-- 查询语句 studentTasks：对应 TeachingMapper.studentTasks 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="studentTasks" resultMap="task">SELECT t.* FROM teaching_tasks t WHERE t.student_id=#{user} AND <include refid="activeRelation"/> ORDER BY t.created_at DESC,t.id</select>
+  <!-- 查询语句 submission：对应 TeachingMapper.submission 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="submission" resultMap="submission">SELECT * FROM teaching_submissions WHERE task_id=#{id}</select>
+  <!-- 新增语句 insertSubmission：对应 TeachingMapper.insertSubmission 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="insertSubmission">
     INSERT INTO teaching_submissions(task_id,content,submitted_at) VALUES (#{taskId},#{content},#{submittedAt})
   </insert>
+  <!-- 查询语句 attachment：对应 TeachingMapper.attachment 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="attachment" resultMap="attachment">
     SELECT file_name,size_bytes FROM teaching_submission_attachments WHERE task_id=#{id}
   </select>
+  <!-- 查询语句 attachmentContent：对应 TeachingMapper.attachmentContent 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="attachmentContent" resultMap="attachmentContent">
     SELECT file_content FROM teaching_submission_attachments WHERE task_id=#{id}
   </select>
+  <!-- 新增语句 insertAttachment：对应 TeachingMapper.insertAttachment 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="insertAttachment">
     INSERT INTO teaching_submission_attachments(task_id,file_name,size_bytes,file_content)
     VALUES (#{id},#{fileName},#{size},#{content,jdbcType=BLOB})
   </insert>
+  <!-- 更新语句 gradeSubmission：对应 TeachingMapper.gradeSubmission 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="gradeSubmission">
     UPDATE teaching_submissions SET score=#{score},feedback=#{feedback},graded_at=#{gradedAt}
     WHERE task_id=#{taskId} AND graded_at IS NULL
   </update>
+  <!-- 更新语句 transition：对应 TeachingMapper.transition 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="transition">
     UPDATE teaching_tasks SET status=#{status},version=version+1,completed_at=#{completedAt}
     WHERE id=#{id} AND teacher_id=#{teacher} AND student_id=#{student} AND status=#{from} AND version=#{version}

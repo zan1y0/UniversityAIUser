@@ -1,3 +1,6 @@
+/**
+ * 文件说明：MySQL 环境下 MyBatis 应用装配和持久化接入的测试，验证正常流程、关键边界及回归行为。
+ */
 package com.kaoyan.ai;
 
 import static com.kaoyan.ai.common.Jsons.*;
@@ -5,10 +8,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.kaoyan.ai.service.task.*;
 import com.kaoyan.ai.persistence.mapper.IdentityMapper;
 import com.kaoyan.ai.service.auth.AccountMail;
 import com.kaoyan.ai.service.auth.EmailVerificationService;
+import com.kaoyan.ai.service.exam.ExamDeadlineService;
+import com.kaoyan.ai.service.job.JobRecovery;
+import com.kaoyan.ai.service.job.JobWorker;
+import com.kaoyan.ai.service.job.PolicyImportService;
+import com.kaoyan.ai.service.study.ReminderService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +28,12 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 启动完整 MySQL 应用，验证配置、Flyway、控制器、认证和 MyBatis 的实际链路。 */
+/**
+ * 启动完整 MySQL 应用，验证配置、Flyway、控制器、认证和 MyBatis 的实际链路。
+ * MySQL 环境下 MyBatis 应用装配和持久化接入的测试，验证正常流程、关键边界及回归行为。
+ * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
+ * <p>主要协作依赖：{@code JobRecovery recovery}；{@code JobWorker worker}；{@code ExamDeadlineService deadlines}；{@code ReminderService reminders}；{@code PolicyImportService policies}；{@code MockMvc mvc}；{@code AccountMail mail}；{@code IdentityMapper accounts}；{@code EmailVerificationService codes}。</p>
+ */
 @EnabledIfSystemProperty(named = "mysql.integration", matches = "true")
 @ActiveProfiles("mysql")
 @SpringBootTest(classes = KaoyanAiApplication.class, properties = "app.seed-local=false")
@@ -38,6 +50,11 @@ class MybatisMysqlApplicationTests {
   @Autowired IdentityMapper accounts;
   @Autowired EmailVerificationService codes;
 
+  /**
+   * 验证完整 MySQL 应用可注册、认证并读取用户资料。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Transactional
   void fullMysqlApplicationRegistersAuthenticatesAndReadsProfile() throws Exception {

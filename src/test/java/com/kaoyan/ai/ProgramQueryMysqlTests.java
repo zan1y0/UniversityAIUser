@@ -1,0 +1,149 @@
+/**
+ * 文件说明：真实 MySQL 院校目录查询及避免全量负载扫描的测试，验证正常流程、关键边界及回归行为。
+ */
+package com.kaoyan.ai;
+
+import static com.kaoyan.ai.common.Jsons.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.kaoyan.ai.persistence.repository.ProgramQueryRepository;
+import com.kaoyan.ai.persistence.repository.RecordRepository;
+import java.time.Duration;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.mybatis.spring.annotation.MapperScan;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 显式连接本机 MySQL；测试行全部回滚，不启动业务后台任务。
+ * 真实 MySQL 院校目录查询及避免全量负载扫描的测试，验证正常流程、关键边界及回归行为。
+ * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
+ * <p>主要协作依赖：{@code ProgramQueryRepository queries}；{@code RecordRepository records}；{@code JdbcTemplate jdbc}。</p>
+ */
+@EnabledIfSystemProperty(named = "mysql.integration", matches = "true")
+@SpringBootTest(classes = ProgramQueryMysqlTests.Config.class)
+@ActiveProfiles("mysql")
+class ProgramQueryMysqlTests {
+  /**
+   * 当前数据库集成测试的 Spring 依赖配置。
+   * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
+   */
+  @Configuration(proxyBeanMethods = false)
+  @EnableAutoConfiguration
+  @MapperScan("com.kaoyan.ai.persistence.mapper")
+  @Import({ProgramQueryRepository.class, RecordRepository.class})
+  static class Config {}
+
+  @Autowired ProgramQueryRepository queries;
+  @Autowired RecordRepository records;
+  @Autowired JdbcTemplate jdbc;
+  @Autowired org.apache.ibatis.session.SqlSessionFactory sessions;
+
+  @Test
+  void filteredCountAndPageUseCoveringIndex() {
+    var parameters = new java.util.HashMap<String, Object>();
+    parameters.put("year", 2026);
+    parameters.put("major", "计算机技术");
+    parameters.put("score", 340.0);
+    parameters.put("limit", 20);
+    parameters.put("offset", 0L);
+    for (String method : java.util.List.of("count", "page")) {
+      var bound = sessions.getConfiguration().getMappedStatement(
+          "com.kaoyan.ai.persistence.mapper.ProgramQueryMapper." + method).getBoundSql(parameters);
+      Object[] args = bound.getParameterMappings().stream()
+          .map(mapping -> parameters.get(mapping.getProperty())).toArray();
+      var plan = jdbc.queryForList("EXPLAIN " + bound.getSql(), args);
+      assertTrue(plan.stream().anyMatch(row -> "programs".equals(row.get("table"))
+          && "ix_programs_public_year_page".equals(row.get("key"))
+          && row.get("Extra").toString().contains("Using index")), plan.toString());
+    }
+  }
+
+  @Test
+  void recommendationQueryStaysFastWithoutCache() {
+    long start = System.nanoTime();
+    var data = queries.recommendationData(2026, java.util.List.of("计算机技术"),
+        java.util.List.of("0812", "0835", "0839", "085404", "085405", "085410", "085411", "085412", "1405"));
+    System.out.printf("推荐候选验证 rows=%d originals=%d elapsedMs=%.1f%n", data.programs().size(),
+        data.originals().size(), (System.nanoTime() - start) / 1_000_000.0);
+    assertFalse(data.programs().isEmpty());
+    assertTrue(System.nanoTime() - start < Duration.ofSeconds(5).toNanos(), "推荐候选读取应在 5 秒内完成");
+  }
+
+  /**
+   * 验证目录筛选、分页和归属隔离保持原查询语义。
+   */
+  @Test
+  @Transactional
+  void filtersPageAndOwnerIsolationPreserveOriginalSemantics() {
+    String suffix = UUID.randomUUID().toString();
+    String major = "测试%_Ab" + suffix;
+    for (int i = 0; i < 6; i++) {
+      String id = UUID.randomUUID().toString();
+      records.create("programs", id, i == 5 ? "private-query-test" : "public",
+          obj("id", id, "year", 2099, "major", i == 4 ? major.toLowerCase() : major,
+              "region", i == 3 ? "江苏" : "上海", "difficulty", i == 2 ? "hard" : "medium",
+              "scoreLine", i == 0 ? null : i == 1 ? 340 : 360));
+    }
+    var all = queries.search(obj("year", 2099, "major", major));
+    assertEquals(4, all.path("total").asInt());
+    var first = queries.search(obj("year", 2099, "major", major, "pageSize", 2));
+    var second = queries.search(obj("year", 2099, "major", major, "page", 2, "pageSize", 2));
+    assertEquals(2, first.path("items").size());
+    assertEquals(2, second.path("items").size());
+    assertNotEquals(first.path("items").get(0).path("id"), second.path("items").get(0).path("id"));
+    var limited = queries.search(obj("year", 2099, "major", major, "region", "上海",
+        "difficulty", "medium", "score", 340));
+    assertEquals(2, limited.path("total").asInt()); // 保留缺线，包含恰好等于参考分。
+    assertEquals(1, queries.search(obj("year", 2099, "major", major, "score", 339)).path("total").asInt());
+    var beyond = queries.search(obj("year", 2099, "major", major, "page", 100));
+    assertEquals(4, beyond.path("total").asInt());
+    assertTrue(beyond.path("items").isEmpty());
+    records.replace("programs", first.path("items").get(0).path("id").asText(), "public",
+        obj("year", 2098, "major", major));
+    assertEquals(3, queries.search(obj("year", 2099, "major", major)).path("total").asInt());
+    assertEquals(1, queries.search(obj("year", 2098, "major", major)).path("total").asInt());
+    records.create("programs", UUID.randomUUID().toString(), "public",
+        obj("year", 2097, "major", major, "scoreLine", 340.123456));
+    assertEquals(0, queries.search(obj("year", 2097, "major", major, "score", 340.123455))
+        .path("total").asInt());
+    assertEquals(1, queries.search(obj("year", 2097, "major", major, "score", 340.123456))
+        .path("total").asInt());
+  }
+
+  /**
+   * 验证真实目录查询在数据库筛选分页，避免全量负载扫描。
+   */
+  @Test
+  void actualCatalogQueryAvoidsFullPayloadScan() {
+    for (int year : new int[]{2027, 2026}) {
+      long start = System.nanoTime();
+      var result = assertTimeout(Duration.ofSeconds(5), () ->
+          queries.search(obj("year", year, "major", "计算机技术", "score", 340)));
+      System.out.printf("院校查询验证 year=%d total=%d items=%d elapsedMs=%.1f%n", year,
+          result.path("total").asLong(), result.path("items").size(),
+          (System.nanoTime() - start) / 1_000_000.0);
+      assertTrue(result.path("items").size() <= 20);
+      result.path("items").forEach(row -> {
+        assertEquals(year, row.path("year").asInt());
+        assertTrue(row.path("major").asText().contains("计算机技术"));
+        assertTrue(row.path("scoreLine").isNull() || row.path("scoreLine").asDouble() <= 340);
+      });
+    }
+    var plan = jdbc.queryForList("EXPLAIN SELECT payload FROM programs WHERE owner_id='public' "
+        + "AND catalog_year=2027 ORDER BY created_at,id LIMIT 20");
+    assertEquals("ix_programs_public_year_page", plan.get(0).get("key"));
+    var absent = assertTimeout(Duration.ofSeconds(5), () ->
+        queries.search(obj("year", 2026, "major", "不存在的专业-" + UUID.randomUUID(), "score", 340)));
+    assertEquals(0, absent.path("total").asInt());
+    assertTrue(absent.path("items").isEmpty());
+  }
+}

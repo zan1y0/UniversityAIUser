@@ -1,3 +1,6 @@
+/**
+ * 文件说明：音频内容校验工具，使用 JDK 或配置的 ffprobe 检测真实音频时长，供上传校验使用。
+ */
 package com.kaoyan.ai.infrastructure.storage;
 
 import static com.kaoyan.ai.common.Jsons.*;
@@ -10,15 +13,31 @@ import javax.sound.sampled.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** WAV 使用 JDK 解码；其他格式可通过本机配置的 ffprobe 校验真实时长。 */
+/**
+ * WAV 使用 JDK 解码；其他格式可通过本机配置的 ffprobe 校验真实时长。
+ * 音频内容校验工具，使用 JDK 或配置的 ffprobe 检测真实音频时长，供上传校验使用。
+ */
 @Component
 public class AudioInspector {
   private final String ffprobe;
 
+  /**
+   * 创建AudioInspector实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
+   *
+   * @param ffprobe 用于检测非 WAV 音频的 ffprobe 程序路径
+   */
   public AudioInspector(@Value("${app.ffprobe-executable:}") String ffprobe) {
     this.ffprobe = ffprobe;
   }
 
+  /**
+   * 验证音频实际可解析性并取得秒数；WAV 使用 JDK，其他允许格式调用配置的 ffprobe。
+   * <p>业务拒绝：VALIDATION_FAILED：音频解码失败；PROVIDER_TIMEOUT：音频检查超时；DEPENDENCY_UNAVAILABLE：音频检查已停止；DEPENDENCY_UNAVAILABLE：音频工具不可用或未提供可核实时长。</p>
+   *
+   * @param bytes 实际文件二进制内容
+   * @param mime 识别或约定的媒体类型
+   * @return 可解析音频的真实时长，单位秒
+   */
   public double duration(byte[] bytes, String mime) {
     if (mime.equals("audio/wav")) {
       try (AudioInputStream in = AudioSystem.getAudioInputStream(new ByteArrayInputStream(bytes))) {

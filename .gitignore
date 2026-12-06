@@ -1,5 +1,9 @@
+# 文件说明：Git 忽略规则，排除本机凭据、运行数据、依赖及构建产物。
 
 .local-data/
+.work/
+/UniversityAIUser.sql
+/output/doc-review/
 .env
 .env.*
 !.env.example
@@ -64,13 +68,20 @@ coverage/
 pip-unpack-*/
 
 # ============================================================
-# 模型训练与推理服务：整体不入库
-#   决定：训练代码、数据集、权重、指标、曲线、服务代码全部留在本地，
-#   仓库只保留「规划文档」与「前后端对齐契约」。
-#   需要放行某个文件时，用 !model-training/xxx 例外语法（放在本段之后）。
+# 模型代码、配置、指标和复现脚本入库；仅排除数据、权重及运行状态。
 # ============================================================
-model-training/
-model-serving/
+model-training/.venv/
+model-serving/.venv/
+model-training/data/
+model-training/**/events.out.tfevents.*
+model-serving/state/
+model-serving/logs/
+*.pt
+*.pth
+*.onnx
+*.npz
+*.npy
+*.parquet
 
 # 本次新写的内部材料（个人学习与项目通读，不作为协作依据）
 docs/DKT算法零基础备考问答手册.md

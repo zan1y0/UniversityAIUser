@@ -1,10 +1,15 @@
+# 适用场景：显式激活 dev 的 MySQL 开发环境，使用环境变量传入连接信息。
+# 迁移位置：db/migration/mysql；关闭 H2 本地示例初始化。
+# 文件说明：开发环境配置，连接指定 MySQL 并使用 MySQL 迁移，关闭本地种子数据初始化。
 spring:
+  # 数据库连接配置；驱动和 URL 决定 H2 或 MySQL，业务表由 Flyway 迁移创建维护。
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:kaoyan_ai}?characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
     username: ${MYSQL_USER}
     password: ${MYSQL_PASSWORD}
+  # 扫描当前数据库的 SQL 与共用 Java 迁移，统一按版本执行；已有脚本不应随意改写。
   flyway:
-    locations: classpath:db/migration/mysql
+    locations: classpath:db/migration/mysql,classpath:com/kaoyan/ai/persistence/migration
 app:
   seed-local: false

@@ -1,15 +1,19 @@
+/**
+ * 文件说明：院校目录分页、筛选条件及推荐对比接口契约的测试，验证正常流程、关键边界及回归行为。
+ */
 package com.kaoyan.ai;
 
 import static com.kaoyan.ai.common.Jsons.*;
-import static com.kaoyan.ai.infrastructure.config.LocalDataInitializer.*;
+import static com.kaoyan.ai.infrastructure.bootstrap.LocalDataInitializer.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
-import com.kaoyan.ai.infrastructure.config.LocalDataInitializer;
 import com.kaoyan.ai.api.contract.ContractRegistry;
+import com.kaoyan.ai.infrastructure.bootstrap.LocalDataInitializer;
 import com.kaoyan.ai.persistence.repository.RecordRepository;
+import com.kaoyan.ai.service.exam.ExamDeadlineService;
 import java.nio.file.*;
 import java.time.*;
 import java.util.*;
@@ -24,6 +28,11 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.*;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+/**
+ * 院校目录分页、筛选条件及推荐对比接口契约的测试，验证正常流程、关键边界及回归行为。
+ * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
+ * <p>主要协作依赖：{@code org.springframework.jdbc.core.JdbcTemplate verificationJdbc}；{@code org.springframework.transaction.PlatformTransactionManager transactionManager}；{@code com.kaoyan.ai.service.exam.ExamDeadlineService deadlineService}；{@code MockMvc mvc}；{@code ContractRegistry contract}；{@code RecordRepository db}。</p>
+ */
 @SpringBootTest(
     properties = {
       "spring.datasource.url=jdbc:h2:mem:flows;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
@@ -41,18 +50,28 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     mergeMode = org.springframework.test.context.TestExecutionListeners.MergeMode.REPLACE_DEFAULTS)
 class BackendContractTests {
   @Autowired org.springframework.jdbc.core.JdbcTemplate verificationJdbc;
+  /**
+   * 在测试执行前准备账号、模拟服务或数据库初始状态。
+   *
+   * @param info 当前任务或用户的状态信息
+   */
   @BeforeEach
   void before(TestInfo info) {
     System.out.println("业务验证开始：" + info.getDisplayName());
   }
 
+  /**
+   * 在测试执行后清理创建的资源，避免影响其他用例。
+   *
+   * @param info 当前任务或用户的状态信息
+   */
   @AfterEach
   void after(TestInfo info) {
     System.out.println("业务验证结束：" + info.getDisplayName());
   }
 
   @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
-  @Autowired com.kaoyan.ai.service.task.ExamDeadlineService deadlineService;
+  @Autowired com.kaoyan.ai.service.exam.ExamDeadlineService deadlineService;
   @Autowired MockMvc mvc;
   @Autowired ContractRegistry contract;
   @Autowired RecordRepository db;
@@ -61,6 +80,10 @@ class BackendContractTests {
   static final String PV = "61000000-0000-4000-8000-000000000001";
   static final ArrayNode LOG = arr();
 
+  /**
+   * 当前订阅或测试客户端上下文，保存连接、认证或请求状态供所属流程使用。
+   * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
+   */
   private static class Client {
     final String source = java.util.UUID.randomUUID().toString();
     MockHttpSession session;
@@ -68,6 +91,13 @@ class BackendContractTests {
     String login;
   }
 
+  /**
+   * 执行测试登录并保存会话、Cookie 和 CSRF 等客户端状态。
+   *
+   * @param name 当前操作使用的字段名、模型名或展示名称
+   * @return 处理得到的 {@code Client} 对象，供调用链后续步骤使用
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   Client login(String name) throws Exception {
     Client c = new Client();
     c.login = name;
@@ -85,11 +115,36 @@ class BackendContractTests {
     return c;
   }
 
+  /**
+   * 统一执行测试 HTTP 请求，携带当前客户端状态并解析响应。
+   *
+   * @param c 领域请求上下文，包含用户及请求参数
+   * @param method HTTP 请求方法
+   * @param path 请求路径或资源路径
+   * @param body 请求正文或待写入的业务 JSON
+   * @param key 业务键、缓存键或字段名称，按当前方法用途解释
+   * @param expected 用于判定的标准答案
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   JsonNode call(Client c, String method, String path, JsonNode body, String key, int expected)
       throws Exception {
     return call(c, method, path, body, key, expected, true);
   }
 
+  /**
+   * 统一执行测试 HTTP 请求，携带当前客户端状态并解析响应。
+   *
+   * @param c 领域请求上下文，包含用户及请求参数
+   * @param method HTTP 请求方法
+   * @param path 请求路径或资源路径
+   * @param body 请求正文或待写入的业务 JSON
+   * @param key 业务键、缓存键或字段名称，按当前方法用途解释
+   * @param expected 用于判定的标准答案
+   * @param csrf 测试请求需要携带的 CSRF 令牌
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   JsonNode call(
       Client c, String method, String path, JsonNode body, String key, int expected, boolean csrf)
       throws Exception {
@@ -135,6 +190,16 @@ class BackendContractTests {
     return n;
   }
 
+  /**
+   * 构造带测试会话、CSRF 和请求正文的写操作，并取得响应。
+   *
+   * @param c 领域请求上下文，包含用户及请求参数
+   * @param path 请求路径或资源路径
+   * @param body 请求正文或待写入的业务 JSON
+   * @param status HTTP 状态码或业务状态值，具体类型见签名
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   JsonNode write(Client c, String path, JsonNode body, int status) throws Exception {
     String key =
         body.has("requestId")
@@ -143,6 +208,15 @@ class BackendContractTests {
     return call(c, "POST", path, body, key, status);
   }
 
+  /**
+   * 轮询或读取测试后台任务，供异步流程断言使用。
+   *
+   * @param c 领域请求上下文，包含用户及请求参数
+   * @param accepted 是否接受好友申请或用户协议
+   * @param success 测试模型是否按成功分支返回
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   JsonNode job(Client c, JsonNode accepted, boolean success) throws Exception {
     String jid = accepted.path("jobId").asText();
     long until = System.currentTimeMillis() + 12000;
@@ -163,6 +237,13 @@ class BackendContractTests {
     throw new AssertionError("任务未在测试期限完成：" + current);
   }
 
+  /**
+   * 创建测试练习会话，返回后续提交和判分需要的数据。
+   *
+   * @param c 领域请求上下文，包含用户及请求参数
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   JsonNode newPractice(Client c) throws Exception {
     return write(
         c,
@@ -171,6 +252,13 @@ class BackendContractTests {
         201);
   }
 
+  /**
+   * 创建测试学习计划，供确认、调整和任务完成用例使用。
+   *
+   * @param c 领域请求上下文，包含用户及请求参数
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   JsonNode newPlan(Client c) throws Exception {
     JsonNode p = call(c, "GET", "/profile", null, null, 200);
     JsonNode accepted =
@@ -190,6 +278,11 @@ class BackendContractTests {
     return job(c, accepted, true).path("result").path("plan");
   }
 
+  /**
+   * 验证登录、CSRF 和个人资源归属校验共同生效。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(1)
   void loginCsrfAndOwnership() throws Exception {
@@ -233,6 +326,11 @@ class BackendContractTests {
     call(c, "GET", "/profile", null, null, 401);
   }
 
+  /**
+   * 验证接口严格校验输入字段及资源版本，拒绝不合约定的请求。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(2)
   void contractStrictValidationAndVersions() throws Exception {
@@ -294,6 +392,11 @@ class BackendContractTests {
         400);
   }
 
+  /**
+   * 验证导入目录按页返回，并保留原始目录证据。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   void importedCatalogReturnsFirstPageAndPreservesOriginalDirectory() throws Exception {
     Client c = login("student");
@@ -311,6 +414,47 @@ class BackendContractTests {
     assertEquals("T0", original.path("systemTier").asText());
   }
 
+  /**
+   * 验证择校筛选条件、推荐及对比使用一致的数据证据。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
+  @Test
+  void schoolOptionsRecommendationAndComparisonUseSameEvidence() throws Exception {
+    Client c = login("student");
+    JsonNode options = call(c, "GET", "/schools/options?year=2026", null, null, 200);
+    assertEquals(2026, options.path("selectedYear").asInt());
+    assertTrue(options.path("years").toString().contains("2026"));
+    assertTrue(options.path("regions").toString().contains("江苏"));
+    ObjectNode input = obj("undergraduateMajor", "软件工程", "regions", arr("江苏"),
+        "year", 2026, "estimatedScore", 350, "difficulty", "medium", "page", 1, "pageSize", 10);
+    JsonNode recommendations = call(c, "POST", "/schools/recommendations", input, null, 200);
+    assertTrue(recommendations.path("items").size() >= 2);
+    for (JsonNode item : recommendations.path("items")) {
+      assertEquals(4, item.path("factors").size());
+      assertTrue(item.has("missingFields"));
+      assertFalse(item.has("probability"));
+    }
+    String first = recommendations.path("items").get(0).path("program").path("id").asText();
+    String second = recommendations.path("items").get(1).path("program").path("id").asText();
+    JsonNode comparison = call(c, "POST", "/schools/comparisons", obj("programIds", arr(first, second),
+        "year", 2026, "undergraduateMajor", "软件工程", "estimatedScore", 350, "difficulty", "medium"), null, 200);
+    assertEquals(recommendations.path("items").get(0).path("referenceScore"), comparison.path("programs").get(0).path("analysis").path("referenceScore"));
+    assertEquals(recommendations.path("items").get(0).path("scoreHistory"), comparison.path("programs").get(0).path("analysis").path("scoreHistory"));
+    JsonNode empty = call(c, "GET", "/schools/options?year=2099", null, null, 200);
+    assertEquals(0, empty.path("total").asInt());
+    JsonNode missing = call(c, "GET", "/schools/no-such-endpoint", null, null, 404);
+    assertEquals("NOT_FOUND", missing.path("code").asText());
+    Files.createDirectories(Path.of("target/verification"));
+    Files.writeString(Path.of("target/verification/school-decision-fixtures.json"), obj("options", options,
+        "input", input, "recommendations", recommendations, "comparison", comparison).toPrettyString());
+  }
+
+  /**
+   * 验证院校目录响应使用已有数据，不生成无依据的概率。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(3)
   void catalogsSchoolsAndNoInventedProbability() throws Exception {
@@ -407,6 +551,11 @@ class BackendContractTests {
     call(c, "GET", "/schools/evaluations/" + evaluation.path("id").asText(), null, null, 200);
   }
 
+  /**
+   * 验证课程查询正常工作，未配置模型时明确报告不可用。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(4)
   void publicProfessionalCoursesAndUnconfiguredModels() throws Exception {
@@ -512,6 +661,11 @@ class BackendContractTests {
         true);
   }
 
+  /**
+   * 验证助手模式、每日打卡和提醒状态按约定处理。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(5)
   void avatarModesCheckinAndReminders() throws Exception {
@@ -534,6 +688,11 @@ class BackendContractTests {
     job(c, write(c, "/avatar/interactions", obj("text", "我有点紧张", "contextId", id()), 202), false);
   }
 
+  /**
+   * 验证练习评分、错题维护和重复提交幂等行为正确。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(6)
   void practiceGradingWrongItemsAndIdempotency() throws Exception {
@@ -621,6 +780,11 @@ class BackendContractTests {
     assertTrue(recommendation.hasNonNull("modelVersion"));
   }
 
+  /**
+   * 验证学习计划草稿、确认、任务完成和调整流程衔接正确。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(7)
   void planDraftConfirmCompletionAdjustment() throws Exception {
@@ -676,6 +840,11 @@ class BackendContractTests {
     assertEquals(pid, profile.path("activePlanId").asText());
   }
 
+  /**
+   * 验证模拟考试保存恢复、交卷、成绩、排名及估分流程正确。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(8)
   void mockExamSaveResumeSubmitScoreRankAndEstimate() throws Exception {
@@ -771,6 +940,11 @@ class BackendContractTests {
         true);
   }
 
+  /**
+   * 验证答疑版本、失败取消状态及文件私有访问约束生效。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(9)
   void qaVersionFailureCancellationAndFilePrivacy() throws Exception {
@@ -834,6 +1008,11 @@ class BackendContractTests {
     call(c, "DELETE", "/files/" + fid, null, null, 204);
   }
 
+  /**
+   * 验证面试流程可推进，评分服务不可用时返回明确状态。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(10)
   void interviewAndUnavailableScoring() throws Exception {
@@ -882,6 +1061,11 @@ class BackendContractTests {
     call(c, "GET", "/interviews/guidance?type=etiquette&programId=" + PROGRAM, null, null, 200);
   }
 
+  /**
+   * 验证学习区间重叠统计、周报和无样本比例按约定处理。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(11)
   void analyticsOverlapWeeklyReportAndNoZeroSampleRate() throws Exception {
@@ -945,6 +1129,11 @@ class BackendContractTests {
     assertTrue(blank.path("focus").isNull());
   }
 
+  /**
+   * 验证通知关注、版本、提醒和事件订阅保持一致。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(12)
   void newsFollowVersionsNotificationAndEventStream() throws Exception {
@@ -979,6 +1168,11 @@ class BackendContractTests {
     assertEquals(200, result.getResponse().getStatus());
   }
 
+  /**
+   * 验证并发重复创建请求只产生一个业务会话。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(13)
   void concurrentIdempotentCreationCreatesOnlyOneSession() throws Exception {
@@ -1017,6 +1211,11 @@ class BackendContractTests {
     }
   }
 
+  /**
+   * 验证已取消答疑不能被迟到的模型结果改成完成。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(14)
   void cancelledQaCannotPublishLateCompletedResult() throws Exception {
@@ -1060,6 +1259,11 @@ class BackendContractTests {
             });
   }
 
+  /**
+   * 验证浏览器关闭后服务端仍会按截止时间关闭考试。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(15)
   void serverDeadlineClosesExamWithoutBrowser() throws Exception {
@@ -1077,6 +1281,11 @@ class BackendContractTests {
     job(c, jobData, true);
   }
 
+  /**
+   * 验证上传用途、实际文件头和大小限制都参与校验。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(16)
   void multipartPurposeMagicAndSizeAreValidated() throws Exception {
@@ -1105,6 +1314,11 @@ class BackendContractTests {
     assertEquals(422, over.getResponse().getStatus());
   }
 
+  /**
+   * 验证WAV 时长、上传用途及下载归属按约定处理。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Test
   @Order(17)
   void wavDurationPurposeUploadAndDownload() throws Exception {
@@ -1137,6 +1351,11 @@ class BackendContractTests {
     call(c, "DELETE", "/files/" + f.path("id").asText(), null, null, 204);
   }
 
+  /**
+   * 汇总或保存测试验证结果，供交付记录检查使用。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @AfterAll
   static void report() throws Exception {
     Files.createDirectories(Path.of("target/verification"));

@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- 文件说明：RBAC 关联查询与维护接口，查询用户角色和角色权限，并新增或撤销用户角色。 本文件定义对应接口的 SQL 与结果映射。 -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kaoyan.ai.persistence.mapper.RbacMapper">
 
+  <!-- 查询语句 roles：对应 RbacMapper.roles 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="roles" resultType="string">SELECT role_code FROM sys_user_roles WHERE user_id=#{user} ORDER BY role_code</select>
+  <!-- 查询语句 permissions：对应 RbacMapper.permissions 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="permissions" resultType="string">SELECT permission_code FROM sys_role_permissions WHERE role_code=#{role} ORDER BY permission_code</select>
+  <!-- 新增语句 grant：对应 RbacMapper.grant 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="grant">INSERT INTO sys_user_roles(user_id,role_code) VALUES (#{user},#{role})</insert>
+  <!-- 删除语句 revoke：对应 RbacMapper.revoke 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <delete id="revoke">DELETE FROM sys_user_roles WHERE user_id=#{user} AND role_code=#{role}</delete>
 
 </mapper>

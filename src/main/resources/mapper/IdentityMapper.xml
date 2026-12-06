@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- 文件说明：邮箱身份和管理功能 MyBatis 接口，访问账号、角色权限目录、邀请、管理锁及安全审计等数据。 本文件定义对应接口的 SQL 与结果映射。 -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kaoyan.ai.persistence.mapper.IdentityMapper">
+  <!-- 结果映射 account：将数据库列映射到 Java 构造参数或属性。 -->
   <resultMap id="account" type="com.kaoyan.ai.persistence.entity.EmailAccount">
     <constructor>
       <idArg column="id" javaType="java.lang.String"/>
@@ -12,35 +14,54 @@
       <arg column="auth_version" javaType="_long"/>
     </constructor>
   </resultMap>
+  <!-- 查询语句 byEmail：对应 IdentityMapper.byEmail 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="byEmail" resultMap="account">SELECT * FROM app_users WHERE email=#{email}</select>
+  <!-- 查询语句 byId：对应 IdentityMapper.byId 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="byId" resultMap="account">SELECT * FROM app_users WHERE id=#{id}</select>
+  <!-- 查询语句 lockUser：对应 IdentityMapper.lockUser 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="lockUser" resultMap="account">SELECT * FROM app_users WHERE id=#{id} FOR UPDATE</select>
+  <!-- 查询语句 legacyTeacherHash：对应 IdentityMapper.legacyTeacherHash 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="legacyTeacherHash" resultType="string">SELECT password_hash FROM teacher_accounts WHERE user_id=#{id}</select>
+  <!-- 更新语句 markDevelopmentAccount：对应 IdentityMapper.markDevelopmentAccount 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="markDevelopmentAccount">
     UPDATE app_users SET email=#{email}, email_verified_at=CURRENT_TIMESTAMP, account_status='ENABLED'
     WHERE id=#{id} AND email IS NULL
   </update>
+  <!-- 查询语句 lock：对应 IdentityMapper.lock 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="lock" resultType="int">SELECT lock_id FROM identity_locks WHERE lock_id=#{id} FOR UPDATE</select>
+  <!-- 新增语句 insertAccount：对应 IdentityMapper.insertAccount 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="insertAccount">
     INSERT INTO app_users(id,login_name,email,display_name,password_hash,account_status,email_verified_at,terms_accepted_at)
     VALUES(#{id},CONCAT('email:',#{id}),#{email},#{name},#{hash},#{status},
       CASE WHEN #{verified} THEN CURRENT_TIMESTAMP ELSE NULL END,
       CASE WHEN #{terms} THEN CURRENT_TIMESTAMP ELSE NULL END)
   </insert>
+  <!-- 更新语句 activate：对应 IdentityMapper.activate 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="activate">
     UPDATE app_users SET email=#{email},password_hash=#{hash},account_status='ENABLED',
       email_verified_at=CURRENT_TIMESTAMP,auth_version=auth_version+1 WHERE id=#{id} AND account_status='PENDING_ACTIVATION'
   </update>
+  <!-- 更新语句 changeEmail：对应 IdentityMapper.changeEmail 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="changeEmail">UPDATE app_users SET email=#{email},email_verified_at=CURRENT_TIMESTAMP,auth_version=auth_version+1 WHERE id=#{id}</update>
+  <!-- 更新语句 changePassword：对应 IdentityMapper.changePassword 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="changePassword">UPDATE app_users SET password_hash=#{hash},auth_version=auth_version+1 WHERE id=#{id}</update>
+  <!-- 更新语句 changeStatus：对应 IdentityMapper.changeStatus 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="changeStatus">UPDATE app_users SET account_status=#{status},auth_version=auth_version+1 WHERE id=#{id}</update>
+  <!-- 更新语句 renameUser：对应 IdentityMapper.renameUser 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="renameUser">UPDATE app_users SET display_name=#{name} WHERE id=#{id}</update>
+  <!-- 更新语句 bumpVersion：对应 IdentityMapper.bumpVersion 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="bumpVersion">UPDATE app_users SET auth_version=auth_version+1 WHERE id=#{id}</update>
+  <!-- 删除语句 revokeTokens：对应 IdentityMapper.revokeTokens 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <delete id="revokeTokens">DELETE FROM auth_tokens WHERE user_id=#{id}</delete>
+  <!-- 查询语句 bootstrap：对应 IdentityMapper.bootstrap 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="bootstrap" resultType="string">SELECT user_id FROM admin_bootstrap WHERE slot=1</select>
+  <!-- 查询语句 bootstrapCompleted：对应 IdentityMapper.bootstrapCompleted 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="bootstrapCompleted" resultType="boolean">SELECT CASE WHEN completed_at IS NULL THEN FALSE ELSE TRUE END FROM admin_bootstrap WHERE slot=1</select>
+  <!-- 更新语句 reserveBootstrap：对应 IdentityMapper.reserveBootstrap 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="reserveBootstrap">UPDATE admin_bootstrap SET user_id=#{id} WHERE slot=1 AND user_id IS NULL</update>
+  <!-- 更新语句 completeBootstrap：对应 IdentityMapper.completeBootstrap 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="completeBootstrap">UPDATE admin_bootstrap SET user_id=#{id},completed_at=CURRENT_TIMESTAMP WHERE slot=1</update>
+  <!-- 查询语句 users：对应 IdentityMapper.users 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="users" resultType="map">
     SELECT u.id AS "id",u.email AS "email",u.display_name AS "displayName",u.account_status AS "status",
       i.delivery_status AS "deliveryStatus", CASE WHEN u.email_verified_at IS NULL THEN FALSE ELSE TRUE END AS "verified"
@@ -49,6 +70,7 @@
       AND (#{role}='' OR EXISTS (SELECT 1 FROM sys_user_roles r WHERE r.user_id=u.id AND r.role_code=#{role}))
     ORDER BY u.id LIMIT 50 OFFSET #{offset}
   </select>
+  <!-- 查询语句 legacyUsers：对应 IdentityMapper.legacyUsers 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="legacyUsers" resultType="map">
     SELECT u.id AS "id",u.login_name AS "legacyLogin",t.login_name AS "teacherLogin",
       u.display_name AS "displayName", i.email AS "email", i.delivery_status AS "deliveryStatus",
@@ -57,37 +79,55 @@
     LEFT JOIN account_invitations i ON i.user_id=u.id
     WHERE u.email IS NULL ORDER BY u.id
   </select>
+  <!-- 查询语句 roleCatalog：对应 IdentityMapper.roleCatalog 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="roleCatalog" resultType="map">SELECT role_code AS "code",role_name AS "name" FROM sys_roles ORDER BY role_code</select>
+  <!-- 查询语句 permissionCatalog：对应 IdentityMapper.permissionCatalog 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="permissionCatalog" resultType="map">SELECT permission_code AS "code",permission_name AS "name" FROM sys_permissions ORDER BY permission_code</select>
+  <!-- 更新语句 renameRole：对应 IdentityMapper.renameRole 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="renameRole">UPDATE sys_roles SET role_name=#{name} WHERE role_code=#{role}</update>
+  <!-- 删除语句 clearPermissions：对应 IdentityMapper.clearPermissions 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <delete id="clearPermissions">DELETE FROM sys_role_permissions WHERE role_code=#{role}</delete>
+  <!-- 新增语句 addPermission：对应 IdentityMapper.addPermission 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="addPermission">INSERT INTO sys_role_permissions VALUES(#{role},#{permission})</insert>
+  <!-- 查询语句 effectiveAdmins：对应 IdentityMapper.effectiveAdmins 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="effectiveAdmins" resultType="int">
     SELECT COUNT(*) FROM app_users u JOIN sys_user_roles r ON r.user_id=u.id AND r.role_code='ADMIN'
     WHERE u.account_status='ENABLED' AND u.email_verified_at IS NOT NULL
       AND (SELECT COUNT(*) FROM sys_role_permissions p WHERE p.role_code='ADMIN'
         AND p.permission_code IN ('role:assign','permission:assign','user:enable'))=3
   </select>
+  <!-- 可复用 SQL 片段 invitationColumns：由 include 引用复用字段或过滤条件。 -->
   <sql id="invitationColumns">user_id AS "userId",email AS "email",purpose AS "purpose",
     token_digest AS "digest",expires_at AS "expiresAt",delivery_status AS "status"</sql>
+  <!-- 查询语句 invitationByUser：对应 IdentityMapper.invitationByUser 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="invitationByUser" resultType="map">SELECT <include refid="invitationColumns"/> FROM account_invitations WHERE user_id=#{id}</select>
+  <!-- 查询语句 invitationOwner：对应 IdentityMapper.invitationOwner 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="invitationOwner" resultType="string">SELECT user_id FROM account_invitations WHERE email=#{email}</select>
+  <!-- 查询语句 invitationByToken：对应 IdentityMapper.invitationByToken 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="invitationByToken" resultType="map">SELECT <include refid="invitationColumns"/> FROM account_invitations WHERE token_digest=#{digest}</select>
+  <!-- 查询语句 lockInvitationByToken：对应 IdentityMapper.lockInvitationByToken 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="lockInvitationByToken" resultType="map">SELECT <include refid="invitationColumns"/> FROM account_invitations WHERE token_digest=#{digest} FOR UPDATE</select>
+  <!-- 删除语句 removeInvitation：对应 IdentityMapper.removeInvitation 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <delete id="removeInvitation">DELETE FROM account_invitations WHERE user_id=#{id}</delete>
+  <!-- 新增语句 addInvitation：对应 IdentityMapper.addInvitation 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="addInvitation">
     INSERT INTO account_invitations VALUES(#{id},#{email},#{digest},#{purpose},#{expires},'PENDING')
   </insert>
+  <!-- 更新语句 delivery：对应 IdentityMapper.delivery 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="delivery">UPDATE account_invitations SET delivery_status=#{status} WHERE token_digest=#{digest}</update>
+  <!-- 新增语句 audit：对应 IdentityMapper.audit 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="audit">
     INSERT INTO security_audit(id,actor_id,action_code,target_id,before_value,after_value,reason,trace_id)
     VALUES(#{id},#{actor},#{action},#{target},#{before},#{after},#{reason},#{trace})
   </insert>
+  <!-- 查询语句 auditList：对应 IdentityMapper.auditList 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="auditList" resultType="map">
     SELECT id AS "id",actor_id AS "actorId",action_code AS "action",target_id AS "target",
       before_value AS "before",after_value AS "after",reason AS "reason",trace_id AS "traceId",occurred_at AS "occurredAt"
     FROM security_audit ORDER BY occurred_at DESC,id DESC LIMIT 50 OFFSET #{offset}
   </select>
+  <!-- 查询语句 setting：对应 IdentityMapper.setting 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="setting" resultType="string">SELECT setting_value FROM managed_settings WHERE setting_key=#{key}</select>
+  <!-- 更新语句 updateSetting：对应 IdentityMapper.updateSetting 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="updateSetting">UPDATE managed_settings SET setting_value=#{value} WHERE setting_key=#{key}</update>
 </mapper>

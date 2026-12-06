@@ -1,8 +1,8 @@
 本仓库包含同一个软件项目的后端 UniversityAIUser 与前端 UniversityAIUserPage：后端位于根目录，最新前端源码收录在 `frontend/`。登录／注册与 JWT 认证说明见 [登录注册与JWT](docs/登录注册与JWT.md)。
 
-学生、老师、管理员统一使用邮箱登录。发码、老师邀请、首位管理员初始化、数据库权限、迁移与验证见 [统一邮箱认证与三角色 RBAC 交付](docs/统一邮箱认证与三角色RBAC-交付.md)。桌面版 `UniversityAIUserPage` 与仓库版 `frontend/` 均已适配。
+学生、老师、管理员统一使用邮箱登录。发码、老师邀请、首位管理员初始化、数据库权限、迁移与验证见 [统一邮箱认证与三角色 RBAC 交付](docs/统一邮箱认证与三角色RBAC-交付.md)。前端统一在 `frontend/` 中维护；桌面的 `UniversityAIUserPage` 仅保留为整合前副本。
 
-当前包目录已按功能归组，阅读顺序见 [包目录与调用顺序](docs/包目录与调用顺序.md)。
+后端目录、全部正式类与测试类的简明说明见 [后端目录与类说明](docs/后端目录与类说明.md)，按实际目录排列，并说明 MyBatis、数据库迁移及请求运行顺序。快速阅读见 [包目录与调用顺序](docs/包目录与调用顺序.md)。
 
 当前后端已迁移为 MyBatis 分层结构，目录、数据兼容及 MySQL 验证见 [MyBatis迁移与MySQL验证](docs/MyBatis迁移与MySQL验证.md)。
 
@@ -10,7 +10,7 @@
 
 # 大学生考研 AI 导学系统
 
-后端以原课程文档的 11 个模块和 `contracts/openapi.json` 为范围，独立构建及本地运行。前端是 Vue 3 + TypeScript + Vite 项目，使用说明见 [frontend/README.md](frontend/README.md)。前后端统一保存在本仓库，分别构建和启动。已配置本机 MySQL；外部模型与 Nginx 尚未配置。
+后端以原课程文档的 11 个模块和 `contracts/openapi.json` 为范围，独立构建及本地运行。前端是 Vue 3 + TypeScript + Vite 项目，使用说明见 [frontend/README.md](frontend/README.md)。前后端统一保存在本仓库，分别构建和启动。已配置本机 MySQL；外部模型按各自配置接入。Nginx 已补齐 HTTPS、缓存与部署脚本并完成本机验证，生产部署及 CDN 接入见 [Nginx部署与CDN接入](docs/Nginx部署与CDN接入.md)，验证范围见 [验收记录](docs/Nginx部署验收记录.md)。
 
 克隆仓库后，在根目录按下文配置并启动后端；另开终端进入 `frontend/`，执行 `npm ci`、`npm run dev` 启动前端。本机数据库、密码和模型密钥需要自行配置，参考 `.env.example`；依赖目录、构建产物和本机私有配置不提交到 Git。数字人三种模式的演示、迁移和验证见[数字人陪伴督学](docs/数字人陪伴督学.md)。
 
@@ -35,7 +35,7 @@ local 配置使用 `.local-data/kaoyan.mv.db`，不是你的 MySQL 数据库。F
 
 ## 前端协作
 
-前端启动 Vite 开发服务器后切换“真实接口模式”。开发代理将 `/api/v1` 原路径转发到本后端 8080 端口。前端无需复制到后端，不加入 Maven 构建，也没有新增部署要求。
+前端启动 Vite 开发服务器后切换“真实接口模式”。开发代理将 `/api/v1` 原路径转发到本后端 8080 端口。前端位于 `frontend/`，作为独立 Node.js 项目运行，不加入 Maven 构建。
 
 所有路径、请求方法和字段以 [OpenAPI 契约](contracts/openapi.json) 为准。邮箱认证使用 `/auth` 接口，JWT 经 HttpOnly `AUTH_TOKEN` Cookie 签发；`/session/login` 兼容同一邮箱凭据。注册、登录前获取 CSRF，成功后再获取一次，所有写请求均须携带绑定到会话的 `X-CSRF-Token`。幂等写请求还须携带 UUID `Idempotency-Key`；有 `requestId` 或 `eventId` 时二者必须一致。
 
@@ -133,3 +133,24 @@ Apifox 的 4 次任务轮询依赖脚本设置的请求间隔；资源或模型�
 
 Java 17、UTF-8，类/方法使用英文命名，关键业务规则用中文注释。控制器不接受 userId 指定当前用户，不返回数据库用户实体或密钥；不得修改既定契约字段来绕过校验；写请求必须检查归属、版本和状态。日志使用 traceId，不打印账号密码、Cookie、CSRF 或模型密钥。Java 源码采用统一格式，业务变更附相应集成测试。
 
+
+## 文件顶部说明与特殊格式
+
+Java 源码及测试类、前端 TypeScript/Vue/CSS、Mapper XML、应用 YAML 和部署配置顶部已补充中文职责说明。XML 声明保持在第一行，说明放在声明之后；TypeScript 的 tsconfig.json 使用其支持的 JSONC 注释。
+
+以下严格 JSON 文件不接受注释，保留原格式，其用途如下：
+
+| 文件 | 用途 |
+| --- | --- |
+| `frontend/package.json` | 前端项目元信息、依赖版本及开发、测试、构建命令。 |
+| `frontend/package-lock.json` | 锁定前端依赖解析结果与完整性信息。 |
+| `frontend/.prettierrc.json` | 前端代码格式化规则。 |
+| `contracts/openapi.json` | 项目接口契约，定义路径、权限相关操作、请求和响应模型。 |
+| `frontend/contracts/openapi.json` | 前端同步的接口契约，作为类型和运行时 Schema 生成输入。 |
+| `src/main/resources/contract/openapi.json` | 后端加载及校验请求响应使用的接口契约。 |
+| `src/main/resources/static/contract/openapi.json` | 通过静态资源方式提供的接口契约副本。 |
+| `frontend/src/api/contract-data.json` | 契约生成器输出的运行时 Schema 和操作定义。 |
+| `contracts/validation-report.json`、`frontend/contracts/validation-report.json` | 契约校验结果记录。 |
+| `frontend/tests/fixtures/responses.json` | 前端测试所用的模拟接口响应数据。 |
+
+`src/main/resources/db/migration` 中的 Flyway SQL 是有版本的数据库迁移记录，不在已存在的 SQL 文件中追加说明，以避免改变校验和。各迁移的文件名描述其用途；Java 迁移入口及共享迁移类已补充顶部说明。本机私有配置、运行数据、依赖目录和构建产物不纳入此次源码说明修改。

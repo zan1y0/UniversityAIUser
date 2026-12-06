@@ -1,3 +1,6 @@
+/**
+ * 文件说明：知识追踪预测版本、结果复用及模型失败降级的测试，验证正常流程、关键边界及回归行为。
+ */
 package com.kaoyan.ai.infrastructure.ai;
 
 import static com.kaoyan.ai.common.Jsons.*;
@@ -8,20 +11,30 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.kaoyan.ai.service.*;
 import com.kaoyan.ai.persistence.repository.PredictionResultRepository;
+import com.kaoyan.ai.service.analytics.KnowledgeTracingService;
+import com.kaoyan.ai.service.analytics.TrainingSequenceService;
+import com.kaoyan.ai.service.catalog.CatalogService;
+import com.kaoyan.ai.service.dispatch.DomainContext;
 import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.DefaultApplicationArguments;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+/**
+ * 知识追踪预测版本、结果复用及模型失败降级的测试，验证正常流程、关键边界及回归行为。
+ * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
+ */
 class KnowledgeTracingTests {
+  /**
+   * 验证模型输出带版本并可复用缓存，模型调用失败时按规则降级。
+   */
   @Test
   void modelOutputIsVersionedCachedAndFallsBackWhenProviderFails() {
     String subject = id(), knowledge = id(), question = id();

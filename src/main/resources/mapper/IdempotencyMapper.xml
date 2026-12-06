@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- 文件说明：幂等记录 MyBatis 接口，查询、保存和删除用户操作对应的请求指纹及响应结果。 本文件定义对应接口的 SQL 与结果映射。 -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kaoyan.ai.persistence.mapper.IdempotencyMapper">
 
+  <!-- 结果映射 entry：将数据库列映射到 Java 构造参数或属性。 -->
   <resultMap id="entry" type="com.kaoyan.ai.persistence.entity.IdempotencyEntry">
     <constructor>
       <arg column="fingerprint" javaType="java.lang.String"/>
@@ -10,14 +12,17 @@
       <arg column="created_at" javaType="java.time.Instant"/>
     </constructor>
   </resultMap>
+  <!-- 查询语句 find：对应 IdempotencyMapper.find 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="find" resultMap="entry">
     SELECT fingerprint,status_code,response_body,created_at FROM idempotency_records
     WHERE user_id=#{user} AND operation_id=#{operation} AND idem_key=#{key}
   </select>
+  <!-- 新增语句 insert：对应 IdempotencyMapper.insert 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="insert">
     INSERT INTO idempotency_records(user_id,operation_id,idem_key,fingerprint,status_code,response_body)
     VALUES (#{user},#{operation},#{key},#{fingerprint},#{status},#{response})
   </insert>
+  <!-- 删除语句 delete：对应 IdempotencyMapper.delete 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <delete id="delete">
     DELETE FROM idempotency_records WHERE user_id=#{user} AND operation_id=#{operation} AND idem_key=#{key}
   </delete>

@@ -1,9 +1,12 @@
+/**
+ * 文件说明：MySQL 数据持久化与重新读取行为的测试，验证正常流程、关键边界及回归行为。
+ */
 package com.kaoyan.ai;
 
 import static com.kaoyan.ai.common.Jsons.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.kaoyan.ai.infrastructure.config.LocalDataInitializer;
+import com.kaoyan.ai.infrastructure.bootstrap.LocalDataInitializer;
 import com.kaoyan.ai.persistence.entity.UserAccount;
 import com.kaoyan.ai.persistence.repository.*;
 import org.junit.jupiter.api.Test;
@@ -13,7 +16,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 显式指定临时库才执行，默认构建绝不向用户业务库写测试记录。 */
+/**
+ * 显式指定临时库才执行，默认构建绝不向用户业务库写测试记录。
+ * MySQL 数据持久化与重新读取行为的测试，验证正常流程、关键边界及回归行为。
+ * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
+ * <p>主要协作依赖：{@code UserAccountRepository accounts}；{@code RecordRepository records}；{@code IdempotencyRepository idempotency}；{@code EventOutboxRepository outbox}。</p>
+ */
 @EnabledIfSystemProperty(named = "mysql.verify", matches = "true")
 @ActiveProfiles("mysql")
 @SpringBootTest(
@@ -29,6 +37,9 @@ class MysqlPersistenceTests {
   @Autowired IdempotencyRepository idempotency;
   @Autowired EventOutboxRepository outbox;
 
+  /**
+   * 验证生成的数据库结构支持真实 MySQL 仓储写入和读取往返。
+   */
   @Test
   @Transactional
   void generatedSchemaSupportsActualMysqlRepositoryRoundTrip() {

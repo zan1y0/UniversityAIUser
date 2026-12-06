@@ -1,14 +1,21 @@
+# 适用场景：使用 MySQL 的本机联调，导入 mysql-local.properties 和 auth-local.properties 的可选本机参数。
+# 迁移位置：db/migration/mysql；连接使用 MYSQL_HOST、MYSQL_PORT、MYSQL_DB、MYSQL_USER 和 MYSQL_PASSWORD。
+# 初始化策略：关闭本地示例种子，现有业务数据由数据库及版本迁移维护。
+# 文件说明：MySQL 运行配置，导入本机数据库与认证参数，配置数据源和 MySQL 迁移。
 spring:
+  # 可选本机配置导入：文件缺失时不阻断启动，实际部署可使用环境变量提供同名参数。
   config:
     import:
       - optional:file:./.local-data/mysql-local.properties
       - optional:file:./.local-data/auth-local.properties
+  # 数据库连接配置；驱动和 URL 决定 H2 或 MySQL，业务表由 Flyway 迁移创建维护。
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:kaoyan_ai}?characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
     username: ${MYSQL_USER}
     password: ${MYSQL_PASSWORD}
+  # 扫描当前数据库的 SQL 与共用 Java 迁移，统一按版本执行；已有脚本不应随意改写。
   flyway:
-    locations: classpath:db/migration/mysql
+    locations: classpath:db/migration/mysql,classpath:com/kaoyan/ai/persistence/migration
 app:
   seed-local: false

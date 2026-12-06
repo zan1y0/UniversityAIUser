@@ -1,3 +1,6 @@
+/**
+ * 文件说明：院校专业目录规范化迁移，将原始导入证据与可查询 Program 聚合字段分开保存。
+ */
 package com.kaoyan.ai.persistence.migration;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -10,14 +13,32 @@ import java.util.List;
 import org.flywaydb.core.api.migration.BaseJavaMigration;
 import org.flywaydb.core.api.migration.Context;
 
-/** Preserve the imported directory and put only Program fields in the queryable aggregate. */
+/**
+ * Preserve the imported directory and put only Program fields in the queryable aggregate.
+ * 院校专业目录规范化迁移，将原始导入证据与可查询 Program 聚合字段分开保存。
+ */
 public abstract class NormalizeCatalogPrograms extends BaseJavaMigration {
   private static final List<String> PROGRAM_FIELDS =
       List.of("id", "schoolName", "programName", "major", "region", "year", "difficulty",
           "scoreLine", "enrollment", "admissionRatio", "sources", "snapshotId");
 
+  /**
+   * 目录规范化迁移中的单条变更数据，连接原始证据与目标聚合记录。
+   * <p>数据约定：这是不可变数据载体，构造后通过同名访问器读取各字段；业务校验由构造器或使用方负责。</p>
+   *
+   * @param id 当前操作定位的资源标识，具体资源类型见方法说明
+   * @param stored 持久化题目或业务记录
+   * @param original 原始导入证据或修改前数据
+   * @param normalized 调用方传入的 {@code normalized}（类型 {@code String}），参与本方法说明的处理流程
+   */
   private record Change(String id, String stored, String original, String normalized) {}
 
+  /**
+   * 在 Flyway 提供的数据库连接上执行当前版本的数据迁移，保持迁移中的关联关系。
+   *
+   * @param context 执行环境或领域请求上下文
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
   @Override
   public void migrate(Context context) throws Exception {
     Connection db = context.getConnection();

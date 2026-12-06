@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- 文件说明：事务事件 MyBatis 接口，保存 outbox 事件并按用户和游标读取待推送事件。 本文件定义对应接口的 SQL 与结果映射。 -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kaoyan.ai.persistence.mapper.EventOutboxMapper">
 
+  <!-- 新增语句 insert：对应 EventOutboxMapper.insert 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
     INSERT INTO event_outbox(owner_id,event_type,payload) VALUES (#{ownerId},#{eventType},#{payload})
   </insert>
+  <!-- 更新语句 complete：对应 EventOutboxMapper.complete 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="complete">UPDATE event_outbox SET payload=#{payload} WHERE id=#{id} AND owner_id=#{owner}</update>
+  <!-- 查询语句 latest：对应 EventOutboxMapper.latest 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="latest" resultType="long">SELECT COALESCE(MAX(id),0) FROM event_outbox WHERE owner_id=#{owner}</select>
+  <!-- 查询语句 after：对应 EventOutboxMapper.after 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="after" resultType="com.kaoyan.ai.persistence.entity.OutboxRecord">
     SELECT id,owner_id,event_type,payload FROM event_outbox WHERE owner_id=#{owner} AND id>#{cursor} ORDER BY id LIMIT 100
   </select>

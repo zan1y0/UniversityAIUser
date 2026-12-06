@@ -1,3 +1,6 @@
+/**
+ * 文件说明：外部掌握度模型 HTTP 客户端，管理模型配置、请求及响应校验，并将不可用结果交给上层降级。
+ */
 package com.kaoyan.ai.infrastructure.ai;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -17,6 +20,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+/**
+ * 外部掌握度模型 HTTP 客户端，管理模型配置、请求及响应校验，并将不可用结果交给上层降级。
+ * <p>主要协作依赖：{@code JdbcTemplate jdbc}；{@code RestClient client}。</p>
+ */
 @Component
 public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner {
   private static final Logger LOG = LoggerFactory.getLogger(HttpMasteryPredictor.class);
@@ -26,6 +33,16 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
   private final String previousVersion;
   private final boolean enabled;
 
+  /**
+   * 创建HttpMasteryPredictor实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
+   *
+   * @param jdbc Spring JDBC 数据库访问组件
+   * @param enabled 功能开关
+   * @param baseUrl 外部服务基础地址
+   * @param timeout 调用或等待允许的时间上限
+   * @param version 调用方期望的资源版本或当前认证版本，供并发或登录有效性检查
+   * @param previousVersion 写入前的资源版本
+   */
   @Autowired
   public HttpMasteryPredictor(JdbcTemplate jdbc,
       @Value("${ai.kt.enabled:false}") boolean enabled,
@@ -36,6 +53,15 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
     this(jdbc, enabled, version, previousVersion, enabled ? connect(baseUrl, timeout) : null);
   }
 
+  /**
+   * 创建HttpMasteryPredictor实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
+   *
+   * @param jdbc Spring JDBC 数据库访问组件
+   * @param enabled 功能开关
+   * @param version 调用方期望的资源版本或当前认证版本，供并发或登录有效性检查
+   * @param previousVersion 写入前的资源版本
+   * @param client 客户端生成的消息幂等标识
+   */
   HttpMasteryPredictor(JdbcTemplate jdbc, boolean enabled, String version, String previousVersion,
       RestClient client) {
     this.jdbc = jdbc;
@@ -45,6 +71,13 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
     this.client = client;
   }
 
+  /**
+   * 按连接配置构建 HTTP 客户端，为外部模型调用设置连接相关约束。
+   *
+   * @param baseUrl 外部服务基础地址
+   * @param timeout 调用或等待允许的时间上限
+   * @return 处理得到的 {@code RestClient} 对象，供调用链后续步骤使用
+   */
   private static RestClient connect(String baseUrl, int timeout) {
     try {
       URI url = URI.create(baseUrl);
@@ -61,6 +94,12 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
     return null;
   }
 
+  /**
+   * 按模型协议提交掌握度输入，检查响应结构和版本，异常或不合格结果按不可用返回供上层降级。
+   *
+   * @param input 预测或择校规则的完整输入
+   * @return 可选处理结果，不存在或实现不可用时返回空 Optional
+   */
   @Override
   public Optional<JsonNode> predict(JsonNode input) {
     if (client == null) return Optional.empty();
@@ -98,9 +137,10 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
    *
    * <p>注意这是<b>近似反馈</b>——严格的做法只应回传"确实被推荐过"的知识点，
    * 否则会把学生自发的练习当作策略采样，引入选择偏差。此处选择全量回传，
-   * 理由是：阶段 7 的离线模拟同样对每一步被选中的臂做 update，
-   * 全量回传至少能让 A 矩阵和 b 向量从"永远停在初始值"变成"随真实数据增长"，
-   * 比完全不更新好得多。若后续接入 op140 的推荐快照，可在此处加"是否被推荐"的判断。
+   * 让 A 矩阵和 b 向量随真实数据增长，比完全不更新好；若后续接入推荐快照，
+   * 可在此处加"是否被推荐"的判断。
+   *
+   * @return 模型服务确认收到并更新返回 true，异常或未启用返回 false
    */
   @Override
   public boolean feedback(String userId, String knowledgeId, double reward) {
@@ -122,16 +162,31 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
     }
   }
 
+  /**
+   * 返回配置的模型版本标识，供预测结果、缓存和审计引用。
+   *
+   * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
+   */
   @Override
   public String version() {
     return version;
   }
 
+  /**
+   * 判断外部掌握度服务是否已配置并启用。
+   *
+   * @return 对应检查是否满足；true 表示满足，false 表示不满足
+   */
   @Override
   public boolean enabled() {
     return enabled;
   }
 
+  /**
+   * 应用启动后登记当前模型信息，为预测及审计提供模型版本记录。
+   *
+   * @param args 程序启动参数
+   */
   @Override
   public void run(ApplicationArguments args) {
     if (!enabled) return;
@@ -139,6 +194,11 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
     register(version);
   }
 
+  /**
+   * 将配置的知识追踪模型版本信息登记到持久化存储。
+   *
+   * @param algorithmVersion 模型或算法版本标识
+   */
   private void register(String algorithmVersion) {
     if (algorithmVersion.isBlank()) return;
     try {
