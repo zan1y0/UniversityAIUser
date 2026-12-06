@@ -27,6 +27,20 @@
       <arg column="file_content" javaType="[B" jdbcType="BLOB"/>
     </constructor>
   </resultMap>
+  <!-- 结果映射 taskAttachment：老师随任务下发附件的元信息。 -->
+  <resultMap id="taskAttachment" type="com.kaoyan.ai.persistence.entity.TaskAttachment">
+    <constructor>
+      <idArg column="id" javaType="string"/><arg column="file_name" javaType="string"/>
+      <arg column="content_type" javaType="string"/><arg column="size_bytes" javaType="_int"/>
+    </constructor>
+  </resultMap>
+  <!-- 结果映射 taskAttachmentFile：老师随任务下发附件的内容。 -->
+  <resultMap id="taskAttachmentFile" type="com.kaoyan.ai.persistence.entity.TaskAttachmentFile">
+    <constructor>
+      <arg column="file_name" javaType="string"/><arg column="content_type" javaType="string"/>
+      <arg column="file_content" javaType="[B" jdbcType="BLOB"/>
+    </constructor>
+  </resultMap>
   <!-- 结果映射 teachingClass：将数据库列映射到 Java 构造参数或属性。 -->
   <resultMap id="teachingClass" type="com.kaoyan.ai.persistence.entity.TeachingClass">
     <constructor>
@@ -135,8 +149,25 @@
   <delete id="leaveClass">DELETE FROM teaching_class_members WHERE class_id=#{id} AND student_id=#{student}</delete>
   <!-- 新增语句 insertPublication：对应 TeachingMapper.insertPublication 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="insertPublication">
-    INSERT INTO teaching_publications(id,teacher_id,created_at) VALUES (#{id},#{teacher},#{createdAt})
+    INSERT INTO teaching_publications(id,teacher_id,created_at,assignment) VALUES (#{id},#{teacher},#{createdAt},#{assignment})
   </insert>
+  <!-- 查询语句 publicationAssignment：读取一次发布共享的作业内容。 -->
+  <select id="publicationAssignment" resultType="java.lang.String">
+    SELECT assignment FROM teaching_publications WHERE id=#{id}
+  </select>
+  <!-- 新增语句 insertTaskAttachment：写入老师随任务下发的附件。 -->
+  <insert id="insertTaskAttachment">
+    INSERT INTO teaching_task_attachments(id,publication_id,file_name,content_type,size_bytes,file_content)
+    VALUES (#{id},#{publicationId},#{fileName},#{contentType},#{size},#{content})
+  </insert>
+  <!-- 查询语句 taskAttachments：按发布记录读取附件元信息列表。 -->
+  <select id="taskAttachments" resultMap="taskAttachment">
+    SELECT id,file_name,content_type,size_bytes FROM teaching_task_attachments WHERE publication_id=#{publicationId} ORDER BY id
+  </select>
+  <!-- 查询语句 taskAttachmentFile：读取附件内容用于下载。 -->
+  <select id="taskAttachmentFile" resultMap="taskAttachmentFile">
+    SELECT file_name,content_type,file_content FROM teaching_task_attachments WHERE id=#{id}
+  </select>
   <!-- 新增语句 insertTask：对应 TeachingMapper.insertTask 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <insert id="insertTask">
     INSERT INTO teaching_tasks(id,teacher_id,student_id,title,description,deadline,status,version,created_at,completed_at,class_id,requires_submission,publication_id)

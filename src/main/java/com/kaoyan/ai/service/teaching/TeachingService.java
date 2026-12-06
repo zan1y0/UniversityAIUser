@@ -8,6 +8,8 @@ import static com.kaoyan.ai.common.Jsons.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kaoyan.ai.common.ApiException;
+import com.kaoyan.ai.persistence.entity.TaskAttachment;
+import com.kaoyan.ai.persistence.entity.TaskAttachmentFile;
 import com.kaoyan.ai.persistence.entity.TeachingClass;
 import com.kaoyan.ai.persistence.entity.TeachingSubmission;
 import com.kaoyan.ai.persistence.entity.TeachingTask;
@@ -36,6 +38,8 @@ import org.springframework.web.multipart.MultipartFile;
  */
 @Service
 public class TeachingService {
+  private static final int MAX_TASK_ATTACHMENTS = 3;
+  private static final int MAX_TASK_ATTACHMENT_BYTES = 2 * 1024 * 1024;
   /**
    * 作业附件下载结果，组合文件名称及实际二进制内容。
    * <p>数据约定：这是不可变数据载体，构造后通过同名访问器读取各字段；业务校验由构造器或使用方负责。</p>
@@ -54,9 +58,11 @@ public class TeachingService {
    * @param deadline 任务或考试截止时间
    * @param createdAt 记录创建时间
    * @param requiresSubmission 调用方传入的 {@code requiresSubmission}（类型 {@code boolean}），参与本方法说明的处理流程
+   * @param assignment 老师下发的作业内容，可为空
    */
   private record Publication(String id, String title, String description, String deadline, String createdAt,
-      boolean requiresSubmission) {}
+      boolean requiresSubmission, String assignment) {}
+  private record TaskAttachmentInput(String fileName, String contentType, byte[] content) {}
   private final TeachingMapper mapper;
   private final RecordRepository records;
   private final AnalyticsService analytics;
@@ -292,8 +298,9 @@ public class TeachingService {
    */
   @PreAuthorize("hasAuthority('teacher:task:read')")
   public JsonNode teacherTasks(String teacher) {
+    var assets = new HashMap<String, ObjectNode>();
     return obj("items",mapper.teacherTasks(teacher).stream()
-        .filter(t->mapper.related(t.teacherId(),t.studentId())==1).map(this::view).toList());
+        .filter(t->mapper.related(t.teacherId(),t.studentId())==1).map(t->view(t,assets)).toList());
   }
 
   /**
@@ -305,8 +312,9 @@ public class TeachingService {
    */
   @PreAuthorize("hasAuthority('student:task:read')")
   public JsonNode studentTasks(String student) {
+    var assets = new HashMap<String, ObjectNode>();
     return obj("items",mapper.studentTasks(student).stream()
-        .filter(t->mapper.related(t.teacherId(),t.studentId())==1).map(this::view).toList());
+        .filter(t->mapper.related(t.teacherId(),t.studentId())==1).map(t->view(t,assets)).toList());
   }
 
   /**
@@ -424,10 +432,43 @@ public class TeachingService {
     try { deadline = Instant.parse(body.path("deadline").asText()); }
     catch (DateTimeException e) { throw new ApiException(422,"VALIDATION_FAILED","截止时间格式不正确"); }
     require(deadline.isAfter(Instant.now()), "截止时间必须晚于当前时间");
+    String assignment = body.path("assignment").asText("").trim();
+    require(assignment.length() <= 5000, "作业内容不能超过 5000 字");
+    var attachments = attachmentInputs(body);
     var publication = new Publication(id(), title, body.path("description").asText().trim(), deadline.toString(),
-        now(), body.path("requiresSubmission").asBoolean());
-    mapper.insertPublication(publication.id(), teacher, publication.createdAt());
+        now(), body.path("requiresSubmission").asBoolean(), assignment.isEmpty() ? null : assignment);
+    mapper.insertPublication(publication.id(), teacher, publication.createdAt(), publication.assignment());
+    for (var attachment : attachments)
+      mapper.insertTaskAttachment(id(), publication.id(), attachment.fileName(), attachment.contentType(),
+          attachment.content().length, attachment.content());
     return publication;
+  }
+
+  /**
+   * 解析发布请求里的作业附件，校验数量、文件名与大小，并把 Base64 内容解码为字节。
+   * <p>业务拒绝：VALIDATION_FAILED：附件数量或文件名不合法；INVALID_REQUEST：附件内容无法解码。
+   *
+   * @param body 请求正文或待写入的业务 JSON
+   * @return 已解码的附件列表，未携带附件时为空列表
+   */
+  private List<TaskAttachmentInput> attachmentInputs(JsonNode body) {
+    var node = body.path("attachments");
+    if (!node.isArray() || node.isEmpty()) return List.of();
+    require(node.size() <= MAX_TASK_ATTACHMENTS, "作业附件最多 " + MAX_TASK_ATTACHMENTS + " 个");
+    var inputs = new ArrayList<TaskAttachmentInput>();
+    for (var item : node) {
+      String fileName = item.path("fileName").asText("").trim();
+      require(!fileName.isEmpty() && fileName.length() <= 255, "附件文件名不合法");
+      String contentType = item.path("contentType").asText("").trim();
+      require(!contentType.isEmpty() && contentType.length() <= 120, "附件类型不合法");
+      byte[] content;
+      try { content = Base64.getDecoder().decode(item.path("data").asText("")); }
+      catch (IllegalArgumentException e) { throw new ApiException(400, "INVALID_REQUEST", "附件内容无法解码"); }
+      require(content.length > 0, "附件不能为空");
+      require(content.length <= MAX_TASK_ATTACHMENT_BYTES, "单个附件不能超过 2 MiB");
+      inputs.add(new TaskAttachmentInput(fileName, contentType, content));
+    }
+    return inputs;
   }
 
   /**
@@ -667,12 +708,59 @@ public class TeachingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   private ObjectNode view(TeachingTask t) {
+    return view(t, new HashMap<>());
+  }
+
+  /**
+   * 将任务及作业状态组合为接口视图，并按发布记录缓存共享的作业内容与附件。
+   *
+   * @param t 参与处理的题目、任务或目录记录
+   * @param assets 本次查询内按发布记录缓存的作业内容与附件
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  private ObjectNode view(TeachingTask t, Map<String, ObjectNode> assets) {
     TeachingSubmission submission = Set.of("submitted", "graded").contains(t.status()) ? mapper.submission(t.id()) : null;
     JsonNode submissionView = submission == null ? null : MAPPER.valueToTree(submission);
     if (submissionView instanceof ObjectNode node) node.set("attachment", MAPPER.valueToTree(mapper.attachment(t.id())));
+    ObjectNode shared = assets.computeIfAbsent(t.publicationId(), this::publicationAssets);
     return obj("id",t.id(),"teacherId",t.teacherId(),"studentId",t.studentId(),"title",t.title(),
         "description",t.description(),"deadline",t.deadline(),"status",t.status(),"version",t.version(),
         "createdAt",t.createdAt(),"completedAt",t.completedAt(),"classId",t.classId(),
-        "requiresSubmission",t.requiresSubmission(),"submission",submissionView,"publicationId",t.publicationId());
+        "requiresSubmission",t.requiresSubmission(),"submission",submissionView,"publicationId",t.publicationId(),
+        "assignment",shared.get("assignment"),"attachments",shared.get("attachments"));
+  }
+
+  /**
+   * 读取一次发布共享的作业内容与附件元信息。
+   *
+   * @param publicationId 教学发布记录 ID，可为空
+   * @return 包含 assignment 与 attachments 两个字段的节点
+   */
+  private ObjectNode publicationAssets(String publicationId) {
+    if (publicationId == null) return obj("assignment", (String) null, "attachments", arr());
+    return obj("assignment", mapper.publicationAssignment(publicationId),
+        "attachments", MAPPER.valueToTree(mapper.taskAttachments(publicationId)));
+  }
+
+  /**
+   * 校验任务归属后读取老师随任务下发的附件内容。
+   * <p>业务拒绝：FORBIDDEN：非任务所属学生或老师；NOT_FOUND：附件不存在或不属于该任务。
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param taskId 教学任务 ID
+   * @param attachmentId 附件 ID
+   * @return 附件文件名、内容类型与字节内容
+   */
+  public TaskAttachmentFile taskAttachment(String user, String taskId, String attachmentId) {
+    var task = mapper.task(taskId);
+    if (task == null) throw ApiException.missing();
+    boolean teacher = task.teacherId().equals(user);
+    if (!teacher && !task.studentId().equals(user)) throw new ApiException(403, "FORBIDDEN", "无权查看该任务附件");
+    if (teacher && mapper.related(task.teacherId(), task.studentId()) != 1) throw ApiException.missing();
+    boolean owned = mapper.taskAttachments(task.publicationId()).stream().anyMatch(a -> a.id().equals(attachmentId));
+    if (!owned) throw ApiException.missing();
+    var file = mapper.taskAttachmentFile(attachmentId);
+    if (file == null) throw ApiException.missing();
+    return file;
   }
 }

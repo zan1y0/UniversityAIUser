@@ -157,7 +157,42 @@ public interface TeachingMapper {
    * @param teacher 老师用户 ID，参与教学归属和师生关系检查
    * @param createdAt 记录创建时间
    */
-  void insertPublication(@Param("id") String id, @Param("teacher") String teacher, @Param("createdAt") String createdAt);
+  void insertPublication(@Param("id") String id, @Param("teacher") String teacher, @Param("createdAt") String createdAt,
+      @Param("assignment") String assignment);
+  /**
+   * 写入teaching_task_attachments记录。SQL 绑定条件或写入字段包含 id、publicationId、fileName、contentType、size、content。
+   *
+   * @param id 附件 ID
+   * @param publicationId 教学发布记录 ID
+   * @param fileName 附件下载时展示的文件名
+   * @param contentType 附件内容类型
+   * @param size 文件大小，单位字节
+   * @param content 附件字节内容
+   */
+  void insertTaskAttachment(@Param("id") String id, @Param("publicationId") String publicationId,
+      @Param("fileName") String fileName, @Param("contentType") String contentType, @Param("size") int size,
+      @Param("content") byte[] content);
+  /**
+   * 查询teaching_task_attachments记录。SQL 绑定条件或写入字段包含 publicationId。
+   *
+   * @param publicationId 教学发布记录 ID
+   * @return 与 SQL 条件匹配的结果列表，无匹配记录时为空列表
+   */
+  List<TaskAttachment> taskAttachments(@Param("publicationId") String publicationId);
+  /**
+   * 查询teaching_task_attachments记录。SQL 绑定条件或写入字段包含 id。
+   *
+   * @param id 附件 ID
+   * @return SQL 查询或写入的返回值（{@code TaskAttachmentFile}）；未匹配时的空值由调用方按业务处理
+   */
+  TaskAttachmentFile taskAttachmentFile(@Param("id") String id);
+  /**
+   * 查询teaching_publications记录。SQL 绑定条件或写入字段包含 id。
+   *
+   * @param id 教学发布记录 ID
+   * @return 该发布记录对应的作业内容，未设置时为空
+   */
+  String publicationAssignment(@Param("id") String id);
   /**
    * 写入teaching_tasks记录。SQL 绑定条件或写入字段包含 id、teacherId、studentId、title、description、deadline、status、version、createdAt、completedAt、classId、requiresSubmission、publicationId。
    *

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "考研 AI 导学系统 · API 契约",
-    "version": "1.8.0-school-decisions",
+    "version": "1.9.0-teaching-assignments",
     "description": "与当前后端和仓库 frontend 对齐的前后端分离契约。新增 JWT 注册/登录/当前用户/退出及数字人附件上传；保留旧 Session 登录兼容。JWT 通过 HttpOnly AUTH_TOKEN Cookie 签发，不在响应 JSON 返回；也接受 Bearer JWT。所有写请求（包括 Bearer 调用、注册和登录）仍须携带 SESSION Cookie 绑定的 X-CSRF-Token。示例均为合成数据。 访问令牌默认900秒，HttpOnly REFRESH_TOKEN 最长7天且每次轮换；30分钟无认证请求失效。POST /auth/refresh 携带 SESSION 与 CSRF，旧刷新凭证重用会撤销会话。"
   },
   "servers": [
@@ -30256,12 +30256,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response142"
-                },
-                "example": {
-                  "code": "OK",
-                  "message": "operation.success",
-                  "data": {},
-                  "traceId": "example-value"
                 }
               }
             }
@@ -30520,12 +30514,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response143"
-                },
-                "example": {
-                  "code": "OK",
-                  "message": "operation.success",
-                  "data": {},
-                  "traceId": "example-value"
                 }
               }
             }
@@ -30706,6 +30694,130 @@
                   "data": null,
                   "traceId": "example-value",
                   "details": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/teaching/tasks/{id}/attachments/{attachmentId}": {
+      "get": {
+        "operationId": "op144",
+        "tags": [
+          "T01 教学与指导"
+        ],
+        "summary": "下载老师随任务下发的作业附件",
+        "description": "下载老师随任务下发的作业附件，校验角色及资源归属；任务所属学生或布置该任务的老师可下载。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "下载作业附件成功",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "业务错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "业务错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error403"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "业务错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "业务错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error409"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "业务错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error422"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "业务错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
                 }
               }
             }
@@ -32897,23 +33009,37 @@
             "minItems": 0,
             "maxItems": 50
           },
-        "books": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": { "type": "string", "format": "uuid" },
-              "title": { "type": "string", "minLength": 1, "maxLength": 200 },
-              "edition": { "type": "string", "maxLength": 64 }
+          "books": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "edition": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "edition"
+              ],
+              "additionalProperties": false
             },
-            "required": ["id", "title", "edition"],
-            "additionalProperties": false
-          },
-          "minItems": 0,
-          "maxItems": 50
-        }
-      },
-      "required": [
+            "minItems": 0,
+            "maxItems": 50
+          }
+        },
+        "required": [
           "id",
           "name",
           "discipline",
@@ -42137,6 +42263,20 @@
             "type": "string",
             "maxLength": 2000
           },
+          "assignment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeachingTaskAttachment"
+            },
+            "maxItems": 3
+          },
           "deadline": {
             "type": "string",
             "format": "date-time"
@@ -42381,6 +42521,20 @@
           "description": {
             "type": "string",
             "maxLength": 2000
+          },
+          "assignment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeachingTaskAttachmentInput"
+            },
+            "maxItems": 3
           },
           "deadline": {
             "type": "string",
@@ -43232,6 +43386,20 @@
             "type": "string",
             "maxLength": 2000
           },
+          "assignment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeachingTaskAttachmentInput"
+            },
+            "maxItems": 3
+          },
           "deadline": {
             "type": "string",
             "format": "date-time"
@@ -43772,6 +43940,20 @@
           "description": {
             "type": "string",
             "maxLength": 2000
+          },
+          "assignment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeachingTaskAttachmentInput"
+            },
+            "maxItems": 3
           },
           "deadline": {
             "type": "string",
@@ -46712,6 +46894,63 @@
           "message",
           "data",
           "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "TeachingTaskAttachmentInput": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "contentType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "data": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2796204
+          }
+        },
+        "required": [
+          "fileName",
+          "contentType",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "TeachingTaskAttachment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "contentType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2097152
+          }
+        },
+        "required": [
+          "id",
+          "fileName",
+          "contentType",
+          "sizeBytes"
         ],
         "additionalProperties": false
       }
