@@ -1,7 +1,12 @@
 node_modules/
 dist/
+.idea/
+.env
+.env.*
+!.env.example
 .env.local
 .env.*.local
 playwright-report/
 test-results/
+test-results-*/
 *.tsbuildinfo

@@ -164,7 +164,12 @@ public class KnowledgeTracingService {
     JsonNode output = prediction.orElseGet(() -> obj());
     Map<String, JsonNode> modelItems = new HashMap<>();
     for (JsonNode item : output.path("knowledgeMastery")) {
-      if (unit(item.path("mastery")) != null && "model".equals(item.path("source").asText()))
+      // 服务端的 source 是"融合来源"：model / blend / rule。
+      // blend 表示模型预测与规则经验值加权融合，模型已实际参与（样本少或不确定性高时
+      // 权重自然偏低，例如 n=5 时 w≈0.47）；只有 rule 才是模型零贡献、纯经验正确率。
+      // 之前只认 model，会把 n<10 的新学生全部判成降级，等于模型永远用不上。
+      String source = item.path("source").asText();
+      if (unit(item.path("mastery")) != null && ("model".equals(source) || "blend".equals(source)))
         modelItems.put(item.path("knowledgeId").asText(), item);
     }
     List<ObjectNode> mastery = new ArrayList<>();

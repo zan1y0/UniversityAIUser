@@ -19,7 +19,7 @@ defineProps<{ sources: Source[] }>();
 
 <style scoped>
 a {
-  color: #176751;
+  color: var(--c-accent-dark);
   text-decoration: underline;
 }
 </style>

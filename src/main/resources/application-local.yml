@@ -13,3 +13,8 @@ spring:
 app:
   seed-local: true
   local-student-password: ${LOCAL_STUDENT_PASSWORD:}
+ai:
+  kt:
+    # 本地联调默认开启：模型服务没起或版本不符时 HttpMasteryPredictor 会自动降级，
+    # 不影响启动与业务。要临时关掉就设环境变量 AI_KT_ENABLED=false。
+    enabled: ${AI_KT_ENABLED:true}

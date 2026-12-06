@@ -34,7 +34,20 @@ const moduleMap: Record<string, string> = {
   '/news': 'M11',
 };
 const moduleId = computed(() => moduleMap[route.path]);
-const inlineLearningResults = computed(() =>
+const moduleTitles: Record<string, string> = {
+  M01: '陪伴督学',
+  M02: '智能择校',
+  M03: '公共课学习',
+  M04: '专业课学习',
+  M05: 'AI 答疑',
+  M06: '刷题与错题',
+  M07: '学习计划',
+  M08: '模考与估分',
+  M09: '复试训练',
+  M10: '学习数据',
+  M11: '资讯与政策',
+};
+const moduleName = computed(() => moduleTitles[moduleId.value || ''] || '学习空间');const inlineLearningResults = computed(() =>
   ['M03', 'M04', 'M05', 'M06', 'M07', 'M08', 'M09', 'M11'].includes(moduleId.value || ''),
 );
 const actionIds = computed(() =>
@@ -51,6 +64,7 @@ const extras = computed(() =>
       ? (['op006', 'op007', 'op008'] as OperationId[])
       : [],
 );
+const opCount = computed(() => actionIds.value.length + extras.value.length);
 const active = ref<OperationId>(moduleId.value === 'M02' ? 'op019' : 'op072');
 const form = ref<Input>({});
 const op = computed(() => operations[active.value]!);
@@ -122,9 +136,6 @@ const titleOverrides: Record<string, string> = {
   op067: '结束练习并生成总结',
   op069: '完善我的自我介绍',
   op071: '记录一次学习',
-  op139: '查看掌握度估计',
-  op140: '查看推荐练习',
-  op141: '导出本人训练序列',
   op078: '设置院校与政策关注',
 };
 const buttonTitle = (id: OperationId) => titleOverrides[id] || operations[id]!.title;
@@ -146,63 +157,6 @@ const latestExam = computed(
     catalog.options('examSessionId').find((v) => v.value === form.value.path?.id) ||
     catalog.options('examSessionId').at(-1),
 );
-function examAnswer(sessionId: unknown, questionId: unknown) {
-  const session = catalog.options('examSessionId').find((option) => option.value === sessionId);
-  const answers = session?.record.answers;
-  return Array.isArray(answers)
-    ? answers.find((answer) => isRecord(answer) && answer.questionId === questionId)
-    : undefined;
-}
-const timedQuestion = computed(() => {
-  const session = form.value.path?.id;
-  if (typeof session !== 'string' || !session) return '';
-  if (active.value === 'op060' && !closedExam.value && typeof form.value.path?.qid === 'string')
-    return `exam:${session}:${form.value.path.qid}`;
-  const body = form.value.body;
-  return active.value === 'op045' &&
-    isRecord(body) &&
-    typeof body.questionVersionId === 'string' &&
-    body.questionVersionId
-    ? `practice:${session}:${body.questionVersionId}`
-    : '';
-});
-type Timing = { elapsed: number; previousAnswer?: string; changed: boolean };
-const timings = new Map<string, Timing>();
-let ticking = '';
-let tickStarted = 0;
-function updateTiming() {
-  const time = performance.now();
-  if (ticking) {
-    const previous = timings.get(ticking);
-    if (previous) previous.elapsed += time - tickStarted;
-  }
-  ticking = !loading.value && document.visibilityState === 'visible' ? timedQuestion.value : '';
-  tickStarted = time;
-  if (ticking && !timings.has(ticking)) {
-    const saved =
-      active.value === 'op060' ? examAnswer(form.value.path?.id, form.value.path?.qid) : undefined;
-    timings.set(ticking, {
-      elapsed: isRecord(saved) && typeof saved.durationMs === 'number' ? saved.durationMs : 0,
-      changed: false,
-    });
-  }
-}
-function trackAnswer(choice: boolean) {
-  if (active.value !== 'op045' || !isRecord(form.value.body)) return;
-  const answer = form.value.body.answer;
-  const timing = timings.get(timedQuestion.value);
-  if (!timing || !isRecord(answer)) return;
-  let value: unknown;
-  if (choice && answer.kind === 'singleChoice') value = answer.optionId;
-  if (choice && answer.kind === 'multipleChoice' && Array.isArray(answer.optionIds))
-    value = answer.optionIds.length ? [...answer.optionIds].sort() : undefined;
-  if (!choice && answer.kind === 'text') value = answer.content;
-  if (!choice && answer.kind === 'numeric') value = answer.value;
-  if (value === undefined || String(value).trim() === '') return;
-  const serialized = JSON.stringify(value);
-  timing.changed ||= timing.previousAnswer !== undefined && timing.previousAnswer !== serialized;
-  timing.previousAnswer = serialized;
-}
 const remaining = computed(() =>
   latestExam.value
     ? Math.max(
@@ -232,8 +186,8 @@ const curveOption = computed(() => {
         type: 'line',
         data: curve.map((v) => v.studyMinutes),
         smooth: true,
-        areaStyle: { color: '#e1f0e7' },
-        color: '#258d76',
+        areaStyle: { color: '#eaf5f5' },
+        color: '#4c9caa',
       },
     ],
   };
@@ -253,7 +207,7 @@ const radarOption = computed(() => {
         type: 'radar',
         data: [{ value: items.map((v) => Number(v.mastery) * 100), name: '掌握程度' }],
         areaStyle: { opacity: 0.18 },
-        color: '#258d76',
+        color: '#4c9caa',
       },
     ],
   };
@@ -376,10 +330,9 @@ function mergeTechnical(
         else if (field === 'profileVersion') next[field] = catalog.profile?.version || 1;
         else if (field === 'progressVersion')
           next[field] = catalog.progressVersions[String(path.id)] || 1;
-        else if (field === 'version' && active.value === 'op060') {
-          const saved = examAnswer(path.id, path.qid);
-          next[field] = isRecord(saved) && typeof saved.version === 'number' ? saved.version : 0;
-        } else
+        else if (field === 'version' && active.value === 'op060')
+          next[field] = catalog.answerVersions[String(path.qid)] || 0;
+        else
           next[field] =
             catalog.versions[String(path.taskId || path.id)] ||
             Number(next[field]) ||
@@ -394,16 +347,13 @@ function mergeTechnical(
   return value;
 }
 const interactionContext = crypto.randomUUID();
-async function run(retry = false, skip = false) {
+async function run(retry = false) {
   if (loading.value) return;
   if (active.value === 'op060' && closedExam.value) {
     error.value = '考试已结束，不能继续修改答案。';
     return;
   }
   const sequence = ++runSequence;
-  const timingKey = timedQuestion.value;
-  trackAnswer(false);
-  clearTimeout(automaticSave);
   controller = new AbortController();
   loading.value = true;
   error.value = '';
@@ -437,17 +387,6 @@ async function run(retry = false, skip = false) {
           key || crypto.randomUUID(),
           input.path || {},
         );
-      if ((id === 'op045' || id === 'op060') && isRecord(input.body)) {
-        const timing = timings.get(timingKey);
-        if (timing) {
-          input.body.durationMs = Math.min(86_400_000, Math.round(timing.elapsed));
-          if (id === 'op045') input.body.changed = timing.changed;
-        }
-        if (id === 'op060' && skip) {
-          input.body.answer = null;
-          input.body.status = 'skipped';
-        }
-      }
       if (id === 'op061' && typeof input.path?.id === 'string') {
         const latest = await execute(
           'op059',
@@ -490,9 +429,6 @@ async function run(retry = false, skip = false) {
     if (isRecord(data) && 'deadlineAt' in data) {
       clockOffset = Date.parse(String(data.serverTime)) - Date.now();
       if (app.user) saveSessionValue(`kaoyan-exam:${app.user.id}`, String(data.id));
-    }
-    if (id === 'op045' && timedQuestion.value === timingKey) {
-      timings.set(timingKey, { elapsed: 0, changed: false });
     }
     if (id === 'op060' && typeof input.path?.id === 'string') {
       const latest = await execute(
@@ -728,20 +664,12 @@ watch(
   },
   { deep: true },
 );
-watch([timedQuestion, loading], updateTiming, { flush: 'sync' });
-watch(
-  () => form.value.body,
-  () => trackAnswer(true),
-  { deep: true },
-);
 watch(remaining, (seconds) => {
   if (seconds !== 0 || latestExam.value?.record.status !== 'in_progress' || loading.value) return;
   choose('op061');
   void run();
 });
 onMounted(async () => {
-  document.addEventListener('visibilitychange', updateTiming);
-  updateTiming();
   await initialize();
   if (lifetime.signal.aborted) return;
   closeEvents = subscribeEvents(
@@ -766,7 +694,6 @@ onMounted(async () => {
   clockTimer = setInterval(() => (now.value = Date.now()), 500);
 });
 onBeforeUnmount(() => {
-  document.removeEventListener('visibilitychange', updateTiming);
   runSequence++;
   controller?.abort();
   lifetime.abort();
@@ -779,7 +706,31 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <div class="contract-workspace">
-    <ChatPanel
+  <section class="dash-strip">
+    <div class="strip-left">
+      <strong>{{ moduleName }}</strong>
+      <span class="strip-dot">·</span>
+      <span>{{ buttonTitle(active) }}</span>
+    </div>
+    <span class="strip-right">{{ opCount }} 个可用操作 · 真实接口</span>
+  </section>
+  <div class="dash-kpi three">
+    <div class="dash-kpi-item">
+      <p>当前模块</p>
+      <b class="dash-kpi-word">{{ moduleName }}</b>
+      <span>{{ opCount }} 个契约操作</span>
+    </div>
+    <div class="dash-kpi-item">
+      <p>当前操作</p>
+      <b class="dash-kpi-word">{{ buttonTitle(active) }}</b>
+      <span>{{ initializing ? '正在载入学习资料' : '可随时切换' }}</span>
+    </div>
+    <div class="dash-kpi-item">
+      <p>登录身份</p>
+      <b class="dash-kpi-word">{{ app.user?.activeRole || '—' }}</b>
+      <span>{{ app.user?.nickname || '未登录' }}</span>
+    </div>
+  </div>    <ChatPanel
       v-if="moduleId === 'M01'"
       purpose="陪伴督学"
       greeting="你好，我是研小途。今天想先完成什么小目标？"
@@ -929,14 +880,6 @@ onBeforeUnmount(() => {
             :schema="op.body"
             v-model="form.body"
             :question-id="selectedQuestion"
-            :omit-fields="
-              active === 'op045'
-                ? ['durationMs', 'changed']
-                : active === 'op060'
-                  ? ['durationMs', 'status']
-                  : undefined
-            "
-            @focusout="trackAnswer(false)"
             required
           />
           <p
@@ -957,14 +900,6 @@ onBeforeUnmount(() => {
               :disabled="loading || initializing || (active === 'op060' && closedExam)"
             >
               {{ loading ? '处理中…' : buttonTitle(active) }}</button
-            ><button
-              v-if="active === 'op060'"
-              type="button"
-              class="btn secondary"
-              :disabled="loading || initializing || closedExam || !timedQuestion"
-              @click="run(false, true)"
-            >
-              跳过本题</button
             ><button v-if="loading" type="button" class="btn secondary" @click="cancel">
               停止等待</button
             ><button
@@ -1008,7 +943,6 @@ onBeforeUnmount(() => {
         />
       </section>
       <section
-        v-if="!inlineLearningResults || response !== undefined || transient"
         class="card contract-output"
         :aria-label="inlineLearningResults ? '操作结果' : '学习内容与结果'"
       >
