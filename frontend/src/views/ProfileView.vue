@@ -2,13 +2,15 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
-import type { Program } from '../api/generated';
+import type { Program, Profile, ProfileInput } from '../api/generated';
 import { majors, majorLabel } from '../domain/majors';
 import { professionalCatalog } from '../data/professional-catalog';
 import type { MajorChoice } from '../domain/types';
 import { useAppStore } from '../stores/app';
+import { useCatalogStore } from '../stores/catalog';
 
 const app = useAppStore();
+const catalog = useCatalogStore();
 const discipline = ref(app.major?.discipline ?? '计算机');
 const year = ref(app.major?.year ?? 2026);
 // 左栏学校、右栏专业：先取当年学校名单，再按学校名筛该学校的专业。
@@ -21,6 +23,12 @@ const page = ref(1);
 const PAGE_SIZE = 20;
 const busy = ref(false);
 const errorText = ref('');
+// 报考专业既写进会话缓存（本机立即生效），也写进账号档案（换标签页、换设备都能还原）。
+const availableYears = ref<number[]>([]);
+const profileDraft = ref<Omit<ProfileInput, 'targetProgramId' | 'version'> | null>(null);
+const profileVersion = ref<number | null>(null);
+const saving = ref(false);
+const saveHint = ref('');
 
 const current = computed<MajorChoice | null>(() => app.major);
 const currentUnits = computed(() =>
@@ -38,12 +46,15 @@ async function loadSchools() {
   try {
     const options = await execute('schoolOptions', { query: { year: Number(year.value) } });
     schools.value = options.schools ?? [];
+    availableYears.value = options.years ?? [];
     // 换年份后原先选中的学校可能不在名单里，清掉避免右栏空着还对不上。
     if (school.value && !schools.value.includes(school.value)) {
       school.value = '';
       programs.value = [];
       total.value = 0;
     }
+    if (!schools.value.length)
+      errorText.value = `后端没有返回 ${year.value} 年的学校名单，请刷新页面（Ctrl+F5）后重试。`;
   } catch (error) {
     errorText.value = error instanceof ApiError ? error.message : '学校名单读取失败，请稍后重试';
   }
@@ -91,16 +102,122 @@ function loadMore() {
 }
 
 function select(program: Program) {
+  void chooseProgram(program);
+}
+
+/** 选中项同时落到本机缓存和账号档案，账号保存失败时明确提示。 */
+async function chooseProgram(program: Program) {
+  applyChoice(program);
+  await persistTargetProgram(program.id);
+  app.notify(
+    saveHint.value || `已把报考专业设为「${program.programName}」并保存到账号，专业课学习只显示这一个专业`,
+  );
+}
+
+function applyChoice(program: Program) {
+  school.value = program.schoolName;
+  year.value = program.year;
+  discipline.value = disciplineOf(program);
   const choice: MajorChoice = {
     discipline: discipline.value,
     label: program.programName,
     programId: program.id,
     schoolName: program.schoolName,
     programName: program.programName,
-    year: Number(year.value),
+    year: program.year,
   };
   app.setMajor(choice);
-  app.notify(`已把报考专业设为「${program.programName}」，专业课学习只显示这一个专业`);
+}
+
+/** 学科门类按专业名归类；识别不出来就保留用户当前选的门类。 */
+function disciplineOf(program: Program): string {
+  const text = `${program.major}${program.programName}`;
+  if (/医学|临床|护理|药学/.test(text)) return '医学';
+  if (/教育|心理/.test(text)) return '教育学';
+  if (/经济|管理|金融|会计|工商/.test(text)) return '经管';
+  if (/计算机|软件|电子信息|自动化|通信|人工智能|网络|数据/.test(text)) return '计算机';
+  return discipline.value;
+}
+
+function draftOf(profile: Profile): Omit<ProfileInput, 'targetProgramId' | 'version'> {
+  return {
+    undergraduateMajor: profile.undergraduateMajor,
+    targetDate: profile.targetDate,
+    dailyMinutes: profile.dailyMinutes,
+    timezone: profile.timezone,
+    baseline: profile.baseline,
+  };
+}
+
+async function readProfile(): Promise<Profile | null> {
+  const loaded = catalog.profile ?? (await catalog.loadProfile());
+  if (!loaded) return null;
+  profileVersion.value = loaded.version;
+  profileDraft.value = draftOf(loaded);
+  return loaded;
+}
+
+/** 档案里只有专业 UUID，靠 op021 按年份逐个试，把学校、专业名还原成主页的选中项。 */
+async function restoreChoice(programId: string) {
+  const candidates = availableYears.value.length ? availableYears.value : [Number(year.value)];
+  for (const candidate of candidates) {
+    try {
+      const facts = await execute('op021', { path: { id: programId }, query: { year: candidate } });
+      applyChoice(facts.program);
+      return;
+    } catch (error) {
+      // 年份对不上（404/409）就换下一个年份，其它错误直接放弃还原。
+      if (!(error instanceof ApiError && (error.status === 404 || error.status === 409))) return;
+    }
+  }
+}
+
+/** 把当前报考专业写进账号档案；版本冲突时先读最新档案再重试一次。 */
+async function persistTargetProgram(programId: string | null, retried = false) {
+  if (!profileDraft.value || profileVersion.value === null) {
+    saveHint.value = '账号档案还没读到，这次只在本机保存，换设备不会同步。';
+    return;
+  }
+  saving.value = true;
+  saveHint.value = '';
+  try {
+    const saved = await execute('op005', {
+      body: { ...profileDraft.value, targetProgramId: programId, version: profileVersion.value },
+    });
+    profileVersion.value = saved.version;
+    profileDraft.value = draftOf(saved);
+  } catch (error) {
+    const conflict =
+      error instanceof ApiError && (error.status === 409 || error.code === 'VERSION_CONFLICT');
+    if (conflict && !retried) {
+      const fresh = await catalog.loadProfile();
+      if (fresh) {
+        profileVersion.value = fresh.version;
+        profileDraft.value = draftOf(fresh);
+        saving.value = false;
+        await persistTargetProgram(programId, true);
+        return;
+      }
+    }
+    saveHint.value = `已在本机生效，但没能保存到账号：${
+      error instanceof ApiError ? error.message : '请稍后重试'
+    }`;
+  } finally {
+    saving.value = false;
+  }
+}
+
+// 进页面时读账号档案：档案里已有目标专业而本机没有，就还原成选中状态。
+async function syncProfile() {
+  try {
+    const loaded = await readProfile();
+    if (!loaded?.targetProgramId) return;
+    if (loaded.targetProgramId === app.major?.programId) return;
+    await restoreChoice(loaded.targetProgramId);
+    if (school.value) void loadPrograms(true);
+  } catch {
+    // 档案读取失败不影响本机选择，留在本地缓存继续用。
+  }
 }
 
 watch(discipline, (value) => {
@@ -113,7 +230,7 @@ watch(year, () => {
 });
 
 onMounted(() => {
-  void loadSchools();
+  void loadSchools().then(() => syncProfile());
   if (school.value) void loadPrograms(true);
 });
 </script>
@@ -159,7 +276,9 @@ onMounted(() => {
   <section class="card">
     <div class="card-heading">
       <h2>报考专业</h2>
-      <span class="muted small">左边选学校，右边选专业；选中后立即生效</span>
+      <span class="muted small">{{
+        saving ? '正在保存到账号…' : '左侧选学校，右侧选专业；选中后立即生效并保存到账号'
+      }}</span>
     </div>
 
     <div class="live-fields">
@@ -178,6 +297,7 @@ onMounted(() => {
     </div>
 
     <p v-if="errorText" class="search-error">{{ errorText }}</p>
+    <p v-if="saveHint" class="search-error">{{ saveHint }}</p>
 
     <div class="major-picker">
       <div class="picker-col">
