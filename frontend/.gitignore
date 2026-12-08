@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.idea/
+.env
+.env.*
+!.env.example
+.env.local
+.env.*.local
+playwright-report/
+test-results/
+test-results-*/
+*.tsbuildinfo
+
+# 本地验证产物（截图脚本、构建隔离的临时目录）
+.work/
+.build-tmp/

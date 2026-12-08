@@ -1,0 +1,1641 @@
+<script setup lang="ts">
+import { debounce } from '../composables/useClickGuard';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import {
+  MessageCircle,
+  Users,
+  UserPlus,
+  Bell,
+  Search,
+  Smile,
+  Send,
+  ChevronLeft,
+  MoreHorizontal,
+  X,
+  Check,
+} from 'lucide-vue-next';
+import {
+  messagesApi,
+  type Person,
+  type FriendRequest,
+  type Conversation,
+  type ChatMessage,
+  type TeachingNotice,
+} from '../api/messages';
+import { useAppStore } from '../stores/app';
+import { useMessagesStore } from '../stores/messages';
+
+const app = useAppStore(),
+  inbox = useMessagesStore(),
+  router = useRouter();
+const tab = ref<'chats' | 'contacts'>('chats');
+const panel = ref<'empty' | 'chat' | 'requests' | 'notices'>('empty');
+const friends = ref<Person[]>([]),
+  requests = ref<FriendRequest[]>([]),
+  conversations = ref<Conversation[]>([]);
+const notices = ref<TeachingNotice[]>([]),
+  history = ref<ChatMessage[]>([]);
+const selected = ref<Person | null>(null),
+  historyMore = ref(false),
+  noticesMore = ref(false),
+  peerReadId = ref(0);
+const isFriend = ref(false),
+  filter = ref(''),
+  draft = ref(''),
+  error = ref(''),
+  loading = ref(false),
+  busy = ref(false);
+const stream = ref<HTMLElement>(),
+  showEmoji = ref(false),
+  showMenu = ref(false);
+const addDialog = ref<HTMLDialogElement>(),
+  deleteDialog = ref<HTMLDialogElement>();
+const query = ref(''),
+  greeting = ref('你好，我想添加你为好友。'),
+  searchResults = ref<Person[]>([]),
+  searched = ref(false);
+const searchBusy = ref(false),
+  searchingError = ref('');
+const pending = ref<
+  { clientId: string; peer: string; content: string; state: 'sending' | 'failed' }[]
+>([]);
+const emoji = ['😀', '😊', '👍', '❤️', '🎉', '🙏', '💪', '📚', '✅', '🌹', '🤔', '加油！'];
+const shownFriends = computed(() =>
+  friends.value.filter((p) => p.displayName.toLowerCase().includes(filter.value.toLowerCase())),
+);
+const shownChats = computed(() =>
+  conversations.value.filter((p) =>
+    p.displayName.toLowerCase().includes(filter.value.toLowerCase()),
+  ),
+);
+const visiblePending = computed(() =>
+  pending.value.filter(
+    (m) => m.peer === selected.value?.id && !history.value.some((h) => h.clientId === m.clientId),
+  ),
+);
+const requestStatus = { pending: '等待验证', accepted: '已添加', rejected: '已拒绝' };
+let disposed = false,
+  selection = 0,
+  refreshing = false,
+  rerun = false;
+const describe = (failure: unknown) =>
+  failure instanceof Error ? failure.message : '加载失败，请稍后重试';
+function time(value: string) {
+  return new Date(value).toLocaleString('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+function badge(value: number) {
+  return value > 99 ? '99+' : String(value);
+}
+function nearBottom() {
+  const el = stream.value;
+  return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+}
+async function bottom() {
+  await nextTick();
+  stream.value?.scrollTo({ top: stream.value.scrollHeight });
+}
+async function readDisplayed() {
+  const peer = selected.value?.id,
+    last = history.value.at(-1)?.id;
+  if (document.hidden || panel.value !== 'chat' || !peer || !last || !nearBottom()) return;
+  const conversation = conversations.value.find((c) => c.id === peer);
+  if (!conversation?.unread) return;
+  await messagesApi.readChat(peer, last);
+  if (selected.value?.id === peer) conversation.unread = 0;
+  await inbox.refresh();
+}
+async function loadChat(older = false, scroll = false) {
+  const peer = selected.value?.id,
+    ticket = selection;
+  if (!peer) return;
+  const previousLast = history.value.at(-1)?.id || 0,
+    firstLoad = !history.value.length;
+  const oldHeight = stream.value?.scrollHeight || 0,
+    oldTop = stream.value?.scrollTop || 0;
+  const result = await messagesApi.history(peer, older ? history.value[0]?.id : undefined);
+  if (disposed || ticket !== selection) return;
+  // 断线期间超过一页的新消息也需要完整补取，避免中间记录出现空缺。
+  if (!older && previousLast) {
+    let cursor = result.items[0]?.id,
+      more = result.hasMore;
+    while (cursor && cursor > previousLast && more) {
+      const page = await messagesApi.history(peer, cursor);
+      if (disposed || ticket !== selection) return;
+      result.items.unshift(...page.items);
+      cursor = page.items[0]?.id;
+      more = page.hasMore;
+    }
+  }
+  const merged = new Map<number, ChatMessage>();
+  for (const item of [...history.value, ...result.items]) merged.set(item.id, item);
+  history.value = [...merged.values()].sort((a, b) => a.id - b.id);
+  if (older || firstLoad) historyMore.value = result.hasMore;
+  // 刷新末页时保留已加载的历史；旧页按钮的状态由首次/向前加载决定。
+  isFriend.value = result.friend;
+  peerReadId.value = result.peerReadId;
+  await nextTick();
+  if (older && stream.value)
+    stream.value.scrollTop = oldTop + stream.value.scrollHeight - oldHeight;
+  else if (scroll) await bottom();
+  await readDisplayed();
+}
+async function refresh() {
+  if (refreshing) {
+    rerun = true;
+    return;
+  }
+  refreshing = true;
+  try {
+    const [f, r, c] = await Promise.all([
+      messagesApi.friends(),
+      messagesApi.requests(),
+      messagesApi.conversations(),
+    ]);
+    if (disposed) return;
+    friends.value = f.items;
+    requests.value = r.items;
+    conversations.value = c.items;
+    if (panel.value === 'chat') await loadChat(false, nearBottom());
+    if (panel.value === 'notices') {
+      const page = await messagesApi.notices();
+      if (disposed || panel.value !== 'notices') return;
+      const all = new Map(notices.value.map((n) => [n.id, n]));
+      page.items.forEach((n) => all.set(n.id, n));
+      notices.value = [...all.values()].sort((a, b) => b.id - a.id);
+      if (notices.value.length <= page.items.length) noticesMore.value = page.hasMore;
+    }
+    error.value = '';
+  } catch (failure) {
+    if (!disposed) error.value = describe(failure);
+  } finally {
+    refreshing = false;
+    if (rerun && !disposed) {
+      rerun = false;
+      void refresh();
+    }
+  }
+}
+async function openChat(person: Person) {
+  selection++;
+  selected.value = person;
+  panel.value = 'chat';
+  showMenu.value = false;
+  history.value = [];
+  historyMore.value = false;
+  draft.value = '';
+  peerReadId.value = 0;
+  isFriend.value = friends.value.some((f) => f.id === person.id);
+  error.value = '';
+  loading.value = true;
+  try {
+    await loadChat(false, true);
+  } catch (failure) {
+    error.value = describe(failure);
+  } finally {
+    loading.value = false;
+  }
+}
+function back() {
+  selection++;
+  panel.value = 'empty';
+  selected.value = null;
+}
+async function openNotices() {
+  selection++;
+  panel.value = 'notices';
+  selected.value = null;
+  notices.value = [];
+  loading.value = true;
+  try {
+    const page = await messagesApi.notices();
+    notices.value = page.items;
+    noticesMore.value = page.hasMore;
+  } catch (failure) {
+    error.value = describe(failure);
+  } finally {
+    loading.value = false;
+  }
+}
+async function action(work: () => Promise<unknown>, success = '') {
+  if (busy.value) return;
+  busy.value = true;
+  error.value = '';
+  try {
+    await work();
+    if (success) app.notify(success);
+    await Promise.all([refresh(), inbox.refresh()]);
+  } catch (failure) {
+    error.value = describe(failure);
+  } finally {
+    busy.value = false;
+  }
+}
+function copyId() {
+  void action(() => navigator.clipboard.writeText(app.user?.id || ''), '用户 ID 已复制');
+}
+function readAll() {
+  void action(() => messagesApi.readAllNotices(), '通知已全部标为已读');
+}
+function markNotice(id: number) {
+  void action(() => messagesApi.readNotice(id));
+}
+function respond(id: string, accept: boolean) {
+  void action(() => messagesApi.respond(id, accept), accept ? '已添加好友' : '已拒绝申请');
+}
+async function moreHistory() {
+  await action(() => loadChat(true));
+}
+async function moreNotices() {
+  await action(async () => {
+    const page = await messagesApi.notices(notices.value.at(-1)?.id);
+    notices.value.push(...page.items);
+    noticesMore.value = page.hasMore;
+  });
+}
+async function transmit(message: (typeof pending.value)[number]) {
+  message.state = 'sending';
+  try {
+    const sent = await messagesApi.send(message.peer, message.clientId, message.content);
+    pending.value = pending.value.filter((m) => m.clientId !== message.clientId);
+    if (!disposed && selected.value?.id === message.peer) {
+      if (!history.value.some((m) => m.id === sent.id)) history.value.push(sent);
+      await bottom();
+    }
+    await inbox.refresh();
+    await refresh();
+  } catch (failure) {
+    message.state = 'failed';
+    error.value = describe(failure);
+  }
+}
+async function send() {
+  if (!draft.value.trim() || !selected.value || !isFriend.value || draft.value.length > 2000)
+    return;
+  const message = {
+    clientId: crypto.randomUUID(),
+    peer: selected.value.id,
+    content: draft.value.trim(),
+    state: 'sending' as const,
+  };
+  pending.value.push(message);
+  draft.value = '';
+  showEmoji.value = false;
+  await bottom();
+  await transmit(message);
+}
+function keydown(event: KeyboardEvent) {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    void send();
+  }
+}
+function addFriendDialog() {
+  searchResults.value = [];
+  searched.value = false;
+  searchingError.value = '';
+  query.value = '';
+  addDialog.value?.showModal();
+}
+let searchSequence = 0;
+async function search() {
+  const sequence = ++searchSequence;
+  const term = query.value.trim();
+  if (term.length < 3) return;
+  searchBusy.value = true;
+  searchingError.value = '';
+  searched.value = false;
+  searchResults.value = [];
+  try {
+    const result = await messagesApi.search(term);
+    if (sequence !== searchSequence || disposed) return;
+    searchResults.value = result.items;
+    searched.value = true;
+  } catch (failure) {
+    if (sequence === searchSequence) searchingError.value = describe(failure);
+  } finally {
+    if (sequence === searchSequence) searchBusy.value = false;
+  }
+}
+const delayedSearch = debounce(search, 400);
+watch(query, () => {
+  searchSequence++;
+  delayedSearch.cancel();
+  searchBusy.value = false;
+  if (query.value.trim().length >= 3) delayedSearch();
+  else {
+    searchResults.value = [];
+    searched.value = false;
+  }
+});
+async function apply(person: Person) {
+  if (busy.value) return;
+  busy.value = true;
+  searchingError.value = '';
+  try {
+    await messagesApi.apply(person.id, greeting.value);
+    app.notify('好友申请已发送');
+    addDialog.value?.close();
+    await refresh();
+  } catch (failure) {
+    searchingError.value = describe(failure);
+  } finally {
+    busy.value = false;
+  }
+}
+async function removeFriend() {
+  const peer = selected.value?.id;
+  if (!peer) return;
+  deleteDialog.value?.close();
+  showMenu.value = false;
+  await action(() => messagesApi.removeFriend(peer), '已删除好友');
+  isFriend.value = false;
+  if (!history.value.length) back();
+}
+async function openTask(notice: TeachingNotice) {
+  await action(async () => {
+    if (!notice.read) await messagesApi.readNotice(notice.id);
+    await router.push({
+      path: app.user?.activeRole === 'TEACHER' ? '/teacher' : '/teaching',
+      query: { taskId: notice.taskId },
+    });
+  });
+}
+function visible() {
+  if (!document.hidden) {
+    void refresh();
+    void readDisplayed().catch((f) => {
+      error.value = describe(f);
+    });
+  }
+}
+watch(
+  () => inbox.revision,
+  () => {
+    if (!document.hidden) void refresh();
+  },
+);
+onMounted(async () => {
+  await refresh();
+  document.addEventListener('visibilitychange', visible);
+});
+onUnmounted(() => {
+  delayedSearch.cancel();
+  searchSequence++;
+  disposed = true;
+  selection++;
+  document.removeEventListener('visibilitychange', visible);
+});
+</script>
+
+<template>
+  <div class="messenger" :class="{ 'panel-open': panel !== 'empty' }">
+    <aside class="message-rail" aria-label="消息功能">
+      <span class="rail-avatar" :title="app.displayName">{{ app.displayName[0] }}</span>
+      <button
+        :class="{ active: tab === 'chats' }"
+        aria-label="聊天"
+        @click="
+          tab = 'chats';
+          back();
+        "
+      >
+        <MessageCircle :size="24" /><i v-if="inbox.unreadChats" class="rail-dot"></i>
+      </button>
+      <button
+        :class="{ active: tab === 'contacts' }"
+        aria-label="通讯录"
+        @click="
+          tab = 'contacts';
+          back();
+        "
+      >
+        <Users :size="24" /><i v-if="inbox.pendingRequests" class="rail-dot"></i>
+      </button>
+      <span
+        class="rail-bottom"
+        :title="inbox.connected ? '消息实时更新中' : '连接恢复中，定时刷新已开启'"
+        ><i :class="{ online: inbox.connected }"></i
+      ></span>
+    </aside>
+    <aside class="message-list">
+      <header class="list-header">
+        <h2>{{ tab === 'chats' ? '我的消息' : '通讯录' }}</h2>
+        <button aria-label="添加好友" title="添加好友" @click="addFriendDialog">
+          <UserPlus :size="20" />
+        </button>
+      </header>
+      <label class="list-search"
+        ><Search :size="15" /><input
+          v-model="filter"
+          placeholder="搜索联系人"
+          aria-label="搜索联系人"
+      /></label>
+      <div class="list-scroll">
+        <button class="contact-row" :class="{ chosen: panel === 'notices' }" @click="openNotices">
+          <span class="contact-avatar notice-avatar"><Bell :size="24" /></span
+          ><span class="row-copy"
+            ><strong>教学通知</strong><small>任务发布、作业提交与批改</small></span
+          ><b v-if="inbox.unreadNotices" class="count">{{ badge(inbox.unreadNotices) }}</b>
+        </button>
+        <button
+          v-if="tab === 'contacts'"
+          class="contact-row"
+          :class="{ chosen: panel === 'requests' }"
+          @click="
+            selection++;
+            panel = 'requests';
+            selected = null;
+          "
+        >
+          <span class="contact-avatar request-avatar"><UserPlus :size="24" /></span
+          ><span class="row-copy"><strong>新的朋友</strong><small>好友申请与验证</small></span
+          ><b v-if="inbox.pendingRequests" class="count">{{ badge(inbox.pendingRequests) }}</b>
+        </button>
+        <p class="list-label">
+          {{ tab === 'chats' ? '最近聊天' : `我的好友 · ${friends.length}` }}
+        </p>
+        <template v-if="tab === 'chats'">
+          <button
+            v-for="person in shownChats"
+            :key="person.id"
+            class="contact-row"
+            :class="{ chosen: selected?.id === person.id }"
+            @click="openChat(person)"
+          >
+            <span class="contact-avatar">{{ person.displayName[0] }}</span
+            ><span class="row-copy"
+              ><strong>{{ person.displayName }}</strong
+              ><small>{{ person.content }}</small></span
+            ><span class="row-tail"
+              ><time>{{ time(person.createdAt) }}</time
+              ><b v-if="person.unread" class="count">{{ badge(person.unread) }}</b></span
+            >
+          </button>
+          <div v-if="!shownChats.length" class="list-empty">
+            {{ filter ? '没有匹配的会话' : '还没有聊天记录'
+            }}<button v-if="!filter" @click="tab = 'contacts'">去通讯录找好友聊天</button>
+          </div>
+        </template>
+        <template v-else>
+          <button
+            v-for="person in shownFriends"
+            :key="person.id"
+            class="contact-row"
+            :class="{ chosen: selected?.id === person.id }"
+            @click="openChat(person)"
+          >
+            <span class="contact-avatar">{{ person.displayName[0] }}</span
+            ><span class="row-copy"
+              ><strong>{{ person.displayName }}</strong
+              ><small>点击开始聊天</small></span
+            >
+          </button>
+          <div v-if="!shownFriends.length" class="list-empty">
+            {{ filter ? '没有匹配的好友' : '暂无好友' }}
+          </div>
+        </template>
+      </div>
+      <footer class="list-footer">
+        我的 ID <button title="点击复制用户 ID" @click="copyId()">{{ app.user?.id }}</button>
+      </footer>
+    </aside>
+
+    <section class="message-panel" aria-label="对话与通知">
+      <div v-if="error" class="message-error" role="alert">
+        {{ error }} <button @click="refresh">重试</button
+        ><button aria-label="关闭提示" @click="error = ''"><X :size="15" /></button>
+      </div>
+      <template v-if="panel !== 'empty'">
+        <header class="panel-header">
+          <button class="back-button" aria-label="返回消息列表" @click="back">
+            <ChevronLeft :size="22" />
+          </button>
+          <div>
+            <h2>
+              {{
+                panel === 'chat'
+                  ? selected?.displayName
+                  : panel === 'requests'
+                    ? '新的朋友'
+                    : '教学通知'
+              }}
+            </h2>
+            <small>{{
+              panel === 'chat' ? (isFriend ? '好友 · 私聊' : '对方还不是你的好友') : ''
+            }}</small>
+          </div>
+          <div class="panel-header-actions">
+            <button
+              v-if="panel === 'notices'"
+              :disabled="busy || !inbox.unreadNotices"
+              @click="readAll()"
+            >
+              <Check :size="16" />全部已读</button
+            ><button
+              v-if="panel === 'chat' && isFriend"
+              aria-label="会话设置"
+              @click="showMenu = !showMenu"
+            >
+              <MoreHorizontal :size="22" />
+            </button>
+            <div v-if="showMenu" class="conversation-menu">
+              <button v-if="isFriend" @click="deleteDialog?.showModal()">删除好友</button>
+            </div>
+          </div>
+        </header>
+        <p v-if="loading" class="loading-text" role="status">正在加载消息…</p>
+        <template v-if="panel === 'chat'">
+          <div
+            ref="stream"
+            class="chat-stream"
+            role="log"
+            aria-label="聊天记录"
+            @scroll="readDisplayed().catch((f) => (error = describe(f)))"
+          >
+            <button v-if="historyMore" class="history-button" :disabled="busy" @click="moreHistory">
+              加载更早的消息
+            </button>
+            <p v-if="!loading && !history.length" class="chat-hint">
+              你们已成为好友，发送一句问候吧。
+            </p>
+            <article
+              v-for="(message, index) in history"
+              :key="message.id"
+              class="chat-message"
+              :class="{ own: message.senderId === app.user?.id }"
+            >
+              <time
+                v-if="
+                  index === 0 ||
+                  Date.parse(message.createdAt) - Date.parse(history[index - 1].createdAt) > 300000
+                "
+                class="message-time"
+                >{{ time(message.createdAt) }}</time
+              >
+              <div class="bubble-row">
+                <span class="bubble-avatar">{{
+                  (message.senderId === app.user?.id
+                    ? app.displayName
+                    : selected?.displayName || '?')[0]
+                }}</span>
+                <div class="bubble-content">
+                  <p class="bubble">{{ message.content }}</p>
+                  <small v-if="message.senderId === app.user?.id" class="receipt">{{
+                    message.id <= peerReadId ? '已读' : '已发送'
+                  }}</small>
+                </div>
+              </div>
+            </article>
+            <article
+              v-for="message in visiblePending"
+              :key="message.clientId"
+              class="chat-message own"
+            >
+              <div class="bubble-row">
+                <span class="bubble-avatar">{{ app.displayName[0] }}</span>
+                <div class="bubble-content">
+                  <p class="bubble">{{ message.content }}</p>
+                  <small v-if="message.state === 'sending'" class="receipt">发送中…</small
+                  ><button v-else class="retry-button" @click="transmit(message)">
+                    发送失败 · 点击重试
+                  </button>
+                </div>
+              </div>
+            </article>
+          </div>
+          <div v-if="isFriend" class="chat-composer">
+            <div class="composer-tools">
+              <button
+                aria-label="插入表情"
+                :aria-expanded="showEmoji"
+                @click="showEmoji = !showEmoji"
+              >
+                <Smile :size="23" /></button
+              ><span>Enter 发送 · Shift + Enter 换行</span>
+            </div>
+            <div v-if="showEmoji" class="emoji-picker">
+              <button
+                v-for="item in emoji"
+                :key="item"
+                :aria-label="`插入 ${item}`"
+                @click="
+                  draft += item;
+                  showEmoji = false;
+                "
+              >
+                {{ item }}
+              </button>
+            </div>
+            <textarea
+              v-model="draft"
+              maxlength="2000"
+              placeholder="发送消息，聊聊今天的学习…"
+              aria-label="消息内容"
+              @keydown="keydown"
+            ></textarea>
+            <div class="composer-footer">
+              <small>{{ draft.length }} / 2000</small
+              ><button class="green-button" :disabled="!draft.trim()" @click="send">
+                <Send :size="15" />发送
+              </button>
+            </div>
+          </div>
+          <div v-else class="not-friends">添加对方为好友，通过验证后即可发送消息。</div>
+        </template>
+        <div v-else-if="panel === 'requests'" class="request-list">
+          <p v-if="!requests.length" class="chat-hint">暂无好友申请</p>
+          <article v-for="item in requests" :key="item.id" class="friend-request">
+            <span class="contact-avatar">{{ item.displayName[0] }}</span>
+            <div class="request-copy">
+              <strong>{{ item.displayName }}</strong>
+              <p>{{ item.greeting || '请求添加你为好友' }}</p>
+              <small
+                >{{ item.senderId === app.user?.id ? '我发出的申请' : '收到的申请' }} ·
+                {{ time(item.updatedAt) }}</small
+              >
+            </div>
+            <div
+              v-if="item.status === 'pending' && item.recipientId === app.user?.id"
+              class="request-actions"
+            >
+              <button :disabled="busy" @click="respond(item.id, false)">拒绝</button
+              ><button class="green-button" :disabled="busy" @click="respond(item.id, true)">
+                接受
+              </button>
+            </div>
+            <span v-else class="request-state">{{ requestStatus[item.status] }}</span>
+          </article>
+        </div>
+        <div v-else class="notice-list">
+          <p v-if="!loading && !notices.length" class="chat-hint">
+            暂无教学通知，有新的任务动态时会出现在这里。
+          </p>
+          <article
+            v-for="item in notices"
+            :key="item.id"
+            class="teaching-notice"
+            :class="{ unread: !item.read }"
+          >
+            <time>{{ time(item.createdAt) }}</time>
+            <div class="notice-card">
+              <div class="notice-card-heading">
+                <span><Bell :size="18" />{{ item.title }}</span
+                ><b v-if="!item.read" class="unread-dot" aria-label="未读"></b>
+              </div>
+              <p>{{ item.content }}</p>
+              <small>来自 {{ item.actorName }}</small>
+              <footer>
+                <button :disabled="busy" @click="openTask(item)">查看任务 <span>→</span></button
+                ><button v-if="!item.read" :disabled="busy" @click="markNotice(item.id)">
+                  标为已读</button
+                ><span v-else>已读</span>
+              </footer>
+            </div>
+          </article>
+          <button v-if="noticesMore" class="history-button" :disabled="busy" @click="moreNotices">
+            加载更早的通知
+          </button>
+        </div>
+      </template>
+    </section>
+
+    <dialog ref="addDialog" class="message-dialog">
+      <form @submit.prevent="search">
+        <header>
+          <h2>添加好友</h2>
+          <button type="button" aria-label="关闭添加好友" @click="addDialog?.close()">
+            <X :size="20" />
+          </button>
+        </header>
+        <p>通过完整邮箱或用户 ID 找到你的朋友。</p>
+        <label
+          >邮箱 / 用户 ID
+          <div class="friend-search">
+            <input
+              v-model="query"
+              required
+              minlength="3"
+              maxlength="254"
+              placeholder="输入对方的邮箱或 ID"
+            /><button class="green-button" :disabled="searchBusy">
+              {{ searchBusy ? '查找中…' : '查找' }}
+            </button>
+          </div></label
+        >
+        <p v-if="searchingError" class="dialog-error" role="alert">{{ searchingError }}</p>
+        <p v-if="searched && !searchResults.length">没有找到用户，请核对完整邮箱或用户 ID。</p>
+        <label v-if="searchResults.some((p) => !p.friend)"
+          >验证信息<textarea v-model="greeting" maxlength="200" rows="2"></textarea>
+        </label>
+        <article v-for="person in searchResults" :key="person.id" class="search-person">
+          <span class="contact-avatar">{{ person.displayName[0] }}</span>
+          <div>
+            <strong>{{ person.displayName }}</strong
+            ><small>{{ person.id }}</small>
+          </div>
+          <span v-if="person.friend">已是好友</span
+          ><button
+            v-else
+            type="button"
+            class="green-button"
+            :disabled="busy"
+            @click="apply(person)"
+          >
+            添加
+          </button>
+        </article>
+      </form>
+    </dialog>
+    <dialog ref="deleteDialog" class="message-dialog">
+      <header>
+        <h2>删除好友</h2>
+        <button aria-label="关闭删除确认" @click="deleteDialog?.close()"><X :size="20" /></button>
+      </header>
+      <p>删除「{{ selected?.displayName }}」后将无法继续发送消息。已有聊天记录会保留。</p>
+      <footer>
+        <button @click="deleteDialog?.close()">取消</button
+        ><button class="danger-button" :disabled="busy" @click="removeFriend">删除好友</button>
+      </footer>
+    </dialog>
+  </div>
+</template>
+
+<style scoped>
+.messenger {
+  display: grid;
+  grid-template-columns: 64px 280px minmax(0, 1fr);
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #f5f5f5;
+  box-shadow: none;
+  font-size: 14px;
+  color: #262a2d;
+}
+.messenger button {
+  cursor: pointer;
+  font: inherit;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.messenger button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.messenger button:focus-visible,
+.messenger input:focus-visible,
+.messenger textarea:focus-visible {
+  outline: 2px solid #1aab63;
+  outline-offset: 2px;
+}
+.message-rail {
+  background: #292d32;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 0;
+  color: #959ba5;
+}
+.rail-avatar {
+  width: 36px;
+  height: 36px;
+  background: #cce8d6;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: #2a7451;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.message-rail button {
+  position: relative;
+  padding: 8px;
+  color: #a7abb3;
+}
+.message-rail button.active {
+  color: #65d798;
+}
+.rail-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: #fb5d5d;
+  border-radius: 50%;
+  right: 3px;
+  top: 5px;
+}
+.rail-bottom {
+  margin-top: auto;
+}
+.rail-bottom i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  background: #dba74b;
+  border-radius: 50%;
+}
+.rail-bottom i.online {
+  background: #4ec888;
+}
+.message-list {
+  display: flex;
+  flex-direction: column;
+  background: #ededee;
+  border-right: 1px solid #dedfe2;
+  min-width: 0;
+}
+.list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 18px 12px;
+}
+.list-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.list-header button {
+  padding: 4px;
+}
+.list-search {
+  margin: 0 16px 18px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #dedfe1;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: #888;
+}
+.list-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  outline: 0;
+  font-size: 12px;
+  padding: 0;
+  box-shadow: none;
+}
+.list-scroll {
+  overflow-y: auto;
+  flex: 1;
+}
+.contact-row {
+  width: 100%;
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  text-align: left;
+  padding: 15px 16px;
+  min-height: 76px;
+}
+.contact-row:hover {
+  background: #e0e0e2;
+}
+.contact-row.chosen {
+  background: #d9dadc;
+}
+.contact-avatar {
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #d1e0ed;
+  color: #49637a;
+  font-size: 19px;
+}
+.notice-avatar {
+  background: #e4b15f;
+  color: #fff;
+}
+.request-avatar {
+  background: #68b58a;
+  color: #fff;
+}
+.row-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.row-copy strong {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row-copy small {
+  color: #92959a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.row-tail {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.row-tail time {
+  font-size: 10px;
+  color: #999;
+  max-width: 66px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.count {
+  min-width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 5px;
+  background: #ee5353;
+  color: white;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.list-label {
+  color: #969a9f;
+  font-size: 11px;
+  margin: 18px 18px 8px;
+}
+.list-empty {
+  text-align: center;
+  color: #a0a4aa;
+  font-size: 12px;
+  padding: 30px 16px;
+}
+.list-empty button {
+  display: block;
+  margin: 12px auto;
+  color: #29915d;
+}
+.list-footer {
+  font-size: 10px;
+  color: #94989e;
+  padding: 12px 16px;
+  border-top: 1px solid #e0e0e2;
+}
+.list-footer button {
+  display: block;
+  font-size: 10px;
+  margin-top: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.message-panel {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: #f5f5f5;
+}
+.green-button {
+  background: #20ad67 !important;
+  color: #fff !important;
+  border-radius: 5px;
+  padding: 8px 17px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.panel-header {
+  padding: 18px 26px;
+  border-bottom: 1px solid #e5e5e5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 79px;
+}
+.panel-header h2 {
+  font-size: 18px;
+  font-weight: 500;
+  margin: 0 0 4px;
+}
+.panel-header small {
+  font-size: 11px;
+  color: #999;
+}
+.panel-header-actions {
+  margin-left: auto;
+  position: relative;
+}
+.panel-header-actions > button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #777;
+}
+.conversation-menu {
+  position: absolute;
+  right: 0;
+  top: 30px;
+  width: 120px;
+  z-index: 4;
+  padding: 8px;
+  background: #fff;
+  box-shadow: 0 4px 20px #0002;
+  border-radius: 6px;
+}
+.conversation-menu button {
+  width: 100%;
+  padding: 9px;
+  color: #c94d4d;
+}
+.back-button {
+  display: none;
+}
+.chat-stream {
+  overflow-y: auto;
+  flex: 1;
+  padding: 16px 28px 24px;
+  overscroll-behavior: contain;
+}
+.history-button {
+  display: block;
+  margin: 8px auto 20px;
+  color: #6585a0 !important;
+  font-size: 12px !important;
+}
+.chat-hint {
+  color: #a4a7ac;
+  text-align: center;
+  font-size: 12px;
+  margin: 32px 12px;
+}
+.chat-message {
+  margin: 0 0 18px;
+}
+.message-time {
+  display: block;
+  color: #a3a5aa;
+  text-align: center;
+  font-size: 11px;
+  margin: 16px 0;
+}
+.bubble-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.bubble-avatar {
+  width: 35px;
+  height: 35px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: #d4e2ed;
+  color: #567082;
+  border-radius: 6px;
+}
+.bubble-content {
+  max-width: 76%;
+  min-width: 0;
+}
+.bubble {
+  margin: 0;
+  background: #fff;
+  padding: 10px 13px;
+  border: 1px solid #e9e9e9;
+  border-radius: 7px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  position: relative;
+}
+.bubble:before {
+  content: '';
+  position: absolute;
+  top: 13px;
+  left: -5px;
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  transform: rotate(45deg);
+  border-left: 1px solid #e9e9e9;
+  border-bottom: 1px solid #e9e9e9;
+}
+.own .bubble-row {
+  flex-direction: row-reverse;
+}
+.own .bubble {
+  background: #a9e989;
+  border-color: #a0df7e;
+}
+.own .bubble:before {
+  left: auto;
+  right: -5px;
+  border: 0;
+  border-top: 1px solid #a0df7e;
+  border-right: 1px solid #a0df7e;
+}
+.own .bubble-avatar {
+  background: #d4e9d4;
+  color: #58965b;
+}
+.receipt {
+  font-size: 10px;
+  color: #aaa;
+  display: block;
+  text-align: right;
+  margin-top: 5px;
+}
+.retry-button {
+  font-size: 11px !important;
+  color: #d15d51 !important;
+  margin-top: 6px;
+}
+.chat-composer {
+  position: relative;
+  border-top: 1px solid #e1e1e1;
+  background: #fff;
+  padding: 12px 24px 14px;
+}
+.composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #777;
+}
+.composer-tools button {
+  display: flex;
+  padding: 2px;
+}
+.composer-tools span {
+  margin-left: auto;
+  font-size: 10px;
+  color: #b1b4b7;
+}
+.chat-composer textarea {
+  resize: none;
+  width: 100%;
+  height: 82px;
+  border: 0;
+  padding: 12px 0 0;
+  background: transparent;
+  outline: 0;
+  box-shadow: none;
+  font: inherit;
+  line-height: 1.6;
+}
+.chat-composer textarea::placeholder {
+  color: #b2b5ba;
+}
+.composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 18px;
+}
+.composer-footer small {
+  color: #b3b5b8;
+  font-size: 10px;
+}
+.emoji-picker {
+  position: absolute;
+  bottom: 180px;
+  left: 20px;
+  background: white;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  padding: 12px;
+  box-shadow: 0 3px 22px #0002;
+  border-radius: 9px;
+  z-index: 4;
+}
+.emoji-picker button {
+  font-size: 23px;
+  padding: 6px;
+}
+.not-friends {
+  padding: 22px;
+  color: #92979a;
+  text-align: center;
+  border-top: 1px solid #ddd;
+  font-size: 12px;
+}
+.not-friends button {
+  color: #25945c;
+  margin-left: 8px;
+}
+.request-list,
+.notice-list {
+  overflow-y: auto;
+  flex: 1;
+  padding: 20px 28px;
+}
+.friend-request {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid #e6e6e6;
+  padding: 20px 0;
+}
+.request-copy {
+  flex: 1;
+  min-width: 0;
+}
+.request-copy strong {
+  font-weight: 500;
+}
+.request-copy p {
+  color: #80858a;
+  font-size: 12px;
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+.request-copy small {
+  color: #a5a9ad;
+  font-size: 11px;
+}
+.request-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.request-state {
+  font-size: 12px;
+  color: #a4a7aa;
+}
+.teaching-notice {
+  max-width: 540px;
+  margin: 0 auto 24px;
+}
+.teaching-notice > time {
+  display: block;
+  text-align: center;
+  color: #a5a8ac;
+  font-size: 11px;
+  margin: 8px 0 14px;
+}
+.notice-card {
+  background: white;
+  border: 1px solid #e7e7e7;
+  padding: 20px;
+  border-radius: 9px;
+}
+.notice-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 500;
+}
+.notice-card-heading > span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.notice-card-heading svg {
+  color: #bb8b46;
+}
+.unread-dot {
+  background: #ec6262;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.notice-card p {
+  color: #73797f;
+  font-size: 13px;
+  line-height: 1.85;
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.notice-card > small {
+  color: #a2a6ac;
+  font-size: 11px;
+}
+.notice-card footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid #f0f0f0;
+  margin-top: 18px;
+  padding-top: 14px;
+  font-size: 12px;
+  color: #a4a8ac;
+}
+.notice-card footer button:first-child {
+  color: #2a985e;
+}
+.notice-card footer button span {
+  margin-left: 10px;
+}
+.message-error {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 16px;
+  background: #fff0e9;
+  color: #a8573e;
+  font-size: 12px;
+  z-index: 5;
+}
+.message-error button {
+  color: #a8573e;
+  text-decoration: underline;
+  flex-shrink: 0;
+}
+.message-error button:last-child {
+  margin-left: auto;
+  display: flex;
+}
+.loading-text {
+  font-size: 12px;
+  color: #999;
+  text-align: center;
+  margin: 10px;
+}
+.message-dialog {
+  width: 480px;
+  max-width: calc(100vw - 32px);
+  border: 0;
+  border-radius: 12px;
+  padding: 26px;
+  color: #343c39;
+  box-shadow: 0 20px 80px #0003;
+}
+.message-dialog::backdrop {
+  background: #15251c66;
+}
+.message-dialog header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+}
+.message-dialog h2 {
+  font-size: 19px;
+  margin: 0;
+}
+.message-dialog p {
+  font-size: 13px;
+  line-height: 1.8;
+  color: #828a85;
+}
+.message-dialog label {
+  display: block;
+  font-size: 12px;
+  margin: 18px 0;
+  color: #67726b;
+}
+.message-dialog input,
+.message-dialog textarea {
+  font: inherit;
+  padding: 11px;
+  border: 1px solid #dce3de;
+  border-radius: 5px;
+  width: 100%;
+  background: #fff;
+  display: block;
+  margin-top: 8px;
+}
+.friend-search {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.friend-search input {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+}
+.message-dialog .dialog-error {
+  color: #bf594e;
+}
+.search-person {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 24px 0 0;
+}
+.search-person > div {
+  flex: 1;
+  min-width: 0;
+}
+.search-person small {
+  display: block;
+  font-size: 10px;
+  color: #999;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.search-person > span:last-child {
+  font-size: 12px;
+  color: #999;
+}
+.message-dialog footer {
+  display: flex;
+  gap: 16px;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+.danger-button {
+  background: #d85858 !important;
+  color: #fff !important;
+  padding: 9px 16px !important;
+  border-radius: 5px;
+}
+@media (min-width: 1450px) {
+  .messenger {
+    grid-template-columns: 68px 310px minmax(0, 1fr);
+  }
+}
+@media (max-width: 1100px) {
+  .messenger {
+    grid-template-columns: 56px 235px minmax(0, 1fr);
+  }
+  .contact-row {
+    padding: 13px 12px;
+    gap: 9px;
+  }
+  .row-tail time {
+    display: none;
+  }
+  .chat-stream {
+    padding: 14px 18px;
+  }
+  .panel-header {
+    padding: 16px 20px;
+  }
+  .bubble-content {
+    max-width: 82%;
+  }
+}
+@media (max-width: 760px) {
+  .messenger {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+  .message-panel {
+    display: none;
+  }
+  .messenger.panel-open {
+    grid-template-columns: 1fr;
+  }
+  .panel-open .message-rail,
+  .panel-open .message-list {
+    display: none;
+  }
+  .panel-open .message-panel {
+    display: flex;
+  }
+  .back-button {
+    display: flex;
+    padding: 4px 8px 4px 0 !important;
+  }
+  .panel-header {
+    padding: 16px;
+  }
+  .chat-stream {
+    padding: 12px 16px;
+  }
+  .chat-composer {
+    padding: 10px 16px;
+  }
+  .composer-tools span {
+    font-size: 9px;
+  }
+  .request-list,
+  .notice-list {
+    padding: 12px 16px;
+  }
+  .friend-request {
+    flex-wrap: wrap;
+  }
+  .request-copy {
+    flex-basis: calc(100% - 70px);
+  }
+  .request-actions,
+  .request-state {
+    margin-left: 57px;
+  }
+  .message-rail {
+    gap: 14px;
+    padding-top: 18px;
+  }
+  .list-header {
+    padding-top: 20px;
+  }
+  .list-empty {
+    padding-top: 40px;
+  }
+  .message-dialog {
+    padding: 22px;
+  }
+  .bubble-content {
+    max-width: 78%;
+  }
+}
+
+/* 与学习空间统一的清爽青绿样式，保留已有聊天交互。 */
+.messenger {
+  height: 100%;
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #fff;
+  color: #243447;
+}
+.message-rail {
+  background: #f0f7f7;
+  border-right: 1px solid #e3eeee;
+  color: #718392;
+}
+.message-rail button {
+  color: #7b919b;
+}
+.message-rail button.active {
+  color: #347e8c;
+  background: #deeeee;
+  border-radius: 10px;
+}
+.rail-avatar,
+.contact-avatar {
+  background: #e0f0ee;
+  color: #347e8c;
+  border-radius: 12px;
+}
+.message-list {
+  background: #fafcfd;
+  border-color: #e8eef3;
+}
+.message-panel,
+.chat-stream {
+  background: #fff;
+}
+.list-search {
+  background: #edf3f5;
+  border-radius: 10px;
+}
+.contact-row:hover {
+  background: #f0f6f7;
+}
+.contact-row.chosen {
+  background: #eaf5f5;
+}
+.messenger .green-button,
+.messenger .send-button {
+  background: #4c9caa;
+  color: #fff;
+  border-radius: 9px;
+}
+.messenger .green-button:hover:not(:disabled),
+.messenger .send-button:hover:not(:disabled) {
+  background: #347e8c;
+}
+.own .bubble {
+  background: #e0f0ee;
+  border-color: #cfe6e3;
+}
+.own .bubble:before {
+  border-color: #cfe6e3;
+}
+.own .bubble-avatar {
+  background: #deeeee;
+  color: #347e8c;
+}
+.list-header h2,
+.panel-header h2 {
+  font-size: 17px;
+}
+.row-copy strong,
+.bubble-content {
+  font-size: 15px;
+}
+.row-copy small,
+.panel-header small {
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .messenger {
+    height: 100%;
+    border-radius: 0;
+  }
+}
+</style>

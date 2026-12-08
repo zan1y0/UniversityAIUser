@@ -1,0 +1,351 @@
+openapi: 3.1.0
+info:
+  title: 用户行为采集接口（合并片段）
+  version: 1.9.0-behavior
+  description: >
+    用于把前端埋点批量写入后端。合并方式：把 paths 下的 /api/v1/analytics/behavior-events
+    追加到 contracts/openapi.yaml 的 paths，把 components.schemas 下的 Behavior* 追加到
+    components.schemas，tags 增加一条「M12 用户行为采集」。securitySchemes 复用主契约中已有的
+    JwtCookie / BearerJwt / SessionCookie，不要重复定义；Error400 / Error401 / Error403 若主契约
+    已存在则直接复用，只需补 Error429 / Error503 或沿用统一错误结构。所有写请求仍须携带
+    SESSION Cookie 绑定的 X-CSRF-Token。示例均为合成数据。
+servers:
+- url: http://127.0.0.1:8080
+  description: 本地后端直连
+- url: http://localhost
+  description: 本地 Nginx 统一入口；生产必须 HTTPS
+tags:
+- name: M12 用户行为采集
+  description: 前端交互行为批量上报；与 M10 的「学习事实」严格分离，不参与学习时长聚合。
+paths:
+  /api/v1/analytics/behavior-events:
+    post:
+      operationId: bhv001
+      tags:
+      - M12 用户行为采集
+      summary: 批量上报本人行为事件
+      description: >
+        一次提交 1–50 条事件。eventId 由客户端生成并保证幂等，重复提交不会产生重复行。
+        props 按事件白名单过滤，未知字段丢弃并计入 droppedProps；未知名事件整条拒收但不影响同批其它事件。
+        单条 occurredAt 与服务端时间偏差超过 7 天会被拒收。
+      security:
+      - JwtCookie: []
+      - BearerJwt: []
+      - SessionCookie: []
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 512
+        description: 从 GET /session/csrf 获取。
+        example: example-value
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: 整批幂等键，建议与首条 eventId 不同的独立 uuid。
+        example: 3f6c1a90-5b2e-4c77-8d1f-0a9b8c7d6e5f
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BehaviorEventBatch'
+      responses:
+        '200':
+          description: 已接收（可能含部分拒收）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseBehaviorEvents'
+        '400':
+          description: INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+        '403':
+          description: CSRF_REJECTED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error403'
+        '413':
+          description: PAYLOAD_TOO_LARGE（整批超过 64KB）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error429'
+        '503':
+          description: ANALYTICS_DISABLED（采集开关关闭）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error503'
+components:
+  schemas:
+    BehaviorEventBatch:
+      type: object
+      additionalProperties: false
+      required:
+      - sessionId
+      - appVersion
+      - sentAt
+      - events
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+          description: 标签页级会话标识，由前端 sessionStorage 生成；30 分钟无事件换新。
+        appVersion:
+          type: string
+          minLength: 1
+          maxLength: 32
+          examples:
+          - 1.9.0
+        sentAt:
+          type: string
+          format: date-time
+          pattern: Z$
+          description: 客户端发送时间，UTC ISO8601。
+          examples:
+          - '2026-12-01T10:00:00.000Z'
+        events:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/BehaviorEvent'
+    BehaviorEvent:
+      type: object
+      additionalProperties: false
+      required:
+      - eventId
+      - name
+      - occurredAt
+      - page
+      - props
+      properties:
+        eventId:
+          type: string
+          format: uuid
+          description: 客户端生成，数据库唯一键 (owner_id, eventId)。
+        name:
+          $ref: '#/components/schemas/BehaviorEventName'
+        occurredAt:
+          type: string
+          format: date-time
+          pattern: Z$
+          examples:
+          - '2026-12-01T09:59:58.120Z'
+        page:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^/[^\s?#]*$'
+          description: 站内路由 path，不带 query string 与 hash，例如 /practice。
+          examples:
+          - /practice
+        module:
+          type: string
+          maxLength: 16
+          description: 模块号，例如 M06、C01、T01、AUTH、ADMIN；未知时省略。
+          examples:
+          - M06
+        props:
+          type: object
+          maxProperties: 20
+          description: >
+            按事件白名单校验。字段级别的类型、范围与枚举见
+            docs/行为采集接口设计.md 第 2 节；服务端保留白名单内字段，其余丢弃并计入 droppedProps。
+          additionalProperties: true
+    BehaviorEventName:
+      type: string
+      enum:
+      - page_view
+      - page_leave
+      - plan_generate
+      - plan_confirm
+      - task_complete
+      - practice_start
+      - answer_submit
+      - qa_ask
+      - exam_session
+      - school_search
+      - api_error
+      - empty_state
+      - task_edit
+      - wrong_review
+      - recognition_done
+      - school_compare
+      - profile_update
+      - news_follow_update
+      - notice_version_compare
+      - message_send
+      - form_invalid
+      - slow_request
+    BehaviorEventReceipt:
+      type: object
+      additionalProperties: false
+      required:
+      - accepted
+      - duplicate
+      - droppedProps
+      - rejected
+      - serverTime
+      properties:
+        accepted:
+          type: integer
+          minimum: 0
+          maximum: 50
+          description: 实际入库条数（不含重复）。
+        duplicate:
+          type: integer
+          minimum: 0
+          maximum: 50
+          description: 因 (owner_id, eventId) 已存在被忽略的条数。
+        droppedProps:
+          type: integer
+          minimum: 0
+          description: props 中被丢弃的字段个数（未知字段或类型不符）。
+        rejected:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/BehaviorRejectedEvent'
+        serverTime:
+          type: string
+          format: date-time
+          pattern: Z$
+    BehaviorRejectedEvent:
+      type: object
+      additionalProperties: false
+      required:
+      - eventId
+      - reason
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          enum:
+          - UNKNOWN_EVENT
+          - TIME_OUT_OF_RANGE
+          - INVALID_PROPS
+          - TOO_LARGE
+    ResponseBehaviorEvents:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - traceId
+      - data
+      properties:
+        code:
+          type: string
+          const: OK
+        message:
+          type: string
+          minLength: 1
+          maxLength: 200
+        traceId:
+          type: string
+          minLength: 1
+          maxLength: 64
+        data:
+          $ref: '#/components/schemas/BehaviorEventReceipt'
+    Error400:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - traceId
+      properties:
+        code:
+          type: string
+          examples:
+          - INVALID_REQUEST
+        message:
+          type: string
+        traceId:
+          type: string
+    Error401:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - traceId
+      properties:
+        code:
+          type: string
+          const: UNAUTHENTICATED
+        message:
+          type: string
+        traceId:
+          type: string
+    Error403:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - traceId
+      properties:
+        code:
+          type: string
+          const: CSRF_REJECTED
+        message:
+          type: string
+        traceId:
+          type: string
+    Error429:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - traceId
+      properties:
+        code:
+          type: string
+          const: RATE_LIMITED
+        message:
+          type: string
+        traceId:
+          type: string
+    Error503:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - traceId
+      properties:
+        code:
+          type: string
+          const: ANALYTICS_DISABLED
+        message:
+          type: string
+        traceId:
+          type: string
