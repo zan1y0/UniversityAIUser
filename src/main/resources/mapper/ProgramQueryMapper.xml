@@ -14,6 +14,10 @@
   <select id="majors" resultType="string">
     SELECT DISTINCT catalog_major FROM programs WHERE owner_id='public' AND catalog_year=#{year} ORDER BY catalog_major
   </select>
+  <!-- 查询语句 schools：对应 ProgramQueryMapper.schools 方法，按年份取去重学校名，走 V27 新增的学校列索引。 -->
+  <select id="schools" resultType="string">
+    SELECT DISTINCT catalog_school FROM programs WHERE owner_id='public' AND catalog_year=#{year} AND catalog_school IS NOT NULL ORDER BY catalog_school
+  </select>
   <!-- 结果映射 catalogRow：将数据库列映射到 Java 构造参数或属性。 -->
   <resultMap id="catalogRow" type="com.kaoyan.ai.persistence.entity.ProgramCatalogRow">
     <constructor>
@@ -75,6 +79,9 @@
     <!-- LOCATE 按字面匹配，保持原 String.contains 语义；% 和 _ 不作为通配符。 -->
     <if test="major != null">
       AND LOCATE(CAST(#{major} AS BINARY), CAST(catalog_major AS BINARY)) &gt; 0
+    </if>
+    <if test="school != null">
+      AND LOCATE(CAST(#{school} AS BINARY), CAST(catalog_school AS BINARY)) &gt; 0
     </if>
     <if test="region != null">
       AND CAST(catalog_region AS BINARY) = CAST(#{region} AS BINARY)

@@ -4360,6 +4360,19 @@
             "example": "example-value"
           },
           {
+            "name": "school",
+            "in": "query",
+            "required": false,
+            "description": "学校名称（模糊匹配）",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "学校名称（模糊匹配）"
+            },
+            "example": "东南大学"
+          },
+          {
             "name": "region",
             "in": "query",
             "required": false,
@@ -46789,6 +46802,15 @@
             },
             "maxItems": 10000
           },
+          "schools": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "maxItems": 10000
+          },
           "total": {
             "type": "integer",
             "minimum": 0,
@@ -46800,6 +46822,7 @@
           "selectedYear",
           "regions",
           "majors",
+          "schools",
           "total"
         ],
         "additionalProperties": false
