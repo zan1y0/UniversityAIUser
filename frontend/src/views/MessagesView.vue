@@ -781,7 +781,7 @@ onUnmounted(() => {
   background: #f5f5f5;
   box-shadow: none;
   font-size: 14px;
-  color: #262a2d;
+  color: #2d2a26;
 }
 .messenger button {
   cursor: pointer;
@@ -797,36 +797,36 @@ onUnmounted(() => {
 .messenger button:focus-visible,
 .messenger input:focus-visible,
 .messenger textarea:focus-visible {
-  outline: 2px solid #1aab63;
+  outline: 2px solid #69a440;
   outline-offset: 2px;
 }
 .message-rail {
-  background: #292d32;
+  background: #322f29;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 20px;
   padding: 24px 0;
-  color: #959ba5;
+  color: #a59f95;
 }
 .rail-avatar {
   width: 36px;
   height: 36px;
-  background: #cce8d6;
+  background: #dfdad5;
   border-radius: 7px;
   display: grid;
   place-items: center;
-  color: #2a7451;
+  color: #585146;
   font-weight: 600;
   margin-bottom: 12px;
 }
 .message-rail button {
   position: relative;
   padding: 8px;
-  color: #a7abb3;
+  color: #b3afa7;
 }
 .message-rail button.active {
-  color: #65d798;
+  color: #98c07c;
 }
 .rail-dot {
   position: absolute;
@@ -848,13 +848,13 @@ onUnmounted(() => {
   border-radius: 50%;
 }
 .rail-bottom i.online {
-  background: #4ec888;
+  background: #85b066;
 }
 .message-list {
   display: flex;
   flex-direction: column;
-  background: #ededee;
-  border-right: 1px solid #dedfe2;
+  background: #eeeeed;
+  border-right: 1px solid #e2e1de;
   min-width: 0;
 }
 .list-header {
@@ -875,7 +875,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 7px;
-  background: #dedfe1;
+  background: #e1e0de;
   padding: 8px 10px;
   border-radius: 6px;
   color: #888;
@@ -904,10 +904,10 @@ onUnmounted(() => {
   min-height: 76px;
 }
 .contact-row:hover {
-  background: #e0e0e2;
+  background: #e2e1e0;
 }
 .contact-row.chosen {
-  background: #d9dadc;
+  background: #dcdbd9;
 }
 .contact-avatar {
   width: 43px;
@@ -916,8 +916,8 @@ onUnmounted(() => {
   display: grid;
   place-items: center;
   border-radius: 8px;
-  background: #d1e0ed;
-  color: #49637a;
+  background: #ebdcd3;
+  color: #6a6359;
   font-size: 19px;
 }
 .notice-avatar {
@@ -925,7 +925,7 @@ onUnmounted(() => {
   color: #fff;
 }
 .request-avatar {
-  background: #68b58a;
+  background: #8ba677;
   color: #fff;
 }
 .row-copy {
@@ -942,7 +942,7 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 .row-copy small {
-  color: #92959a;
+  color: #9a9792;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -975,26 +975,26 @@ onUnmounted(() => {
   font-weight: 500;
 }
 .list-label {
-  color: #969a9f;
+  color: #9f9c96;
   font-size: 11px;
   margin: 18px 18px 8px;
 }
 .list-empty {
   text-align: center;
-  color: #a0a4aa;
+  color: #aaa6a0;
   font-size: 12px;
   padding: 30px 16px;
 }
 .list-empty button {
   display: block;
   margin: 12px auto;
-  color: #29915d;
+  color: #669148;
 }
 .list-footer {
   font-size: 10px;
-  color: #94989e;
+  color: #9e9a94;
   padding: 12px 16px;
-  border-top: 1px solid #e0e0e2;
+  border-top: 1px solid #e2e1e0;
 }
 .list-footer button {
   display: block;
@@ -1013,7 +1013,7 @@ onUnmounted(() => {
   background: #f5f5f5;
 }
 .green-button {
-  background: #20ad67 !important;
+  background: #6ea645 !important;
   color: #fff !important;
   border-radius: 5px;
   padding: 8px 17px !important;
@@ -1078,11 +1078,11 @@ onUnmounted(() => {
 .history-button {
   display: block;
   margin: 8px auto 20px;
-  color: #6585a0 !important;
+  color: #9c7c69 !important;
   font-size: 12px !important;
 }
 .chat-hint {
-  color: #a4a7ac;
+  color: #aca9a4;
   text-align: center;
   font-size: 12px;
   margin: 32px 12px;
@@ -1092,7 +1092,7 @@ onUnmounted(() => {
 }
 .message-time {
   display: block;
-  color: #a3a5aa;
+  color: #aaa7a3;
   text-align: center;
   font-size: 11px;
   margin: 16px 0;
@@ -1108,8 +1108,8 @@ onUnmounted(() => {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  background: #d4e2ed;
-  color: #567082;
+  background: #ebded6;
+  color: #806758;
   border-radius: 6px;
 }
 .bubble-content {
@@ -1154,8 +1154,8 @@ onUnmounted(() => {
   border-right: 1px solid #a0df7e;
 }
 .own .bubble-avatar {
-  background: #d4e9d4;
-  color: #58965b;
+  background: #e4dfd9;
+  color: #839973;
 }
 .receipt {
   font-size: 10px;
@@ -1188,7 +1188,7 @@ onUnmounted(() => {
 .composer-tools span {
   margin-left: auto;
   font-size: 10px;
-  color: #b1b4b7;
+  color: #b7b5b1;
 }
 .chat-composer textarea {
   resize: none;
@@ -1203,7 +1203,7 @@ onUnmounted(() => {
   line-height: 1.6;
 }
 .chat-composer textarea::placeholder {
-  color: #b2b5ba;
+  color: #bab7b2;
 }
 .composer-footer {
   display: flex;
@@ -1212,7 +1212,7 @@ onUnmounted(() => {
   gap: 18px;
 }
 .composer-footer small {
-  color: #b3b5b8;
+  color: #b8b6b3;
   font-size: 10px;
 }
 .emoji-picker {
@@ -1234,13 +1234,13 @@ onUnmounted(() => {
 }
 .not-friends {
   padding: 22px;
-  color: #92979a;
+  color: #9a9792;
   text-align: center;
   border-top: 1px solid #ddd;
   font-size: 12px;
 }
 .not-friends button {
-  color: #25945c;
+  color: #659345;
   margin-left: 8px;
 }
 .request-list,
@@ -1264,13 +1264,13 @@ onUnmounted(() => {
   font-weight: 500;
 }
 .request-copy p {
-  color: #80858a;
+  color: #8a8680;
   font-size: 12px;
   margin: 7px 0;
   overflow-wrap: anywhere;
 }
 .request-copy small {
-  color: #a5a9ad;
+  color: #adaaa5;
   font-size: 11px;
 }
 .request-actions {
@@ -1280,7 +1280,7 @@ onUnmounted(() => {
 }
 .request-state {
   font-size: 12px;
-  color: #a4a7aa;
+  color: #aaa8a4;
 }
 .teaching-notice {
   max-width: 540px;
@@ -1289,7 +1289,7 @@ onUnmounted(() => {
 .teaching-notice > time {
   display: block;
   text-align: center;
-  color: #a5a8ac;
+  color: #aca9a5;
   font-size: 11px;
   margin: 8px 0 14px;
 }
@@ -1320,14 +1320,14 @@ onUnmounted(() => {
   border-radius: 50%;
 }
 .notice-card p {
-  color: #73797f;
+  color: #7f7b73;
   font-size: 13px;
   line-height: 1.85;
   margin: 16px 0;
   overflow-wrap: anywhere;
 }
 .notice-card > small {
-  color: #a2a6ac;
+  color: #aca8a2;
   font-size: 11px;
 }
 .notice-card footer {
@@ -1338,10 +1338,10 @@ onUnmounted(() => {
   margin-top: 18px;
   padding-top: 14px;
   font-size: 12px;
-  color: #a4a8ac;
+  color: #aca9a4;
 }
 .notice-card footer button:first-child {
-  color: #2a985e;
+  color: #6a974a;
 }
 .notice-card footer button span {
   margin-left: 10px;
@@ -1377,7 +1377,7 @@ onUnmounted(() => {
   border: 0;
   border-radius: 12px;
   padding: 26px;
-  color: #343c39;
+  color: #3c3934;
   box-shadow: 0 20px 80px #0003;
 }
 .message-dialog::backdrop {
@@ -1396,19 +1396,19 @@ onUnmounted(() => {
 .message-dialog p {
   font-size: 13px;
   line-height: 1.8;
-  color: #828a85;
+  color: #8a8782;
 }
 .message-dialog label {
   display: block;
   font-size: 12px;
   margin: 18px 0;
-  color: #67726b;
+  color: #726e67;
 }
 .message-dialog input,
 .message-dialog textarea {
   font: inherit;
   padding: 11px;
-  border: 1px solid #dce3de;
+  border: 1px solid #e2e0dd;
   border-radius: 5px;
   width: 100%;
   background: #fff;
@@ -1552,85 +1552,121 @@ onUnmounted(() => {
   }
 }
 
-/* 与学习空间统一的清爽青绿样式，保留已有聊天交互。 */
+/* 温和陪伴感 · 消息中心 */
 .messenger {
   height: 100%;
   flex: 1;
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  background: #fff;
-  color: #243447;
+  background: #fbf7f0;
+  color: #3b352c;
 }
 .message-rail {
-  background: #f0f7f7;
-  border-right: 1px solid #e3eeee;
-  color: #718392;
+  background: #fffdf9;
+  border-right: 1px solid #f2e8db;
+  color: #9a8b79;
+  gap: 8px;
+  padding: 18px 10px;
 }
 .message-rail button {
-  color: #7b919b;
+  color: #a2937f;
+  border-radius: 16px;
+  width: 46px;
+  height: 46px;
+}
+.message-rail button:hover {
+  background: #faf1e8;
+  color: #a57051;
 }
 .message-rail button.active {
-  color: #347e8c;
-  background: #deeeee;
-  border-radius: 10px;
+  color: #8a5540;
+  background: #f6e9de;
+  border-radius: 16px;
 }
 .rail-avatar,
 .contact-avatar {
-  background: #e0f0ee;
-  color: #347e8c;
-  border-radius: 12px;
+  background: linear-gradient(150deg, #f5e8dc, #efdac9);
+  color: #8a5540;
+  border-radius: 14px;
+  font-weight: 600;
 }
 .message-list {
-  background: #fafcfd;
-  border-color: #e8eef3;
+  background: #fffdf9;
+  border-right: 1px solid #f2e8db;
+  border-color: #f2e8db;
 }
 .message-panel,
 .chat-stream {
-  background: #fff;
+  background: #fdf8f1;
 }
 .list-search {
-  background: #edf3f5;
-  border-radius: 10px;
-}
-.contact-row:hover {
-  background: #f0f6f7;
-}
-.contact-row.chosen {
-  background: #eaf5f5;
-}
-.messenger .green-button,
-.messenger .send-button {
-  background: #4c9caa;
-  color: #fff;
-  border-radius: 9px;
-}
-.messenger .green-button:hover:not(:disabled),
-.messenger .send-button:hover:not(:disabled) {
-  background: #347e8c;
-}
-.own .bubble {
-  background: #e0f0ee;
-  border-color: #cfe6e3;
-}
-.own .bubble:before {
-  border-color: #cfe6e3;
-}
-.own .bubble-avatar {
-  background: #deeeee;
-  color: #347e8c;
+  background: #f8f1e7;
+  border: 1px solid #f0e2d3;
+  border-radius: 999px;
+  padding: 9px 14px;
 }
 .list-header h2,
 .panel-header h2 {
-  font-size: 17px;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+  color: #38332c;
+}
+.panel-header {
+  border-bottom: 1px solid #f2e8db;
+  min-height: 84px;
+}
+.contact-row {
+  border-radius: 16px;
+  margin: 2px 8px;
+}
+.contact-row:hover {
+  background: #fbf3ea;
+}
+.contact-row.chosen {
+  background: #f7ece2;
+  box-shadow: inset 3px 0 0 #a57051;
 }
 .row-copy strong,
 .bubble-content {
-  font-size: 15px;
+  font-size: 14.5px;
 }
 .row-copy small,
 .panel-header small {
-  font-size: 13px;
+  font-size: 12.5px;
+  color: #9a8b79;
+}
+.bubble {
+  background: #fffdf9;
+  border: 1px solid #f0e4d6;
+  border-radius: 18px;
+  padding: 11px 15px;
+  box-shadow: 0 8px 20px -18px rgba(120, 92, 68, 0.6);
+}
+.messenger .green-button,
+.messenger .send-button {
+  background: linear-gradient(180deg, #b07b5a, #955f43);
+  color: #fff;
+  border-radius: 999px;
+  padding: 9px 20px;
+  font-weight: 600;
+  box-shadow: 0 10px 20px -12px rgba(138, 85, 64, 0.8);
+}
+.messenger .green-button:hover:not(:disabled),
+.messenger .send-button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #b98a6b, #8a5540);
+}
+.own .bubble {
+  background: #f7e8db;
+  border-color: #efd9c7;
+}
+.own .bubble:before {
+  border-color: #efd9c7;
+}
+.own .bubble-avatar {
+  background: linear-gradient(150deg, #f3e3d4, #eed7c3);
+  color: #8a5540;
 }
 @media (max-width: 760px) {
   .messenger {

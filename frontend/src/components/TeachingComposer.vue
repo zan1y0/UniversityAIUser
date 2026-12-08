@@ -241,7 +241,7 @@ async function publish() {
 }
 .student-picker {
   padding: 12px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #dfd4cd;
   border-radius: 9px;
 }
 .student-picker summary {

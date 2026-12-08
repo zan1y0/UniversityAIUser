@@ -322,7 +322,7 @@ onMounted(() => {
   padding: 12px;
   border: 1px solid var(--c-line);
   border-radius: 10px;
-  background: #fbfcfd;
+  background: #fcfcfc;
 }
 .picker-head {
   display: flex;
@@ -360,7 +360,7 @@ onMounted(() => {
   cursor: pointer;
 }
 .picker-item:hover {
-  background: #eef6f7;
+  background: #f7f1ee;
 }
 .picker-item.active {
   border-color: var(--c-accent-dark);
@@ -380,7 +380,7 @@ onMounted(() => {
   box-shadow: none;
 }
 .picker-program.active {
-  background: #eef6f7;
+  background: #f7f1ee;
 }
 .picker-program-main {
   flex: 1;

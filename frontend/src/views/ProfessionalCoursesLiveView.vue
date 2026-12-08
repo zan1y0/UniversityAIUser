@@ -344,7 +344,7 @@ watch(
 }
 .caret {
   display: inline-flex;
-  color: #9aa8b6;
+  color: #b4a59c;
   transition: transform 0.15s ease;
 }
 .caret.open {
@@ -378,7 +378,7 @@ watch(
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: #c7d2dc;
+  background: #dacfc9;
   flex: none;
 }
 .child-main {
@@ -400,8 +400,8 @@ watch(
   margin: 2px 0 14px;
   padding: 12px 14px;
   border-radius: 8px;
-  background: #f8fafb;
-  border: 1px solid #eef2f5;
+  background: #fafaf9;
+  border: 1px solid #f4f1ef;
 }
 .explain-head {
   display: flex;
@@ -415,7 +415,7 @@ watch(
   padding: 1px 7px;
   border-radius: 999px;
   background: #eef2ff;
-  color: #4b54c7;
+  color: #be7b54;
   font-size: 10.5px;
 }
 .explain-summary {
@@ -436,7 +436,7 @@ watch(
   padding-left: 18px;
   font-size: 11.5px;
   line-height: 1.7;
-  color: #8a6a2f;
+  color: #685f51;
 }
 .subject-row {
   width: 100%;

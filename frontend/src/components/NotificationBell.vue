@@ -196,12 +196,12 @@ button.icon-btn.bell-button {
   max-height: calc(100dvh - 82px);
   padding: 18px;
   overflow: auto;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #dfd4cd;
   border-radius: 16px;
-  color: #1f2937;
+  color: #2f2c27;
 }
 .inbox::backdrop {
-  background: rgb(16 37 30 / 26%);
+  background: rgb(30 27 23 / 26%);
 }
 .inbox header,
 .inbox footer {
@@ -245,7 +245,7 @@ button.icon-btn.bell-button {
 }
 .message time {
   font-size: 0.8rem;
-  color: #4b5563;
+  color: #5b5853;
 }
 .message-content {
   white-space: pre-wrap;

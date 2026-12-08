@@ -303,6 +303,6 @@ async function finish() {
   margin: 4px 0 12px;
   font-size: 13px;
   line-height: 1.7;
-  color: #111827;
+  color: #1f1d19;
 }
 </style>

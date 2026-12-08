@@ -39,3 +39,17 @@
     width: calc(100% - 216px);
   }
 }
+
+/* 窄屏筛选条：单列堆叠（覆盖本文件里更早的列定义） */
+@media (max-width: 760px) {
+  .app-shell .dash-toolbar,
+  .app-shell:is(.mode-demo, .mode-live) .dash-toolbar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px;
+  }
+  .app-shell .dash-toolbar .field,
+  .app-shell .dash-toolbar .btn {
+    width: 100% !important;
+  }
+}

@@ -188,8 +188,8 @@ const curveOption = computed(() => {
         type: 'line',
         data: curve.map((v) => v.studyMinutes),
         smooth: true,
-        areaStyle: { color: '#eaf5f5' },
-        color: '#4c9caa',
+        areaStyle: { color: '#f4eeeb' },
+        color: '#a57051',
       },
     ],
   };
@@ -209,7 +209,7 @@ const radarOption = computed(() => {
         type: 'radar',
         data: [{ value: items.map((v) => Number(v.mastery) * 100), name: '掌握程度' }],
         areaStyle: { opacity: 0.18 },
-        color: '#4c9caa',
+        color: '#a57051',
       },
     ],
   };

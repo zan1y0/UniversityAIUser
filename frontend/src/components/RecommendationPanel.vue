@@ -196,7 +196,7 @@ onMounted(() => void load());
 .rec-card {
   margin-top: 14px;
   padding: 14px 16px;
-  border: 1px solid #dbe4ff;
+  border: 1px solid #f8eae2;
   border-radius: 14px;
   background: linear-gradient(135deg, #f8faff 0%, #fff 60%);
 }
@@ -209,19 +209,19 @@ onMounted(() => void load());
 .rec-head h3 {
   margin: 0;
   font-size: 14px;
-  color: #1e3a8a;
+  color: #824826;
 }
 .rec-sub {
   margin: 3px 0 0;
   font-size: 11.5px;
-  color: #6b7280;
+  color: #80786b;
 }
 .rec-level {
   flex: 0 0 auto;
   font-size: 10.5px;
-  color: #1d4ed8;
+  color: #c46731;
   background: #eef2ff;
-  border: 1px solid #c7d2fe;
+  border: 1px solid #f4ded1;
   border-radius: 999px;
   padding: 2px 9px;
 }
@@ -231,13 +231,13 @@ onMounted(() => void load());
   gap: 8px;
   margin: 12px 0 0;
   font-size: 12.5px;
-  color: #1d4ed8;
+  color: #c46731;
 }
 .rec-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #2563eb;
+  background: #cf7541;
   animation: rec-pulse 1s ease-in-out infinite;
 }
 @keyframes rec-pulse {
@@ -249,7 +249,7 @@ onMounted(() => void load());
   margin: 10px 0 8px;
   font-size: 12.5px;
   line-height: 1.65;
-  color: #374151;
+  color: #49453f;
 }
 .rec-note {
   margin: 10px 0 0;
@@ -276,7 +276,7 @@ onMounted(() => void load());
   cursor: pointer;
 }
 .rec-item:hover {
-  border-color: #a5b4fc;
+  border-color: #ecc9b5;
   background: #f8faff;
 }
 .rec-item:disabled {
@@ -288,7 +288,7 @@ onMounted(() => void load());
   height: 20px;
   border-radius: 50%;
   background: #eef2ff;
-  color: #1d4ed8;
+  color: #c46731;
   font-size: 11px;
   display: grid;
   place-items: center;
@@ -303,7 +303,7 @@ onMounted(() => void load());
   font-size: 12.5px;
   font-weight: 500;
   line-height: 1.6;
-  color: #111827;
+  color: #1f1d19;
 }
 .rec-meta {
   display: flex;

@@ -271,7 +271,7 @@ onMounted(load);
   left: 6px;
   right: 6px;
   height: 1px;
-  background: #e4ecf1;
+  background: #f0e9e5;
 }
 .tl-item {
   position: absolute;
@@ -287,12 +287,12 @@ onMounted(load);
   height: 12px;
   border-radius: 50%;
   background: #fff;
-  border: 2px solid #cddbe4;
+  border: 2px solid #e3d6ce;
   box-sizing: border-box;
 }
 .tl-item.done .tl-dot {
-  background: #e6eef3;
-  border-color: #d3e0e8;
+  background: #f2ebe7;
+  border-color: #e7dbd4;
 }
 .tl-item.now .tl-dot {
   background: var(--c-accent);
@@ -306,7 +306,7 @@ onMounted(load);
   white-space: nowrap;
 }
 .tl-item.done .tl-name {
-  color: #8b96a1;
+  color: #9f998d;
 }
 .tl-date {
   margin-top: 5px;
@@ -321,7 +321,7 @@ onMounted(load);
   padding: 1px 7px;
   border-radius: 999px;
   font-size: 10.5px;
-  background: #f4f7f9;
+  background: #f8f7f5;
   color: #8495a3;
 }
 .tl-item.now .tl-state {
@@ -333,7 +333,7 @@ onMounted(load);
   max-width: 250px;
   font-size: 11px;
   line-height: 1.55;
-  color: #7b8895;
+  color: #938b7d;
 }
 .tl-hint {
   display: flex;
@@ -341,7 +341,7 @@ onMounted(load);
   gap: 5px;
   margin: 10px 0 0;
   padding-top: 9px;
-  border-top: 1px dashed #eef2f5;
+  border-top: 1px dashed #f4f1ef;
   font-size: 11px;
   color: #93a2ae;
 }
@@ -355,7 +355,7 @@ onMounted(load);
   transition: scrollbar-color 0.2s;
 }
 .feed-scroll:hover {
-  scrollbar-color: rgb(148 166 180 / 55%) transparent;
+  scrollbar-color: rgb(178 160 150 / 55%) transparent;
 }
 .feed-scroll::-webkit-scrollbar {
   width: 6px;
@@ -365,7 +365,7 @@ onMounted(load);
   border-radius: 3px;
 }
 .feed-scroll:hover::-webkit-scrollbar-thumb {
-  background: rgb(148 166 180 / 55%);
+  background: rgb(178 160 150 / 55%);
 }
 .feed-row {
   display: grid;
@@ -374,7 +374,7 @@ onMounted(load);
   height: var(--row-h);
   box-sizing: border-box;
   padding: 10px 0;
-  border-top: 1px solid #f1f4f7;
+  border-top: 1px solid #f7f3f1;
 }
 .feed-row:first-child {
   border-top: 0;
@@ -390,28 +390,28 @@ onMounted(load);
   white-space: nowrap;
 }
 .tag-admissionTicket {
-  background: #e8f4f5;
-  color: #347e8c;
+  background: #f4ede9;
+  color: #6c6254;
 }
 .tag-policy {
   background: #eef2ff;
-  color: #4b54c7;
+  color: #be7b54;
 }
 .tag-exam {
   background: #fff7ed;
   color: #b45309;
 }
 .tag-registration {
-  background: #ecfdf5;
-  color: #047857;
+  background: #f6f4f3;
+  color: #48702b;
 }
 .tag-confirmation {
   background: #f0f9ff;
-  color: #0369a1;
+  color: #85441f;
 }
 .tag-schoolNotice {
   background: #f5f3ff;
-  color: #7c3aed;
+  color: #d48253;
 }
 .feed-title {
   display: flex;
@@ -448,7 +448,7 @@ onMounted(load);
   margin: 4px 0 0;
   font-size: 11.5px;
   line-height: 1.6;
-  color: #7b8895;
+  color: #938b7d;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -457,7 +457,7 @@ onMounted(load);
 .feed-foot {
   margin: 10px 0 0;
   padding-top: 9px;
-  border-top: 1px dashed #eef2f5;
+  border-top: 1px dashed #f4f1ef;
   font-size: 11px;
   color: #93a2ae;
   line-height: 1.6;

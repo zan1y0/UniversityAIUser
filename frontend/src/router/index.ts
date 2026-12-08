@@ -145,7 +145,7 @@ const router = createRouter({
   // 带 hash 的跳转（首页分屏 #hub / #dashboard）交给 HomeDeck 自己定位，避免先滚到顶部再被覆盖。
   scrollBehavior: (to) => (to.hash ? false : { top: 0 }),
   routes: [
-    { path: '/', redirect: '/login' },
+    { path: '/', redirect: '/dashboard' },
     { path: '/messages', component: () => import('../views/MessagesView.vue') },
     { path: '/login', component: () => import('../views/LoginView.vue'), meta: { title: '登录' } },
     {

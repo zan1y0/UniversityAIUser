@@ -759,7 +759,7 @@ onMounted(async () => {
 .group-desc {
   margin: 0 0 10px;
   font-size: 14px;
-  color: #4b5563;
+  color: #5b5853;
 }
 .task-list {
   display: grid;
@@ -783,9 +783,9 @@ onMounted(async () => {
   display: grid;
   gap: 8px;
   padding: 14px;
-  border: 1px solid #e8eef3;
+  border: 1px solid #f2ece9;
   border-radius: 12px;
-  background: #fbfdfd;
+  background: #fcfcfc;
 }
 .class-card header {
   display: flex;
@@ -850,7 +850,7 @@ onMounted(async () => {
   margin: 0;
   padding: 12px;
   border-radius: 10px;
-  background: #f7fafb;
+  background: #faf9f8;
   font-size: 13px;
   color: #647787;
 }
@@ -858,7 +858,7 @@ onMounted(async () => {
   display: block;
   margin-top: 6px;
   font-size: 15px;
-  color: #1f2937;
+  color: #2f2c27;
 }
 .join-form {
   display: flex;

@@ -450,8 +450,8 @@ onBeforeUnmount(() => {
   line-height: 1.75;
 }
 .message.user .message-avatar {
-  background: #eef1f5;
-  color: #64748b;
+  background: #f4f1ef;
+  color: #887367;
   font-size: 11px;
 }
 .thinking {

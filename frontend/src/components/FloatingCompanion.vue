@@ -277,24 +277,24 @@ onBeforeUnmount(() => {
         <radialGradient id="shell" cx=".32" cy=".22" r=".85">
           <stop stop-color="white" />
           <stop offset=".5" stop-color="#F3F4F6" />
-          <stop offset=".78" stop-color="#9CA3AF" />
-          <stop offset="1" stop-color="#4B5563" />
+          <stop offset=".78" stop-color="#aea89d" />
+          <stop offset="1" stop-color="#5b5853" />
         </radialGradient>
         <linearGradient id="visor" x2=".8" y2="1">
-          <stop stop-color="#4c9caa" />
-          <stop offset=".4" stop-color="#111827" />
-          <stop offset="1" stop-color="#091123" />
+          <stop stop-color="#a57051" />
+          <stop offset=".4" stop-color="#1f1d19" />
+          <stop offset="1" stop-color="#21130b" />
         </linearGradient>
       </defs>
-      <circle cx="60" cy="60" r="54" fill="url(#shell)" stroke="#9da6b2" />
-      <path d="M39 14 Q55 9 73 15 L66 21 Q53 23 39 20Z" fill="#D1D5DB" stroke="#7de7ec" />
+      <circle cx="60" cy="60" r="54" fill="url(#shell)" stroke="#afaaa0" />
+      <path d="M39 14 Q55 9 73 15 L66 21 Q53 23 39 20Z" fill="#D1D5DB" stroke="#e3a886" />
       <path
         d="M13 45 Q22 23 55 25 Q82 26 94 49 Q107 77 81 89 Q53 103 24 85 Q5 73 13 45Z"
         fill="url(#visor)"
-        stroke="#6B7280"
+        stroke="#80786b"
         stroke-width="2"
       />
-      <path d="M20 48 Q28 31 47 31" fill="none" stroke="#b8d4ee" opacity=".45" stroke-width="3" />
+      <path d="M20 48 Q28 31 47 31" fill="none" stroke="#eacdbc" opacity=".45" stroke-width="3" />
       <g class="eyes">
         <ellipse cx="34" cy="53" rx="6" ry="10" />
         <ellipse cx="65" cy="58" rx="8" ry="11" />
@@ -306,9 +306,9 @@ onBeforeUnmount(() => {
         stroke-width="2.5"
         stroke-linecap="round"
       />
-      <ellipse cx="101" cy="67" rx="12" ry="20" fill="url(#shell)" stroke="#6B7280" />
-      <ellipse cx="102" cy="67" rx="8" ry="15" fill="#6B7280" stroke="#88f5ff" stroke-width="2" />
-      <path d="M42 104 Q64 112 84 98" fill="none" stroke="#8af8ff" />
+      <ellipse cx="101" cy="67" rx="12" ry="20" fill="url(#shell)" stroke="#80786b" />
+      <ellipse cx="102" cy="67" rx="8" ry="15" fill="#80786b" stroke="#e8ba9f" stroke-width="2" />
+      <path d="M42 104 Q64 112 84 98" fill="none" stroke="#e9bba0" />
     </svg>
     <span v-if="reminderCount" class="reminder-count" aria-hidden="true">{{ reminderCount }}</span>
   </button>
@@ -489,19 +489,19 @@ onBeforeUnmount(() => {
   }
 }
 .eyes {
-  fill: #6b7280;
+  fill: #80786b;
   transform-box: fill-box;
   transform-origin: center;
 }
 .smile {
-  stroke: #6b7280;
+  stroke: #80786b;
 }
 .awake .eyes {
-  fill: #69fbff;
-  filter: drop-shadow(0 0 3px #00dfff);
+  fill: #e3a885;
+  filter: drop-shadow(0 0 3px #cf6a30);
 }
 .awake .smile {
-  stroke: #66efff;
+  stroke: #e2a683;
 }
 .blink .eyes {
   animation: orb-blink 0.28s ease;
@@ -521,7 +521,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   overflow: auto;
   background: #fff;
-  color: #1f2937;
+  color: #2f2c27;
   border: 1px solid #e5e7eb;
   border-radius: 24px;
   box-shadow: 0 16px 64px #223a5a26;
@@ -543,11 +543,11 @@ onBeforeUnmount(() => {
 .dot {
   width: 9px;
   height: 9px;
-  background: #3abbb7;
+  background: #b56b40;
   border-radius: 50%;
 }
 .orb-panel small {
-  color: #4b5563;
+  color: #5b5853;
 }
 .orb-panel button,
 .mail {
@@ -580,7 +580,7 @@ onBeforeUnmount(() => {
 }
 .welcome {
   margin: auto;
-  color: #6b7280;
+  color: #80786b;
 }
 .orb-log article {
   display: flex;
@@ -683,7 +683,7 @@ onBeforeUnmount(() => {
 .preview video {
   width: 100%;
   max-height: 125px;
-  background: #111827;
+  background: #1f1d19;
 }
 .preview button {
   display: inline-flex;

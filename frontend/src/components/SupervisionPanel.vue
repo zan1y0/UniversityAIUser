@@ -480,10 +480,10 @@ onBeforeUnmount(() => {
   gap: 4px;
   padding: 5px 8px;
   min-height: 32px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #efe7e3;
   border-radius: 8px;
   background: white;
-  color: #1F2937;
+  color: #2f2c27;
   cursor: pointer;
   font: inherit;
   font-size: 13px;

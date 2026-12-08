@@ -134,7 +134,7 @@ function localTime(offsetMinutes: number): string {
 const trendOption = computed(() => {
   const curve = dashboard.value?.curve || [];
   return {
-    color: ['#4c9caa'],
+    color: ['#a57051'],
     tooltip: { trigger: 'axis' },
     grid: { left: 35, right: 15, top: 20, bottom: 25 },
     xAxis: {
@@ -142,13 +142,13 @@ const trendOption = computed(() => {
       data: curve.map((p) => p.date.slice(5)),
       axisLine: { lineStyle: { color: '#E5E7EB' } },
       axisTick: { show: false },
-      axisLabel: { color: '#6B7280', fontSize: 10 },
+      axisLabel: { color: '#80786b', fontSize: 10 },
     },
     yAxis: {
       type: 'value',
       name: '分钟',
-      nameTextStyle: { color: '#6B7280', fontSize: 10 },
-      axisLabel: { color: '#6B7280', fontSize: 10 },
+      nameTextStyle: { color: '#80786b', fontSize: 10 },
+      axisLabel: { color: '#80786b', fontSize: 10 },
       splitLine: { lineStyle: { color: '#F9FAFB', type: 'dashed' } },
     },
     series: [
@@ -156,7 +156,7 @@ const trendOption = computed(() => {
         type: 'line',
         smooth: true,
         symbolSize: 5,
-        areaStyle: { color: '#eaf5f5' },
+        areaStyle: { color: '#f4eeeb' },
         data: curve.map((p) => p.studyMinutes),
       },
     ],
@@ -166,10 +166,10 @@ const trendOption = computed(() => {
 const radarOption = computed(() => {
   const items = radar.value?.items || [];
   return {
-    color: ['#4c9caa'],
+    color: ['#a57051'],
     radar: {
       indicator: items.map((i) => ({ name: i.name, max: 100 })),
-      axisName: { color: '#6B7280', fontSize: 11 },
+      axisName: { color: '#80786b', fontSize: 11 },
       splitNumber: 3,
       splitLine: { lineStyle: { color: '#F3F4F6' } },
       splitArea: { areaStyle: { color: ['#FFFFFF', '#FBFBFE'] } },
@@ -183,7 +183,7 @@ const radarOption = computed(() => {
         data: [
           {
             value: items.map((i) => (i.mastery === null ? 0 : Math.round(i.mastery * 100))),
-            areaStyle: { color: 'rgba(79, 70, 229, 0.14)' },
+            areaStyle: { color: 'rgba(213, 133, 86, 0.14)' },
           },
         ],
       },

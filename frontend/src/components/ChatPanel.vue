@@ -87,6 +87,11 @@ onBeforeUnmount(cancel);
       近期对话随本次问题发送，离开页面即清除。当前暂不提供知识引用和流式回答。
     </p>
     <div ref="list" class="messages" aria-live="polite" aria-relevant="additions">
+      <div v-if="!messages.length && !loading" class="chat-hello">
+        <span class="chat-hello-mark"><AppIcon name="sparkles" :size="22" /></span>
+        <p>我在，慢慢说</p>
+        <small>先把题目或卡住的那一步发给我，我们从条件开始理。</small>
+      </div>
       <div v-for="m in messages" :key="m.id" class="message" :class="m.role">
         <span class="message-avatar"
           ><AppIcon :name="m.role === 'assistant' ? 'sparkles' : 'user'" :size="17"
