@@ -161,6 +161,24 @@ public class ExamController {
   }
 
   /**
+   * 提交单道主观题的自评结果；由统一执行器完成契约校验、业务调用及响应封装。
+   * <p>HTTP 接口：{@code POST /api/v1/mock-exams/sessions/{id}/self-assessments}；操作标识：{@code op147}。</p>
+   * <p>契约说明：交卷后学生对照参考作答逐题判正误并填分；全部完成后结出总分，跳过则该项不计分。</p>
+   *
+   * @param paths 接口路径参数集合
+   * @param body 请求正文或待写入的业务 JSON
+   * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
+   * @return 包含 HTTP 状态、响应头及约定正文的接口响应
+   */
+  @PostMapping("/api/v1/mock-exams/sessions/{id}/self-assessments")
+  public ResponseEntity<?> op147(
+      @PathVariable Map<String, String> paths,
+      @RequestBody(required = false) JsonNode body,
+      HttpServletRequest request) {
+    return api.execute("op147", paths, body, request);
+  }
+
+  /**
    * 查询同试卷版本匿名排名；由统一执行器完成契约校验、业务调用及响应封装。
    * <p>HTTP 接口：{@code GET /api/v1/mock-exams/papers/{id}/ranking}；操作标识：{@code op063}。</p>
    * <p>契约说明：id 是试卷 id；只比较同一版本已完成有效成绩；同分按提交时间再会话UUID稳定排序。不得返回姓名或用户ID。</p>

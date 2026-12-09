@@ -92,10 +92,12 @@ async function submitAnswer() {
   errorText.value = '';
   notice.value = '正在生成追问…';
   try {
+    // 契约规定 requestId 必须与 Idempotency-Key 完全一致，因此只生成一次。
+    const requestId = uid();
     const accepted = await execute(
       'op066',
-      { path: { id: interview.value.id }, body: { text: content, requestId: uid() } },
-      { key: uid() },
+      { path: { id: interview.value.id }, body: { text: content, requestId } },
+      { key: requestId },
     );
     answer.value = '';
     for (let i = 0; i < 20; i += 1) {

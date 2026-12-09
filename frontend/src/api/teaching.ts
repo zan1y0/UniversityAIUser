@@ -35,5 +35,5 @@ export const teaching = {
   downloadAttachment: (id: string, teacher: boolean) =>
     teacher ? execute('op113', { path: { id } }) : execute('op112', { path: { id } }),
   downloadTaskAttachment: (taskId: string, attachmentId: string) =>
-    execute('op907', { path: { id: taskId, attachmentId } }),
+    execute('op144', { path: { id: taskId, attachmentId } }),
 };

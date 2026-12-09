@@ -12,7 +12,6 @@ import com.kaoyan.ai.persistence.repository.RecordRepository;
 import com.kaoyan.ai.service.catalog.CatalogService;
 import com.kaoyan.ai.service.dispatch.DomainContext;
 import com.kaoyan.ai.service.practice.AttemptMetadata;
-import com.kaoyan.ai.service.practice.PartialScoringException;
 import com.kaoyan.ai.service.practice.PracticeService;
 import java.time.*;
 import java.util.*;
@@ -166,6 +165,7 @@ public class ExamService {
         yield saved;
       }
       case "op062" -> db.get("exam_results", c.path("id"), uid);
+      case "op147" -> selfAssess(c);
       case "op063" -> {
         ObjectNode stored = paper(c.q("paperVersionId"));
         require(stored.path("paper").path("id").asText().equals(c.path("id")), "试卷与版本不匹配");
@@ -294,68 +294,60 @@ public class ExamService {
   public ObjectNode grade(DomainContext c) {
     ObjectNode session = session(c.user(), c.path("id"));
     ObjectNode result = db.get("exam_results", c.path("id"), c.user());
-    double objective = 0, subjective = 0;
+    double objective = 0;
     ArrayNode dimensions = arr(), weak = arr();
-    ApiException failure = null;
-    boolean usedModel = false;
+    boolean pending = false;
     for (JsonNode q : session.path("questions")) {
       JsonNode answer = null;
       for (JsonNode a : session.path("answers"))
         if (a.path("questionId").asText().equals(q.path("id").asText()) && a.hasNonNull("answer"))
           answer = a.get("answer");
-      double points = 0;
-      boolean isCorrect = false;
-      JsonNode dimension;
       if (q.path("kind").asText().equals("text")) {
-        if (answer != null) {
-          try {
-            dimension =
-                model.withSchema(
-                    "ScoreDimension",
-                    "按参考答案和评分标准评估本题。name=主观题，maxScore="
-                        + q.path("maxScore").asDouble()
-                        + "；题目："
-                        + q
-                        + "；学生作答："
-                        + answer
-                        + "；参考："
-                        + catalog
-                            .questionVersion(q.path("versionId").asText())
-                            .path("correctAnswer"));
-            require(
-                dimension.path("score").asDouble() <= q.path("maxScore").asDouble()
-                    && dimension.path("maxScore").asDouble() == q.path("maxScore").asDouble(),
-                "模型评分超出本题范围");
-            points = dimension.path("score").asDouble();
-            isCorrect = points >= q.path("maxScore").asDouble() * 0.6;
-            usedModel = true;
-          } catch (ApiException e) {
-            failure = e;
-            continue;
-          }
-        } else
-          dimension =
-              obj("name", "主观题", "score", 0, "maxScore", q.get("maxScore"), "feedback", "未作答");
-        subjective += points;
-      } else {
-        isCorrect = answer != null && practice.correct(
-            catalog.questionVersion(q.path("versionId").asText()).get("correctAnswer"), answer);
-        points = isCorrect ? q.path("maxScore").asDouble() : 0;
-        objective += points;
-        dimension =
+        // 主观题不预先估分：给出参考作答，等学生交卷后自己判正误并填分。
+        ObjectNode item =
             obj(
                 "name",
-                "客观题 " + (dimensions.size() + 1),
+                "主观题",
                 "score",
-                points,
+                0,
                 "maxScore",
                 q.get("maxScore"),
                 "feedback",
-                answer == null ? "未作答" : isCorrect ? "作答正确" : "复习对应知识点");
+                "待自评");
+        JsonNode stored = catalog.questionVersion(q.path("versionId").asText());
+        item.set("correctAnswer", stored.get("correctAnswer"));
+        item.set("explanation", stored.get("explanation"));
+        item.set("correct", null);
+        if (answer == null) {
+          item.put("score", 0);
+          item.put("feedback", "未作答");
+        } else {
+          item.putNull("score");
+          pending = true;
+        }
+        item.set("questionId", q.get("id"));
+        item.set("questionVersionId", q.get("versionId"));
+        item.set("questionKind", q.get("kind"));
+        dimensions.add(item);
+        continue;
       }
-      ObjectNode item = (ObjectNode) dimension;
+      boolean isCorrect = answer != null && practice.correct(
+          catalog.questionVersion(q.path("versionId").asText()).get("correctAnswer"), answer);
+      double points = isCorrect ? q.path("maxScore").asDouble() : 0;
+      objective += points;
+      ObjectNode item =
+          obj(
+              "name",
+              "客观题 " + (dimensions.size() + 1),
+              "score",
+              points,
+              "maxScore",
+              q.get("maxScore"),
+              "feedback",
+              answer == null ? "未作答" : isCorrect ? "作答正确" : "复习对应知识点");
       item.set("questionId", q.get("id"));
       item.set("questionVersionId", q.get("versionId"));
+      item.set("questionKind", q.get("kind"));
       item.set("correct", answer == null ? null : MAPPER.valueToTree(isCorrect));
       dimensions.add(item);
       if (points < q.path("maxScore").asDouble()
@@ -364,18 +356,78 @@ public class ExamService {
     result.put("objectiveScore", objective);
     result.set("dimensions", dimensions);
     result.set("weakSubjectIds", weak);
-    result.set("modelVersion", MAPPER.valueToTree(usedModel ? model.version() : null));
-    if (failure != null) {
-      result.put("scoringStatus", "failed_retryable");
-      result.putNull("subjectiveEstimate");
-      result.putNull("totalScore");
-      throw new PartialScoringException(result, failure);
-    }
-    result.put("subjectiveEstimate", subjective);
-    result.put("totalScore", objective + subjective);
-    result.put("scoringStatus", "completed");
-    result.put("scoreSnapshotId", id());
+    result.set("modelVersion", null);
+    result.put("rubricVersion", "student-self-assessment-v1");
+    result.putNull("subjectiveEstimate");
+    result.putNull("totalScore");
+    result.put("scoringStatus", pending ? "pending_self_assessment" : "completed");
+    result.put("scoreSnapshotId", pending ? null : id());
     return result;
+  }
+
+  /**
+   * 记录学生对某道主观题的自评结果，并在全部主观题自评完成后结出总分。
+   *
+   * @param c 领域请求上下文，包含用户及请求参数
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  public ObjectNode selfAssess(DomainContext c) {
+    String uid = c.user();
+    ObjectNode session = session(uid, c.path("id"));
+    ObjectNode result = db.get("exam_results", c.path("id"), uid);
+    require(
+        !result.path("scoringStatus").asText().equals("completed"), "本次模考已完成评分，不能再自评");
+    String versionId = c.b("questionVersionId");
+    ObjectNode question = null;
+    for (JsonNode x : session.path("questions"))
+      if (x.path("versionId").asText().equals(versionId)) question = (ObjectNode) x;
+    require(question != null, "题目不属于本次模考");
+    require(question.path("kind").asText().equals("text"), "客观题无需自评");
+    require(c.body().hasNonNull("correct"), "请先判断对错");
+    require(c.body().hasNonNull("score"), "请填写自评得分");
+    double max = question.path("maxScore").asDouble();
+    double score = c.body().path("score").asDouble();
+    require(score >= 0 && score <= max, "自评得分必须在 0 到满分之间");
+    boolean ok = c.body().path("correct").asBoolean();
+    ObjectNode dimension = null;
+    for (JsonNode d : result.path("dimensions"))
+      if (d.path("questionVersionId").asText().equals(versionId)) dimension = (ObjectNode) d;
+    require(dimension != null, "评分明细中缺少该题");
+    require(
+        dimension.path("correct").isNull() && dimension.path("score").isNull(), "该题已完成自评");
+    dimension.put("correct", ok);
+    dimension.put("score", score);
+    dimension.put("feedback", ok ? "学生自评：正确" : "学生自评：错误");
+    double objective = 0, subjective = 0;
+    boolean pending = false;
+    ArrayNode weak = arr();
+    for (JsonNode q : session.path("questions")) {
+      JsonNode dim = null;
+      for (JsonNode d : result.path("dimensions"))
+        if (d.path("questionVersionId").asText().equals(q.path("versionId").asText())) dim = d;
+      if (dim == null || dim.path("score").isMissingNode() || dim.path("score").isNull()) {
+        pending = true;
+        continue;
+      }
+      double points = dim.path("score").asDouble();
+      if (q.path("kind").asText().equals("text")) subjective += points;
+      else objective += points;
+      if (points < q.path("maxScore").asDouble()
+          && !weak.toString().contains(q.path("subjectId").asText())) weak.add(q.get("subjectId"));
+    }
+    result.put("objectiveScore", objective);
+    result.put("subjectiveEstimate", subjective);
+    result.set("weakSubjectIds", weak);
+    if (pending) {
+      result.put("scoringStatus", "pending_self_assessment");
+      result.putNull("totalScore");
+      result.putNull("scoreSnapshotId");
+    } else {
+      result.put("scoringStatus", "completed");
+      result.put("totalScore", objective + subjective);
+      result.put("scoreSnapshotId", id());
+    }
+    return saveResult(uid, c.path("id"), result);
   }
 
   /**

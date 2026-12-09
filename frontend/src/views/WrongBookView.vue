@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import WorkspacePanels from '../components/WorkspacePanels.vue';
 import RecommendationPanel from '../components/RecommendationPanel.vue';
+import SelfAssessmentCard from '../components/SelfAssessmentCard.vue';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import { track, trackExposure, usePageDwell } from '../composables/useBehaviorTracker';
-import type { Answer, PracticeAttempt, PracticeSession, Question, WrongItem } from '../api/generated';
+import { KIND_LABEL, answerOf, isChoice } from '../domain/answer-input';
+import type { PracticeAttempt, PracticeSession, Question, WrongItem } from '../api/generated';
 
 const route = useRoute();
 
@@ -24,6 +26,7 @@ const session = ref<PracticeSession | null>(null);
 const currentItem = ref<WrongItem | null>(null);
 const index = ref(0);
 const picked = ref<string[]>([]);
+const answerText = ref('');
 const attempt = ref<PracticeAttempt | null>(null);
 const submitting = ref(false);
 const listRef = ref<HTMLElement | null>(null);
@@ -31,6 +34,7 @@ const activeRecommendationId = ref('');
 const attemptIds = ref<Record<string, string>>({});
 const viewedQuestionIds = ref<Record<string, boolean>>({});
 const detailsOpen = ref(false);
+const assessing = ref(false);
 const answerStartedAt = ref(Date.now());
 usePageDwell('wrong-book');
 
@@ -125,6 +129,7 @@ async function retry(item: WrongItem) {
     currentItem.value = item;
     index.value = 0;
     picked.value = [];
+    answerText.value = '';
     attempt.value = null;
     attemptIds.value = {};
     activeRecommendationId.value = '';
@@ -132,15 +137,19 @@ async function retry(item: WrongItem) {
     answerStartedAt.value = Date.now();
     notice.value = '';
     mode.value = 'quiz';
-    track('wrong_review', { attemptCount: item.attemptCount }, {
-      source: 'wrong-book',
-      itemId: item.question.id,
-      itemType: 'question',
-      subjectId: item.subjectId,
-      knowledgeId: item.knowledgeId,
-      kind: item.question.kind,
-      difficulty: item.question.difficulty,
-    });
+    track(
+      'wrong_review',
+      { attemptCount: item.attemptCount },
+      {
+        source: 'wrong-book',
+        itemId: item.question.id,
+        itemType: 'question',
+        subjectId: item.subjectId,
+        knowledgeId: item.knowledgeId,
+        kind: item.question.kind,
+        difficulty: item.question.difficulty,
+      },
+    );
   } catch (error) {
     errorText.value = error instanceof ApiError ? error.message : '创建重练失败，请稍后重试';
   } finally {
@@ -175,14 +184,16 @@ function toggleOption(id: string) {
 }
 
 async function submit() {
-  if (!question.value || !session.value || !picked.value.length) return;
+  if (!question.value || !session.value) return;
+  const current = question.value;
+  const built = answerOf(current.kind, picked.value, answerText.value);
+  if (!built.answer) {
+    errorText.value = built.warning || '请先作答';
+    return;
+  }
+  const answer = built.answer;
   submitting.value = true;
   errorText.value = '';
-  const current = question.value;
-  const answer: Answer =
-    current.kind === 'multipleChoice'
-      ? { kind: 'multipleChoice', optionIds: picked.value }
-      : { kind: 'singleChoice', optionId: picked.value[0] };
   const key = (attemptIds.value[current.id] ??= uid());
   const durationMs = Math.min(86400000, Math.max(0, Date.now() - answerStartedAt.value));
   try {
@@ -211,20 +222,49 @@ async function submit() {
   }
 }
 
+/**
+ * 提交主观题自评：学生对照参考答案自己判正误并填分，答错才会进错题本。
+ */
+async function submitSelf(payload: { correct: boolean; score: number }) {
+  if (!question.value || !attempt.value) return;
+  assessing.value = true;
+  errorText.value = '';
+  const key = uid();
+  try {
+    attempt.value = await execute(
+      'op146',
+      {
+        path: { id: attempt.value.id },
+        body: { correct: payload.correct, score: payload.score, requestId: key },
+      },
+      { key },
+    );
+    if (attempt.value.correct === false) void load();
+  } catch (error) {
+    errorText.value = error instanceof ApiError ? error.message : '自评提交失败，请稍后重试';
+  } finally {
+    assessing.value = false;
+  }
+}
+
 function viewExplanation() {
   detailsOpen.value = true;
   const q = question.value;
   if (!q) return;
   viewedQuestionIds.value = { ...viewedQuestionIds.value, [q.versionId]: true };
-  track('explanation_view', { from: 'wrong-book' }, {
-    source: 'wrong-book',
-    itemId: q.id,
-    itemType: 'question',
-    subjectId: q.subjectId,
-    knowledgeId: q.knowledgeId,
-    kind: q.kind,
-    difficulty: q.difficulty,
-  });
+  track(
+    'explanation_view',
+    { from: 'wrong-book' },
+    {
+      source: 'wrong-book',
+      itemId: q.id,
+      itemType: 'question',
+      subjectId: q.subjectId,
+      knowledgeId: q.knowledgeId,
+      kind: q.kind,
+      difficulty: q.difficulty,
+    },
+  );
 }
 
 function startRecommended(nextSession: PracticeSession) {
@@ -232,6 +272,7 @@ function startRecommended(nextSession: PracticeSession) {
   currentItem.value = null;
   index.value = 0;
   picked.value = [];
+  answerText.value = '';
   attempt.value = null;
   attemptIds.value = {};
   detailsOpen.value = false;
@@ -240,15 +281,20 @@ function startRecommended(nextSession: PracticeSession) {
     (nextSession as PracticeSession & { recommendationId?: string }).recommendationId || '';
   mode.value = 'quiz';
   notice.value = '';
-  track('practice_start', { practiceType: 'recommendation' }, {
-    source: 'recommendation',
-    recommendationId: activeRecommendationId.value || undefined,
-    subjectId: nextSession.subjectId,
-    knowledgeId: nextSession.knowledgeId || undefined,
-  });
+  track(
+    'practice_start',
+    { practiceType: 'recommendation' },
+    {
+      source: 'recommendation',
+      recommendationId: activeRecommendationId.value || undefined,
+      subjectId: nextSession.subjectId,
+      knowledgeId: nextSession.knowledgeId || undefined,
+    },
+  );
 }
 
-async function nextPending() {  errorText.value = '';
+async function nextPending() {
+  errorText.value = '';
   try {
     const page = await execute('op046', {
       query: {
@@ -277,6 +323,7 @@ async function backToList() {
   currentItem.value = null;
   attempt.value = null;
   picked.value = [];
+  answerText.value = '';
   await load();
 }
 
@@ -372,11 +419,11 @@ onMounted(() => {
             </span>
           </div>
           <div class="question-head">
-            <span class="tag">{{ question.kind === 'multipleChoice' ? '多选' : '单选' }}</span>
+            <span class="tag">{{ KIND_LABEL[question.kind] }}</span>
             <span class="muted small">满分 {{ question.maxScore }}</span>
           </div>
           <p class="question-stem">{{ question.stem }}</p>
-          <div class="q-options">
+          <div v-if="isChoice(question.kind)" class="q-options">
             <button
               v-for="option in question.options"
               :key="option.id"
@@ -410,8 +457,44 @@ onMounted(() => {
             </button>
           </div>
 
+          <div v-else class="q-text">
+            <input
+              v-if="question.kind === 'numeric'"
+              v-model="answerText"
+              class="q-input"
+              type="text"
+              inputmode="decimal"
+              placeholder="填写数值答案"
+              :disabled="!!attempt"
+            />
+            <textarea
+              v-else
+              v-model="answerText"
+              class="q-input"
+              rows="6"
+              maxlength="10000"
+              placeholder="写出你的解答过程和最终结论"
+              :disabled="!!attempt"
+            ></textarea>
+          </div>
+
+          <div v-if="attempt && attempt.correct === null" class="dash-notice">
+            <b>本题已提交，等你自评</b>
+            <p>本次答案：{{ myAnswerText }}</p>
+            <p>正确答案：{{ correctText }}</p>
+            <p>{{ attempt.explanation.summary }}</p>
+            <ul v-if="attempt.explanation.steps.length" class="rail-notes">
+              <li v-for="(step, i) in attempt.explanation.steps" :key="i">{{ step }}</li>
+            </ul>
+            <SelfAssessmentCard
+              :max-score="attempt.maxScore"
+              :busy="assessing"
+              @submit="submitSelf"
+            />
+          </div>
+
           <div
-            v-if="attempt"
+            v-else-if="attempt"
             class="dash-notice"
             :class="attempt.correct ? 'is-right' : 'is-wrong'"
           >
@@ -435,12 +518,7 @@ onMounted(() => {
           <p v-if="errorText" class="dash-error">{{ errorText }}</p>
 
           <div class="question-actions">
-            <button
-              v-if="!attempt"
-              class="btn"
-              :disabled="submitting || !picked.length"
-              @click="submit"
-            >
+            <button v-if="!attempt" class="btn" :disabled="submitting" @click="submit">
               {{ submitting ? '提交中…' : '提交答案' }}
             </button>
             <template v-else>
@@ -459,8 +537,7 @@ onMounted(() => {
           source="wrong-book"
           title="练习同类题"
           @start="startRecommended"
-        />
-      </div></template
+        /></div></template
     ><template #secondary
       ><div class="panel-content panel-grid">
         <section class="card rail-card">
@@ -591,6 +668,29 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.q-text {
+  margin-top: 4px;
+}
+.q-input {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #2f2c27;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  resize: vertical;
+}
+.q-input:focus {
+  outline: none;
+  border-color: var(--c-accent-ring);
+  background: #f8faff;
+}
+.q-input:disabled {
+  color: #6b7280;
+  background: #fafafa;
 }
 .q-option {
   display: flex;

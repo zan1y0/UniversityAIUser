@@ -11,8 +11,11 @@ import com.kaoyan.ai.common.*;
 import com.kaoyan.ai.persistence.repository.ProgramQueryRepository;
 import com.kaoyan.ai.persistence.repository.RecordRepository;
 import com.kaoyan.ai.service.dispatch.DomainContext;
+import java.time.*;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 
 /**
@@ -28,6 +31,8 @@ public class CatalogService {
    * 模型为知识点生成的考点速记，键为 knowledgeId:type；仅保存在服务进程内，重启后按需重新生成。
    */
   private final Map<String, String> pointNotes = new ConcurrentHashMap<>();
+  /** 只有日期、没有时间与时区的时间文本，用于在出库时补齐为 UTC。 */
+  private static final Pattern DATE_ONLY = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
 
   /**
    * 创建CatalogService实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
@@ -179,7 +184,47 @@ public class CatalogService {
     ObjectNode question = (ObjectNode) stored.path("question").deepCopy();
     if (!question.hasNonNull("difficultyGrade"))
       question.set("difficultyGrade", difficultyGrade(question.path("difficulty").asText()));
+    normalizeSources(question);
     return question;
+  }
+
+  /**
+   * 统一题目来源的时间格式：契约要求 UTC ISO 8601 且以 Z 结尾。
+   *
+   * @param question 待输出的题目视图，会就地修正 sources 中的时间字段
+   */
+  private void normalizeSources(ObjectNode question) {
+    JsonNode sources = question.get("sources");
+    if (sources == null || !sources.isArray()) return;
+    for (JsonNode node : sources) {
+      if (!node.isObject()) continue;
+      ObjectNode source = (ObjectNode) node;
+      source.set("publishedAt", utcTime(source.path("publishedAt")));
+      source.set("retrievedAt", utcTime(source.path("retrievedAt")));
+    }
+  }
+
+  /**
+   * 把只有日期、缺失时区的时间文本统一为 UTC 时间，无法解析时按契约返回 null。
+   *
+   * @param value 原始时间字段
+   * @return 以 Z 结尾的时间文本或 null
+   */
+  private static JsonNode utcTime(JsonNode value) {
+    if (value == null || value.isNull()) return NullNode.getInstance();
+    String text = value.asText().strip();
+    if (text.isEmpty()) return NullNode.getInstance();
+    if (text.endsWith("Z")) return value.isTextual() ? value : TextNode.valueOf(text);
+    try {
+      if (DATE_ONLY.matcher(text).matches()) return TextNode.valueOf(text + "T00:00:00Z");
+      return TextNode.valueOf(OffsetDateTime.parse(text).toInstant().toString());
+    } catch (DateTimeParseException offsetFailure) {
+      try {
+        return TextNode.valueOf(LocalDateTime.parse(text).toInstant(ZoneOffset.UTC).toString());
+      } catch (DateTimeParseException localFailure) {
+        return NullNode.getInstance();
+      }
+    }
   }
 
   /**
