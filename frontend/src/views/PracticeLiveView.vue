@@ -188,6 +188,22 @@ async function submit() {
       { key: requestId },
     );
     attempts.value = { ...attempts.value, [q.id]: result };
+    // 作答事件是正确率、平均用时和作答频次的口径来源，必须在服务端判定后上报。
+    track(
+      'answer_submit',
+      { correct: !!result.correct, elapsedMs: durationMs, kind: q.kind },
+      {
+        source: 'practice',
+        itemId: q.id,
+        itemType: 'question',
+        subjectId: q.subjectId,
+        knowledgeId: q.knowledgeId,
+        recommendationId: activeRecommendationId.value || undefined,
+        attemptId: requestId,
+        kind: q.kind,
+        difficulty: q.difficulty,
+      },
+    );
     if (!result.correct) void loadWrongItems();
   } catch (error) {
     errorText.value = error instanceof ApiError ? error.message : '提交失败，请稍后重试';
@@ -316,7 +332,7 @@ onMounted(() => {
           <p v-if="!subjects.length" class="dash-notice">
             {{ loadingSubjects ? '正在加载可选学科…' : '暂时没有可选学科，稍后重试或刷新页面。' }}
           </p>
-          <p v-else class="dash-notice">题目、选项与批改结果全部来自接口；答错会自动写入错题本。</p>
+          <p v-else class="dash-notice">答错的题会自动记进错题本，方便之后集中复习。</p>
           <p v-if="errorText" class="dash-error">{{ errorText }}</p>
         </section>
 
@@ -468,7 +484,7 @@ onMounted(() => {
           <ul class="rail-notes">
             <li>先做每日一练，再用专项训练补薄弱知识点。</li>
             <li>错题按最近作答时间排列，优先复习反复错的。</li>
-            <li>批改与解析来自接口，不理解时可在 AI 答疑追问。</li>
+            <li>看不懂解析时，可以在 AI 答疑里继续追问。</li>
           </ul>
           <RouterLink to="/qa" class="btn secondary block">去 AI 答疑</RouterLink>
         </section>

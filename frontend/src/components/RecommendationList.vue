@@ -2,8 +2,6 @@
 import { computed } from 'vue';
 import type { KnowledgeRecommendation } from '../api/generated';
 import {
-  masteryDegradedLabel,
-  masterySourceLabel,
   recommendationConfidence,
   recommendationKnowledgeLabel,
   recommendationLink,
@@ -32,7 +30,13 @@ const list = computed(() => props.items || []);
     <div class="card-heading">
       <h2>推荐练习</h2>
       <span class="muted small">
-        {{ state === 'ready' ? `按掌握度排出的 ${list.length} 道题` : '来自知识追踪推荐接口' }}
+        {{
+          state === 'ready'
+            ? `按掌握度排出的 ${list.length} 道题`
+            : state === 'loading'
+              ? '正在挑选题目…'
+              : ''
+        }}
       </span>
     </div>
 
@@ -59,15 +63,8 @@ const list = computed(() => props.items || []);
             </span>
             <span class="rl-reason">{{ recommendationReason(item) }}</span>
             <span class="rl-meta">
-              <span class="rl-badge">{{ masterySourceLabel(item.source) }}</span>
-              <span v-if="masteryDegradedLabel(item.source)" class="rl-badge rl-badge-warn">
-                {{ masteryDegradedLabel(item.source) }}
-              </span>
               <span v-if="recommendationConfidence(item)" class="rl-note">
                 {{ recommendationConfidence(item) }}
-              </span>
-              <span v-if="item.ucbScore !== null && item.ucbScore !== undefined" class="rl-note">
-                UCB {{ item.ucbScore.toFixed(2) }}
               </span>
             </span>
           </span>

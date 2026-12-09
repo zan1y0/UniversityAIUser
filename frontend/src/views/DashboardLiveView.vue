@@ -76,7 +76,6 @@ const radarError = ref('');
 const masteryItems = ref<MasteryEstimate[] | null>(null);
 const masteryLoading = ref(false);
 const masteryError = ref('');
-const masteryVersion = ref('');
 const recommendationItems = ref<KnowledgeRecommendation[] | null>(null);
 const recommendationLoading = ref(false);
 const recommendationError = ref('');
@@ -255,7 +254,6 @@ async function loadMastery(): Promise<void> {
   try {
     const data = await execute('op139', { query: { subjectId: subjectId.value } });
     masteryItems.value = data.items;
-    masteryVersion.value = data.algorithmVersion || '';
   } catch (e) {
     // 无网络或会话失效时进入明确错误态，交给 MasteryPanel 显示重试，不让页面崩掉。
     masteryError.value = e instanceof Error ? e.message : '掌握度读取失败';
@@ -451,7 +449,7 @@ onMounted(() => {
         <section class="card">
           <div class="card-heading">
             <h2>学习时长曲线</h2>
-            <span class="muted small">近 {{ days }} 天 · 按天聚合</span>
+            <span class="muted small">近 {{ days }} 天 · 按天统计</span>
           </div>
           <div v-if="loading" class="dash-empty-compact">正在读取学习数据…</div>
           <template v-else-if="dashboard && dashboard.studyMinutes > 0">
@@ -512,7 +510,6 @@ onMounted(() => {
           :items="masteryItems"
           :loading="masteryLoading"
           :error="masteryError"
-          :algorithm-version="masteryVersion"
           @retry="loadMastery"
         />
 
@@ -547,12 +544,12 @@ onMounted(() => {
           <ul v-if="weeklySuggestions.length" class="dash-steps">
             <li v-for="(item, index) in weeklySuggestions" :key="index">{{ item }}</li>
           </ul>
-          <p class="muted small space-top">报告由后台按周聚合生成；未到生成时间会返回 pending。</p>
+          <p class="muted small space-top">报告每周生成一次；还没到生成时间时会显示为待生成。</p>
         </section>
       </div></template
     >
     <template #record
-      ><div class="panel-content panel-grid">
+      ><div class="panel-content">
         <section class="card">
           <div class="card-heading">
             <h2>记录一次学习</h2>
@@ -603,16 +600,6 @@ onMounted(() => {
             </button>
             <p class="muted small">单条记录不超过 24 小时；重叠时段会去重后计入。</p>
           </form>
-        </section>
-
-        <section class="card">
-          <div class="card-heading">
-            <h2>数据说明</h2>
-          </div>
-          <p class="muted small">
-            本页所有数字来自学习数据仪表盘接口，按中国标准时间聚合；没有样本的指标显示「—」，不做估算。
-          </p>
-          <p class="muted small">算法版本：{{ dashboard?.algorithmVersion || '—' }}</p>
         </section>
       </div></template
     ></WorkspacePanels

@@ -5,10 +5,8 @@ import {
   evidencedCount,
   knowledgeLabel,
   masteryBandText,
-  masteryDegradedLabel,
   masteryPanelState,
   masteryPercent,
-  masterySourceLabel,
   masteryText,
   masteryTone,
 } from '../domain/mastery';
@@ -17,7 +15,6 @@ const props = defineProps<{
   items: MasteryEstimate[] | null;
   loading: boolean;
   error: string;
-  algorithmVersion?: string;
 }>();
 defineEmits<{ retry: [] }>();
 
@@ -41,7 +38,9 @@ function width(item: MasteryEstimate): string {
         {{
           state === 'ready'
             ? `${evidenced} / ${list.length} 个知识点有作答证据`
-            : '来自知识追踪推理接口'
+            : state === 'loading'
+              ? '正在整理作答记录…'
+              : ''
         }}
       </span>
     </div>
@@ -79,10 +78,6 @@ function width(item: MasteryEstimate): string {
           <i :style="{ width: width(item) }"></i>
         </div>
         <div class="mp-meta">
-          <span class="mp-badge">{{ masterySourceLabel(item.source) }}</span>
-          <span v-if="masteryDegradedLabel(item.source)" class="mp-badge mp-badge-warn">
-            {{ masteryDegradedLabel(item.source) }}
-          </span>
           <span v-if="masteryBandText(item)" class="mp-note">{{ masteryBandText(item) }}</span>
           <span class="mp-note">样本 {{ item.sampleCount }}</span>
           <span v-if="item.weight !== null && item.weight !== undefined" class="mp-note">
@@ -91,8 +86,6 @@ function width(item: MasteryEstimate): string {
         </div>
       </li>
     </ul>
-
-    <p v-if="algorithmVersion" class="muted small mp-foot">算法版本：{{ algorithmVersion }}</p>
   </section>
 </template>
 

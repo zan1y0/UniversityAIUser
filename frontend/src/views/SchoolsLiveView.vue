@@ -205,7 +205,7 @@ onBeforeUnmount(() => {
           </div>
           <div v-else-if="status === 'loading'" class="dash-empty">
             <h3>正在按你的条件筛选</h3>
-            <p>接口返回后会按冲刺、匹配、稳妥分组列出候选。</p>
+            <p>筛好后会按冲刺、匹配、稳妥分组列出候选。</p>
           </div>
           <div v-else-if="!items.length" class="dash-empty">
             <h3>还没有查询结果</h3>

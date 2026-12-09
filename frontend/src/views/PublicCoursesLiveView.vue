@@ -341,7 +341,7 @@ onMounted(load);
         </template>
       </div>
 
-      <p class="units-note">章节下含子知识点，列表内滚动查看其余条目 · 数据来自知识体系接口</p>
+      <p class="units-note">章节下含子知识点，列表内滚动查看其余条目</p>
     </section>
 
     <section v-if="activeNode" class="card reader-card">

@@ -53,8 +53,7 @@ async function loadSchools() {
       programs.value = [];
       total.value = 0;
     }
-    if (!schools.value.length)
-      errorText.value = `后端没有返回 ${year.value} 年的学校名单，请刷新页面（Ctrl+F5）后重试。`;
+    if (!schools.value.length) errorText.value = '学校名单还没加载出来，刷新页面后重试。';
   } catch (error) {
     errorText.value = error instanceof ApiError ? error.message : '学校名单读取失败，请稍后重试';
   }

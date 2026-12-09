@@ -42,13 +42,6 @@ const loading = ref(false);
 const note = ref('');
 const starting = ref(false);
 const startingId = ref('');
-const sourceText: Record<string, string> = {
-  model: '模型估计',
-  blend: '模型混合',
-  bandit: 'UCB 探索',
-  greedy: '掌握度排序',
-  rule: '规则兜底',
-};
 let exposedFor = '';
 
 function percent(value: number | null): string {
@@ -159,7 +152,6 @@ onMounted(() => void load());
         <h3>{{ title || '为你推荐' }}</h3>
         <p class="rec-sub">依据最近作答与知识追踪掌握度给出建议，最多 3 条；点击即可开始专项练习。</p>
       </div>
-      <span v-if="group?.algorithmVersion" class="rec-level">{{ group.algorithmVersion }}</span>
     </div>
 
     <p v-if="loading" class="rec-pending"><span class="rec-dot" />正在获取推荐…</p>
@@ -172,7 +164,6 @@ onMounted(() => void load());
           <span class="rec-body">
             <b>{{ item.knowledgeName }}</b>
             <span class="rec-meta">
-              <span class="tag">{{ sourceText[item.source] || item.source }}</span>
               <span class="muted small">{{ percent(item.confidence) }}</span>
               <span v-if="item.questionStem" class="muted small">{{ item.questionStem }}</span>
             </span>
