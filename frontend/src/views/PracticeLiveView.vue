@@ -20,6 +20,7 @@ const difficulty = ref<'easy' | 'medium' | 'hard'>('medium');
 const subjectId = ref('');
 const knowledgeId = ref('');
 const trees = ref<Record<string, Array<{ id: string; name: string; depth: number }>>>({});
+const treesLoaded = ref(false);
 const session = ref<PracticeSession | null>(null);
 const index = ref(0);
 const picked = ref<string[]>([]);
@@ -70,32 +71,32 @@ async function loadWrongItems() {
 }
 
 async function loadSubjects() {
-  if (subjects.value.length) {
-    if (!subjectId.value) subjectId.value = String(subjects.value[0]?.value ?? '');
-    return;
+  // 学科下拉可能已被其它页面写进全局目录缓存，但知识树只在本页持有，必须单独加载。
+  if (!treesLoaded.value) {
+    loadingSubjects.value = true;
+    await Promise.all(
+      PUBLIC_SUBJECTS.map(async (item) => {
+        try {
+          const tree = await resolveSubjectTree(item.key);
+          catalog.add(
+            'subjectId',
+            tree.subjectId,
+            item.label,
+            tree as unknown as Record<string, unknown>,
+          );
+          trees.value[tree.subjectId] = tree.nodes.map((n) => ({
+            id: n.id,
+            name: n.name,
+            depth: n.depth,
+          }));
+        } catch {
+          // 单科加载失败不影响其它科目
+        }
+      }),
+    );
+    treesLoaded.value = true;
+    loadingSubjects.value = false;
   }
-  loadingSubjects.value = true;
-  await Promise.all(
-    PUBLIC_SUBJECTS.map(async (item) => {
-      try {
-        const tree = await resolveSubjectTree(item.key);
-        catalog.add(
-          'subjectId',
-          tree.subjectId,
-          item.label,
-          tree as unknown as Record<string, unknown>,
-        );
-        trees.value[tree.subjectId] = tree.nodes.map((n) => ({
-          id: n.id,
-          name: n.name,
-          depth: n.depth,
-        }));
-      } catch {
-        // 单科加载失败不影响其它科目
-      }
-    }),
-  );
-  loadingSubjects.value = false;
   if (!subjectId.value) subjectId.value = String(subjects.value[0]?.value ?? '');
   if (!knowledgeId.value) knowledgeId.value = defaultKnowledge();
 }
@@ -372,6 +373,9 @@ onMounted(() => {
             {{ loadingSubjects ? '正在加载可选学科…' : '暂时没有可选学科，稍后重试或刷新页面。' }}
           </p>
           <p v-else class="dash-notice">答错的题会自动记进错题本，方便之后集中复习。</p>
+          <p v-if="type === 'special' && !loadingSubjects && !knowledgePoints.length" class="dash-notice">
+            {{ loadingSubjects ? '正在加载知识点…' : '当前学科还没有可用知识点，可先到公共课学习页加载知识体系。' }}
+          </p>
           <p v-if="errorText" class="dash-error">{{ errorText }}</p>
         </section>
 
