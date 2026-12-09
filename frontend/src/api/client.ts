@@ -10,6 +10,10 @@ export function clearCsrf() {
   csrfToken = undefined;
   csrfRequest = undefined;
 }
+/** 供行为采集等非契约请求复用同一份 CSRF 令牌。 */
+export function getCsrfToken(): Promise<string> {
+  return csrf();
+}
 export function unwrapResult(value: unknown): unknown {
   if (
     !isRecord(value) ||

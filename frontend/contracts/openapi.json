@@ -30712,6 +30712,295 @@
           }
         }
       }
+    },
+    "/api/v1/practice/recommendations": {
+      "get": {
+        "operationId": "op144",
+        "tags": [
+          "M06 刷题错题本专项训练"
+        ],
+        "summary": "获取实时推荐题组",
+        "description": "以 Flink 输出的叶子知识点掌握状态为依据；默认 3 道，排除原题与已作答题。",
+        "parameters": [
+          {
+            "name": "subjectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID"
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "knowledgeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID"
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "singleChoice",
+                "multipleChoice",
+                "text",
+                "numeric"
+              ]
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "attemptId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID"
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/practice/recommendations/status": {
+      "get": {
+        "operationId": "op145",
+        "tags": [
+          "M06 刷题错题本专项训练"
+        ],
+        "summary": "查询推荐是否已更新",
+        "description": "供提交后短轮询，避免把上一组结果当成本次结果。",
+        "parameters": [
+          {
+            "name": "subjectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID"
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "knowledgeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID"
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "singleChoice",
+                "multipleChoice",
+                "text",
+                "numeric"
+              ]
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "attemptId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID"
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/practice/recommendations/{id}/events": {
+      "post": {
+        "operationId": "op146",
+        "tags": [
+          "M06 刷题错题本专项训练"
+        ],
+        "summary": "记录推荐曝光或点击",
+        "description": "携带 recommendationId 与关联 attemptId，写入行为事件用于闭环追踪。",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID"
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "eventType": {
+                    "type": "string",
+                    "enum": [
+                      "exposure",
+                      "click",
+                      "dismiss"
+                    ]
+                  },
+                  "itemId": {
+                    "type": "string"
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "eventType"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/practice/recommendations/{id}/start": {
+      "post": {
+        "operationId": "op147",
+        "tags": [
+          "M06 刷题错题本专项训练"
+        ],
+        "summary": "开始推荐练习组",
+        "description": "把一次推荐组转换为专项练习会话，继续复用判题、错题本与重练链路。",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "已创建推荐练习会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -32897,23 +33186,37 @@
             "minItems": 0,
             "maxItems": 50
           },
-        "books": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": { "type": "string", "format": "uuid" },
-              "title": { "type": "string", "minLength": 1, "maxLength": 200 },
-              "edition": { "type": "string", "maxLength": 64 }
+          "books": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "edition": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "edition"
+              ],
+              "additionalProperties": false
             },
-            "required": ["id", "title", "edition"],
-            "additionalProperties": false
-          },
-          "minItems": 0,
-          "maxItems": 50
-        }
-      },
-      "required": [
+            "minItems": 0,
+            "maxItems": 50
+          }
+        },
+        "required": [
           "id",
           "name",
           "discipline",
@@ -33704,6 +34007,34 @@
                 "type": "null"
               }
             ]
+          },
+          "recommendationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questionId": {
+            "type": "string"
+          },
+          "questionKind": {
+            "type": "string"
+          },
+          "questionDifficulty": {
+            "type": "string"
+          },
+          "viewedExplanation": {
+            "type": "boolean"
+          },
+          "independent": {
+            "type": "boolean"
+          },
+          "origin": {
+            "type": "string"
           }
         },
         "required": [
@@ -40128,6 +40459,26 @@
                 "type": "null"
               }
             ]
+          },
+          "attemptId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "公开资源 UUID；禁止数字 ID"
+          },
+          "recommendationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "公开资源 UUID；禁止数字 ID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "viewedExplanation": {
+            "type": "boolean"
           }
         },
         "required": [

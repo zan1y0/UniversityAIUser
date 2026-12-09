@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import WorkspacePanels from '../components/WorkspacePanels.vue';
+import RecommendationPanel from '../components/RecommendationPanel.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
+import { track, usePageDwell } from '../composables/useBehaviorTracker';
 import { useCatalogStore } from '../stores/catalog';
 import { PUBLIC_SUBJECTS, resolveSubjectTree } from '../domain/live-subjects';
 import type {
@@ -30,6 +32,12 @@ const wrongItems = ref<WrongItem[]>([]);
 const busy = ref(false);
 const loadingSubjects = ref(false);
 const errorText = ref('');
+const activeRecommendationId = ref('');
+const attemptIds = ref<Record<string, string>>({});
+const viewedQuestionIds = ref<Record<string, boolean>>({});
+const detailsOpen = ref(false);
+const answerStartedAt = ref(Date.now());
+usePageDwell('practice');
 
 const subjects = computed(() => catalog.options('subjectId'));
 const knowledgePoints = computed(() =>
@@ -116,6 +124,19 @@ async function start() {
     index.value = 0;
     picked.value = [];
     attempts.value = {};
+    attemptIds.value = {};
+    activeRecommendationId.value = '';
+    answerStartedAt.value = Date.now();
+    detailsOpen.value = false;
+    track(
+      'practice_start',
+      { practiceType: type.value, difficulty: difficulty.value },
+      {
+        source: 'practice',
+        subjectId: subjectId.value,
+        knowledgeId: knowledgeId.value || undefined,
+      },
+    );
   } catch (error) {
     errorText.value = error instanceof ApiError ? error.message : '创建练习失败，请稍后重试';
   } finally {
@@ -144,12 +165,25 @@ async function submit() {
       ? { kind: 'multipleChoice', optionIds: picked.value }
       : { kind: 'singleChoice', optionId: picked.value[0] };
   try {
-    const requestId = uid();
+    // 同一次提交失败重试时复用同一个 attemptId，后端据此幂等。
+    const requestId = (attemptIds.value[q.id] ??= uid());
+    const durationMs = Math.min(86400000, Math.max(0, Date.now() - answerStartedAt.value));
+    const viewedExplanation = !!viewedQuestionIds.value[q.versionId];
     const result = await execute(
       'op045',
       {
         path: { id: session.value.id },
-        body: { questionVersionId: q.versionId, answer, requestId },
+        body: {
+          questionVersionId: q.versionId,
+          answer,
+          requestId,
+          attemptId: requestId,
+          durationMs,
+          viewedExplanation,
+          ...(activeRecommendationId.value
+            ? { recommendationId: activeRecommendationId.value }
+            : {}),
+        },
       },
       { key: requestId },
     );
@@ -166,11 +200,53 @@ function next() {
   if (!session.value) return;
   if (index.value < session.value.questions.length - 1) index.value += 1;
   picked.value = [];
+  detailsOpen.value = false;
+  answerStartedAt.value = Date.now();
 }
 
 function prev() {
   if (index.value > 0) index.value -= 1;
   picked.value = [];
+  detailsOpen.value = false;
+  answerStartedAt.value = Date.now();
+}
+
+function viewExplanation() {
+  detailsOpen.value = true;
+  const q = question.value;
+  if (!q) return;
+  viewedQuestionIds.value = { ...viewedQuestionIds.value, [q.versionId]: true };
+  track('explanation_view', { from: 'practice' }, {
+    source: 'practice',
+    itemId: q.id,
+    itemType: 'question',
+    subjectId: q.subjectId,
+    knowledgeId: q.knowledgeId,
+    kind: q.kind,
+    difficulty: q.difficulty,
+  });
+}
+
+function startRecommended(nextSession: PracticeSession) {
+  session.value = nextSession;
+  index.value = 0;
+  picked.value = [];
+  attempts.value = {};
+  attemptIds.value = {};
+  detailsOpen.value = false;
+  answerStartedAt.value = Date.now();
+  activeRecommendationId.value =
+    (nextSession as PracticeSession & { recommendationId?: string }).recommendationId || '';
+  track(
+    'practice_start',
+    { practiceType: 'recommendation', difficulty: nextSession.difficulty },
+    {
+      source: 'recommendation',
+      recommendationId: activeRecommendationId.value || undefined,
+      subjectId: nextSession.subjectId,
+      knowledgeId: nextSession.knowledgeId || undefined,
+    },
+  );
 }
 
 watch(subjectId, () => {
@@ -306,7 +382,14 @@ onMounted(() => {
               <b>{{ attempt.correct ? '回答正确' : '回答错误' }}</b>
               · 得分 {{ attempt.score }} / {{ attempt.maxScore }}
               <p>{{ attempt.explanation.summary }}</p>
-              <ul v-if="attempt.explanation.steps.length" class="rail-notes">
+              <button
+                v-if="!detailsOpen && attempt.explanation.steps.length"
+                class="btn secondary small"
+                @click="viewExplanation"
+              >
+                查看解析
+              </button>
+              <ul v-if="detailsOpen && attempt.explanation.steps.length" class="rail-notes">
                 <li v-for="(step, i) in attempt.explanation.steps" :key="i">{{ step }}</li>
               </ul>
             </div>
@@ -327,6 +410,16 @@ onMounted(() => {
             </div>
           </template>
         </section>
+
+        <RecommendationPanel
+          v-if="subjectId"
+          :subject-id="subjectId"
+          :knowledge-id="question?.knowledgeId || (type === 'special' ? knowledgeId : undefined)"
+          :kind="question?.kind"
+          :attempt-id="attempt?.id"
+          source="practice"
+          @start="startRecommended"
+        />
       </div></template
     ><template #secondary
       ><div class="panel-content panel-grid">

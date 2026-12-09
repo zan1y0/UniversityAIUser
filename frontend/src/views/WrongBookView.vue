@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import WorkspacePanels from '../components/WorkspacePanels.vue';
-import { computed, onMounted, ref } from 'vue';
+import RecommendationPanel from '../components/RecommendationPanel.vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
+import { track, trackExposure, usePageDwell } from '../composables/useBehaviorTracker';
 import type { Answer, PracticeAttempt, PracticeSession, Question, WrongItem } from '../api/generated';
 
 const route = useRoute();
@@ -24,6 +26,13 @@ const index = ref(0);
 const picked = ref<string[]>([]);
 const attempt = ref<PracticeAttempt | null>(null);
 const submitting = ref(false);
+const listRef = ref<HTMLElement | null>(null);
+const activeRecommendationId = ref('');
+const attemptIds = ref<Record<string, string>>({});
+const viewedQuestionIds = ref<Record<string, boolean>>({});
+const detailsOpen = ref(false);
+const answerStartedAt = ref(Date.now());
+usePageDwell('wrong-book');
 
 const question = computed<Question | null>(() => session.value?.questions[index.value] ?? null);
 const total = computed(() => session.value?.questions.length ?? 0);
@@ -85,6 +94,14 @@ async function load() {
       },
     });
     items.value = page.items;
+    await nextTick();
+    if (listRef.value && page.items.length) {
+      trackExposure(listRef.value, {
+        source: 'wrong-book',
+        itemType: 'wrong_item_list',
+        props: { count: page.items.length },
+      });
+    }
   } catch (error) {
     items.value = [];
     errorText.value = error instanceof ApiError ? error.message : '加载错题本失败，请稍后重试';
@@ -109,8 +126,21 @@ async function retry(item: WrongItem) {
     index.value = 0;
     picked.value = [];
     attempt.value = null;
+    attemptIds.value = {};
+    activeRecommendationId.value = '';
+    detailsOpen.value = false;
+    answerStartedAt.value = Date.now();
     notice.value = '';
     mode.value = 'quiz';
+    track('wrong_review', { attemptCount: item.attemptCount }, {
+      source: 'wrong-book',
+      itemId: item.question.id,
+      itemType: 'question',
+      subjectId: item.subjectId,
+      knowledgeId: item.knowledgeId,
+      kind: item.question.kind,
+      difficulty: item.question.difficulty,
+    });
   } catch (error) {
     errorText.value = error instanceof ApiError ? error.message : '创建重练失败，请稍后重试';
   } finally {
@@ -153,13 +183,24 @@ async function submit() {
     current.kind === 'multipleChoice'
       ? { kind: 'multipleChoice', optionIds: picked.value }
       : { kind: 'singleChoice', optionId: picked.value[0] };
-  const key = uid();
+  const key = (attemptIds.value[current.id] ??= uid());
+  const durationMs = Math.min(86400000, Math.max(0, Date.now() - answerStartedAt.value));
   try {
     attempt.value = await execute(
       'op045',
       {
         path: { id: session.value.id },
-        body: { questionVersionId: current.versionId, answer, requestId: key },
+        body: {
+          questionVersionId: current.versionId,
+          answer,
+          requestId: key,
+          attemptId: key,
+          durationMs,
+          viewedExplanation: !!viewedQuestionIds.value[current.versionId],
+          ...(activeRecommendationId.value
+            ? { recommendationId: activeRecommendationId.value }
+            : {}),
+        },
       },
       { key },
     );
@@ -170,8 +211,44 @@ async function submit() {
   }
 }
 
-async function nextPending() {
-  errorText.value = '';
+function viewExplanation() {
+  detailsOpen.value = true;
+  const q = question.value;
+  if (!q) return;
+  viewedQuestionIds.value = { ...viewedQuestionIds.value, [q.versionId]: true };
+  track('explanation_view', { from: 'wrong-book' }, {
+    source: 'wrong-book',
+    itemId: q.id,
+    itemType: 'question',
+    subjectId: q.subjectId,
+    knowledgeId: q.knowledgeId,
+    kind: q.kind,
+    difficulty: q.difficulty,
+  });
+}
+
+function startRecommended(nextSession: PracticeSession) {
+  session.value = nextSession;
+  currentItem.value = null;
+  index.value = 0;
+  picked.value = [];
+  attempt.value = null;
+  attemptIds.value = {};
+  detailsOpen.value = false;
+  answerStartedAt.value = Date.now();
+  activeRecommendationId.value =
+    (nextSession as PracticeSession & { recommendationId?: string }).recommendationId || '';
+  mode.value = 'quiz';
+  notice.value = '';
+  track('practice_start', { practiceType: 'recommendation' }, {
+    source: 'recommendation',
+    recommendationId: activeRecommendationId.value || undefined,
+    subjectId: nextSession.subjectId,
+    knowledgeId: nextSession.knowledgeId || undefined,
+  });
+}
+
+async function nextPending() {  errorText.value = '';
   try {
     const page = await execute('op046', {
       query: {
@@ -258,7 +335,7 @@ onMounted(() => {
             <RouterLink to="/practice" class="btn secondary">去刷题</RouterLink>
           </div>
 
-          <ul v-else class="wrong-list">
+          <ul v-else ref="listRef" class="wrong-list">
             <li v-for="item in items" :key="item.id" class="wrong-item">
               <div class="wrong-main">
                 <p class="wrong-stem">{{ stemOf(item) }}</p>
@@ -343,7 +420,14 @@ onMounted(() => {
             <p>本次答案：{{ myAnswerText }}</p>
             <p>正确答案：{{ correctText }}</p>
             <p>{{ attempt.explanation.summary }}</p>
-            <ul v-if="attempt.explanation.steps.length" class="rail-notes">
+            <button
+              v-if="!detailsOpen && attempt.explanation.steps.length"
+              class="btn secondary small"
+              @click="viewExplanation"
+            >
+              查看解析
+            </button>
+            <ul v-if="detailsOpen && attempt.explanation.steps.length" class="rail-notes">
               <li v-for="(step, i) in attempt.explanation.steps" :key="i">{{ step }}</li>
             </ul>
           </div>
@@ -365,6 +449,17 @@ onMounted(() => {
             </template>
           </div>
         </section>
+
+        <RecommendationPanel
+          v-if="mode === 'quiz' && question"
+          :subject-id="question.subjectId"
+          :knowledge-id="question.knowledgeId"
+          :kind="question.kind"
+          :attempt-id="attempt?.id"
+          source="wrong-book"
+          title="练习同类题"
+          @start="startRecommended"
+        />
       </div></template
     ><template #secondary
       ><div class="panel-content panel-grid">
