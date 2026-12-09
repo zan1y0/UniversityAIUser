@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useClickGuard } from '../composables/useClickGuard';
 import { createDebouncedSaveQueue } from '../composables/debouncedSaveQueue';
+import { track } from '../composables/useBehaviorTracker';
 import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';
@@ -40,6 +41,8 @@ const errorText = ref('');
 const notice = ref('');
 let clock = 0;
 let offset = 0;
+// 是否已交卷：未交卷就离开页面记为一次模考中途退出。
+let submitted = false;
 
 const stage = computed<'list' | 'taking' | 'scoring' | 'done'>(() => {
   if (
@@ -137,6 +140,13 @@ async function start(paper: Paper) {
     offset = Date.now() - Date.parse(created.serverTime);
     tick();
     clock = window.setInterval(tick, 1000);
+    // 模考开始与中途离开是逃避率（mockExamEscapeRate）的两个组成部分。
+    track(
+      'exam_session',
+      { phase: 'start', questionCount: created.questions.length },
+      { source: 'exams', itemType: 'exam', attemptId: created.id },
+    );
+    submitted = false;
   } catch (error) {
     errorText.value = message(error, '开始模考失败，请稍后重试');
   } finally {
@@ -209,13 +219,24 @@ async function submit() {
   errorText.value = '';
   try {
     await saveQueue.flush();
-    const submitted = await execute(
+    const receipt = await execute(
       'op061',
       { path: { id: session.value.id }, body: { version: session.value.version } },
       { key: uid() },
     );
-    if (submitted && typeof submitted === 'object' && 'scoringStatus' in submitted) {
-      result.value = submitted as unknown as ExamResult;
+    submitted = true;
+    track(
+      'exam_session',
+      {
+        phase: 'submit',
+        answeredRatio: totalQuestions.value > 0 ? answeredCount.value / totalQuestions.value : 0,
+        remainingSec: Math.max(0, remaining.value),
+        questionCount: totalQuestions.value,
+      },
+      { source: 'exams', itemType: 'exam', attemptId: session.value.id },
+    );
+    if (receipt && typeof receipt === 'object' && 'scoringStatus' in receipt) {
+      result.value = receipt as unknown as ExamResult;
     }
     if (clock) clearInterval(clock);
     await pollResult();
@@ -277,6 +298,18 @@ function reset() {
 
 onMounted(search);
 onBeforeUnmount(() => {
+  // 未交卷离开页面记一次 leave，供模考逃避率统计。
+  if (session.value && !submitted)
+    track(
+      'exam_session',
+      {
+        phase: 'leave',
+        answeredRatio: totalQuestions.value > 0 ? answeredCount.value / totalQuestions.value : 0,
+        remainingSec: Math.max(0, remaining.value),
+        questionCount: totalQuestions.value,
+      },
+      { source: 'exams', itemType: 'exam', attemptId: session.value.id },
+    );
   saveQueue.cancel();
   saveController.abort();
   if (clock) clearInterval(clock);

@@ -29,4 +29,10 @@ public interface MasteryPredictor {
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
   boolean enabled();
+  /**
+   * 返回最近一次预测失败的原因，供上层日志区分降级来源；规则实现和预测成功时为空。
+   *
+   * @return 降级原因标识；没有失败或实现不区分原因时为 null
+   */
+  default String lastFallbackReason() { return null; }
 }

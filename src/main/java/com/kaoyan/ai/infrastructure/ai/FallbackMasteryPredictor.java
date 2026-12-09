@@ -60,4 +60,10 @@ public class FallbackMasteryPredictor implements MasteryPredictor {
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
   @Override public boolean enabled() { return model.enabled(); }
+  /**
+   * 透传 HTTP 模型的降级原因，使上层日志仍能区分未启用、版本不匹配、超时和响应不合法。
+   *
+   * @return 降级原因标识；本次模型调用成功时为 null
+   */
+  @Override public String lastFallbackReason() { return model.lastFallbackReason(); }
 }

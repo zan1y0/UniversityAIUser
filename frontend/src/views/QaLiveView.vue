@@ -5,6 +5,7 @@ import { ApiError } from '../api/client';
 import type { Conversation, QaMessage, QaMessageInput, Subject } from '../api/generated';
 import { useAppStore } from '../stores/app';
 import { useSpeech } from '../composables/useSpeech';
+import { track } from '../composables/useBehaviorTracker';
 import AppIcon from '../components/AppIcon.vue';
 import { apiDiscipline } from '../domain/majors';
 
@@ -171,6 +172,9 @@ async function send(text = draft.value) {
   if (!question && !confirmedText) return;
   busy.value = true;
   errorText.value = '';
+  const askedAt = Date.now();
+  const askedChars = (question || confirmedText).length;
+  const usedRecognition = !!(recognitionId.value && confirmedText);
   try {
     if (!conversation.value)
       conversation.value = await execute(
@@ -200,6 +204,18 @@ async function send(text = draft.value) {
       { path: { id: conversation.value.id }, body },
       { key: requestId },
     );
+    // 提问事件是答疑频次、AI 依赖分与取消率的唯一口径来源。
+    track(
+      'qa_ask',
+      {
+        inputChars: Math.max(1, Math.min(10000, askedChars)),
+        hasImage: !!file.value,
+        usedRecognition,
+        waitedMs: Math.max(0, Math.min(600000, Date.now() - askedAt)),
+        cancelled: false,
+      },
+      { source: 'qa', subjectId: subjectId.value || undefined, itemType: 'qa' },
+    );
     // 每条消息都会让服务端 contextVersion 加一，拿到新版本再发下一条。
     conversation.value.contextVersion = accepted.contextVersion;
     draft.value = '';
@@ -209,7 +225,21 @@ async function send(text = draft.value) {
     await waitJob(accepted.jobId, controller.value.signal);
     await loadMessages();
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') return;
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      // 用户主动中断同样要记录，取消率靠这条事件统计。
+      track(
+        'qa_ask',
+        {
+          inputChars: Math.max(1, Math.min(10000, askedChars)),
+          hasImage: !!file.value,
+          usedRecognition,
+          waitedMs: Math.max(0, Math.min(600000, Date.now() - askedAt)),
+          cancelled: true,
+        },
+        { source: 'qa', subjectId: subjectId.value || undefined, itemType: 'qa' },
+      );
+      return;
+    }
     errorText.value = msg(error, '答疑失败，请稍后重试');
   } finally {
     busy.value = false;

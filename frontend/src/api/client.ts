@@ -110,6 +110,7 @@ function cloneForm(form: FormData): FormData {
 async function attempt(path: string, options: RequestOptions = {}): Promise<unknown> {
   if (!path.startsWith('/') || path.startsWith('//'))
     throw new ApiError('无效请求地址', 'INVALID_REQUEST');
+  const startedAt = performance.now();
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (options.signal?.aborted) abort();
@@ -157,11 +158,19 @@ async function attempt(path: string, options: RequestOptions = {}): Promise<unkn
         window.dispatchEvent(new Event('permissions-changed'));
       if (response.status === 401 && isRecord(raw) && raw.code === 'UNAUTHENTICATED')
         globalThis.dispatchEvent?.(new Event('auth-expired'));
+      const code = isRecord(raw) && typeof raw.code === 'string' ? raw.code : 'HTTP_ERROR';
+      // 请求层只广播事件，由埋点层决定是否记录，避免 client 与 tracker 互相引用。
+      if (response.status !== 401 && typeof window !== 'undefined')
+        window.dispatchEvent(
+          new CustomEvent('behavior:api-error', {
+            detail: { path, status: response.status, code, durationMs: performance.now() - startedAt },
+          }),
+        );
       throw new ApiError(
         isRecord(raw) && typeof raw.message === 'string'
           ? raw.message
           : `请求失败（HTTP ${response.status}）`,
-        isRecord(raw) && typeof raw.code === 'string' ? raw.code : 'HTTP_ERROR',
+        code,
         isRecord(raw) && typeof raw.traceId === 'string' ? raw.traceId : undefined,
         response.status,
       );

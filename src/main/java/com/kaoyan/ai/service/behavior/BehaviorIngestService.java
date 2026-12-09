@@ -13,6 +13,7 @@ import com.kaoyan.ai.persistence.repository.RecordRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -27,10 +28,26 @@ public class BehaviorIngestService {
 
   private final RecordRepository db;
   private final BehaviorEventPublisher publisher;
+  private final BehaviorRateLimiter limiter;
+  private final boolean collectEnabled;
 
-  public BehaviorIngestService(RecordRepository db, BehaviorEventPublisher publisher) {
+  /**
+   * 创建行为接入服务。
+   *
+   * @param db 聚合表仓储，用于幂等去重
+   * @param publisher 下游发布器，队列不可用时自动降级直写
+   * @param limiter 单用户上报限流
+   * @param collectEnabled 采集总开关，关闭时上报接口返回 503
+   */
+  public BehaviorIngestService(
+      RecordRepository db,
+      BehaviorEventPublisher publisher,
+      BehaviorRateLimiter limiter,
+      @Value("${app.analytics.collect.enabled:true}") boolean collectEnabled) {
     this.db = db;
     this.publisher = publisher;
+    this.limiter = limiter;
+    this.collectEnabled = collectEnabled;
   }
 
   /**
@@ -41,6 +58,8 @@ public class BehaviorIngestService {
    * @return 处理回执
    */
   public ObjectNode ingest(String user, JsonNode body) {
+    if (!collectEnabled)
+      throw new ApiException(503, "COLLECTION_DISABLED", "行为采集已关闭");
     if (body == null || !body.isObject())
       throw new ApiException(400, "INVALID_REQUEST", "请求体必须是对象");
     JsonNode events = body.path("events");
@@ -50,6 +69,7 @@ public class BehaviorIngestService {
       throw new ApiException(400, "INVALID_REQUEST", "单批最多 50 条事件");
     if (body.toString().length() > MAX_BODY_BYTES)
       throw new ApiException(413, "PAYLOAD_TOO_LARGE", "单批不超过 64KB");
+    limiter.check(user, events.size());
 
     String sessionId = body.path("sessionId").asText("");
     String appVersion = body.path("appVersion").asText("");

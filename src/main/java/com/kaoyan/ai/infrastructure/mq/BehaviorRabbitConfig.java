@@ -3,12 +3,14 @@
  */
 package com.kaoyan.ai.infrastructure.mq;
 
+import org.springframework.amqp.core.AcknowledgeMode;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -134,6 +136,26 @@ public class BehaviorRabbitConfig {
     return BindingBuilder.bind(behaviorDeadLetterQueue)
         .to(behaviorDeadLetterExchange)
         .with(props.getDeadLetterRoutingKey());
+  }
+
+  /**
+   * 行为事件专用监听容器：手动确认，且失败不重回队列。
+   *
+   * <p>与其他任务队列的自动确认容器隔离开，避免改动全局 ack 模式影响 JobWorker；
+   * 落库失败时消息直接进死信队列等待排查，而不是被静默确认后丢失。</p>
+   *
+   * @param connectionFactory RabbitMQ 连接工厂
+   * @return 行为事件监听容器工厂
+   */
+  @Bean
+  public SimpleRabbitListenerContainerFactory behaviorListenerContainerFactory(
+      ConnectionFactory connectionFactory) {
+    SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
+    factory.setConnectionFactory(connectionFactory);
+    factory.setAcknowledgeMode(AcknowledgeMode.MANUAL);
+    factory.setDefaultRequeueRejected(false);
+    factory.setPrefetchCount(50);
+    return factory;
   }
 
   /**

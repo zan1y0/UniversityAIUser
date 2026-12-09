@@ -30,6 +30,7 @@ public class PracticeService {
   private final AttemptMetadata metadata;
   private final KnowledgeTracingService knowledgeTracing;
   private final com.kaoyan.ai.infrastructure.ai.ModelGateway model;
+  private final com.kaoyan.ai.service.analytics.BanditFeedbackService feedback;
 
   /**
    * 创建PracticeService实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
@@ -39,15 +40,18 @@ public class PracticeService {
    * @param metadata 作答、文件或任务元数据
    * @param model 模型调用组件或模型输出约束
    * @param knowledgeTracing 知识追踪和推荐业务服务
+   * @param feedback 在线反馈旁路，作答提交后异步回传推荐奖励
    */
   public PracticeService(
       RecordRepository db, CatalogService catalog, AttemptMetadata metadata,
-      com.kaoyan.ai.infrastructure.ai.ModelGateway model, KnowledgeTracingService knowledgeTracing) {
+      com.kaoyan.ai.infrastructure.ai.ModelGateway model, KnowledgeTracingService knowledgeTracing,
+      com.kaoyan.ai.service.analytics.BanditFeedbackService feedback) {
     this.db = db;
     this.catalog = catalog;
     this.metadata = metadata;
     this.model = model;
     this.knowledgeTracing = knowledgeTracing;
+    this.feedback = feedback;
   }
 
   /**
@@ -240,6 +244,10 @@ public class PracticeService {
         attempt.put("submittedAt", submittedAt);
         assignSequence(user, session, attempt);
         db.create("attempts", attempt.path("id").asText(), user, attempt);
+        // 作答已落库：反馈只入队，由后台线程在 200ms 超时内回传，主提交的耗时不受影响。
+        feedback.reportAsync(user, selected.path("subjectId").asText(),
+            selected.path("knowledgeId").asText(), attempt.path("id").asText(),
+            attempt.path("seq").asInt(), ok);
         yield attempt;
       }
       case "op046" -> {

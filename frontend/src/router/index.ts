@@ -3,6 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { useAppStore } from '../stores/app';
 import { backend } from '../api/backend';
 import { roleHome, allowedRolePath } from '../domain/auth';
+import { trackPageView } from '../composables/behaviorHooks';
 export const modules = [
   {
     path: '/messages',
@@ -213,8 +214,10 @@ router.beforeEach(async (to) => {
   if (app.user && !allowedRolePath(app.user, to.path))
     return to.path === '/admin' ? '/forbidden' : roleHome(app.user);
 });
-router.afterEach((to) => {
+router.afterEach((to, from) => {
   document.title = `${modules.find((m) => m.path === to.path)?.title || to.meta.title || '页面'} · 研途 AI`;
+  // 登录态下的站内跳转才计入 page_view，避免未登录时产生无主事件。
+  if (useAppStore().user && to.path !== from.path) trackPageView(from.path);
 });
 window.addEventListener('auth-expired', () => {
   const app = useAppStore();
