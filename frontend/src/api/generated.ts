@@ -1,5 +1,5 @@
 // 从 contracts/openapi.json 生成；禁止手工修改。
-export const CONTRACT_VERSION = "1.9.1-student-self-assessment";
+export const CONTRACT_VERSION = "1.9.2-behavior-contract";
 export type Source = { "title": string; "url": string; "publisher": string; "publishedAt": (string) | (null); "retrievedAt": string; "version": string };
 export type CurrentUser = { "id": string; "loginName": string; "displayName": string };
 export type Baseline = { "subjectId": string; "score": number; "maxScore": number };
@@ -374,6 +374,21 @@ export type PracticeSelfAssessmentInput = { "correct": boolean; "score": number;
 export type Response146 = { "code": "OK"; "message": string; "data": PracticeAttempt; "traceId": string };
 export type ExamSelfAssessmentInput = { "questionVersionId": string; "correct": boolean; "score": number; "requestId": string };
 export type Response147 = { "code": "OK"; "message": string; "data": ExamResult; "traceId": string };
+export type Response906 = { "code": "OK"; "message": string; "data": BehaviorTimeline; "traceId": string };
+export type BehaviorTimeline = { "userId": string; "dataSource": "USER_BEHAVIOR_TRACKING"; "items": ({ "eventId": string; "name": string; "occurredAt": string; "page": string; "module"?: string; "summary": string })[]; "nextBefore": string | null };
+export type Response905 = { "code": "OK"; "message": string; "data": BehaviorMetrics; "traceId": string };
+export type BehaviorMetrics = { "userId": string; "computedAt": string; "dataSource": "USER_BEHAVIOR_TRACKING"; "metrics": {  } };
+export type Response904 = { "code": "OK"; "message": string; "data": BehaviorFeatureBatch; "traceId": string };
+export type BehaviorFeatureBatch = { "dataSource": "USER_BEHAVIOR_TRACKING"; "items": (BehaviorFeatureSnapshot)[]; "missing": (string)[] };
+export type BehaviorFeatureSnapshot = {  };
+export type Response903 = { "code": "OK"; "message": string; "data": BehaviorTags; "traceId": string };
+export type BehaviorTags = { "userId": string; "dataSource": "USER_BEHAVIOR_TRACKING"; "tags": ({  })[] };
+export type Response902 = { "code": "OK"; "message": string; "data": BehaviorFeatureSnapshot; "traceId": string };
+export type Response901 = { "code": "OK"; "message": string; "data": BehaviorIngestReceipt; "traceId": string };
+export type BehaviorIngestReceipt = { "accepted": number; "duplicate": number; "droppedProps": number; "rejected": ({ "eventId": string; "reason": "INVALID_PROPS" | "UNKNOWN_EVENT" | "TIME_OUT_OF_RANGE" | "TOO_LARGE" })[]; "queuedAt": string; "topic": string };
+export type BehaviorFeatureQuery = { "userIds": (string)[]; "window"?: "realtime" | "7d" };
+export type BehaviorEventBatch = { "sessionId": string; "appVersion": string; "sentAt"?: string; "events": (BehaviorEventInput)[] };
+export type BehaviorEventInput = { "eventId": string; "name": string; "page": string; "module"?: string; "occurredAt": string; "props"?: {  } };
 export interface Operations {
   op001: { input: {  }; output: Csrf };
   op002: { input: { body: LoginInput }; output: AuthIdentity };
@@ -538,4 +553,10 @@ export interface Operations {
   op144: { input: { path: { "id": string; "attachmentId": string } }; output: Blob };
   op146: { input: { path: { "id": string }; body: PracticeSelfAssessmentInput }; output: PracticeAttempt };
   op147: { input: { path: { "id": string }; body: ExamSelfAssessmentInput }; output: ExamResult };
+  op901: { input: { body: BehaviorEventBatch }; output: BehaviorIngestReceipt };
+  op902: { input: { path: { "userId": string }; query?: { "window"?: "realtime" | "7d" } }; output: BehaviorFeatureSnapshot };
+  op903: { input: { path: { "userId": string }; query?: { "minConfidence"?: number } }; output: BehaviorTags };
+  op904: { input: { body: BehaviorFeatureQuery }; output: BehaviorFeatureBatch };
+  op905: { input: { path: { "userId": string } }; output: BehaviorMetrics };
+  op906: { input: { path: { "userId": string }; query?: { "limit"?: number; "before"?: string } }; output: BehaviorTimeline };
 }
