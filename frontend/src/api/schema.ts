@@ -1,12 +1,6 @@
-/**
- * 文件说明：接口 Schema 解析和校验工具，读取生成的契约数据并校验请求及响应结构。
- */
 import data from './contract-data.json' with { type: 'json' };
 import { ApiError } from './errors';
 
-/**
- * 运行时 JSON Schema 描述，涵盖类型、属性、必填、枚举和组合约束。
- */
 export interface Schema {
   $ref?: string;
   type?: string | string[];
@@ -34,18 +28,12 @@ export interface Schema {
   default?: unknown;
   description?: string;
 }
-/**
- * 契约参数描述，约定名称、位置、必填性和取值 Schema。
- */
 export interface Parameter {
   name: string;
   in: string;
   required: boolean;
   schema: Schema;
 }
-/**
- * 运行时接口操作定义，组合路径、方法、请求模型和响应等元信息。
- */
 export interface Operation {
   path: string;
   method: string;
@@ -61,51 +49,19 @@ export interface Operation {
 }
 export const schemas = data.schemas as unknown as Record<string, Schema>;
 export const operations = data.operations as unknown as Record<string, Operation>;
-/**
- * 解析 Schema 引用，取得实际模型定义用于校验和表单构造。
- *
- * @param schema 用于校验或构建字段的 Schema
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 export function resolveSchema(schema: Schema): Schema {
   return schema.$ref ? resolveSchema(schemas[schema.$ref.split('/').at(-1)!]!) : schema;
 }
-/**
- * 展开适合页面展示的模型结构，供契约表单渲染使用。
- *
- * @param schema 用于校验或构建字段的 Schema
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 export function displaySchema(schema: Schema): Schema {
   const value = resolveSchema(schema);
   return value.anyOf?.find((s) => resolveSchema(s).type !== 'null')
     ? displaySchema(value.anyOf.find((s) => resolveSchema(s).type !== 'null')!)
     : value;
 }
-/**
- * 比较待校验值是否满足约定相等语义，供枚举和常量约束判断。
- *
- * @param a 当前流程的 a 输入，类型为 unknown
- * @param b 当前流程的 b 输入，类型为 unknown
- */
 const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-/**
- * 递归检查数据与 Schema 的类型、字段和约束，收集可展示的错误。
- *
- * @param schema 用于校验或构建字段的 Schema
- * @param value 待校验、转换或保存的当前值
- * @param path 待请求或判断的接口、页面路径
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 export function schemaIssues(schema: Schema, value: unknown, path = '请求'): string[] {
   const s = resolveSchema(schema);
   const issues: string[] = [];
-  /**
-   * 执行一层或递归数据约束检查，向错误集合记录不满足项。
-   *
-   * @param condition 当前流程的 condition 输入，类型为 boolean
-   * @param message 消息内容或错误说明
-   */
   const check = (condition: boolean, message: string) => {
     if (!condition) issues.push(`${path}：${message}`);
   };
@@ -200,13 +156,6 @@ export function schemaIssues(schema: Schema, value: unknown, path = '请求'): s
   }
   return issues;
 }
-/**
- * 校验输入或输出满足 Schema，不满足时抛出带说明的接口错误。
- *
- * @param schema 用于校验或构建字段的 Schema
- * @param value 待校验、转换或保存的当前值
- * @param response 当前流程的 response 输入
- */
 export function assertSchema(schema: Schema, value: unknown, response = false): void {
   const issues = schemaIssues(schema, value);
   if (issues.length)

@@ -1,11 +1,9 @@
-/**
- * 文件说明：Vue Router 配置，定义页面路由并按登录状态、演示模式和当前角色执行导航守卫。
- */
 import { ApiError } from '../api/client';
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAppStore } from '../stores/app';
 import { backend } from '../api/backend';
 import { roleHome, allowedRolePath } from '../domain/auth';
+import { trackPageView } from '../composables/behaviorHooks';
 export const modules = [
   {
     path: '/messages',
@@ -80,6 +78,15 @@ export const modules = [
     subtitle: '每一道错题，都能成为下一次的进步。',
   },
   {
+    path: '/wrong-book',
+    title: '错题本复习',
+    short: '错题本',
+    module: 'M06W',
+    icon: 'pen',
+    group: '提升',
+    subtitle: '把错过的题，一道一道补回来。',
+  },
+  {
     path: '/planning',
     title: '个性化学习规划',
     short: '学习计划',
@@ -136,15 +143,21 @@ export const modules = [
 ];
 const router = createRouter({
   history: createWebHistory(),
-  scrollBehavior: () => ({ top: 0 }),
+  // 带 hash 的跳转（首页分屏 #hub / #dashboard）交给 HomeDeck 自己定位，避免先滚到顶部再被覆盖。
+  scrollBehavior: (to) => (to.hash ? false : { top: 0 }),
   routes: [
-    { path: '/', redirect: '/login' },
+    { path: '/', redirect: '/dashboard' },
     { path: '/messages', component: () => import('../views/MessagesView.vue') },
     { path: '/login', component: () => import('../views/LoginView.vue'), meta: { title: '登录' } },
     {
       path: '/activate',
       component: () => import('../views/ActivationView.vue'),
       meta: { public: true, title: '激活账号' },
+    },
+    {
+      path: '/profile',
+      component: () => import('../views/ProfileView.vue'),
+      meta: { title: '个人主页' },
     },
     {
       path: '/account',
@@ -161,57 +174,55 @@ const router = createRouter({
       component: () => import('../views/ForbiddenView.vue'),
       meta: { title: '无访问权限' },
     },
-    { path: '/teacher', component: () => import('../views/TeachingView.vue') },
-    { path: '/teaching', component: () => import('../views/TeachingView.vue') },
-    { path: '/dashboard', component: () => import('../views/DashboardView.vue') },
-    { path: '/companion', component: () => import('../views/CompanionView.vue') },
-    { path: '/schools', component: () => import('../views/SchoolsView.vue') },
-    {
-      path: '/schools/console',
-      component: () => import('../components/ContractWorkspace.vue'),
-      meta: { title: '择校接口联调', module: 'M02' },
-    },
-    { path: '/public-courses', component: () => import('../views/PublicCoursesView.vue') },
+    { path: '/teacher', component: () => import('../views/TeachingLiveView.vue') },
+    { path: '/teaching', component: () => import('../views/TeachingLiveView.vue') },
+    { path: '/dashboard', component: () => import('../views/DashboardLiveView.vue') },
+    { path: '/companion', component: () => import('../views/CompanionLiveView.vue') },
+    { path: '/schools', component: () => import('../views/SchoolsLiveView.vue') },
+    { path: '/public-courses', component: () => import('../views/PublicCoursesLiveView.vue') },
     {
       path: '/professional-courses',
-      component: () => import('../views/ProfessionalCoursesView.vue'),
+      component: () => import('../views/ProfessionalCoursesLiveView.vue'),
     },
-    { path: '/qa', component: () => import('../views/QaView.vue') },
-    { path: '/practice', component: () => import('../views/PracticeView.vue') },
-    { path: '/planning', component: () => import('../views/PlanningView.vue') },
-    { path: '/exams', component: () => import('../views/ExamsView.vue') },
-    { path: '/interview', component: () => import('../views/InterviewView.vue') },
-    { path: '/news', component: () => import('../views/NewsView.vue') },
+    { path: '/qa', component: () => import('../views/QaLiveView.vue') },
+    { path: '/practice', component: () => import('../views/PracticeLiveView.vue') },
+    {
+      path: '/wrong-book',
+      component: () => import('../views/WrongBookView.vue'),
+      meta: { title: '错题本复习' },
+    },
+    { path: '/planning', component: () => import('../views/PlanningLiveView.vue') },
+    { path: '/exams', component: () => import('../views/ExamsLiveView.vue') },
+    { path: '/interview', component: () => import('../views/InterviewLiveView.vue') },
+    { path: '/news', component: () => import('../views/NewsLiveView.vue') },
     { path: '/:pathMatch(.*)*', component: () => import('../views/NotFoundView.vue') },
   ],
 });
 router.beforeEach(async (to) => {
   const app = useAppStore();
   if (to.meta.public) return;
-  if (app.mode === 'live' && !app.user && !app.sessionChecked && to.path !== '/login') {
+  if (!app.user && !app.sessionChecked && to.path !== '/login') {
     app.sessionChecked = true;
     try {
       app.user = await backend.currentUser();
-    } catch {}
+    } catch {
+      /* 401或服务不可用时明确进入登录页。 */
+    }
   }
-  if (app.mode === 'live' && !app.user && to.path !== '/login')
+  if (!app.user && to.path !== '/login')
     return { path: '/login', query: { redirect: to.fullPath } };
-  if (app.mode === 'live' && app.user && !allowedRolePath(app.user, to.path))
+  if (app.user && !allowedRolePath(app.user, to.path))
     return to.path === '/admin' ? '/forbidden' : roleHome(app.user);
-  if (
-    app.mode === 'demo' &&
-    ['/teacher', '/teaching', '/admin', '/account', '/messages'].includes(to.path)
-  )
-    return '/login';
 });
-router.afterEach((to) => {
+router.afterEach((to, from) => {
   document.title = `${modules.find((m) => m.path === to.path)?.title || to.meta.title || '页面'} · 研途 AI`;
+  // 登录态下的站内跳转才计入 page_view，避免未登录时产生无主事件。
+  if (useAppStore().user && to.path !== from.path) trackPageView(from.path);
 });
 window.addEventListener('auth-expired', () => {
   const app = useAppStore();
   if (!app.user) return;
-  app.setMode('live');
-  app.sessionChecked = true;
+  app.clearSession();
   app.notify('登录已过期，请重新登录');
   if (router.currentRoute.value.path !== '/login')
     void router.replace({
@@ -230,7 +241,7 @@ window.addEventListener('permissions-changed', async () => {
     app.user = await backend.currentUser();
   } catch (error) {
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-      app.setMode('live');
+      app.clearSession();
       await router.replace('/login');
     }
   } finally {

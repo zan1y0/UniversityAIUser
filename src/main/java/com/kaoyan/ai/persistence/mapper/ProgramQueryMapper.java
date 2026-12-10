@@ -33,6 +33,13 @@ public interface ProgramQueryMapper {
    */
   List<String> majors(@Param("year") int year);
   /**
+   * 查询当前年份下出现过的学校名称，供个人主页「先选学校、再选专业」使用。
+   *
+   * @param year 目录或历史证据所属年份
+   * @return 去重并按名称排序的学校列表
+   */
+  List<String> schools(@Param("year") int year);
+  /**
    * 查询programs、program_catalog_archive记录。SQL 绑定条件或写入字段包含 fromYear、year、major、region、code。
    *
    * @param fromYear 历史数据查询起始年份
@@ -62,11 +69,12 @@ public interface ProgramQueryMapper {
    * @param region 地区名称筛选条件
    * @param difficulty 可选题目难度条件
    * @param score 学生作业或考试成绩
+   * @param school 学校名称筛选条件
    * @return SQL 条件匹配的记录数量或计数结果
    */
   long count(@Param("year") int year, @Param("major") String major,
       @Param("region") String region, @Param("difficulty") String difficulty,
-      @Param("score") Double score);
+      @Param("score") Double score, @Param("school") String school);
 
   /**
    * 查询programs记录。SQL 绑定条件或写入字段包含 limit、offset。通过 SQL 限制结果数量或执行分页。
@@ -82,5 +90,6 @@ public interface ProgramQueryMapper {
    */
   List<String> page(@Param("year") int year, @Param("major") String major,
       @Param("region") String region, @Param("difficulty") String difficulty,
-      @Param("score") Double score, @Param("offset") long offset, @Param("limit") int limit);
+      @Param("score") Double score, @Param("school") String school,
+      @Param("offset") long offset, @Param("limit") int limit);
 }

@@ -1,6 +1,3 @@
-/**
- * 文件说明：基础 HTTP 客户端，统一接口地址、认证 Cookie、CSRF、令牌刷新及错误处理。
- */
 import { ApiError, isRecord } from './errors';
 export { ApiError, isRecord } from './errors';
 
@@ -8,11 +5,14 @@ const base = (import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '');
 const inflight = new Map<string, Promise<unknown>>();
 let csrfToken: string | undefined;
 let csrfRequest: Promise<string> | undefined;
-let refreshRequest: Promise<void> | undefined;
 export function clearCsrf() {
   inflight.clear();
   csrfToken = undefined;
   csrfRequest = undefined;
+}
+/** 供行为采集等非契约请求复用同一份 CSRF 令牌。 */
+export function getCsrfToken(): Promise<string> {
+  return csrf();
 }
 export function unwrapResult(value: unknown): unknown {
   if (
@@ -66,8 +66,7 @@ export interface RequestOptions {
 }
 // 相同业务请求在执行期间共用一个 Promise；请求完成后立即移除，不缓存响应。
 export function request(path: string, options: RequestOptions = {}): Promise<unknown> {
-  if (options.signal || options.body instanceof FormData)
-    return performSessionRequest(path, options);
+  if (options.signal || options.body instanceof FormData) return performRequest(path, options);
   const body = isRecord(options.body)
     ? Object.fromEntries(
         Object.entries(options.body).filter(([name]) => !['requestId', 'eventId'].includes(name)),
@@ -76,97 +75,42 @@ export function request(path: string, options: RequestOptions = {}): Promise<unk
   const key = JSON.stringify([options.method || 'GET', path, body, !!options.binary]);
   const existing = inflight.get(key);
   if (existing) return existing;
-  const promise = performSessionRequest(path, options).finally(() => {
+  const promise = performRequest(path, options).finally(() => {
     if (inflight.get(key) === promise) inflight.delete(key);
   });
   inflight.set(key, promise);
   return promise;
 }
-async function withCsrfRetry(path: string, options: RequestOptions): Promise<unknown> {
+async function performRequest(path: string, options: RequestOptions = {}): Promise<unknown> {
   try {
     return await attempt(path, options);
   } catch (error) {
     // 后端重启或会话过期后，内存里缓存的令牌会失效；CSRF 在进入业务逻辑前就被拒绝，
-    // 因此重取一次令牌再重放不会重复执行业务操作。FormData 已被读取，不重放。
+    // 因此重取一次令牌再重放不会重复执行业务操作。上传等 FormData 请求需要按原条目重建表单再重放。
     const retry =
       error instanceof ApiError &&
       error.status === 403 &&
       error.code === 'CSRF_REJECTED' &&
-      !(options.body instanceof FormData) &&
       !options.signal?.aborted;
     if (!retry) throw error;
     clearCsrf();
-    return await attempt(path, options);
+    return await attempt(path, {
+      ...options,
+      body: options.body instanceof FormData ? cloneForm(options.body) : options.body,
+    });
   }
 }
-const publicAuthPaths = new Set([
-  '/auth/login',
-  '/auth/register',
-  '/auth/refresh',
-  '/auth/logout',
-  '/auth/email/code',
-  '/auth/password/reset',
-  '/auth/invitation/check',
-  '/auth/invitation/activate',
-  '/session/login',
-  '/session/logout',
-  '/session/csrf',
-]);
-async function renewSession(): Promise<void> {
-  refreshRequest ??= (async () => {
-    const renew = async () => {
-      // 排队期间其他标签页可能已轮换 Cookie，先检查，避免重复提交旧刷新凭证。
-      try {
-        await attempt('/auth/me', {});
-        return;
-      } catch (error) {
-        if (
-          !(error instanceof ApiError) ||
-          error.status !== 401 ||
-          error.code !== 'UNAUTHENTICATED'
-        )
-          throw error;
-      }
-      await withCsrfRetry('/auth/refresh', { method: 'POST' });
-    };
-    if (typeof navigator !== 'undefined' && navigator.locks) {
-      await navigator.locks.request(`university-ai-refresh:${base}`, renew);
-    } else {
-      await renew();
-    }
-  })();
-  try {
-    await refreshRequest;
-  } finally {
-    refreshRequest = undefined;
-  }
-}
-async function performSessionRequest(path: string, options: RequestOptions = {}): Promise<unknown> {
-  try {
-    try {
-      return await withCsrfRetry(path, options);
-    } catch (error) {
-      if (
-        !(error instanceof ApiError) ||
-        error.status !== 401 ||
-        error.code !== 'UNAUTHENTICATED' ||
-        publicAuthPaths.has(path) ||
-        options.signal?.aborted
-      )
-        throw error;
-      await renewSession();
-      if (options.signal?.aborted) throw new ApiError('操作已停止', 'CANCELLED');
-      return await withCsrfRetry(path, options);
-    }
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 401 && error.code === 'UNAUTHENTICATED')
-      globalThis.dispatchEvent?.(new Event('auth-expired'));
-    throw error;
-  }
+
+// FormData 的条目在 fetch 发送后仍可读取，重建一份供 CSRF 失效后的重放使用。
+function cloneForm(form: FormData): FormData {
+  const copy = new FormData();
+  form.forEach((value, name) => copy.append(name, value));
+  return copy;
 }
 async function attempt(path: string, options: RequestOptions = {}): Promise<unknown> {
   if (!path.startsWith('/') || path.startsWith('//'))
     throw new ApiError('无效请求地址', 'INVALID_REQUEST');
+  const startedAt = performance.now();
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (options.signal?.aborted) abort();
@@ -212,11 +156,21 @@ async function attempt(path: string, options: RequestOptions = {}): Promise<unkn
         ['FORBIDDEN', 'ROLE_NOT_ASSIGNED'].includes(String(raw.code))
       )
         window.dispatchEvent(new Event('permissions-changed'));
+      if (response.status === 401 && isRecord(raw) && raw.code === 'UNAUTHENTICATED')
+        globalThis.dispatchEvent?.(new Event('auth-expired'));
+      const code = isRecord(raw) && typeof raw.code === 'string' ? raw.code : 'HTTP_ERROR';
+      // 请求层只广播事件，由埋点层决定是否记录，避免 client 与 tracker 互相引用。
+      if (response.status !== 401 && typeof window !== 'undefined')
+        window.dispatchEvent(
+          new CustomEvent('behavior:api-error', {
+            detail: { path, status: response.status, code, durationMs: performance.now() - startedAt },
+          }),
+        );
       throw new ApiError(
         isRecord(raw) && typeof raw.message === 'string'
           ? raw.message
           : `请求失败（HTTP ${response.status}）`,
-        isRecord(raw) && typeof raw.code === 'string' ? raw.code : 'HTTP_ERROR',
+        code,
         isRecord(raw) && typeof raw.traceId === 'string' ? raw.traceId : undefined,
         response.status,
       );

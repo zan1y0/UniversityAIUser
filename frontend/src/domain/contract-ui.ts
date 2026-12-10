@@ -1,6 +1,3 @@
-/**
- * 文件说明：契约表单展示辅助定义，提供字段名称、枚举文案及 Schema 展示转换。
- */
 import type { Schema } from '../api/schema';
 import { displaySchema } from '../api/schema';
 
@@ -54,7 +51,7 @@ export const labels: Record<string, string> = {
   progressVersion: '进度版本',
   scheduledDate: '安排日期',
   minutes: '学习分钟',
-  reason: '原因',
+  reason: '调整原因',
   timeBudget: '每日新预算分钟',
   view: '计划视图',
   date: '查看日期',
@@ -108,17 +105,6 @@ export const labels: Record<string, string> = {
   hints: '启发提示',
   method: '解题方法',
   modelVersion: '模型版本',
-  difficultyGrade: '标准难度',
-  knowledgeVersion: '知识点版本',
-  prerequisiteIds: '先修知识点',
-  durationMs: '作答时长（毫秒）',
-  changed: '是否改过答案',
-  attemptNo: '本题提交次数',
-  stddev: '预测标准差',
-  weight: '模型融合权重',
-  source: '结果来源',
-  scoreRatio: '得分率',
-  qualityFlags: '数据质量标记',
   calibrationVersion: '校准版本',
   snapshotId: '资料快照',
   status: '当前状态',
@@ -255,11 +241,6 @@ export const labels: Record<string, string> = {
   savedAt: '保存时间',
 };
 export const enumLabels: Record<string, string> = {
-  model: '模型估计',
-  blend: '模型与规则融合',
-  bandit: '探索推荐',
-  greedy: '按掌握度推荐',
-  rule: '规则估计',
   politics: '政治',
   english: '英语',
   math: '数学',
@@ -359,26 +340,9 @@ export const enumLabels: Record<string, string> = {
   explanation: '知识讲解',
   plan: '候选学习计划',
 };
-/**
- * 把契约字段名转换为中文表单标签。
- *
- * @param name 字段或显示名称
- */
 export const label = (name: string) => labels[name] || name;
-/**
- * 把契约枚举编码转换为用户可读文案。
- *
- * @param value 待校验、转换或保存的当前值
- */
 export const enumLabel = (value: unknown) => enumLabels[String(value)] || String(value);
-/**
- * 返回当前业务日期的表单表示。
- */
 export const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' });
-/**
- * 计算当前日期所在周的周一，供周范围查询使用。
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 export const monday = () => {
   const d = new Date();
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
@@ -394,13 +358,6 @@ export const technicalFields = new Set([
   'contextId',
   'timezone',
 ]);
-/**
- * 根据 Schema 类型和约束生成表单初始值。
- *
- * @param schema 用于校验或构建字段的 Schema
- * @param name 字段或显示名称
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 export function defaultValue(schema: Schema, name = ''): unknown {
   const s = displaySchema(schema);
   if ('default' in s) return s.default;

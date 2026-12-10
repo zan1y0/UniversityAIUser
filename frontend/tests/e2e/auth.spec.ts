@@ -1,6 +1,3 @@
-/**
- * 文件说明：账号登录与会话端到端测试，验证相关交互和关键边界行为。
- */
 import { test, expect } from '@playwright/test';
 
 test('登录注册布局清晰，手机无横向溢出', async ({ page }, info) => {
@@ -40,11 +37,6 @@ test('邮箱注册、刷新恢复、退出撤销和重置密码', async ({ page,
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = route.request().postDataJSON();
-    /**
-     * 构造符合统一响应封装的测试数据。
-     *
-     * @param data 接口返回或待转换的业务数据
-     */
     const envelope = (data: unknown) => ({ code: 'OK', message: 'ok', traceId: 'test', data });
     if (path.endsWith('/session/csrf'))
       return route.fulfill({ json: envelope({ token: 'csrf', headerName: 'X-CSRF-Token' }) });
@@ -160,11 +152,6 @@ test('老师邀请缺少原因时不提交，投递失败后可重发', async ({
   let submissions = 0;
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
-    /**
-     * 构造符合统一响应封装的测试数据。
-     *
-     * @param data 接口返回或待转换的业务数据
-     */
     const envelope = (data: unknown) => ({ code: 'OK', message: 'ok', traceId: 'test', data });
     if (path.endsWith('/session/csrf'))
       return route.fulfill({ json: envelope({ token: 'csrf', headerName: 'X-CSRF-Token' }) });

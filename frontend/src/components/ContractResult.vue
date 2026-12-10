@@ -1,4 +1,3 @@
-<!-- 文件说明：接口调用结果展示组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { isRecord } from '../api/client';
@@ -41,20 +40,8 @@ const heading = computed(() =>
         )
     : '',
 );
-/**
- * 只接受允许的 URL 形式，避免把不安全链接绑定到页面。
- *
- * @param value 待校验、转换或保存的当前值
- */
 const safeUrl = (value: unknown) =>
   typeof value === 'string' && /^https?:\/\//i.test(value) ? value : undefined;
-/**
- * 把接口结果中的值转换为适合页面阅读的展示文本。
- *
- * @param value 待校验、转换或保存的当前值
- * @param key 字段名或浏览器存储键
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 function format(value: unknown, key = props.name || '') {
   if (value === null || value === undefined) return '暂无可用数据';
   if (typeof value === 'boolean') return value ? '是' : '否';
@@ -75,9 +62,6 @@ function format(value: unknown, key = props.name || '') {
     return new Date(value).toLocaleString('zh-CN');
   return enumLabel(value);
 }
-/**
- * 播放结果中允许访问的音频资源，处理浏览器播放状态。
- */
 async function playAudio() {
   if (!isRecord(props.value) || typeof props.value.audioFileId !== 'string') return;
   try {

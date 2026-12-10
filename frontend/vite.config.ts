@@ -1,10 +1,3 @@
-/**
- * 职责：配置 Vue 编译插件、开发服务器接口代理和生产打包方式。
- * 运行关系：开发代理只影响 Vite 开发服务；生产 API 转发由 Nginx 配置负责。
- */
-/**
- * 文件说明：Vite 构建及开发服务器配置，注册 Vue 支持并配置开发代理和打包行为。
- */
 import { defineConfig, loadEnv } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
@@ -15,6 +8,10 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       strictPort: true,
+      watch: {
+        // 编辑器/工具的临时目录偶尔被 Windows 锁住，会让 watcher 抛 EBUSY 并退出
+        ignored: ['**/*.tmpdir/**', '**/*.tmp'],
+      },
       proxy: {
         '/api/v1': { target: env.API_PROXY_TARGET || 'http://127.0.0.1:8080', changeOrigin: true },
       },

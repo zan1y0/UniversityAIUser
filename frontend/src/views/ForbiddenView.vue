@@ -1,4 +1,3 @@
-<!-- 文件说明：无访问权限提示页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
 import { roleHome } from '../domain/auth';
 import { useAppStore } from '../stores/app';

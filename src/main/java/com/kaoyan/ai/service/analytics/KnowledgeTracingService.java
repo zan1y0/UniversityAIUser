@@ -254,7 +254,9 @@ public class KnowledgeTracingService {
         sampleCount = count.isIntegralNumber() && count.canConvertToInt() && count.asInt() >= 0
             ? count.asInt() : recentEvidence.getOrDefault(id, new RuleMasteryPredictor.Evidence()).count();
       }
-      ObjectNode estimate = obj("knowledgeId", id, "sampleCount", sampleCount,
+      // 知识点名称直接取知识树，便于前端展示真实名称而不是同前缀的 UUID。
+      ObjectNode estimate = obj("knowledgeId", id, "knowledgeName", node.path("name").asText(""),
+          "sampleCount", sampleCount,
           "mastery", item == null ? observed.mastery() : unit(item.path("mastery")),
           "confidence", item == null ? null : unit(item.path("confidence")),
           "stddev", item == null ? null : unit(item.path("stddev")),
@@ -284,7 +286,10 @@ public class KnowledgeTracingService {
           && remote.path("reason").asText().length() <= 512
           ? obj("code", "MODEL_RANK", "message", remote.path("reason").asText())
           : reason(id, nodeIndex.getOrDefault(id, obj()), evidence, byKnowledge, ranking.source());
+      // 名称与题干同样来自库里的知识树和题库，前端不再拿 ID 前 8 位充数。
       recommendations.add(obj("questionVersionId", question.get("versionId"), "knowledgeId", id,
+          "knowledgeName", nodeIndex.getOrDefault(id, obj()).path("name").asText(""),
+          "questionStem", question.path("stem").asText(""),
           "questionId", question.get("id"), "rank", recommendations.size() + 1,
           "ucbScore", modelRecommendation ? finite(remote.path("ucbScore")) : null,
           "confidence", modelRecommendation ? unit(remote.path("confidence")) : estimate.get("confidence"), "stddev", estimate.get("stddev"),
@@ -293,12 +298,26 @@ public class KnowledgeTracingService {
           "modelVersion", ranking.version(),
           "reason", explanation));
     }
-    String unavailable = predictor.enabled() ? "model_unavailable_or_invalid" : "model_disabled";
+    String unavailable = fallbackReason(modelItems.isEmpty());
     return new Result(asOf, Instant.now().plusSeconds(60), mastery, recommendations, masterySource,
         ranking.source(), modelCount == 0 ? RuleMasteryPredictor.VERSION : predictor.version(),
         ranking.version(), modelCount == 0 ? unavailable : modelCount < mastery.size() ? "partial_model_output" : "none",
         "model".equals(ranking.source()) ? "none" : predictor.version().equals(output.path("modelVersion").asText())
             ? "no_valid_model_recommendations" : unavailable);
+  }
+
+  /**
+   * 归纳本次降级原因，写入 knowledgeTracing 日志的 fallbackReason 字段，便于区分未启用与各类模型故障。
+   *
+   * @param noModelItems 模型调用成功但没有任何知识点达到模型来源（样本少时融合权重偏低属正常设计）
+   * @return 本次降级原因标识；模型结果有效时不会进入该分支
+   */
+  private String fallbackReason(boolean noModelItems) {
+    if (!predictor.enabled()) return "model_disabled";
+    String reason = predictor.lastFallbackReason();
+    if (reason != null && !reason.isBlank()) return reason;
+    // 模型正常应答但权重不足时输出规则值，这不是故障，单独标注以免被误读成模型不可用。
+    return noModelItems ? "model_rule_only" : "model_unavailable_or_invalid";
   }
 
   /**

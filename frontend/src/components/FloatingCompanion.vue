@@ -1,17 +1,15 @@
-<!-- 文件说明：悬浮导学助手及交互入口组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, nextTick, ref } from 'vue';
-import { Mic, Camera, Mail, ArrowUp, Volume2, X, Aperture, Settings } from 'lucide-vue-next';
+import { Camera, Mail, ArrowUp, Volume2, X, Aperture, Settings } from 'lucide-vue-next';
 import { backend } from '../api/backend';
-import { execute } from '../api/contract';
-import { useAppStore } from '../stores/app';
+import { execute, waitJob } from '../api/contract';
 import { useSpeech } from '../composables/useSpeech';
 import { studyModes, type StudyMode } from '../api/study-supervision';
 import SupervisionPanel from './SupervisionPanel.vue';
-const app = useAppStore(),
-  open = ref(false),
+const open = ref(false),
   blink = ref(false),
   busy = ref(false),
+  busyText = ref('正在发送…'),
   draft = ref(''),
   error = ref('');
 const size = 82,
@@ -31,19 +29,10 @@ const panel = computed(() => ({
     'px',
 }));
 let positioned = false;
-/**
- * 计算悬浮助手的位置，限制在可见窗口范围内。
- *
- * @param a 当前流程的 a 输入，类型为 number
- * @param b 当前流程的 b 输入，类型为 number
- */
 function position(a: number, b: number) {
   x.value = Math.max(4, Math.min(a, width.value - size - 4));
   y.value = Math.max(4, Math.min(b, height.value - size - 4));
 }
-/**
- * 窗口尺寸变化时修正悬浮组件的位置和尺寸。
- */
 function resize() {
   width.value = innerWidth;
   height.value = innerHeight;
@@ -54,22 +43,12 @@ function resize() {
 }
 let gesture: { id: number; a: number; b: number; sx: number; sy: number } | undefined,
   dragged = false;
-/**
- * 记录拖拽起点并进入悬浮组件拖动状态。
- *
- * @param e 浏览器输入、指针或文件选择事件
- */
 function down(e: PointerEvent) {
   if (!e.isPrimary || e.button !== 0) return;
   dragged = false;
   gesture = { id: e.pointerId, a: e.clientX, b: e.clientY, sx: x.value, sy: y.value };
   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 }
-/**
- * 按指针位移更新悬浮位置，并区分拖拽与点击。
- *
- * @param e 浏览器输入、指针或文件选择事件
- */
 function move(e: PointerEvent) {
   if (gesture?.id !== e.pointerId || !gesture) return;
   const dx = e.clientX - gesture.a,
@@ -81,11 +60,6 @@ function move(e: PointerEvent) {
   }
 }
 let timer: ReturnType<typeof setTimeout>;
-/**
- * 切换当前面板、助手或语音交互的展开运行状态。
- *
- * @param e 浏览器输入、指针或文件选择事件
- */
 function toggle(e: MouseEvent) {
   if (dragged && e.detail) {
     dragged = false;
@@ -100,13 +74,7 @@ function toggle(e: MouseEvent) {
     stopCamera();
   }
 }
-/**
- * 助手待发送附件及预览信息。
- */
 type Attachment = { file: File; url: string; id?: string };
-/**
- * 助手聊天消息的内容、方向和处理状态。
- */
 type Message = { who: string; text: string; attachments?: Attachment[] };
 const contextId = crypto.randomUUID(),
   cancel = new AbortController(),
@@ -120,32 +88,16 @@ const studyMode = ref<StudyMode>('GENTLE');
 const reminderCount = ref(0);
 const studyMotion = ref<StudyMode>();
 let motionTimer: ReturnType<typeof setTimeout>;
-/**
- * 把学习督促状态转换为助手可展示的提示。
- *
- * @param mode 目标学习模式或运行模式
- * @param count 当前流程的 count 输入，类型为 number
- */
 function supervisionStatus(mode: StudyMode, count: number) {
   studyMode.value = mode;
   if (count > reminderCount.value && open.value) log.value?.scrollTo(0, 0);
   reminderCount.value = count;
 }
-/**
- * 根据学习任务状态切换助手动画或展示状态。
- *
- * @param mode 目标学习模式或运行模式
- */
 function animateStudy(mode: StudyMode) {
   clearTimeout(motionTimer);
   studyMotion.value = mode;
   motionTimer = setTimeout(() => (studyMotion.value = undefined), 560);
 }
-/**
- * 打开助手偏好或学习模式设置面板。
- *
- * @param show 当前流程的 show 输入，类型为 boolean
- */
 function showSettings(show: boolean) {
   settingsOpen.value = show;
   if (show) void nextTick(() => log.value?.scrollTo(0, 0));
@@ -155,20 +107,12 @@ const files = ref<Attachment[]>([]),
   cameraOpen = ref(false);
 let stream: MediaStream | undefined,
   cameraVersion = 0;
-/**
- * 停止摄像头媒体轨道并释放预览资源。
- */
 function stopCamera() {
   cameraVersion++;
   stream?.getTracks().forEach((track) => track.stop());
   stream = undefined;
   cameraOpen.value = false;
 }
-/**
- * 把选择的附件加入待发送列表，并检查当前限制。
- *
- * @param file 用户选择或需要下载的文件
- */
 function add(file: File) {
   if (!file.size || file.size > 10485760) {
     error.value = '请选择非空且不超过 10 MiB 的文件';
@@ -176,29 +120,16 @@ function add(file: File) {
   }
   files.value.push({ file, url: URL.createObjectURL(file) });
 }
-/**
- * 移除指定附件、好友或页面条目，更新当前显示状态。
- *
- * @param i 当前流程的 i 输入，类型为 number
- */
 function remove(i: number) {
   const item = files.value.splice(i, 1)[0];
   if (item) URL.revokeObjectURL(item.url);
 }
-/**
- * 处理文件选择并建立可发送附件或预览。
- *
- * @param e 浏览器输入、指针或文件选择事件
- */
 function select(e: Event) {
   error.value = '';
   const el = e.target as HTMLInputElement;
   Array.from(el.files || []).forEach(add);
   el.value = '';
 }
-/**
- * 申请摄像头并启动本地预览，处理权限和设备不可用情况。
- */
 async function startCamera() {
   if (cameraOpen.value) {
     stopCamera();
@@ -226,9 +157,6 @@ async function startCamera() {
     }
   }
 }
-/**
- * 从摄像头预览取得图像并转换为待发送附件。
- */
 function capture() {
   const v = video.value;
   if (!v?.videoWidth) return;
@@ -246,9 +174,6 @@ function capture() {
   );
   stopCamera();
 }
-/**
- * 校验待发送内容并提交消息，维护发送中、成功和失败状态。
- */
 async function send() {
   const text = draft.value.trim(),
     attachments = [...files.value];
@@ -256,14 +181,6 @@ async function send() {
   busy.value = true;
   error.value = '';
   try {
-    if (app.mode === 'live')
-      for (const item of attachments) {
-        if (item.id) continue;
-        const body = new FormData();
-        body.append('file', item.file);
-        const data = await execute('op086', { body }, { signal: cancel.signal });
-        item.id = data.id;
-      }
     const history = messages.value
       .slice(-6)
       .map((m) => m.who + '：' + m.text)
@@ -273,18 +190,53 @@ async function send() {
     draft.value = '';
     await nextTick();
     log.value?.scrollTo(0, log.value.scrollHeight);
-    if (!text) return;
-    let reply = '演示回复：我们先选一个今天能完成的小目标吧。';
-    if (app.mode === 'live') {
-      const room = 4000 - text.length - 8;
-      const input = history && room > 0 ? history.slice(-room) + '\n当前问题：' + text : text;
-      reply = await backend.avatarChat(input, contextId, cancel.signal);
+    const image = attachments.find((a) => a.file.type.startsWith('image/'));
+    let recognized = '';
+    if (image) {
+      busyText.value = '正在识别图片中的题目…';
+      const form = new FormData();
+      form.append('file', image.file);
+      form.append('purpose', 'qaImage');
+      const uploaded = await execute(
+        'op006',
+        { body: form },
+        { key: crypto.randomUUID(), signal: cancel.signal },
+      );
+      const accepted = await execute(
+        'op038',
+        { body: { fileId: uploaded.id } },
+        { key: crypto.randomUUID(), signal: cancel.signal },
+      );
+      const result = await waitJob(accepted.jobId, cancel.signal);
+      recognized = result && result.kind === 'recognition' ? (result.text ?? '').trim() : '';
     }
+    if (!text) {
+      if (recognized) {
+        busyText.value = '正在整理答案与解析…';
+        const reply = await backend.avatarChat(
+          `我发来的图片里是一道题：${recognized}\n请直接给出这道题的答案和解析：先给结论，再分步骤说明依据，最后加一句易错提醒。不要说无法查看图片。`,
+          contextId,
+          cancel.signal,
+        );
+        messages.value.push({ who: '研小途', text: reply });
+        return;
+      }
+      messages.value.push({
+        who: '研小途',
+        text: '图片我收到了，但没读出里面的题目。换一张更清晰的图，或把题目用文字发给我。',
+      });
+      return;
+    }
+    const ask = recognized ? `${text}\n\n（附图片题目：${recognized}）` : text;
+    const room = 4000 - ask.length - 8;
+    const input = history && room > 0 ? history.slice(-room) + '\n当前问题：' + ask : ask;
+    const reply = await backend.avatarChat(input, contextId, cancel.signal);
     messages.value.push({ who: '研小途', text: reply });
   } catch (e) {
     if (!cancel.signal.aborted) error.value = e instanceof Error ? e.message : '发送失败';
   } finally {
     busy.value = false;
+    busyText.value = '正在发送…';
     await nextTick();
     log.value?.scrollTo(0, log.value.scrollHeight);
   }
@@ -324,25 +276,25 @@ onBeforeUnmount(() => {
       <defs>
         <radialGradient id="shell" cx=".32" cy=".22" r=".85">
           <stop stop-color="white" />
-          <stop offset=".5" stop-color="#e6e9f1" />
-          <stop offset=".78" stop-color="#a8a9b4" />
-          <stop offset="1" stop-color="#595965" />
+          <stop offset=".5" stop-color="#F3F4F6" />
+          <stop offset=".78" stop-color="#aea89d" />
+          <stop offset="1" stop-color="#5b5853" />
         </radialGradient>
         <linearGradient id="visor" x2=".8" y2="1">
-          <stop stop-color="#57759b" />
-          <stop offset=".4" stop-color="#152944" />
-          <stop offset="1" stop-color="#091123" />
+          <stop stop-color="#a57051" />
+          <stop offset=".4" stop-color="#1f1d19" />
+          <stop offset="1" stop-color="#21130b" />
         </linearGradient>
       </defs>
-      <circle cx="60" cy="60" r="54" fill="url(#shell)" stroke="#9da6b2" />
-      <path d="M39 14 Q55 9 73 15 L66 21 Q53 23 39 20Z" fill="#bcc3cf" stroke="#7de7ec" />
+      <circle cx="60" cy="60" r="54" fill="url(#shell)" stroke="#afaaa0" />
+      <path d="M39 14 Q55 9 73 15 L66 21 Q53 23 39 20Z" fill="#D1D5DB" stroke="#e3a886" />
       <path
         d="M13 45 Q22 23 55 25 Q82 26 94 49 Q107 77 81 89 Q53 103 24 85 Q5 73 13 45Z"
         fill="url(#visor)"
-        stroke="#676a72"
+        stroke="#80786b"
         stroke-width="2"
       />
-      <path d="M20 48 Q28 31 47 31" fill="none" stroke="#b8d4ee" opacity=".45" stroke-width="3" />
+      <path d="M20 48 Q28 31 47 31" fill="none" stroke="#eacdbc" opacity=".45" stroke-width="3" />
       <g class="eyes">
         <ellipse cx="34" cy="53" rx="6" ry="10" />
         <ellipse cx="65" cy="58" rx="8" ry="11" />
@@ -354,9 +306,9 @@ onBeforeUnmount(() => {
         stroke-width="2.5"
         stroke-linecap="round"
       />
-      <ellipse cx="101" cy="67" rx="12" ry="20" fill="url(#shell)" stroke="#6e727a" />
-      <ellipse cx="102" cy="67" rx="8" ry="15" fill="#8a909a" stroke="#88f5ff" stroke-width="2" />
-      <path d="M42 104 Q64 112 84 98" fill="none" stroke="#8af8ff" />
+      <ellipse cx="101" cy="67" rx="12" ry="20" fill="url(#shell)" stroke="#80786b" />
+      <ellipse cx="102" cy="67" rx="8" ry="15" fill="#80786b" stroke="#e8ba9f" stroke-width="2" />
+      <path d="M42 104 Q64 112 84 98" fill="none" stroke="#e9bba0" />
     </svg>
     <span v-if="reminderCount" class="reminder-count" aria-hidden="true">{{ reminderCount }}</span>
   </button>
@@ -377,7 +329,6 @@ onBeforeUnmount(() => {
     </header>
     <div ref="log" class="orb-log" aria-live="polite">
       <SupervisionPanel
-        :demo="app.mode === 'demo'"
         :settings="settingsOpen"
         :open="open"
         @status="supervisionStatus"
@@ -402,7 +353,7 @@ onBeforeUnmount(() => {
           <Volume2 :size="15" />
         </button>
       </article>
-      <p v-if="busy">正在发送…</p>
+      <p v-if="busy">{{ busyText }}</p>
     </div>
     <div class="composer">
       <div v-if="cameraOpen" class="preview">
@@ -413,7 +364,9 @@ onBeforeUnmount(() => {
       <small v-if="error || speech.error.value" role="alert">{{
         error || speech.error.value
       }}</small>
-      <small v-if="app.mode === 'live' && files.length">附件会单独上传，AI 回复只读取文字。</small>
+      <small v-if="files.length"
+        >研小途只读文字，附件不会上传；读图请用「AI 答疑」的拍照搜题。</small
+      >
       <div class="chips">
         <span v-for="(item, i) in files" :key="item.url"
           >{{ item.file.name }}
@@ -430,14 +383,7 @@ onBeforeUnmount(() => {
         @keydown.ctrl.enter.prevent="send"
       />
       <div class="tools">
-        <button
-          class="pill"
-          :aria-pressed="speech.listening.value"
-          :title="speech.listening.value ? '结束录音' : '语音输入'"
-          @click="speech.listening.value ? speech.stop() : speech.listen()"
-        >
-          <Mic :size="18" />{{ speech.listening.value ? '录音中' : '语音' }}</button
-        ><button class="pill" :disabled="busy" :aria-pressed="cameraOpen" @click="startCamera">
+        <button class="pill" :disabled="busy" :aria-pressed="cameraOpen" @click="startCamera">
           <Camera :size="18" />拍照
         </button>
         <button
@@ -498,23 +444,23 @@ onBeforeUnmount(() => {
   min-width: 21px;
   padding: 2px 4px;
   border-radius: 12px;
-  background: #f4e7cc;
-  color: #715020;
+  background: #fef3c7;
+  color: #92400e;
   font-weight: 700;
 }
 .orb-panel .mode-badge {
   padding: 3px 9px;
   border-radius: 12px;
-  color: #31634f;
-  background: #e5f2e9;
+  color: var(--c-accent-dark);
+  background: var(--c-accent-soft);
 }
 .orb-panel .mode-badge[data-mode='SCHOLAR'] {
-  color: #355e82;
-  background: #e7eff8;
+  color: var(--c-accent);
+  background: var(--c-accent-soft);
 }
 .orb-panel .mode-badge[data-mode='STRICT'] {
-  color: #785321;
-  background: #f7eddb;
+  color: #92400e;
+  background: #fef3c7;
 }
 @media (prefers-reduced-motion: no-preference) {
   .orb[data-study-motion='SCHOLAR'] svg {
@@ -543,19 +489,19 @@ onBeforeUnmount(() => {
   }
 }
 .eyes {
-  fill: #69808b;
+  fill: #80786b;
   transform-box: fill-box;
   transform-origin: center;
 }
 .smile {
-  stroke: #7097a5;
+  stroke: #80786b;
 }
 .awake .eyes {
-  fill: #69fbff;
-  filter: drop-shadow(0 0 3px #00dfff);
+  fill: #e3a885;
+  filter: drop-shadow(0 0 3px #cf6a30);
 }
 .awake .smile {
-  stroke: #66efff;
+  stroke: #e2a683;
 }
 .blink .eyes {
   animation: orb-blink 0.28s ease;
@@ -575,8 +521,8 @@ onBeforeUnmount(() => {
   flex-direction: column;
   overflow: auto;
   background: #fff;
-  color: #22364a;
-  border: 1px solid #d7e2e9;
+  color: #2f2c27;
+  border: 1px solid #e5e7eb;
   border-radius: 24px;
   box-shadow: 0 16px 64px #223a5a26;
   font-size: 15px;
@@ -592,16 +538,16 @@ onBeforeUnmount(() => {
 .orb-panel header {
   gap: 10px;
   padding: 18px 22px;
-  border-bottom: 1px solid #edf1f4;
+  border-bottom: 1px solid #f3f4f6;
 }
 .dot {
   width: 9px;
   height: 9px;
-  background: #3abbb7;
+  background: #b56b40;
   border-radius: 50%;
 }
 .orb-panel small {
-  color: #627382;
+  color: #5b5853;
 }
 .orb-panel button,
 .mail {
@@ -634,7 +580,7 @@ onBeforeUnmount(() => {
 }
 .welcome {
   margin: auto;
-  color: #667b8c;
+  color: #80786b;
 }
 .orb-log article {
   display: flex;
@@ -649,7 +595,7 @@ onBeforeUnmount(() => {
   align-items: flex-end;
 }
 .bubble {
-  background: #f3f6f9;
+  background: #f9fafb;
   border-radius: 4px 16px 16px;
   padding: 10px 14px;
   line-height: 1.65;
@@ -658,18 +604,18 @@ onBeforeUnmount(() => {
   max-width: 100%;
 }
 .mine .bubble {
-  background: #e8efff;
+  background: var(--c-accent-soft);
   border-radius: 16px 4px 16px 16px;
 }
 .bubble a {
   gap: 6px;
   overflow-wrap: anywhere;
-  color: #345889;
+  color: var(--c-accent);
 }
 .composer {
   margin: 8px 16px 16px;
   padding: 14px;
-  border: 1px solid #d9e0e7;
+  border: 1px solid #e5e7eb;
   border-radius: 20px;
   box-shadow: 0 3px 12px #1e345709;
   flex: none;
@@ -686,7 +632,7 @@ onBeforeUnmount(() => {
   padding: 3px 4px 10px;
 }
 .composer:focus-within {
-  border-color: #91acdf;
+  border-color: var(--c-accent-ring);
 }
 .tools {
   gap: 8px;
@@ -696,14 +642,14 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 .tools .pill {
-  border: 1px solid #d0dcf8;
-  color: #4165ae;
-  background: #f2f6ff;
+  border: 1px solid var(--c-accent-border-soft);
+  color: var(--c-accent-dark);
+  background: var(--c-accent-soft);
   border-radius: 24px;
   padding: 7px 12px;
 }
 .tools .pill[aria-pressed='true'] {
-  background: #d4e3ff;
+  background: var(--c-accent-border-soft);
 }
 .mail {
   position: relative;
@@ -716,10 +662,10 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 .mail:focus-within {
-  outline: 2px solid #698bc4;
+  outline: 2px solid var(--c-chart);
 }
 .tools .send {
-  background: #587de3;
+  background: var(--c-accent);
   color: white;
 }
 .send:disabled {
@@ -732,19 +678,19 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
   font-size: 12px;
   padding: 4px;
-  background: #f3f6fa;
+  background: #f9fafb;
 }
 .preview video {
   width: 100%;
   max-height: 125px;
-  background: #14202d;
+  background: #1f1d19;
 }
 .preview button {
   display: inline-flex;
 }
 .composer small[role='alert'] {
   display: block;
-  color: #a14140;
+  color: #b91c1c;
   margin-bottom: 8px;
 }
 </style>

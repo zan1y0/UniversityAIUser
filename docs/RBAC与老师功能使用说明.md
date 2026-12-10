@@ -16,12 +16,14 @@
 
 ## 前端位置
 
-实际前端为 `C:/Users/jack/Desktop/UniversityAIUserPage`。已增量修改登录、角色路由、菜单和老师/学生教学页面，保留原有悬浮数字人与学生接口。仓库 `frontend/` 同时实现相同 RBAC 功能；两份前端原有接口版本不同，因此没有整目录互相覆盖。
+实际前端主线为 `D:/IdeaProjects/UniversityAI/UniversityAIUserPage`。仓库 `UniversityAIUser/frontend` 与 `UniversityAIUser_backup_20261201` 是旧副本，不再作为改动目标。
 
-- 老师登录后进入 `/teacher`：创建班级、查看学生学习概况、发布任务、批改作业。
-- 学生登录后仍进入 `/dashboard`，新增 `/teaching`“老师与任务”入口。
+- 真实接口模式下 `/teacher` 与 `/teaching` 都由 `src/views/TeachingLiveView.vue` 渲染（`App.vue` 按模块号 T01/T02 接管），`TeachingView.vue` 为旧版遗留实现，已不参与真实模式。
+- 老师登录后进入 `/teacher`：创建班级与花名册、按班级或指定学生批量发布任务、查看学生学习概况、批改作业、取消任务、下载作业附件。
+- 学生登录后仍进入 `/dashboard`，`/teaching`「老师与任务」支持加入/退出班级、授权与撤销指导老师、提交文本或附件作业、查看批改结果。
 - 教学功能只在真实接口模式开放；演示模式不模拟老师权限或伪造老师数据。
 - 前端菜单/路由只负责交互；直接调用接口仍由后端检查权限、指导关系、任务归属和版本。
+- 教学契约 op087–op113 已全部接入页面：op090（单学生发布）与 op108（单班级发布）由更通用的 op110 批量发布覆盖，其余逐个使用。
 
 ## 数据库与 MyBatis
 

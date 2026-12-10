@@ -1,4 +1,3 @@
-<!-- 文件说明：教学任务接收对象选择组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { ref } from 'vue';
 import { teaching } from '../api/teaching';
@@ -10,41 +9,17 @@ const expanded = ref(new Set<string>());
 const rosters = ref<Record<string, TeacherStudent[]>>({});
 const errors = ref<Record<string, string>>({});
 const loading = ref(new Set<string>());
-/**
- * 取得指定班级或学生的任务接收配置。
- *
- * @param classId 当前流程的 classId 输入，类型为 string
- */
 const targetFor = (classId: string) => targets.value.find(target => target.classId === classId);
 
-/**
- * 更新指定接收对象的选择和任务配置。
- *
- * @param classId 当前流程的 classId 输入，类型为 string
- * @param selection 当前流程的 selection 输入，类型为 TeachingPublishClassTarget | null
- */
 function setTarget(classId: string, selection: TeachingPublishClassTarget | null) {
   const remaining = targets.value.filter(target => target.classId !== classId);
   targets.value = selection ? [...remaining, selection] : remaining;
 }
 
-/**
- * 切换班级接收选中状态并协调成员选择。
- *
- * @param classId 当前流程的 classId 输入，类型为 string
- * @param checked 当前流程的 checked 输入，类型为 boolean
- */
 function toggleClass(classId: string, checked: boolean) {
   setTarget(classId, checked ? { classId } : null);
 }
 
-/**
- * 切换单个学生是否接收本次教学任务。
- *
- * @param classId 当前流程的 classId 输入，类型为 string
- * @param studentId 当前流程的 studentId 输入，类型为 string
- * @param checked 当前流程的 checked 输入，类型为 boolean
- */
 function toggleStudent(classId: string, studentId: string, checked: boolean) {
   const target = targetFor(classId);
   const selected = new Set(target?.studentIds ?? (target ? rosters.value[classId]?.map(student => student.id) : []));
@@ -53,11 +28,6 @@ function toggleStudent(classId: string, studentId: string, checked: boolean) {
   setTarget(classId, selected.size ? { classId, studentIds: [...selected] } : null);
 }
 
-/**
- * 按班级名单批量选择或取消学生。
- *
- * @param classId 当前流程的 classId 输入，类型为 string
- */
 async function toggleRoster(classId: string) {
   if (expanded.value.delete(classId)) return;
   expanded.value.add(classId);
@@ -106,12 +76,12 @@ async function toggleRoster(classId: string) {
 </template>
 
 <style scoped>
-.recipients { padding: 12px; border: 1px solid #d3dfd8; border-radius: 9px; }
+.recipients { padding: 12px; border: 1px solid #dfd4cd; border-radius: 9px; }
 .recipients summary { cursor: pointer; }
-.recipient-class { padding: 10px 0; border-bottom: 1px solid #edf1ee; }
+.recipient-class { padding: 10px 0; border-bottom: 1px solid #F9FAFB; }
 .recipient-class:last-child { border-bottom: 0; padding-bottom: 0; }
 .recipient-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: space-between; align-items: center; }
 .recipients label { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
-.recipients input { width: auto; accent-color: #126f5c; }
+.recipients input { width: auto; accent-color: var(--c-accent-dark); }
 .roster { display: flex; flex-wrap: wrap; gap: 5px 18px; margin: 8px 0 0 16px; }
 </style>

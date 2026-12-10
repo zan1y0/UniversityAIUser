@@ -1,0 +1,17 @@
+# 行为分析链路的本地依赖：只跑 RabbitMQ，Flink 作业用 scripts/start-analytics.ps1 在本机 MiniCluster 启动。
+# 启动：docker compose -f deploy/analytics-compose.yml up -d
+# 管理台：http://127.0.0.1:15672（guest / guest）
+name: kaoyan-analytics
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: kaoyan-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - ./rabbitmq-loopback.conf:/etc/rabbitmq/conf.d/20-loopback.conf:ro
+      - kaoyan-rabbitmq-data:/var/lib/rabbitmq
+volumes:
+  kaoyan-rabbitmq-data:

@@ -1,4 +1,3 @@
-<!-- 文件说明：学习督促状态和任务动作组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { Volume2 } from 'lucide-vue-next';
@@ -15,14 +14,13 @@ import {
   type TaskAction,
 } from '../api/study-supervision';
 
-const props = defineProps<{ demo: boolean; settings: boolean; open: boolean }>();
+const props = defineProps<{ settings: boolean; open: boolean }>();
 const emit = defineEmits<{
   status: [mode: StudyMode, count: number];
   speak: [text: string];
   motion: [mode: StudyMode];
   showTasks: [];
 }>();
-const demoKey = 'kaoyan-demo-supervision-mode';
 const mode = ref<StudyMode>('GENTLE');
 const modeKnown = ref(false);
 const state = ref<StudySupervisionState>();
@@ -66,13 +64,8 @@ watch(
   },
 );
 
-/**
- * 重新加载当前模块状态，保持页面展示与后端一致。
- *
- * @param force 当前流程的 force 输入
- */
 async function refresh(force = false) {
-  if (props.demo || cancel.signal.aborted || (!force && (refreshing || pending.value))) return;
+  if (cancel.signal.aborted || (!force && (refreshing || pending.value))) return;
   refreshing = true;
   const version = ++revision;
   const date = day.value;
@@ -90,7 +83,7 @@ async function refresh(force = false) {
   } catch (error) {
     if (version !== revision || cancel.signal.aborted) return;
     loadError.value = missingStudyEndpoint(error)
-      ? '当前后端版本支持切换模式；任务提醒和专注计时需更新后端后使用。'
+      ? '任务提醒和专注计时暂时不可用，仍可切换督学模式。'
       : '暂时无法加载任务和计时数据，仍可切换模式。';
     if (!modeKnown.value) {
       try {
@@ -108,36 +101,19 @@ async function refresh(force = false) {
   }
 }
 
-/**
- * 标记旧的督促请求或结果失效，避免迟到响应覆盖新状态。
- */
 function invalidate() {
   revision++;
   refreshing = false;
 }
-/**
- * 选择当前资源、题目或模式，并初始化对应页面状态。
- *
- * @param selected 已选资源或对比专业集合
- */
 async function choose(selected: StudyMode) {
-  if (pending.value || (selected === mode.value && (props.demo || modeKnown.value))) return;
+  if (pending.value || (selected === mode.value && modeKnown.value)) return;
   pending.value = true;
   invalidate();
   actionError.value = '';
   previewNote.value = '';
   try {
-    if (props.demo) {
-      try {
-        localStorage.setItem(demoKey, selected);
-      } catch {
-        /* 演示仍可使用。 */
-      }
-      mode.value = selected;
-    } else {
-      mode.value = (await studySupervision.save(selected, cancel.signal)).mode;
-      modeKnown.value = true;
-    }
+    mode.value = (await studySupervision.save(selected, cancel.signal)).mode;
+    modeKnown.value = true;
     emit('motion', selected);
     void refresh(true);
   } catch {
@@ -146,12 +122,6 @@ async function choose(selected: StudyMode) {
     pending.value = false;
   }
 }
-/**
- * 对目标学习任务执行开始、稍后提醒或完成等督促动作。
- *
- * @param id 当前操作定位的资源标识
- * @param action 当前要执行的用户动作
- */
 async function act(id: string, action: TaskAction) {
   if (pending.value) return;
   pending.value = true;
@@ -170,75 +140,36 @@ async function act(id: string, action: TaskAction) {
     pending.value = false;
   }
 }
-/**
- * 进入任务时间或表单编辑模式，并填入当前值。
- *
- * @param id 当前操作定位的资源标识
- * @param title 页面、通知或任务标题
- * @param at 当前流程的 at 输入，类型为 string | null
- */
 function edit(id: string, title: string, at: string | null) {
   schedule.value = { id, title, at: at ? shanghaiInput(at) : day.value + 'T19:00' };
 }
-/**
- * 校验并保存任务计划时间，同步督促状态。
- */
 function saveSchedule() {
   const form = schedule.value;
   if (!form?.at) return;
   void act(form.id, { action: 'SCHEDULE', scheduledAt: form.at + ':00+08:00' });
 }
-/**
- * 显示当前学习模式下的提醒预览。
- */
 function showPreview() {
   preview.value = !preview.value;
   previewNote.value = '';
   if (preview.value) emit('motion', mode.value);
 }
-/**
- * 在演示模式中执行督促交互，避免调用真实写接口。
- *
- * @param action 当前要执行的用户动作
- */
-function demoAction(action: string) {
+function previewAction(action: string) {
   previewNote.value = action;
   emit('motion', mode.value);
 }
-/**
- * 计算当前专注过程剩余时长。
- *
- * @param end 当前流程的 end 输入，类型为 string
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 function remaining(end: string) {
   return Math.max(0, Math.ceil((Date.parse(end) - clock.value) / 1000));
 }
-/**
- * 将剩余时间转换为倒计时展示字符串。
- *
- * @param end 当前流程的 end 输入，类型为 string
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 function countdown(end: string) {
   const seconds = remaining(end);
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 }
 onMounted(() => {
-  if (props.demo) {
-    try {
-      const saved = localStorage.getItem(demoKey);
-      if (modes.includes(saved as StudyMode)) mode.value = saved as StudyMode;
-    } catch {
-      /* 演示仍可使用。 */
-    }
-  } else {
-    void refresh();
-    heartbeat = setInterval(() => void refresh(), 15_000);
-    ticker = setInterval(() => {
-      clock.value = Date.now();
-    }, 500);
-  }
+  void refresh();
+  heartbeat = setInterval(() => void refresh(), 15_000);
+  ticker = setInterval(() => {
+    clock.value = Date.now();
+  }, 500);
 });
 onBeforeUnmount(() => {
   cancel.abort();
@@ -268,7 +199,7 @@ onBeforeUnmount(() => {
       <p>{{ studyModes[mode].description }}</p>
       <div class="study-actions">
         <button type="button" :aria-expanded="preview" @click="showPreview">预览督学反馈</button>
-        <button v-if="!demo" type="button" :aria-expanded="manage" @click="manage = !manage">
+        <button type="button" :aria-expanded="manage" @click="manage = !manage">
           管理任务时间
         </button>
       </div>
@@ -277,9 +208,9 @@ onBeforeUnmount(() => {
     <div v-if="loadError && settings" class="study-card study-error" role="status">
       {{ loadError }} <button type="button" @click="refresh()">重试加载</button>
     </div>
-    <section v-if="settings && preview" class="study-card" aria-label="答辩预览">
+    <section v-if="settings && preview" class="study-card" aria-label="督学提醒示例">
       <div class="study-head">
-        <strong>答辩预览 · 模拟数据</strong
+        <strong>督学提醒示例</strong
         ><span class="study-badge">{{ studyModes[mode].label }}</span>
       </div>
       <p>{{ sample.title }} · 计划 10:00 · 现在 10:10 · 尚未开始</p>
@@ -289,25 +220,25 @@ onBeforeUnmount(() => {
         <button
           class="primary"
           type="button"
-          @click="demoAction(mode === 'GENTLE' ? '已演示启动 5 分钟专注。' : '已演示开始任务。')"
+          @click="previewAction(mode === 'GENTLE' ? '已模拟启动 5 分钟专注。' : '已模拟开始任务。')"
         >
           {{ labels[sample.action] }}
         </button>
-        <button v-if="mode === 'STRICT'" type="button" @click="demoAction('已演示打开调整时间。')">
+        <button v-if="mode === 'STRICT'" type="button" @click="previewAction('已模拟打开调整时间。')">
           调整时间
         </button>
         <button type="button" @click="emit('speak', sample.text)">
           <Volume2 :size="15" />朗读提醒
         </button>
       </div>
-      <p v-if="previewNote" role="status">{{ previewNote }} 预览不会修改正式数据。</p>
+      <p v-if="previewNote" role="status">{{ previewNote }} 这只是示例，不会影响你的学习数据。</p>
       <strong>完成反馈</strong>
       <p>{{ supervisionPreview[mode].feedback }}</p>
       <div class="study-actions">
-        <button v-if="mode === 'GENTLE'" type="button" @click="demoAction('已演示继续学习。')">
+        <button v-if="mode === 'GENTLE'" type="button" @click="previewAction('已模拟继续学习。')">
           继续学习
         </button>
-        <button v-if="mode === 'GENTLE'" type="button" @click="demoAction('已演示休息。')">
+        <button v-if="mode === 'GENTLE'" type="button" @click="previewAction('已模拟休息。')">
           先休息
         </button>
         <button type="button" @click="emit('speak', supervisionPreview[mode].feedback)">
@@ -316,7 +247,7 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <section v-if="settings && manage && !demo" class="study-card" aria-label="管理任务时间">
+    <section v-if="settings && manage" class="study-card" aria-label="管理任务时间">
       <label>计划日期 <input v-model="day" type="date" /></label>
       <p v-if="!state?.tasks.length">
         这一天没有待办任务。可在「学习计划」确认计划，再为任务设置开始时间。
@@ -497,23 +428,23 @@ onBeforeUnmount(() => {
   display: none;
 }
 .supervision {
-  --accent: #31634f;
-  --tint: #e5f2e9;
+  --accent: var(--c-accent);
+  --tint: var(--c-accent-soft);
 }
 .supervision[data-mode='SCHOLAR'] {
-  --accent: #355e82;
-  --tint: #e7eff8;
+  --accent: var(--c-accent);
+  --tint: var(--c-accent-soft);
 }
 .supervision[data-mode='STRICT'] {
-  --accent: #785321;
-  --tint: #f7eddb;
+  --accent: #92400E;
+  --tint: #FEF3C7;
 }
 .study-card {
   display: grid;
   gap: 8px;
   padding: 12px;
-  background: #f9fbfa;
-  border: 1px solid #dce8e3;
+  background: #FFFFFF;
+  border: 1px solid #E5E7EB;
   border-radius: 14px;
 }
 .study-card p {
@@ -549,10 +480,10 @@ onBeforeUnmount(() => {
   gap: 4px;
   padding: 5px 8px;
   min-height: 32px;
-  border: 1px solid #cbdad4;
+  border: 1px solid #efe7e3;
   border-radius: 8px;
   background: white;
-  color: #233c46;
+  color: #2f2c27;
   cursor: pointer;
   font: inherit;
   font-size: 13px;
@@ -573,7 +504,7 @@ onBeforeUnmount(() => {
 }
 .study-card li {
   padding: 7px 0;
-  border-top: 1px solid #dce8e3;
+  border-top: 1px solid #E5E7EB;
 }
 .study-card input {
   max-width: 100%;
@@ -581,6 +512,6 @@ onBeforeUnmount(() => {
 }
 .study-error {
   margin: 0;
-  color: #8a3d34;
+  color: #991B1B;
 }
 </style>

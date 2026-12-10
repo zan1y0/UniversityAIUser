@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import { useCatalogStore } from '../stores/catalog';
+import { track } from '../composables/useBehaviorTracker';
 import { localDate } from '../domain/logic';
 import type { Plan, PlanProgress, PlanTask } from '../api/generated';
 
 const catalog = useCatalogStore();
+const route = useRoute();
 
 const targetDate = ref(localDate(new Date(Date.now() + 60 * 86400000)));
 const dailyMinutes = ref(120);
@@ -64,7 +67,7 @@ async function waitJob(jobId: string): Promise<unknown> {
     const job = await execute('op009', { path: { id: jobId } });
     jobText.value = `计划生成${jobStatusText[job.status] || job.status} · ${job.progress}%`;
     if (job.status === 'completed') return job.result;
-    if (job.status === 'failed' || job.status === 'cancelled')
+    if (['failed', 'failed_retryable', 'cancelled'].includes(job.status))
       throw new Error(job.error?.message || '计划生成失败');
     await new Promise((resolve) => setTimeout(resolve, 1200));
   }
@@ -75,6 +78,7 @@ async function generate() {
   busy.value = true;
   errorText.value = '';
   jobText.value = '正在创建计划生成任务…';
+  const generatedAt = Date.now();
   try {
     const accepted = await execute(
       'op050',
@@ -97,6 +101,17 @@ async function generate() {
     if (!id) throw new Error('任务已完成，但没有返回计划编号');
     planId.value = id;
     await loadPlan();
+    // 生成成功后上报任务数，作为计划完成率的分母来源。
+    track(
+      'plan_generate',
+      {
+        ok: true,
+        jobMs: Math.max(0, Math.min(600000, Date.now() - generatedAt)),
+        taskCount: Math.max(0, Math.min(500, plan.value?.tasks.length ?? 0)),
+        dailyMinutes: Math.max(1, Math.min(1440, Number(dailyMinutes.value) || 1)),
+      },
+      { source: 'planning', itemType: 'plan', itemId: id },
+    );
   } catch (error) {
     errorText.value =
       error instanceof ApiError ? error.message : String((error as Error)?.message ?? error);
@@ -129,14 +144,16 @@ async function setView(next: 'day' | 'week' | 'month') {
 
 async function complete(task: PlanTask) {
   if (!plan.value) return;
+  // 契约规定 eventId 必须与 Idempotency-Key 完全一致，因此只生成一次。
+  const eventId = uid();
   try {
     const updated = await execute(
       'op055',
       {
         path: { id: plan.value.id, taskId: task.id },
-        body: { version: task.version, eventId: uid() },
+        body: { version: task.version, eventId },
       },
-      { key: uid() },
+      { key: eventId },
     );
     plan.value = {
       ...plan.value,
@@ -146,18 +163,44 @@ async function complete(task: PlanTask) {
       path: { id: plan.value.id },
       query: { timeRange: 'week' },
     });
+    // 完成任务是计划完成率的分子，缺这条事件完成率永远为空。
+    track(
+      'task_complete',
+      {
+        overdue: task.status === 'overdue',
+        plannedMinutes: Math.max(1, Math.min(1440, task.minutes || 1)),
+        sameDay: task.scheduledDate === localDate(),
+      },
+      { source: 'planning', itemType: 'task', itemId: task.id },
+    );
   } catch (error) {
     errorText.value = error instanceof ApiError ? error.message : '标记完成失败，请稍后重试';
   }
 }
 
 async function confirmPlan() {
-  if (!plan.value) return;
+  const current = plan.value;
+  if (!current) return;
   try {
     plan.value = await execute(
       'op053',
-      { path: { id: plan.value.id }, body: { version: plan.value.version } },
+      { path: { id: current.id }, body: { version: current.version } },
       { key: uid() },
+    );
+    // 确认计划决定计划完成率的分母（任务数），必须与生成事件成对出现。
+    track(
+      'plan_confirm',
+      {
+        taskCount: Math.max(0, Math.min(500, current.tasks.length)),
+        elapsedSinceGenerateMs: Math.max(
+          0,
+          Math.min(
+            604800000,
+            Date.now() - (Date.parse(current.createdAt) || Date.now()),
+          ),
+        ),
+      },
+      { source: 'planning', itemType: 'plan', itemId: current.id },
     );
   } catch (error) {
     errorText.value = error instanceof ApiError ? error.message : '确认计划失败，请稍后重试';
@@ -189,7 +232,14 @@ async function adjust() {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  const fromQuery = route.query.planId;
+  if (typeof fromQuery === 'string' && fromQuery) planId.value = fromQuery;
+  if (!planId.value) {
+    const profile = catalog.profile ?? (await catalog.loadProfile());
+    const active = profile?.activePlanId;
+    if (typeof active === 'string' && active) planId.value = active;
+  }
   if (planId.value) void loadPlan();
 });
 </script>

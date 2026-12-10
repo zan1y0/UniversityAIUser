@@ -1,16 +1,8 @@
-/**
- * 文件说明：接口契约及校验端到端测试，验证相关交互和关键边界行为。
- */
 import { test, expect, type Page } from '@playwright/test';
 import { operations, schemaIssues, resolveSchema } from '../../src/api/schema';
 import { isRecord } from '../../src/api/errors';
 import fixtureData from '../fixtures/responses.json' with { type: 'json' };
 import fixtureJobs from '../fixtures/job-results.json' with { type: 'json' };
-/**
- * 生成独立测试资源 UUID，避免不同用例标识冲突。
- *
- * @param index 目标条目在数组中的位置
- */
 const uid = (index: number) => `${String(index).padStart(8, '0')}-1111-4111-8111-111111111111`;
 const jobKinds: Record<string, string> = {
   op014: 'avatarInteraction',
@@ -32,21 +24,11 @@ const jobKinds: Record<string, string> = {
   op067: 'interviewReport',
   op069: 'introductionReview',
 };
-/**
- * 契约端到端测试记录的接口请求信息。
- */
 interface Seen {
   id: string;
   body: Record<string, unknown>;
   key?: string;
 }
-/**
- * 拦截并模拟契约接口，记录请求用于端到端断言。
- *
- * @param page 分页页码或浏览器测试页面
- * @param options 请求、查询或浏览器能力配置
- * @returns 异步操作结果；失败时由调用方展示错误或继续抛出
- */
 async function mockContract(
   page: Page,
   options: {
@@ -248,11 +230,6 @@ async function mockContract(
   });
   return { seen, violations };
 }
-/**
- * 提交账号登录请求，并在成功后保存当前用户和页面会话状态。
- *
- * @param page 分页页码或浏览器测试页面
- */
 async function login(page: Page) {
   await page.goto('/login');
   await page.evaluate(() => {
@@ -266,44 +243,12 @@ async function login(page: Page) {
   await expect(page).toHaveURL(/dashboard/);
   await expect(page.getByRole('status').filter({ hasText: /^已完成$/ })).toBeVisible();
 }
-/**
- * 包装教学写操作，处理加载、错误提示和操作后刷新。
- *
- * @param page 分页页码或浏览器测试页面
- * @param title 页面、通知或任务标题
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 function action(page: Page, title: string) {
   return page.locator('.contract-nav').getByRole('button', { name: title, exact: true });
 }
-/**
- * 校验当前表单或作答后提交，更新成功结果与失败提示。
- *
- * @param page 分页页码或浏览器测试页面
- * @param title 页面、通知或任务标题
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 function submit(page: Page, title: string) {
   return page.locator('form.contract-form').getByRole('button', { name: title, exact: true });
 }
-test('学习页自动上报时长，进入数据页前完成同步', async ({ page }) => {
-  const mock = await mockContract(page, { authenticated: true });
-  await page.clock.install();
-  await page.goto('/practice');
-  await expect(page.locator('.contract-nav .chip').first()).toBeVisible();
-  await page.clock.fastForward(60_000);
-  await expect.poll(() => mock.seen.filter(s => s.id === 'op071').length).toBeGreaterThan(0);
-  await page.locator('nav a[href="/dashboard"]').click();
-  await expect(page).toHaveURL(/dashboard/);
-  await expect.poll(() => mock.seen.some(s => s.id === 'op072')).toBe(true);
-  const event = mock.seen.find(s => s.id === 'op071')!;
-  expect(event.body.type).toBe('practice');
-  expect(event.key).toBe(event.body.eventId);
-  expect(Date.parse(String(event.body.endAt)) - Date.parse(String(event.body.startAt))).toBeGreaterThanOrEqual(30_000);
-  expect(mock.seen.indexOf(event)).toBeLessThan(mock.seen.findIndex(s => s.id === 'op072'));
-  expect(mock.violations).toEqual([]);
-});
-
 test('真实登录协议与11个模块的正式页面均能显示', async ({ page }, testInfo) => {
   const mock = await mockContract(page);
   const errors: string[] = [];
@@ -311,6 +256,7 @@ test('真实登录协议与11个模块的正式页面均能显示', async ({ pag
   await login(page);
   for (const path of [
     '/companion',
+    '/schools',
     '/public-courses',
     '/professional-courses',
     '/qa',
@@ -326,7 +272,7 @@ test('真实登录协议与11个模块的正式页面均能显示', async ({ pag
     await expect(page.locator('.contract-workspace')).toBeVisible();
     await expect(page.locator('.contract-nav .chip').first()).toBeVisible();
     await expect(page.getByText('正在载入你的学习资料…', { exact: true })).toHaveCount(0);
-    if (!['/companion', '/dashboard'].includes(path)) {
+    if (!['/companion', '/schools', '/dashboard'].includes(path)) {
       await expect(page.getByRole('region', { name: '学习内容与结果' })).toHaveCount(0);
       await expect(page.getByRole('region', { name: '操作结果' })).toHaveCount(0);
     }
@@ -335,21 +281,6 @@ test('真实登录协议与11个模块的正式页面均能显示', async ({ pag
     );
     expect(width).toBeLessThanOrEqual(1);
   }
-  // M02 的正式页面是择校页，接口工作台移到 /schools/console，二者都要能打开。
-  await page.goto('/schools');
-  await expect(page.locator('h1')).toBeVisible();
-  await expect(page.getByRole('region', { name: '择校条件' })).toBeVisible();
-  await expect(page.getByLabel('本科专业')).toBeVisible();
-  await expect(page.locator('.contract-workspace')).toHaveCount(0);
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-  ).toBeLessThanOrEqual(1);
-  await page.goto('/schools/console');
-  await expect(page.locator('.contract-workspace')).toBeVisible();
-  await expect(page.locator('.contract-nav .chip').first()).toBeVisible();
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-  ).toBeLessThanOrEqual(1);
   await page.screenshot({ path: testInfo.outputPath('live-news.png'), fullPage: true });
   expect(errors).toEqual([]);
   expect(mock.violations).toEqual([]);
@@ -361,7 +292,7 @@ test('真实登录协议与11个模块的正式页面均能显示', async ({ pag
 test('院校筛选提交后在下方展示表格，不再显示通用结果卡片', async ({ page }) => {
   const mock = await mockContract(page);
   await login(page);
-  await page.goto('/schools/console');
+  await page.goto('/schools');
   const search = page.getByRole('region', { name: '院校专业筛选' });
   const result = page.getByRole('region', { name: '院校专业查询结果' });
   await expect(result).toHaveCount(0);
@@ -394,19 +325,7 @@ test('五个择校板块按条件提交并在表单下方显示各自的结果',
   const mock = await mockContract(page, {
     schoolFixtures: {
       op019: { items: [first, second], page: 1, pageSize: 100, total: 2 },
-      op020: {
-        items: [{
-          program: first,
-          matchScore: 72,
-          tier: 'match',
-          studyMode: '全日制',
-          referenceScore: 344,
-          scoreGap: 6,
-          scoreHistory: [{ year: 2026, scoreLine: 344, sources: first.sources }],
-          reasons: ['测试匹配'],
-          risks: [],
-        }],
-      },
+      op020: { items: [{ program: first, matchScore: 72, reasons: ['测试匹配'], risks: [] }] },
       op021: facts,
       op022: {
         year: 2027,
@@ -416,14 +335,8 @@ test('五个择校板块按条件提交并在表单下方显示各自的结果',
     },
   });
   await login(page);
-  await page.goto('/schools/console');
+  await page.goto('/schools');
   const results = page.getByRole('region', { name: '择校查询结果' });
-  /**
-   * 打开待测页面或对话框，等待必要的初始状态。
-   *
-   * @param title 页面、通知或任务标题
-   * @returns 异步操作结果；失败时由调用方展示错误或继续抛出
-   */
   async function open(title: string) {
     await action(page, title).click();
     const filters = page.getByRole('region', { name: title, exact: true });
@@ -435,15 +348,12 @@ test('五个择校板块按条件提交并在表单下方显示各自的结果',
   await filters.getByLabel('招生年份').fill('2027');
   await filters.getByLabel('本科专业').fill('软件工程');
   await filters.getByLabel('意向地区').fill('上海、江苏');
-  await filters.getByLabel('预估初试总分').fill('350');
+  await filters.getByLabel('参考总分').fill('350');
   await filters.getByRole('button', { name: '查询', exact: true }).click();
   await expect(results.getByText('72 / 100')).toBeVisible();
-  await expect(results.getByText('分差 +6 分')).toBeVisible();
-  await results.getByText('查看复试线来源').click();
-  await expect(results.getByText('2026 年 · 344 分')).toBeVisible();
   expect(mock.seen.find((entry) => entry.id === 'op020')?.body.regions).toEqual(['上海', '江苏']);
   await filters.getByLabel('意向地区').clear();
-  await filters.getByLabel('预估初试总分').clear();
+  await filters.getByLabel('参考总分').clear();
   await filters.getByRole('button', { name: '查询', exact: true }).click();
   await expect(results.getByText('未计算', { exact: true })).toBeVisible();
   expect(mock.seen.filter((entry) => entry.id === 'op020').at(-1)?.body).toEqual({

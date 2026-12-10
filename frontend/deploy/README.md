@@ -1,6 +1,6 @@
 # Nginx 部署
 
-配置来源为 `D:/STUDY/UniversityAIUser/frontend/deploy/nginx.conf`，项目统一使用此目录下的 HTTPS、缓存、API 和 SSE 规则。
+配置来源为 `D:/STUDY/UniversityAIUser/frontend/deploy/nginx.conf`，两份前端使用相同的 HTTPS、缓存、API 和 SSE 规则。
 
 完整部署说明：`D:/STUDY/UniversityAIUser/docs/Nginx部署与CDN接入.md`。
 
@@ -8,7 +8,7 @@ Windows 推荐使用 PowerShell 7 生成实际配置，自动填写当前前端�
 
 ```powershell
 pwsh -File D:/STUDY/UniversityAIUser/scripts/configure-nginx.ps1 `
-  -NginxHome D:/tools/nginx -FrontendRoot D:/STUDY/UniversityAIUser/frontend `
+  -NginxHome D:/tools/nginx -FrontendRoot C:/Users/jack/Desktop/UniversityAIUserPage `
   -Certificate D:/certs/fullchain.pem -PrivateKey D:/certs/privkey.pem -Build -Start
 ```
 
@@ -19,5 +19,5 @@ pwsh -File D:/STUDY/UniversityAIUser/scripts/configure-nginx.ps1 `
 同步上游配置时运行：
 
 ```powershell
-pwsh -File D:/STUDY/UniversityAIUser/scripts/sync-nginx.ps1 -FrontendRoot D:/STUDY/UniversityAIUser/frontend
+pwsh -File D:/STUDY/UniversityAIUser/scripts/sync-nginx.ps1 -FrontendRoot C:/Users/jack/Desktop/UniversityAIUserPage
 ```

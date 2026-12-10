@@ -53,23 +53,25 @@ public class ProgramQueryRepository {
     String region = query.has("region") ? query.path("region").asText() : null;
     String difficulty = query.has("difficulty") ? query.path("difficulty").asText() : null;
     Double score = query.has("score") ? query.path("score").asDouble() : null;
+    String school = query.has("school") ? query.path("school").asText() : null;
     // H2 仅用于小规模本地种子及契约测试，不依赖 MySQL JSON 函数和生成列。
     if (!mysql) {
       return page(records.list("programs", "public").stream()
           .filter(p -> p.path("year").asInt() == year)
           .filter(p -> major == null || p.path("major").asText().contains(major))
           .filter(p -> region == null || p.path("region").asText().equals(region))
+          .filter(p -> school == null || p.path("schoolName").asText().contains(school))
           .filter(p -> difficulty == null || p.path("difficulty").asText().equals(difficulty))
           .filter(p -> score == null || p.path("scoreLine").isNull()
               || p.path("scoreLine").asDouble() <= score)
           .toList(), query);
     }
     int page = query.path("page").asInt(1), size = query.path("pageSize").asInt(20);
-    long total = mapper.count(year, major, region, difficulty, score);
+    long total = mapper.count(year, major, region, difficulty, score, school);
     long offset = (long) (page - 1) * size;
     var items = arr();
     if (offset < total) {
-      mapper.page(year, major, region, difficulty, score, offset, size)
+      mapper.page(year, major, region, difficulty, score, school, offset, size)
           .forEach(payload -> items.add(parse(payload)));
     }
     return obj("items", items, "page", page, "pageSize", size, "total", total);
@@ -144,12 +146,14 @@ public class ProgramQueryRepository {
     List<ObjectNode> local = mysql ? List.of() : records.list("programs", "public");
     List<Integer> years = mysql ? mapper.years() : local.stream().map(p -> p.path("year").asInt())
         .distinct().sorted(Comparator.reverseOrder()).toList();
-    if (years.isEmpty()) return obj("years", years, "selectedYear", null, "regions", arr(), "majors", arr(), "total", 0);
+    if (years.isEmpty()) return obj("years", years, "selectedYear", null, "regions", arr(), "majors", arr(),
+        "schools", arr(), "total", 0);
     int year = query.has("year") ? query.path("year").asInt() : defaultYear(years);
     var selected = local.stream().filter(p -> p.path("year").asInt() == year).toList();
     List<String> regions = mysql ? mapper.regions(year) : selected.stream().map(p -> p.path("region").asText()).distinct().sorted().toList();
     List<String> majors = mysql ? mapper.majors(year) : selected.stream().map(p -> p.path("major").asText()).distinct().sorted().toList();
+    List<String> schools = mysql ? mapper.schools(year) : selected.stream().map(p -> p.path("schoolName").asText()).distinct().sorted().toList();
     return obj("years", years, "selectedYear", year, "regions", regions, "majors", majors,
-        "total", mysql ? mapper.count(year, null, null, null, null) : selected.size());
+        "schools", schools, "total", mysql ? mapper.count(year, null, null, null, null, null) : selected.size());
   }
 }

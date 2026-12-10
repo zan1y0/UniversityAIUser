@@ -1,4 +1,3 @@
-<!-- 文件说明：邮箱登录注册及身份验证页面组件，组织页面展示及相关交互。 -->
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
@@ -98,7 +97,6 @@ async function submit() {
   if (!user) return;
   password.value = '';
   confirmPassword.value = '';
-  app.setMode('live');
   app.user = user;
   app.sessionChecked = true;
   const target = route.query.redirect;
@@ -112,26 +110,10 @@ async function submit() {
       : roleHome(user);
   await router.replace(redirect);
 }
-function demo() {
-  app.setMode('demo');
-  router.push('/dashboard');
-}
 </script>
 
 <template>
   <main id="main-content" class="auth-page">
-    <a class="auth-brand" href="/login">
-      <span class="auth-brand-icon"><AppIcon name="sparkles" :size="22" /></span>
-      <span class="auth-brand-text">研途<em>AI</em>导学</span>
-      <span class="brand-caption">陪你，向理想生长</span>
-    </a>
-
-    <div class="auth-intro">
-      <p>研途 · 考研 AI 导学</p>
-      <h2>备考有方向，<br />学习有节奏。</h2>
-      <span>从学习规划到练习复盘，<br />认真走好今天的每一步。</span>
-    </div>
-
     <section class="auth-card" :class="{ 'role-login': !registering }" aria-labelledby="auth-title">
       <div class="auth-emblem"><AppIcon name="sparkles" :size="26" /></div>
 
@@ -272,8 +254,6 @@ function demo() {
           ><span v-if="busy" class="auth-spinner" aria-hidden="true"></span>
         </button>
       </form>
-
-      <button type="button" class="auth-demo" :disabled="busy" @click="demo">先逛逛学习空间</button>
     </section>
 
     <footer class="auth-footer">
@@ -286,92 +266,62 @@ function demo() {
 .auth-page {
   min-height: 100svh;
   max-width: none;
-  padding: 110px max(32px, calc((100vw - 1080px) / 2)) 80px;
+  padding: 32px;
   display: flex;
-  flex-direction: row;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 64px;
-  background: linear-gradient(120deg, #eaf5f2, #f5f8fb 62%);
   position: relative;
+  overflow: hidden;
 }
-.auth-brand {
+/* 独立背景层：用于在鼠标切换卡片/背景时做轻微缩放交互 */
+.auth-page::before {
+  content: '';
   position: absolute;
-  top: 32px;
-  left: 40px;
-  display: flex;
-  gap: 12px;
-  align-items: center;
+  inset: 0;
+  background:
+    linear-gradient(135deg, rgba(74, 68, 58, 0.3) 0%, rgba(51, 48, 43, 0.22) 100%),
+    url('/images/library-login-bg.jpg') center / cover no-repeat;
+  transform: scale(1.03);
+  transition: transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
+  z-index: 0;
 }
-.auth-brand-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 13px;
-  color: #fff;
-  background: #4c9caa;
-}
-.auth-brand-text {
-  font-size: 20px;
-  font-weight: 700;
-}
-.auth-brand-text em {
-  font-style: normal;
-  color: #347e8c;
-  margin: 0 4px;
-}
-.brand-caption {
-  color: #718392;
-  font-size: 13px;
-  margin-left: 12px;
-}
-.auth-intro {
-  flex: 1;
-}
-.auth-intro p {
-  color: #347e8c;
-  font-size: 14px;
-  letter-spacing: 2px;
-}
-.auth-intro h2 {
-  font-size: clamp(32px, 3.5vw, 48px);
-  line-height: 1.5;
-  margin: 20px 0;
-  letter-spacing: -1px;
-}
-.auth-intro span {
-  color: #718392;
-  font-size: 16px;
-  line-height: 2;
+/* 指针悬停在登录卡片上时，背景轻微缩回默认比例；移到背景区域时再缓缓放大 */
+.auth-page:has(.auth-card:hover)::before {
+  transform: scale(1);
 }
 .auth-card {
   width: 420px;
   flex: 0 0 420px;
   max-width: 100%;
   padding: 36px;
-  background: #fff;
-  border: 1px solid #e8eef3;
-  border-radius: 20px;
-  box-shadow: 0 12px 40px rgb(37 68 88 / 5%);
+  background: rgba(255, 250, 242, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 22px;
+  box-shadow: 0 24px 60px rgba(56, 51, 44, 0.28);
   text-align: center;
+  position: relative;
+  z-index: 1;
 }
 .auth-emblem {
-  color: #4c9caa;
+  color: #976244;
   margin-bottom: 16px;
 }
 .auth-card h1 {
   font-size: 24px;
+  color: #272522;
 }
 .auth-subtitle {
   font-size: 14px;
-  color: #718392;
+  color: #8a7a66;
   margin-top: 8px;
 }
 .auth-tabs {
   display: flex;
   padding: 4px;
-  background: #f3f6f8;
+  background: #efe5d6;
   border-radius: 10px;
   margin: 24px 0;
 }
@@ -380,14 +330,14 @@ function demo() {
   padding: 10px;
   border-radius: 8px;
   background: transparent;
-  color: #718392;
+  color: #8a7a66;
   font-size: 14px;
 }
 .auth-tabs button.active {
-  background: #fff;
-  color: #347e8c;
+  background: #fffdf9;
+  color: #6c6254;
   font-weight: 600;
-  box-shadow: 0 2px 6px rgb(37 68 88 / 4%);
+  box-shadow: 0 2px 6px rgba(56, 51, 44, 0.1);
 }
 .auth-form {
   display: grid;
@@ -404,14 +354,14 @@ function demo() {
   min-width: 0;
   height: 46px;
   padding: 0 12px;
-  background: #fbfcfd;
-  border: 1px solid #e4ebef;
+  background: #f8f1e6;
+  border: 1px solid #e6d8c4;
   border-radius: 10px;
   font-size: 14px;
-  color: #243447;
+  color: #2d2a25;
 }
 .auth-field input:focus {
-  outline: 2px solid #b9dbe0;
+  outline: 2px solid #c8d9d4;
   outline-offset: 1px;
 }
 .password-wrap {
@@ -425,7 +375,7 @@ function demo() {
   right: 10px;
   top: 0;
   height: 46px;
-  color: #347e8c;
+  color: #6c6254;
   font-size: 13px;
   background: transparent;
 }
@@ -435,17 +385,18 @@ function demo() {
   align-items: center;
   gap: 12px;
   min-height: 46px;
-  background: #4c9caa;
+  background: #976244;
   color: #fff;
   font-size: 15px;
   font-weight: 600;
   border-radius: 10px;
+  box-shadow: 0 8px 20px rgba(151, 98, 68, 0.28);
 }
 .auth-submit:hover:not(:disabled) {
-  background: #347e8c;
+  background: #675e51;
 }
 .auth-demo {
-  color: #347e8c;
+  color: #6c6254;
   background: transparent;
   padding: 8px 0;
   font-size: 14px;
@@ -453,22 +404,50 @@ function demo() {
 .auth-card > .auth-demo {
   margin-top: 20px;
   width: 100%;
-  border-top: 1px solid #e8eef3;
+  border-top: 1px solid #ecdfcb;
   padding-top: 20px;
 }
 .auth-error {
-  padding: 10px 12px;
-  border-radius: 8px;
-  color: #b91c1c;
-  background: #fff1f2;
-  font-size: 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1px solid #f0d3c8;
+  background: #fdf2ed;
+  color: #a8452f;
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: left;
+  animation: errIn 0.28s cubic-bezier(0.22, 0.68, 0.32, 1) both;
+}
+.auth-error::before {
+  content: '!';
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #d97456;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  margin-top: 2px;
+}
+@keyframes errIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
 }
 .auth-footer {
   position: absolute;
   bottom: 28px;
-  left: 40px;
-  color: #718392;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  color: rgba(255, 248, 236, 0.9);
   font-size: 13px;
+  text-shadow: 0 1px 4px rgb(45 41 35 / 45%);
 }
 .auth-spinner {
   width: 16px;
@@ -486,27 +465,20 @@ function demo() {
 @media (max-width: 820px) {
   .auth-page {
     justify-content: center;
-    padding: 110px 20px 72px;
-  }
-  .auth-intro,
-  .brand-caption {
-    display: none;
-  }
-  .auth-brand {
-    top: 28px;
-    left: 24px;
+    padding: 24px 16px 72px;
   }
   .auth-card {
     flex-basis: 420px;
     padding: 28px;
   }
-  .auth-footer {
-    left: 24px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .auth-spinner {
     animation: none;
+  }
+  .auth-page::before {
+    transition: none;
+    transform: scale(1);
   }
 }
 </style>

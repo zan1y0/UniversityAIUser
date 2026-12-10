@@ -893,12 +893,5 @@
   },
   "op100": {
     "ok": true
-  },
-  "schoolOptions": {
-    "years": [2027, 2026],
-    "selectedYear": 2027,
-    "regions": ["上海", "江苏", "浙江"],
-    "majors": ["软件工程", "计算机技术", "电子信息"],
-    "total": 3
   }
 }

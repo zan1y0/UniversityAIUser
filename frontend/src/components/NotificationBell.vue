@@ -1,4 +1,3 @@
-<!-- 文件说明：消息入口及未读通知展示组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -26,11 +25,6 @@ const timeFormat = new Intl.DateTimeFormat('zh-CN', {
   timeStyle: 'short',
 });
 
-/**
- * 按当前页码加载通知或消息列表，维护分页和加载状态。
- *
- * @param number 当前流程的 number 输入，类型为 number
- */
 async function loadPage(number: number) {
   loading.value = true;
   error.value = '';
@@ -46,9 +40,6 @@ async function loadPage(number: number) {
   }
 }
 
-/**
- * 刷新未读计数，更新全局通知入口。
- */
 async function refreshUnread() {
   if (document.hidden) return;
   try {
@@ -62,9 +53,6 @@ async function refreshUnread() {
   }
 }
 
-/**
- * 打开消息中心并加载当前用户的通知或会话。
- */
 function openInbox() {
   inbox.value?.showModal();
   messages.value = [];
@@ -74,11 +62,6 @@ function openInbox() {
   void refreshUnread();
 }
 
-/**
- * 打开指定通知或会话，并按需要更新已读状态。
- *
- * @param message 消息内容或错误说明
- */
 async function openMessage(message: Notification) {
   if (openingMessage.value) return;
   openingMessage.value = true;
@@ -127,10 +110,16 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <button class="icon-btn bell-button" type="button"
-    :aria-label="unread ? `消息通知，${unread} 条未读` : '消息通知'" @click="openInbox">
+  <button
+    class="icon-btn bell-button"
+    type="button"
+    :aria-label="unread ? `消息通知，${unread} 条未读` : '消息通知'"
+    @click="openInbox"
+  >
     <AppIcon name="bell" />
-    <span v-if="unread" class="bell-badge" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
+    <span v-if="unread" class="bell-badge" aria-hidden="true">{{
+      unread > 99 ? '99+' : unread
+    }}</span>
   </button>
   <dialog ref="inbox" class="inbox" aria-labelledby="inbox-title">
     <header>
@@ -145,34 +134,123 @@ onUnmounted(() => {
     <p v-else-if="!messages.length && !error" class="muted">暂无消息。</p>
     <ul v-if="messages.length" class="inbox-list">
       <li v-for="message in messages" :key="message.id">
-        <button class="message" type="button" :disabled="openingMessage" @click="openMessage(message)">
+        <button
+          class="message"
+          type="button"
+          :disabled="openingMessage"
+          @click="openMessage(message)"
+        >
           <strong>{{ message.title }} <small v-if="!message.read">未读</small></strong>
           <span class="message-content">{{ message.content }}</span>
-          <time :datetime="message.createdAt">通知时间 {{ timeFormat.format(new Date(message.createdAt)) }}（北京时间）</time>
+          <time :datetime="message.createdAt"
+            >通知时间 {{ timeFormat.format(new Date(message.createdAt)) }}（北京时间）</time
+          >
         </button>
       </li>
     </ul>
     <footer v-if="total > pageSize">
-      <button class="btn" type="button" :disabled="loading || page <= 1" @click="loadPage(page - 1)">上一页</button>
+      <button
+        class="btn"
+        type="button"
+        :disabled="loading || page <= 1"
+        @click="loadPage(page - 1)"
+      >
+        上一页
+      </button>
       <span>第 {{ page }} 页</span>
-      <button class="btn" type="button" :disabled="loading || page * pageSize >= total" @click="loadPage(page + 1)">下一页</button>
+      <button
+        class="btn"
+        type="button"
+        :disabled="loading || page * pageSize >= total"
+        @click="loadPage(page + 1)"
+      >
+        下一页
+      </button>
     </footer>
   </dialog>
 </template>
 
 <style scoped>
-button.icon-btn.bell-button { position: relative; display: inline-flex; }
-.bell-badge { position: absolute; top: -4px; right: -5px; min-width: 17px; padding: 1px 4px; border-radius: 20px; background: #a33a38; color: white; font-size: 10px; text-align: center; }
-.inbox { box-sizing: border-box; position: fixed; inset: 64px 16px auto auto; margin: 0; width: min(420px, calc(100% - 32px)); max-height: calc(100dvh - 82px); padding: 18px; overflow: auto; border: 1px solid #d3dfd8; border-radius: 16px; color: #223d33; }
-.inbox::backdrop { background: rgb(16 37 30 / 26%); }
-.inbox header, .inbox footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.inbox h2 { margin: 0; font-size: 1.15rem; }
-.inbox-list { list-style: none; padding: 0; margin: 12px 0; }
-.inbox-list li + li { border-top: 1px solid #e3e9e6; }
-.message { display: grid; gap: 5px; width: 100%; padding: 12px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.message:hover, .message:focus-visible { background: #edf5f0; }
-.message small { color: #126f5c; }
-.message time { font-size: .8rem; color: #4c6459; }
-.message-content { white-space: pre-wrap; }
-.inbox-error { color: #a33a38; }
+button.icon-btn.bell-button {
+  position: relative;
+  display: inline-flex;
+}
+.bell-badge {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  min-width: 17px;
+  padding: 1px 4px;
+  border-radius: 20px;
+  background: #b91c1c;
+  color: white;
+  font-size: 10px;
+  text-align: center;
+}
+.inbox {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 64px 16px auto auto;
+  margin: 0;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100dvh - 82px);
+  padding: 18px;
+  overflow: auto;
+  border: 1px solid #dfd4cd;
+  border-radius: 16px;
+  color: #2f2c27;
+}
+.inbox::backdrop {
+  background: rgb(30 27 23 / 26%);
+}
+.inbox header,
+.inbox footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.inbox h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.inbox-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+.inbox-list li + li {
+  border-top: 1px solid #e5e7eb;
+}
+.message {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 12px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.message:hover,
+.message:focus-visible {
+  background: var(--c-accent-soft);
+}
+.message small {
+  color: var(--c-accent-dark);
+}
+.message time {
+  font-size: 0.8rem;
+  color: #5b5853;
+}
+.message-content {
+  white-space: pre-wrap;
+}
+.inbox-error {
+  color: #b91c1c;
+}
 </style>

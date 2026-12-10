@@ -1,6 +1,3 @@
-/**
- * 文件说明：导学助手及聊天单元测试，验证相关交互和关键边界行为。
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backend } from '../../src/api/backend';
 import { clearCsrf } from '../../src/api/client';
@@ -8,23 +5,11 @@ import fixtures from '../fixtures/responses.json';
 import results from '../fixtures/job-results.json';
 
 const contextId = '11111111-1111-4111-8111-111111111111';
-/**
- * 构造成功业务响应，供请求和页面测试复用。
- *
- * @param data 接口返回或待转换的业务数据
- * @param status 当前任务、请求或返回状态
- */
 const ok = (data: unknown, status = 200) =>
   new Response(JSON.stringify({ code: 'OK', message: 'ok', traceId: 'avatar-test', data }), {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
-/**
- * 模拟聊天接口与事件返回，隔离真实外部服务。
- *
- * @param jobOverrides 当前流程的 jobOverrides 输入，类型为 Record<string, unknown>
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
 function mockChat(jobOverrides: Record<string, unknown> = {}) {
   const fetchMock = vi
     .fn()

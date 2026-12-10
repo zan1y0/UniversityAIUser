@@ -120,6 +120,36 @@ class ProgramQueryMysqlTests {
   }
 
   /**
+   * 验证学校筛选与学校下拉列表由 V27 生成列提供，且保持原 String.contains 语义。
+   */
+  @Test
+  @Transactional
+  void schoolFilterAndSchoolOptionsUseGeneratedColumn() {
+    String major = "测试学校筛选" + UUID.randomUUID();
+    for (String schoolName : java.util.List.of("东南大学", "东南大学九龙湖校区", "南京大学")) {
+      String id = UUID.randomUUID().toString();
+      records.create("programs", id, "public",
+          obj("id", id, "year", 2099, "major", major, "schoolName", schoolName));
+    }
+    String noSchoolId = UUID.randomUUID().toString();
+    records.create("programs", noSchoolId, "public", obj("id", noSchoolId, "year", 2099, "major", major));
+
+    assertEquals(2, queries.search(obj("year", 2099, "school", "东南大学")).path("total").asInt());
+    assertEquals(3, queries.search(obj("year", 2099, "school", "大学")).path("total").asInt());
+    assertEquals(2, queries.search(obj("year", 2099, "school", "东南")).path("total").asInt());
+    assertEquals(0, queries.search(obj("year", 2099, "school", "北京大学")).path("total").asInt());
+    var page = queries.search(obj("year", 2099, "school", "东南大学", "pageSize", 1));
+    assertEquals(2, page.path("total").asInt());
+    assertEquals(1, page.path("items").size());
+    page.path("items").forEach(row -> assertTrue(row.path("schoolName").asText().contains("东南大学")));
+
+    var options = queries.options(obj("year", 2099));
+    var schools = options.path("schools");
+    assertEquals(3, schools.size(), schools.toString());
+    assertTrue(schools.toString().contains("南京大学"), schools.toString());
+  }
+
+  /**
    * 验证真实目录查询在数据库筛选分页，避免全量负载扫描。
    */
   @Test

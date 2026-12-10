@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" href="data:," />
+<title>模型效果演示台 · 知识追踪</title>
+<style>
+  :root{
+    --ink:#1f2d3d; --muted:#6b7d90; --line:#e4ecf4; --bg:#f6f9fc;
+    --accent:#2e7d8f; --accent-soft:#e8f3f6; --good:#2f8f6b; --good-soft:#e7f5ef;
+    --bad:#c0563f; --bad-soft:#fbeee9;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.65}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 22px 60px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+  h1{font-size:22px;margin:0;letter-spacing:.5px}
+  h1 small{display:block;font-size:12.5px;color:var(--muted);font-weight:400;letter-spacing:0;margin-top:4px}
+  .status{display:flex;gap:8px;flex-wrap:wrap;font-size:12.5px}
+  .pill{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);
+    border-radius:999px;padding:5px 12px;color:var(--muted)}
+  .dot{width:7px;height:7px;border-radius:50%;background:#c9d5e0}
+  .dot.ok{background:var(--good)} .dot.no{background:var(--bad)}
+  .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:16px}
+  @media (max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px 22px;
+    box-shadow:0 1px 2px rgba(31,45,61,.03)}
+  .card h2{font-size:14px;margin:0 0 4px;color:var(--muted);font-weight:600;letter-spacing:.4px}
+  .mastery{display:flex;align-items:flex-end;gap:12px;margin:14px 0 6px}
+  .mastery b{font-size:56px;line-height:1;font-weight:650;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+  .mastery span{font-size:15px;color:var(--muted);padding-bottom:8px}
+  .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;font-size:13px}
+  .tag{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 10px;color:var(--muted)}
+  .tag b{color:var(--ink);font-weight:600}
+  .bar{height:8px;border-radius:99px;background:#eef3f8;margin-top:16px;overflow:hidden}
+  .bar > i{display:block;height:100%;background:var(--accent);width:0;transition:width .5s ease}
+  .barlabel{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);
+    background:#fff;color:var(--ink);padding:9px 16px;transition:.15s}
+  button:hover{border-color:#c8dae6;background:#fbfdff}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{background:#276b7b}
+  button.good{color:var(--good);border-color:#cfe9dd;background:var(--good-soft)}
+  button.bad{color:var(--bad);border-color:#f2d6cc;background:var(--bad-soft)}
+  .cmp{margin-top:16px}
+  .cmp-row{margin-bottom:14px}
+  .cmp-head{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px}
+  .track{height:14px;border-radius:99px;background:#eef3f8;overflow:hidden}
+  .track > i{display:block;height:100%;width:0;transition:width .6s ease}
+  .track.ok > i{background:linear-gradient(90deg,#4aa383,#2f8f6b)}
+  .track.no > i{background:linear-gradient(90deg,#d98b74,#c0563f)}
+  .log{margin-top:18px;max-height:230px;overflow:auto;font-size:12.5px;color:var(--muted)}
+  .log div{padding:5px 0;border-bottom:1px dashed #eef3f8;display:flex;gap:10px}
+  .log time{color:#9aabbb;font-variant-numeric:tabular-nums;flex:0 0 auto}
+  .hint{font-size:12.5px;color:var(--muted);margin:10px 0 0}
+  .err{color:var(--bad);font-size:13px;margin-top:10px;min-height:18px}
+  .kpi{display:flex;gap:26px;flex-wrap:wrap;margin-top:6px}
+  .kpi div{font-size:13px;color:var(--muted)}
+  .kpi b{display:block;font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>模型效果演示台
+      <small>知识追踪（DKT）在线推理 · 数据全部来自本机服务</small>
+    </h1>
+    <div class="status" id="status">
+      <span class="pill"><i class="dot" id="dotModel"></i>模型 8000</span>
+      <span class="pill"><i class="dot" id="dotApi"></i>后端 8081</span>
+      <span class="pill" id="pillVersion">模型版本 —</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>当前知识点的掌握度</h2>
+      <div class="mastery">
+        <b id="mValue">—</b>
+        <span id="mPercent"></span>
+      </div>
+      <div class="bar"><i id="mBar"></i></div>
+      <div class="barlabel"><span>0</span><span>模型置信权重</span><span>1</span></div>
+
+      <div class="meta">
+        <span class="tag">样本 <b id="mSamples">—</b></span>
+        <span class="tag">权重 <b id="mWeight">—</b></span>
+        <span class="tag">来源 <b id="mSource">—</b></span>
+        <span class="tag">推理延迟 <b id="mLatency">—</b></span>
+      </div>
+
+      <div class="btns">
+        <button class="good" id="btnRight">答对一题</button>
+        <button class="bad" id="btnWrong">答错一题</button>
+        <button id="btnRefresh">刷新掌握度</button>
+      </div>
+      <p class="hint">每次作答都会落库，并立即进入下一轮推理输入，所以样本数会 +1。掌握度是整段序列的加权结果，单题只会小幅移动。</p>
+      <div class="err" id="errBox"></div>
+    </section>
+
+    <section class="card">
+      <h2>模型的区分能力（同一知识点，只改对错）</h2>
+      <div class="cmp">
+        <div class="cmp-row">
+          <div class="cmp-head"><span>连续 10 次答对</span><b id="cmpOkVal">—</b></div>
+          <div class="track ok"><i id="cmpOkBar"></i></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-head"><span>连续 10 次答错</span><b id="cmpNoVal">—</b></div>
+          <div class="track no"><i id="cmpNoBar"></i></div>
+        </div>
+      </div>
+      <div class="btns">
+        <button class="primary" id="btnCompare">跑一次对比</button>
+      </div>
+      <p class="hint">这两条是直接调模型服务的 <code>POST /v1/mastery</code>，不写库，可以反复点。分数差距就是模型的判别力。</p>
+
+      <div class="kpi">
+        <div>模型版本<b id="kVersion">—</b></div>
+        <div>知识点词表<b id="kItems">—</b></div>
+        <div>推理设备<b id="kDevice">—</b></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>操作日志</h2>
+    <div class="log" id="log"><div><time>--:--:--</time><span>等待操作…</span></div></div>
+  </section>
+</div>
+
+<script>
+const SUBJECT_ID = '30000000-0000-4000-8000-000000000001';
+const KNOWLEDGE_ID = '40000000-0000-4000-8000-000000000001';
+const USER_ID = '10000000-0000-4000-8000-000000000001';
+const EMAIL = 'student@example.test';
+const PASSWORD = 'Passw0rd!';
+const RIGHT_OPTION = 'B';
+
+let csrf = null;
+
+const $ = (id) => document.getElementById(id);
+const logBox = $('log');
+
+function log(text, kind) {
+  const t = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  const row = document.createElement('div');
+  const color = kind === 'bad' ? 'color:#c0563f' : kind === 'good' ? 'color:#2f8f6b' : '';
+  row.innerHTML = `<time>${t}</time><span style="${color}">${text}</span>`;
+  logBox.prepend(row);
+  while (logBox.children.length > 40) logBox.lastChild.remove();
+}
+
+function showError(msg) {
+  $('errBox').textContent = msg || '';
+  if (msg) log(msg, 'bad');
+}
+
+async function req(url, options = {}) {
+  const opt = { credentials: 'same-origin', ...options };
+  opt.headers = { ...(options.headers || {}) };
+  if (opt.body && !opt.headers['Content-Type']) opt.headers['Content-Type'] = 'application/json';
+  if (csrf && opt.method && opt.method !== 'GET') opt.headers[csrf.headerName] = csrf.token;
+  const res = await fetch(url, opt);
+  const text = await res.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch { /* 非 JSON */ }
+  if (!res.ok) {
+    const msg = json?.message || `${res.status} ${res.statusText}`;
+    throw new Error(msg);
+  }
+  return json;
+}
+
+async function loadCsrf() {
+  const j = await req('/api/v1/session/csrf');
+  csrf = j.data;
+}
+
+async function login() {
+  await loadCsrf();
+  await req('/api/v1/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: EMAIL, password: PASSWORD }),
+  });
+  await loadCsrf(); // 登录会重建会话，必须重新取
+  log(`登录成功 ${EMAIL}`, 'good');
+}
+
+async function checkHealth() {
+  try {
+    const h = await req('/health');
+    $('dotModel').className = 'dot ok';
+    $('pillVersion').textContent = `模型版本 ${h.modelVersion}`;
+    $('kVersion').textContent = h.modelVersion;
+    $('kDevice').textContent = h.device;
+    const info = await req('/v1/model/info');
+    $('kItems').textContent = info.n_items;
+  } catch (e) {
+    $('dotModel').className = 'dot no';
+    log('模型服务不可达：' + e.message, 'bad');
+  }
+  try {
+    await req('/api/v1/session/csrf');
+    $('dotApi').className = 'dot ok';
+  } catch {
+    $('dotApi').className = 'dot no';
+    log('后端不可达', 'bad');
+  }
+}
+
+function renderMastery(item, latency) {
+  const v = item.mastery;
+  $('mValue').textContent = v == null ? '无数据' : Number(v).toFixed(4);
+  $('mPercent').textContent = v == null ? '' : `${(v * 100).toFixed(1)}%`;
+  $('mBar').style.width = `${Math.max(0, Math.min(1, v || 0)) * 100}%`;
+  $('mSamples').textContent = item.sampleCount ?? '—';
+  $('mWeight').textContent = item.weight == null ? '—' : Number(item.weight).toFixed(4);
+  $('mSource').textContent = item.source ?? '—';
+  $('mLatency').textContent = latency == null ? '—' : `${latency} ms`;
+}
+
+async function refreshMastery() {
+  const res = await req(`/api/v1/analytics/mastery-estimates?subjectId=${SUBJECT_ID}`);
+  const item = (res.data.items || []).find((i) => i.knowledgeId === KNOWLEDGE_ID);
+  if (!item) throw new Error('该学科还没有作答样本');
+  renderMastery(item, null);
+  return item;
+}
+
+async function answer(correct) {
+  const sid = crypto.randomUUID();
+  const session = await req('/api/v1/practice/sessions', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': sid },
+    body: JSON.stringify({ type: 'daily', subjectId: SUBJECT_ID, knowledgeId: null, difficulty: 'medium' }),
+  });
+  const q = session.data.questions[0];
+  const rid = crypto.randomUUID();
+  const t0 = performance.now();
+  const attempt = await req(`/api/v1/practice/sessions/${session.data.id}/attempts`, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': rid },
+    body: JSON.stringify({
+      questionVersionId: q.versionId,
+      answer: { kind: 'singleChoice', optionId: correct ? RIGHT_OPTION : 'A' },
+      requestId: rid,
+    }),
+  });
+  const cost = Math.round(performance.now() - t0);
+  const item = await refreshMastery();
+  $('mLatency').textContent = `${cost} ms`;
+  log(`作答${attempt.data.correct ? '正确' : '错误'} · ${attempt.data.score}/${attempt.data.maxScore} 分 · 链路耗时 ${cost} ms · 掌握度 ${Number(item.mastery).toFixed(4)}`,
+      attempt.data.correct ? 'good' : 'bad');
+}
+
+function probeHistory(n, correct) {
+  return Array.from({ length: n }, (_, i) => ({
+    knowledgeId: KNOWLEDGE_ID,
+    correct,
+    questionId: KNOWLEDGE_ID,
+    durationMs: 30000,
+    attemptNo: i + 1,
+  }));
+}
+
+async function compare() {
+  const body = (n, correct) => JSON.stringify({
+    userId: USER_ID,
+    subjectId: SUBJECT_ID,
+    mode: 'practice',
+    history: probeHistory(n, correct),
+    candidates: [KNOWLEDGE_ID],
+    topK: 1,
+  });
+
+  const ok = await req('/v1/mastery', { method: 'POST', body: body(10, 1) });
+  const no = await req('/v1/mastery', { method: 'POST', body: body(10, 0) });
+  const okItem = ok.knowledgeMastery[0];
+  const noItem = no.knowledgeMastery[0];
+
+  $('cmpOkVal').textContent = `${Number(okItem.mastery).toFixed(4)} · ${ok.latencyMs} ms`;
+  $('cmpNoVal').textContent = `${Number(noItem.mastery).toFixed(4)} · ${no.latencyMs} ms`;
+  $('cmpOkBar').style.width = `${Math.min(1, okItem.mastery) * 100}%`;
+  $('cmpNoBar').style.width = `${Math.min(1, noItem.mastery) * 100}%`;
+  log(`对比完成：全对 ${Number(okItem.mastery).toFixed(4)}（${okItem.source}） vs 全错 ${Number(noItem.mastery).toFixed(4)}（${noItem.source}）`, 'good');
+}
+
+function wrap(btn, fn) {
+  btn.addEventListener('click', async () => {
+    const old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '执行中…';
+    showError('');
+    try { await fn(); } catch (e) { showError(e.message); }
+    finally { btn.disabled = false; btn.textContent = old; }
+  });
+}
+
+$('btnRight').onclick = null;
+wrap($('btnRight'), () => answer(true));
+wrap($('btnWrong'), () => answer(false));
+wrap($('btnRefresh'), async () => {
+  const item = await refreshMastery();
+  log(`刷新掌握度：${Number(item.mastery).toFixed(4)}，样本 ${item.sampleCount}`, 'good');
+});
+wrap($('btnCompare'), compare);
+
+(async function init() {
+  await checkHealth();
+  try {
+    await login();
+    await refreshMastery();
+  } catch (e) {
+    showError('初始化失败：' + e.message);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,7 +1,5 @@
-<!-- 文件说明：聊天消息列表、输入和交互组件，封装对应区域的展示和交互。 -->
 <script setup lang="ts">
 import { onBeforeUnmount, ref, nextTick, watch } from 'vue';
-import { useAppStore } from '../stores/app';
 import { backend } from '../api/backend';
 import { useSpeech } from '../composables/useSpeech';
 import type { Message } from '../domain/types';
@@ -13,7 +11,6 @@ const props = defineProps<{
   context?: string;
   english?: boolean;
 }>();
-const app = useAppStore();
 const messages = ref<Message[]>([
   { id: crypto.randomUUID(), role: 'assistant', content: props.greeting },
 ]);
@@ -24,24 +21,6 @@ const list = ref<HTMLDivElement>();
 let controller: AbortController | undefined;
 let sessionId = crypto.randomUUID();
 const speech = useSpeech((text) => (input.value += `${input.value ? ' ' : ''}${text}`));
-/**
- * 根据演示输入生成明确用于演示的助手回复。
- *
- * @param text 待展示、解析、发送或朗读的文本
- * @returns 上述处理生成的值；结构由方法返回类型或调用的接口契约约束
- */
-function sampleReply(text: string): string {
-  if (props.purpose === '复试训练')
-    return `【演示反馈】已收到你的回答。建议用“结论—依据—实例”组织表达，并补充一个具体经历。\n下一问：如果研究过程中遇到与预期相反的结果，你会怎样分析？\n这是固定示例反馈，不是实际 AI 评分。`;
-  if (props.purpose === '陪伴督学')
-    return `【演示陪伴】先给自己一个可完成的小目标：用 25 分钟完成一个知识点，再休息 5 分钟。遇到疲惫可以适当缩短任务。\n你刚才提到“${text.slice(0, 50)}”，可以把它拆成“读材料、做一题、复述思路”三步。`;
-  return `【演示解题思路】先明确题目条件和要求，再选择可用的知识点。\n1. 列出已知条件，检查适用范围。\n2. 写出中间步骤，并解释为什么使用这个方法。\n3. 用边界或简单例子检验结果。\n你可以补充自己的第一步推导，我会继续引导。演示回复为固定模板，不代表真实模型分析。`;
-}
-/**
- * 校验待发送内容并提交消息，维护发送中、成功和失败状态。
- *
- * @param text 待展示、解析、发送或朗读的文本
- */
 async function send(text = input.value) {
   if (!text.trim() || loading.value) return;
   const value = text.trim().slice(0, 4000);
@@ -66,11 +45,9 @@ async function send(text = input.value) {
         ? value
         : `${prompt.slice(0, -suffix.length).slice(-(4000 - suffix.length))}${suffix}`;
     const content =
-      app.mode === 'demo'
-        ? sampleReply(value)
-        : props.purpose === '陪伴督学'
-          ? await backend.avatarChat(avatarText, sessionId, current.signal)
-          : await backend.chat(prompt, sessionId, current.signal);
+      props.purpose === '陪伴督学'
+        ? await backend.avatarChat(avatarText, sessionId, current.signal)
+        : await backend.chat(prompt, sessionId, current.signal);
     if (controller === current && !current.signal.aborted)
       messages.value.push({ id: crypto.randomUUID(), role: 'assistant', content });
   } catch (e) {
@@ -84,16 +61,10 @@ async function send(text = input.value) {
     list.value?.scrollTo({ top: list.value.scrollHeight, behavior: 'smooth' });
   }
 }
-/**
- * 取消当前生成、请求或异步等待，更新页面处理状态。
- */
 function cancel() {
   controller?.abort();
   speech.stop();
 }
-/**
- * 清空当前聊天或表单内容，重置相关交互状态。
- */
 function clear() {
   cancel();
   controller = undefined;
@@ -112,10 +83,15 @@ onBeforeUnmount(cancel);
       <h2><AppIcon name="sparkles" />{{ purpose }}</h2>
       <button class="text-btn" @click="clear">新对话</button>
     </div>
-    <p v-if="app.mode === 'live'" class="muted small">
+    <p class="muted small">
       近期对话随本次问题发送，离开页面即清除。当前暂不提供知识引用和流式回答。
     </p>
     <div ref="list" class="messages" aria-live="polite" aria-relevant="additions">
+      <div v-if="!messages.length && !loading" class="chat-hello">
+        <span class="chat-hello-mark"><AppIcon name="sparkles" :size="22" /></span>
+        <p>我在，慢慢说</p>
+        <small>先把题目或卡住的那一步发给我，我们从条件开始理。</small>
+      </div>
       <div v-for="m in messages" :key="m.id" class="message" :class="m.role">
         <span class="message-avatar"
           ><AppIcon :name="m.role === 'assistant' ? 'sparkles' : 'user'" :size="17"

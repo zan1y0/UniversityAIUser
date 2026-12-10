@@ -90,6 +90,8 @@ public class SecurityConfiguration {
         .requestMatchers("/api/v1/auth/me","/api/v1/auth/logout","/api/v1/auth/workspace",
           "/api/v1/auth/email/change","/api/v1/auth/email/change-code","/api/v1/session/logout").authenticated()
         .requestMatchers("/api/v1/profile").hasRole("STUDENT")
+        .requestMatchers("/api/v1/analytics/behavior-events",
+          "/api/v1/analytics/behavior/**").hasAnyRole("STUDENT", "TEACHER", "ADMIN")
         .requestMatchers("/api/v1/messages/**").hasAnyRole("STUDENT", "TEACHER")
         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
         .requestMatchers("/api/v1/teacher/**").hasRole("TEACHER")

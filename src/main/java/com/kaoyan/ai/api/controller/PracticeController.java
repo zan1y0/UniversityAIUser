@@ -178,4 +178,62 @@ public class PracticeController {
       HttpServletRequest request) {
     return api.execute("op049", paths, body, request);
   }
+
+  /**
+   * 移出错题本；由统一执行器完成契约校验、业务调用及响应封装。
+   * <p>HTTP 接口：{@code DELETE /api/v1/practice/wrong-items/{id}}；操作标识：{@code op142}。</p>
+   * <p>契约说明：只影响错题本，保留原始作答记录与成绩；之后再次答错会重新收录为待复习。</p>
+   * <p>请求参数：path id（必填）：错题记录 UUID；header X-CSRF-Token（必填）：从 GET /session/csrf 获取；登录也须携带。；header Idempotency-Key（必填）：同用户同操作同键，24 小时内同体重放返回原始响应；不同体 409。。</p>
+   * <p>响应约定：200 移出错题本成功；400 INVALID_REQUEST；401 UNAUTHENTICATED；403 FORBIDDEN,CSRF_REJECTED；404 RESOURCE_NOT_FOUND；409 VERSION_CONFLICT,IDEMPOTENCY_MISMATCH；422 VALIDATION_FAILED；500 INTERNAL_ERROR。</p>
+   *
+   * @param paths 接口路径参数集合
+   * @param body 请求正文或待写入的业务 JSON
+   * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
+   * @return 包含 HTTP 状态、响应头及约定正文的接口响应
+   */
+  @DeleteMapping("/api/v1/practice/wrong-items/{id}")
+  public ResponseEntity<?> op142(
+      @PathVariable Map<String, String> paths,
+      @RequestBody(required = false) JsonNode body,
+      HttpServletRequest request) {
+    return api.execute("op142", paths, body, request);
+  }
+
+  /**
+   * 从错题本重新作答；由统一执行器完成契约校验、业务调用及响应封装。
+   * <p>HTTP 接口：{@code POST /api/v1/practice/wrong-items/{id}/retry}；操作标识：{@code op143}。</p>
+   * <p>契约说明：创建只含该题的专项会话，不预填历史答案，也不提前返回正确答案与解析。</p>
+   * <p>请求参数：path id（必填）：错题记录 UUID；header X-CSRF-Token（必填）：从 GET /session/csrf 获取；登录也须携带。；header Idempotency-Key（必填）：同用户同操作同键，24 小时内同体重放返回原始响应；不同体 409。。</p>
+   * <p>响应约定：201 已创建重练会话；400 INVALID_REQUEST；401 UNAUTHENTICATED；403 FORBIDDEN,CSRF_REJECTED；404 RESOURCE_NOT_FOUND；409 VERSION_CONFLICT,IDEMPOTENCY_MISMATCH；422 VALIDATION_FAILED；500 INTERNAL_ERROR。</p>
+   *
+   * @param paths 接口路径参数集合
+   * @param body 请求正文或待写入的业务 JSON
+   * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
+   * @return 包含 HTTP 状态、响应头及约定正文的接口响应
+   */
+  @PostMapping("/api/v1/practice/wrong-items/{id}/retry")
+  public ResponseEntity<?> op143(
+      @PathVariable Map<String, String> paths,
+      @RequestBody(required = false) JsonNode body,
+      HttpServletRequest request) {
+    return api.execute("op143", paths, body, request);
+  }
+
+  /**
+   * 提交主观题自评；由统一执行器完成契约校验、业务调用及响应封装。
+   * <p>HTTP 接口：{@code POST /api/v1/practice/attempts/{id}/self-assessment}；操作标识：{@code op146}。</p>
+   * <p>契约说明：学生对照参考作答自行判定正误并给分；跳过自评不计分，也不计入错题本。</p>
+   *
+   * @param paths 接口路径参数集合
+   * @param body 请求正文或待写入的业务 JSON
+   * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
+   * @return 包含 HTTP 状态、响应头及约定正文的接口响应
+   */
+  @PostMapping("/api/v1/practice/attempts/{id}/self-assessment")
+  public ResponseEntity<?> op146(
+      @PathVariable Map<String, String> paths,
+      @RequestBody(required = false) JsonNode body,
+      HttpServletRequest request) {
+    return api.execute("op146", paths, body, request);
+  }
 }
