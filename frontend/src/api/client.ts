@@ -5,6 +5,21 @@ const base = (import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '');
 const inflight = new Map<string, Promise<unknown>>();
 let csrfToken: string | undefined;
 let csrfRequest: Promise<string> | undefined;
+let refreshRequest: Promise<void> | undefined;
+// 这些接口本身的 401 表示凭据错误或未登录，不能再用刷新令牌续期。
+const publicAuthPaths = new Set([
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/email/code',
+  '/auth/password/reset',
+  '/auth/invitation/check',
+  '/auth/invitation/activate',
+  '/session/login',
+  '/session/logout',
+  '/session/csrf',
+]);
 export function clearCsrf() {
   inflight.clear();
   csrfToken = undefined;
@@ -83,6 +98,37 @@ export function request(path: string, options: RequestOptions = {}): Promise<unk
 }
 async function performRequest(path: string, options: RequestOptions = {}): Promise<unknown> {
   try {
+    try {
+      return await withCsrfRetry(path, options);
+    } catch (error) {
+      const expired =
+        error instanceof ApiError &&
+        error.status === 401 &&
+        error.code === 'UNAUTHENTICATED' &&
+        !publicAuthPaths.has(path) &&
+        !options.signal?.aborted;
+      if (!expired) throw error;
+      // 访问 JWT 默认只有 15 分钟；刷新 Cookie 仍有效时先续期再重放原请求，失败才回登录页。
+      await renewSession();
+      if (options.signal?.aborted) throw new ApiError('操作已停止', 'CANCELLED');
+      return await withCsrfRetry(path, replay(options));
+    }
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401 && error.code === 'UNAUTHENTICATED')
+      globalThis.dispatchEvent?.(new Event('auth-expired'));
+    throw error;
+  }
+}
+// 重放时重建 FormData，因为浏览器发送后不能再复用同一份条目。
+function replay(options: RequestOptions): RequestOptions {
+  return {
+    ...options,
+    body: options.body instanceof FormData ? cloneForm(options.body) : options.body,
+  };
+}
+
+async function withCsrfRetry(path: string, options: RequestOptions): Promise<unknown> {
+  try {
     return await attempt(path, options);
   } catch (error) {
     // 后端重启或会话过期后，内存里缓存的令牌会失效；CSRF 在进入业务逻辑前就被拒绝，
@@ -94,10 +140,32 @@ async function performRequest(path: string, options: RequestOptions = {}): Promi
       !options.signal?.aborted;
     if (!retry) throw error;
     clearCsrf();
-    return await attempt(path, {
-      ...options,
-      body: options.body instanceof FormData ? cloneForm(options.body) : options.body,
-    });
+    return await attempt(path, replay(options));
+  }
+}
+
+// 并发 401 共用一次续期；Web Locks 让同源多标签页排队，避免重复提交已被轮换的刷新凭证。
+async function renewSession(): Promise<void> {
+  refreshRequest ??= (async () => {
+    const renew = async () => {
+      try {
+        // 排队期间其他标签页可能已轮换 Cookie，先检查，避免把旧刷新凭证再提交一次。
+        await attempt('/auth/me', {});
+        return;
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 401 || error.code !== 'UNAUTHENTICATED')
+          throw error;
+      }
+      await withCsrfRetry('/auth/refresh', { method: 'POST' });
+    };
+    if (typeof navigator !== 'undefined' && navigator.locks)
+      await navigator.locks.request(`university-ai-refresh:${base}`, renew);
+    else await renew();
+  })();
+  try {
+    await refreshRequest;
+  } finally {
+    refreshRequest = undefined;
   }
 }
 
@@ -155,8 +223,6 @@ async function attempt(path: string, options: RequestOptions = {}): Promise<unkn
         ['FORBIDDEN', 'ROLE_NOT_ASSIGNED'].includes(String(raw.code))
       )
         window.dispatchEvent(new Event('permissions-changed'));
-      if (response.status === 401 && isRecord(raw) && raw.code === 'UNAUTHENTICATED')
-        globalThis.dispatchEvent?.(new Event('auth-expired'));
       throw new ApiError(
         isRecord(raw) && typeof raw.message === 'string'
           ? raw.message

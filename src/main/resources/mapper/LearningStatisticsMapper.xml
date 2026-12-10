@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 文件说明：每日学习统计持久化接口的 SQL 与结果映射：候选用户分页、原始记录读取、统计结果幂等写入、任务执行抢占与收尾。 -->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kaoyan.ai.persistence.mapper.LearningStatisticsMapper">
+
+  <!-- 结果映射 statistics：将 daily_learning_statistics 列映射到 DailyLearningStatistics 构造参数。 -->
+  <resultMap id="statistics" type="com.kaoyan.ai.persistence.entity.DailyLearningStatistics">
+    <constructor>
+      <idArg column="user_id" javaType="java.lang.String"/>
+      <arg column="statistics_date" javaType="java.time.LocalDate"/>
+      <arg column="study_minutes" javaType="java.math.BigDecimal"/>
+      <arg column="answered_count" javaType="_int"/>
+      <arg column="correct_count" javaType="_int"/>
+      <arg column="wrong_count" javaType="_int"/>
+      <arg column="undetermined_count" javaType="_int"/>
+      <arg column="accuracy_rate" javaType="java.math.BigDecimal"/>
+      <arg column="created_at" javaType="java.time.LocalDateTime"/>
+      <arg column="updated_at" javaType="java.time.LocalDateTime"/>
+    </constructor>
+  </resultMap>
+
+  <!-- 结果映射 ownerPayload：批量原始记录投影。 -->
+  <resultMap id="ownerPayload" type="com.kaoyan.ai.persistence.entity.OwnerPayload">
+    <constructor>
+      <idArg column="owner_id" javaType="java.lang.String"/>
+      <arg column="payload" javaType="java.lang.String"/>
+    </constructor>
+  </resultMap>
+
+  <!-- 查询候选用户：两次索引范围扫描后 UNION 去重，再按 owner_id 做 keyset 分页，避免大 OFFSET。 -->
+  <select id="findCandidateUserIds" resultType="string">
+    SELECT owner_id FROM (
+      SELECT DISTINCT owner_id FROM attempts
+      WHERE created_at &gt;= #{from} AND created_at &lt; #{to} AND owner_id &gt; #{after}
+      UNION
+      SELECT DISTINCT owner_id FROM study_events
+      WHERE created_at &gt;= #{from} AND created_at &lt; #{to} AND owner_id &gt; #{after}
+    ) t
+    ORDER BY owner_id
+    LIMIT #{limit}
+  </select>
+
+  <!-- 批量读取一批用户的答题原始 JSON：每批 2 条查询，按 (owner_id,created_at) 索引扫描后在 Java 中分组并精确归日。 -->
+  <select id="findAttemptPayloads" resultMap="ownerPayload">
+    SELECT owner_id, payload FROM attempts
+    WHERE created_at &gt;= #{from} AND created_at &lt; #{to}
+      AND owner_id IN
+      <foreach collection="owners" item="owner" open="(" separator="," close=")">#{owner}</foreach>
+    ORDER BY owner_id, created_at, id
+  </select>
+
+  <!-- 批量读取一批用户的学习事件原始 JSON：口径与 AnalyticsService 的 interval-union 保持一致。 -->
+  <select id="findStudyEventPayloads" resultMap="ownerPayload">
+    SELECT owner_id, payload FROM study_events
+    WHERE created_at &gt;= #{from} AND created_at &lt; #{to}
+      AND owner_id IN
+      <foreach collection="owners" item="owner" open="(" separator="," close=")">#{owner}</foreach>
+    ORDER BY owner_id, created_at, id
+  </select>
+
+  <!-- 抢占执行：主键 (task_name,run_date) 冲突即说明已有执行者。 -->
+  <insert id="insertRun">
+    INSERT INTO scheduled_task_runs(task_name, run_date, status, run_token)
+    VALUES (#{taskName}, #{runDate}, 'RUNNING', #{runToken})
+  </insert>
+
+  <!-- 接管失败记录或超时 RUNNING 记录：只有状态仍满足条件时才会成功，天然并发安全。 -->
+  <update id="reclaimStaleRun">
+    UPDATE scheduled_task_runs
+    SET status = 'RUNNING', run_token = #{runToken}, started_at = CURRENT_TIMESTAMP,
+        finished_at = NULL, processed_users = 0, succeeded_users = 0, failed_users = 0,
+        failure_reason = NULL
+    WHERE task_name = #{taskName} AND run_date = #{runDate}
+      AND (status = 'FAILED' OR (status = 'RUNNING' AND started_at &lt; #{staleBefore}))
+  </update>
+
+  <!-- 收尾：run_token 不匹配时更新 0 行，防止过期执行覆盖新执行的状态。 -->
+  <update id="finishRun">
+    UPDATE scheduled_task_runs
+    SET status = #{status}, finished_at = CURRENT_TIMESTAMP,
+        processed_users = #{processed}, succeeded_users = #{succeeded}, failed_users = #{failed},
+        failure_reason = #{failureReason,jdbcType=VARCHAR}
+    WHERE task_name = #{taskName} AND run_date = #{runDate} AND run_token = #{runToken}
+  </update>
+
+  <!-- 查询某天任务状态：SUCCESS 时普通重复执行直接跳过。 -->
+  <select id="findRunStatus" resultType="string">
+    SELECT status FROM scheduled_task_runs WHERE task_name = #{taskName} AND run_date = #{runDate}
+  </select>
+
+  <!-- 查询单个用户某天的统计结果，供接口/测试校验。 -->
+  <select id="findByUserAndDate" resultMap="statistics">
+    SELECT user_id, statistics_date, study_minutes, answered_count, correct_count,
+           wrong_count, undetermined_count, accuracy_rate, created_at, updated_at
+    FROM daily_learning_statistics
+    WHERE user_id = #{userId} AND statistics_date = #{statisticsDate}
+  </select>
+
+  <!-- 幂等写入：唯一键冲突时覆盖指标而非累加，重复执行不会产生重复行。 -->
+  <insert id="upsert">
+    INSERT INTO daily_learning_statistics(
+      user_id, statistics_date, study_minutes, answered_count, correct_count,
+      wrong_count, undetermined_count, accuracy_rate)
+    VALUES (#{userId}, #{statisticsDate}, #{studyMinutes}, #{answeredCount}, #{correctCount},
+      #{wrongCount}, #{undeterminedCount}, #{accuracyRate,jdbcType=DECIMAL})
+    ON DUPLICATE KEY UPDATE
+      study_minutes = #{studyMinutes},
+      answered_count = #{answeredCount},
+      correct_count = #{correctCount},
+      wrong_count = #{wrongCount},
+      undetermined_count = #{undeterminedCount},
+      accuracy_rate = #{accuracyRate}
+  </insert>
+</mapper>

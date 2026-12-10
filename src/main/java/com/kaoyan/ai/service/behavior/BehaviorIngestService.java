@@ -27,10 +27,13 @@ public class BehaviorIngestService {
 
   private final RecordRepository db;
   private final BehaviorEventPublisher publisher;
+  private final com.kaoyan.ai.infrastructure.learning.LearningEventOutbox outbox;
 
-  public BehaviorIngestService(RecordRepository db, BehaviorEventPublisher publisher) {
+  public BehaviorIngestService(RecordRepository db, BehaviorEventPublisher publisher,
+      com.kaoyan.ai.infrastructure.learning.LearningEventOutbox outbox) {
     this.db = db;
     this.publisher = publisher;
+    this.outbox = outbox;
   }
 
   /**
@@ -40,6 +43,7 @@ public class BehaviorIngestService {
    * @param body 请求体，包含 sessionId、appVersion、sentAt、events
    * @return 处理回执
    */
+  @org.springframework.transaction.annotation.Transactional
   public ObjectNode ingest(String user, JsonNode body) {
     if (body == null || !body.isObject())
       throw new ApiException(400, "INVALID_REQUEST", "请求体必须是对象");
@@ -48,7 +52,7 @@ public class BehaviorIngestService {
       throw new ApiException(400, "INVALID_REQUEST", "events 必须包含 1-50 条事件");
     if (events.size() > MAX_EVENTS)
       throw new ApiException(400, "INVALID_REQUEST", "单批最多 50 条事件");
-    if (body.toString().length() > MAX_BODY_BYTES)
+    if (body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_BODY_BYTES)
       throw new ApiException(413, "PAYLOAD_TOO_LARGE", "单批不超过 64KB");
 
     String sessionId = body.path("sessionId").asText("");
@@ -67,6 +71,8 @@ public class BehaviorIngestService {
     int dropped = 0;
     ArrayNode rejected = arr();
     List<ObjectNode> batch = new ArrayList<>();
+    Set<String> eventIds = new HashSet<>();
+    db.lockOwner(user);
 
     for (JsonNode item : events) {
       String eventId = item.path("eventId").asText("");
@@ -76,6 +82,10 @@ public class BehaviorIngestService {
 
       if (!isUuid(eventId)) {
         rejected.add(reject(eventId, "INVALID_PROPS"));
+        continue;
+      }
+      if ("answer_submit".equals(name)) {
+        rejected.add(reject(eventId, "SERVER_EVENT_ONLY"));
         continue;
       }
       if (!BehaviorEventCatalog.known(name)) {
@@ -91,11 +101,12 @@ public class BehaviorIngestService {
         rejected.add(reject(eventId, "INVALID_PROPS"));
         continue;
       }
-      if (props.toString().length() > MAX_PROPS_BYTES) {
+      if (props.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_PROPS_BYTES) {
         rejected.add(reject(eventId, "TOO_LARGE"));
         continue;
       }
-      if (db.find("behavior_events", eventId, user).isPresent()) {
+      if (db.find("behavior_events", eventId, user).isPresent() || !eventIds.add(eventId)
+          || outbox.payload(eventId) != null) {
         duplicate++;
         continue;
       }
@@ -110,6 +121,8 @@ public class BehaviorIngestService {
       payload.put("userId", user);
       payload.put("sessionId", sessionId);
       payload.put("name", name);
+      payload.put("eventType", name);
+      payload.put("timestamp", occurredAt.toString());
       payload.put("occurredAt", occurredAt.toString());
       payload.put("receivedAt", now.toString());
       payload.put("page", page);
@@ -117,11 +130,17 @@ public class BehaviorIngestService {
       else payload.put("module", module);
       payload.set("props", sanitized.props());
       payload.put("appVersion", appVersion);
+      for (String field : List.of("itemId", "itemType", "source", "recommendationId", "attemptId",
+          "subjectId", "knowledgeId", "kind", "difficulty")) {
+        String value = item.path(field).asText("");
+        if (!value.isBlank() && value.length() <= 64) payload.put(field, value);
+      }
       batch.add(payload);
       accepted++;
     }
 
     publisher.publish(user, batch);
+    for (ObjectNode event : batch) outbox.enqueue(user, event.path("eventType").asText(), event);
 
     ObjectNode receipt = obj();
     receipt.put("accepted", accepted);

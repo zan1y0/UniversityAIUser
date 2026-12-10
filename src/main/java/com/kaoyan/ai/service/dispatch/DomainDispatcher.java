@@ -21,6 +21,7 @@ import com.kaoyan.ai.service.job.JobService;
 import com.kaoyan.ai.service.news.NewsService;
 import com.kaoyan.ai.service.plan.PlanService;
 import com.kaoyan.ai.service.practice.PracticeService;
+import com.kaoyan.ai.service.practice.RecommendationService;
 import com.kaoyan.ai.service.profile.ProfileService;
 import com.kaoyan.ai.service.qa.QaService;
 import java.time.*;
@@ -42,6 +43,7 @@ public class DomainDispatcher {
   private final CatalogService catalog;
   private final AvatarService avatar;
   private final PracticeService practice;
+  private final RecommendationService recommendations;
   private final PlanService plans;
   private final ExamService exams;
   private final QaService qa;
@@ -78,6 +80,7 @@ public class DomainDispatcher {
       CatalogService catalog,
       AvatarService avatar,
       PracticeService practice,
+      RecommendationService recommendations,
       PlanService plans,
       ExamService exams,
       QaService qa,
@@ -93,6 +96,7 @@ public class DomainDispatcher {
     this.catalog = catalog;
     this.avatar = avatar;
     this.practice = practice;
+    this.recommendations = recommendations;
     this.plans = plans;
     this.exams = exams;
     this.qa = qa;
@@ -131,6 +135,17 @@ public class DomainDispatcher {
     }
     if (n >= 37 && n <= 42) return qa.execute(op, c);
     if (n >= 43 && n <= 49 || n == 142 || n == 143) return practice.execute(op, c);
+    if (n >= 144 && n <= 147) {
+      return switch (op) {
+        case "op144" -> recommendations.recommendations(
+            c.user(), c.q("subjectId"), c.q("knowledgeId"), c.q("kind"), c.q("attemptId"), c.query().path("limit").asInt());
+        case "op145" -> recommendations.status(
+            c.user(), c.q("subjectId"), c.q("knowledgeId"), c.q("kind"), c.q("attemptId"));
+        case "op146" -> recommendations.track(c.user(), c.path("id"), c.body());
+        case "op147" -> recommendations.start(c.user(), c.path("id"));
+        default -> throw new IllegalArgumentException(op);
+      };
+    }
     if (n >= 51 && n <= 56) return plans.execute(op, c);
     if (n >= 58 && n <= 64) return exams.execute(op, c);
     if (n >= 65 && n <= 69) return interviews.execute(op, c);
@@ -374,6 +389,12 @@ public class DomainDispatcher {
                 "Explanation",
                 "请按学习程度精讲，并仅给解题思路。输入：" + c.body() + "；课程资料：" + context);
         if (op.equals("op026")) generatePointNotes(c.b("knowledgeId"), context);
+        if (op.equals("op035")) {
+          String eventId = id();
+          db.create("behavior_events", eventId, c.user(), obj("eventId", eventId,
+              "name", "explanation_view", "eventType", "explanation_view", "source", "server_explanation",
+              "itemId", c.b("questionVersionId"), "timestamp", now(), "receivedAt", now()));
+        }
         yield explanation;
       }
       case "op028", "op029", "op030" ->

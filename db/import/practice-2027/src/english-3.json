@@ -1,0 +1,709 @@
+{
+  "subject": "english",
+  "subjectCode": "002",
+  "batch": 3,
+  "items": [
+    {
+      "kid": "241",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "The meeting was ______ until next Monday because of the heavy storm.",
+      "o": [
+        "postponed",
+        "advanced",
+        "cancelled",
+        "attended"
+      ],
+      "a": "A",
+      "e": "postpone 表示“推迟”，与 until next Monday 搭配；cancel 是取消，与“改到下周一”矛盾。"
+    },
+    {
+      "kid": "241",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "She ______ the opportunity to study abroad and improved her English quickly.",
+      "o": [
+        "took",
+        "made",
+        "did",
+        "got"
+      ],
+      "a": "A",
+      "e": "take the opportunity 是固定搭配“抓住机会”。"
+    },
+    {
+      "kid": "241",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "The project was finished ______ schedule, two weeks earlier than planned.",
+      "o": [
+        "ahead of",
+        "behind",
+        "in",
+        "on"
+      ],
+      "a": "A",
+      "e": "ahead of schedule 表示“提前”，与“早两周”一致。"
+    },
+    {
+      "kid": "241",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "He apologized ______ being late for the interview.",
+      "o": [
+        "for",
+        "to",
+        "with",
+        "about"
+      ],
+      "a": "A",
+      "e": "apologize for doing sth. 表示“为某事道歉”。"
+    },
+    {
+      "kid": "241",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "The experimental results were ______ with our earlier expectations.",
+      "o": [
+        "consistent",
+        "persistent",
+        "insistent",
+        "resistant"
+      ],
+      "a": "A",
+      "e": "be consistent with 意为“与……一致”，符合语境。"
+    },
+    {
+      "kid": "241",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "______ the heavy traffic, we still arrived at the airport on time.",
+      "o": [
+        "Despite",
+        "Because of",
+        "Instead of",
+        "In case of"
+      ],
+      "a": "A",
+      "e": "前后为让步关系，despite 后接名词短语表示“尽管”。"
+    },
+    {
+      "kid": "241",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "The company is going to ______ a new product at the end of this month.",
+      "o": [
+        "launch",
+        "land",
+        "lend",
+        "last"
+      ],
+      "a": "A",
+      "e": "launch a product 是“发布产品”的固定搭配。"
+    },
+    {
+      "kid": "241",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "Her clear explanation made the difficult theory ______ to everyone.",
+      "o": [
+        "understandable",
+        "understanding",
+        "understood",
+        "understand"
+      ],
+      "a": "A",
+      "e": "make + 宾语 + 形容词作宾补，需用形容词 understandable。"
+    },
+    {
+      "kid": "241",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "All the required documents must be ______ before Friday.",
+      "o": [
+        "submitted",
+        "subjected",
+        "suggested",
+        "suspected"
+      ],
+      "a": "A",
+      "e": "submit documents 表示“提交文件”。"
+    },
+    {
+      "kid": "241",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "The science museum is well ______ visiting, especially for children.",
+      "o": [
+        "worth",
+        "worthy",
+        "worthwhile",
+        "worthy of"
+      ],
+      "a": "A",
+      "e": "be worth doing 是固定结构，worth 后直接接动名词。"
+    },
+    {
+      "kid": "241",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "He was ______ to hear that he had passed the entrance examination.",
+      "o": [
+        "relieved",
+        "released",
+        "relaxed",
+        "relied"
+      ],
+      "a": "A",
+      "e": "relieved 表示“宽慰的”，符合听到好消息的语境。"
+    },
+    {
+      "kid": "241",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "The collected data ______ that the new teaching method is effective.",
+      "o": [
+        "indicate",
+        "indicates",
+        "indicating",
+        "indication"
+      ],
+      "a": "A",
+      "e": "data 作主语时谓语通常用复数，且句子需要谓语动词，故选 indicate。"
+    },
+    {
+      "kid": "241",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "Passengers are required to ______ their seat belts before take-off.",
+      "o": [
+        "fasten",
+        "fast",
+        "fastening",
+        "fastened"
+      ],
+      "a": "A",
+      "e": "fasten the seat belt 是“系安全带”的固定搭配。"
+    },
+    {
+      "kid": "242",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "It was not until midnight that he finished the report.",
+      "o": [
+        "直到午夜他才完成报告。",
+        "他不到午夜就完成了报告。",
+        "午夜之前他一直在写报告。",
+        "他直到报告写完才到午夜。"
+      ],
+      "a": "A",
+      "e": "not until 强调句译为“直到……才……”。"
+    },
+    {
+      "kid": "242",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "The more you practise, the more confident you become.",
+      "o": [
+        "练习得越多，你就越自信。",
+        "你练习得多，所以很自信。",
+        "你越自信，练习得越多。",
+        "练习多的人往往更自信一些。"
+      ],
+      "a": "A",
+      "e": "the more ... the more 结构表示“越……越……”。"
+    },
+    {
+      "kid": "242",
+      "k": "singleChoice",
+      "d": "hard",
+      "sc": 2,
+      "stem": "Had it not been for your help, we would have failed.",
+      "o": [
+        "要不是你的帮助，我们本来会失败的。",
+        "如果没有你的帮助，我们就不会失败。",
+        "虽然你帮助了我们，我们还是失败了。",
+        "你的帮助使我们避免了失败的可能。"
+      ],
+      "a": "A",
+      "e": "虚拟条件句表示与过去事实相反：事实是有帮助、没有失败。"
+    },
+    {
+      "kid": "242",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "He is said to have written three novels.",
+      "o": [
+        "据说他已经写了三部小说。",
+        "他说自己要写三部小说。",
+        "有人让他写三部小说。",
+        "据说他正在写第三部小说。"
+      ],
+      "a": "A",
+      "e": "is said to have done 表示“据说已经做了”。"
+    },
+    {
+      "kid": "242",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "Learning a language is less about talent than about persistence.",
+      "o": [
+        "学语言与其说靠天赋，不如说靠坚持。",
+        "学语言既不需要天赋也不需要坚持。",
+        "学语言主要靠天赋，其次才是坚持。",
+        "学语言靠的是天赋而不是方法。"
+      ],
+      "a": "A",
+      "e": "less about A than about B 表示“与其说 A，不如说 B”。"
+    },
+    {
+      "kid": "242",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "The plan, though practical, was rejected by the committee.",
+      "o": [
+        "这个计划虽然可行，却被委员会否决了。",
+        "这个计划因为可行而被委员会接受了。",
+        "委员会认为计划不切实际，因此否决。",
+        "计划虽然被否决，但仍然可行。"
+      ],
+      "a": "A",
+      "e": "though 引导让步，主句是被否决，二者形成转折。"
+    },
+    {
+      "kid": "242",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "Not all that glitters is gold.",
+      "o": [
+        "闪闪发光的不都是金子。",
+        "发光的东西都不是金子。",
+        "所有金子都会发光。",
+        "只有金子才会发光。"
+      ],
+      "a": "A",
+      "e": "not all 表示部分否定：“并非所有……都……”。"
+    },
+    {
+      "kid": "242",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "She made it clear that she would not compromise.",
+      "o": [
+        "她明确表示不会妥协。",
+        "她清楚地说明了妥协的条件。",
+        "她使别人相信她妥协了。",
+        "她表示自己已经妥协。"
+      ],
+      "a": "A",
+      "e": "make it clear that 表示“明确说明”，would not 是否定。"
+    },
+    {
+      "kid": "242",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "The new policy is expected to take effect next month.",
+      "o": [
+        "新政策预计下个月生效。",
+        "新政策已经在上个月生效。",
+        "人们期望新政策能推迟到明年。",
+        "新政策的影响将在下个月评估。"
+      ],
+      "a": "A",
+      "e": "be expected to 表示“预计”，take effect 表示“生效”。"
+    },
+    {
+      "kid": "242",
+      "k": "singleChoice",
+      "d": "hard",
+      "sc": 2,
+      "stem": "We can hardly overestimate the importance of sleep.",
+      "o": [
+        "我们再怎么强调睡眠的重要性都不为过。",
+        "我们很难估计睡眠是否重要。",
+        "我们几乎无法高估睡眠的时长。",
+        "睡眠的重要性被我们高估了。"
+      ],
+      "a": "A",
+      "e": "can hardly overestimate 表示“怎么强调都不过分”。"
+    },
+    {
+      "kid": "242",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "Only by working together can we solve the problem.",
+      "o": [
+        "只有通力合作，我们才能解决这个问题。",
+        "只要我们合作，就一定能解决问题。",
+        "我们只有解决了问题才能合作。",
+        "这个问题仅靠合作无法解决。"
+      ],
+      "a": "A",
+      "e": "only + 方式状语置于句首引起的倒装，强调“只有……才……”。"
+    },
+    {
+      "kid": "242",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "The book is worth reading twice.",
+      "o": [
+        "这本书值得读两遍。",
+        "这本书读了两遍才值得。",
+        "这本书值两遍的价钱。",
+        "这本书值得读两小时。"
+      ],
+      "a": "A",
+      "e": "be worth doing 表示“值得做”，twice 指读两遍。"
+    },
+    {
+      "kid": "242",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "He would rather resign than accept such terms.",
+      "o": [
+        "他宁愿辞职也不接受这样的条件。",
+        "他辞职以后才接受了这些条件。",
+        "他愿意接受条件以保住工作。",
+        "他宁可不辞职也要接受条件。"
+      ],
+      "a": "A",
+      "e": "would rather A than B 表示“宁愿 A 也不 B”。"
+    },
+    {
+      "kid": "251",
+      "k": "text",
+      "d": "medium",
+      "sc": 10,
+      "stem": "Write a letter of about 100 words to the library of your university, suggesting that the opening hours at weekends be extended. Do not sign your own name; use Li Ming instead.",
+      "a": "参考范文：Dear Sir or Madam, I am writing to suggest that our library extend its opening hours at weekends. At present the library closes at five on Saturdays and Sundays, which makes it difficult for students who have classes during the week to find a quiet place for review. If the reading rooms could stay open until nine at weekends, many of us would be able to prepare for examinations more efficiently. I would be grateful if you could take this suggestion into consideration. Yours sincerely, Li Ming",
+      "e": "评分要点：书信格式（称呼、正文、结尾、署名）；明确建议内容与理由；语气礼貌；约 100 词。"
+    },
+    {
+      "kid": "251",
+      "k": "text",
+      "d": "medium",
+      "sc": 10,
+      "stem": "Write an invitation letter of about 100 words to Professor Smith, inviting him to attend the English Corner held by your class next Friday evening. Do not sign your own name; use Li Ming instead.",
+      "a": "参考范文：Dear Professor Smith, I am writing on behalf of Class Two to invite you to our English Corner, which will be held in Room 305 of the Teaching Building from 7 to 9 p.m. next Friday. The theme this time is “Learning English through Stories”, and about thirty students will take part. We would be honoured if you could join us and share your experience. Please let us know whether you are available. Yours sincerely, Li Ming",
+      "e": "评分要点：邀请事由、时间、地点清楚；表达期待与请求回复；格式规范；约 100 词。"
+    },
+    {
+      "kid": "251",
+      "k": "text",
+      "d": "medium",
+      "sc": 10,
+      "stem": "Write a letter of apology of about 100 words to your friend Wang Fang, explaining why you cannot attend her birthday party this Saturday. Do not sign your own name; use Li Ming instead.",
+      "a": "参考范文：Dear Wang Fang, I am very sorry to tell you that I cannot attend your birthday party this Saturday. My grandfather is in hospital, and I have promised my parents that I will stay with him over the weekend. I feel terrible about missing your party, and I hope you can understand. I have prepared a small gift for you and will bring it to you next week. I wish you a happy birthday. Yours, Li Ming",
+      "e": "评分要点：说明不能到场及具体原因；表达歉意与祝福；提出补救方式；约 100 词。"
+    },
+    {
+      "kid": "251",
+      "k": "text",
+      "d": "easy",
+      "sc": 10,
+      "stem": "Write a notice of about 100 words for the Student Union, informing students that a lecture on career planning will be given by a company manager next Wednesday. Include the time, place and how to sign up.",
+      "a": "参考范文：Notice A lecture on career planning will be given by Mr. Wang, a manager from a local technology company, at 2 p.m. next Wednesday in the Lecture Hall on the second floor. Mr. Wang will talk about how to prepare a resume and how to perform well in interviews. All students are welcome. Those who wish to attend should sign up at the Student Union office before Monday. Student Union",
+      "e": "评分要点：通知标题与正文；时间、地点、主讲人、内容、报名方式齐全；语言简洁；约 100 词。"
+    },
+    {
+      "kid": "251",
+      "k": "text",
+      "d": "medium",
+      "sc": 10,
+      "stem": "Write an application letter of about 100 words for the position of a volunteer at the city marathon. Do not sign your own name; use Li Ming instead.",
+      "a": "参考范文：Dear Sir or Madam, I am writing to apply to be a volunteer at the city marathon to be held next month. I am a second-year student majoring in computer science, and I have taken part in two similar events as a guide. I am healthy, patient and able to work under pressure. I can be available on both Saturday and Sunday. I would appreciate the chance to contribute to the event. Yours sincerely, Li Ming",
+      "e": "评分要点：说明申请岗位；介绍相关经历与个人条件；说明可服务时间；语气正式；约 100 词。"
+    },
+    {
+      "kid": "251",
+      "k": "text",
+      "d": "medium",
+      "sc": 10,
+      "stem": "Write a letter of thanks of about 100 words to Professor Chen, who wrote a recommendation letter for your graduate application. Do not sign your own name; use Li Ming instead.",
+      "a": "参考范文：Dear Professor Chen, I am writing to express my sincere thanks for the recommendation letter you wrote for my graduate application. Your detailed description of my coursework and research experience made my application much stronger. I am glad to tell you that I have been admitted to the programme I applied for. I will keep working hard and hope to live up to your expectations. Yours sincerely, Li Ming",
+      "e": "评分要点：感谢具体帮助；说明结果；表达今后打算；格式与语气得体；约 100 词。"
+    },
+    {
+      "kid": "251",
+      "k": "text",
+      "d": "medium",
+      "sc": 10,
+      "stem": "Write a proposal of about 100 words calling on students to save water on campus. Give at least two practical suggestions.",
+      "a": "参考范文：A Proposal on Saving Water Dear fellow students, Water is becoming an increasingly precious resource, yet waste can still be seen in our dormitories and canteens. I would like to call on everyone to take action. First, please turn off the tap while brushing your teeth and report any leaking pipes at once. Second, when washing clothes, try to use full loads instead of several small ones. Small habits make a big difference. Let us start today. Li Ming",
+      "e": "评分要点：倡议对象与目的；至少两条具体可行的建议；呼吁语气；约 100 词。"
+    },
+    {
+      "kid": "251",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "Which sentence is the most appropriate opening for a letter of suggestion?",
+      "o": [
+        "I am writing to suggest that the canteen provide more vegetables.",
+        "I write to you because you must change the canteen.",
+        "You'd better do something about the canteen right now.",
+        "The canteen is bad and I hate it."
+      ],
+      "a": "A",
+      "e": "建议信开头应说明写信目的，语气礼貌客观，A 最符合文体要求。"
+    },
+    {
+      "kid": "251",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "In a formal letter of complaint, the tone should be",
+      "o": [
+        "polite but firm",
+        "angry and sarcastic",
+        "casual and humorous",
+        "indifferent"
+      ],
+      "a": "A",
+      "e": "投诉信要陈述事实、提出诉求，语气礼貌而坚定，不宜嘲讽或随意。"
+    },
+    {
+      "kid": "251",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "In an invitation letter, the abbreviation RSVP means that the receiver should",
+      "o": [
+        "reply to confirm whether he or she will come",
+        "bring a gift",
+        "arrive earlier",
+        "pay for the meal"
+      ],
+      "a": "A",
+      "e": "RSVP 源自法语，意为“请回复”。"
+    },
+    {
+      "kid": "251",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "Which is the proper way to end a formal letter when the receiver's name is known?",
+      "o": [
+        "Yours sincerely",
+        "Yours faithfully",
+        "Yours truly",
+        "Best wishes"
+      ],
+      "a": "A",
+      "e": "知道收信人姓名时用 Yours sincerely；不知姓名时用 Yours faithfully。"
+    },
+    {
+      "kid": "251",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "A notice for all students is usually written in",
+      "o": [
+        "the third person and a concise style",
+        "the first person singular",
+        "a conversational style with jokes",
+        "the form of a poem"
+      ],
+      "a": "A",
+      "e": "通知面向群体，通常用第三人称、简洁客观的说明性语言。"
+    },
+    {
+      "kid": "251",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "According to the usual requirement of the writing section, an applied writing task should be about",
+      "o": [
+        "100 words",
+        "300 words",
+        "50 words",
+        "500 words"
+      ],
+      "a": "A",
+      "e": "考研英语应用文一般要求约 100 词，短文写作为 160 至 200 词。"
+    },
+    {
+      "kid": "252",
+      "k": "text",
+      "d": "medium",
+      "sc": 15,
+      "stem": "Write an essay of about 160 words on the following topic: Some students spend hours on short videos every day. State your view on this phenomenon and give reasons.",
+      "a": "参考范文：Short videos have become a daily habit for many students, and I believe this habit deserves careful thought. On the one hand, short videos can bring relaxation and useful knowledge in a few minutes. On the other hand, endless scrolling steals time that could be spent on reading or exercise, and it gradually weakens our ability to concentrate on long tasks. In my opinion, the problem is not the videos themselves but the lack of control. Students should set a daily limit, keep phones away during study hours, and choose content that adds something rather than merely fills time. Used wisely, short videos are entertainment; used without limits, they become a quiet waste of youth.",
+      "e": "评分要点：观点明确；有论证与例证；结构为引言、主体、结论；语言连贯；约 160 词。"
+    },
+    {
+      "kid": "252",
+      "k": "text",
+      "d": "medium",
+      "sc": 15,
+      "stem": "Write an essay of about 160 words on the following topic: Traditional festivals are losing their appeal among young people. What are the causes, and what can be done?",
+      "a": "参考范文：Traditional festivals seem less exciting to many young people today. One cause is that modern life offers far more entertainment, from online games to travelling, so the old customs no longer feel special. Another cause is that young people often know the name of a festival but not its story or meaning. To change this, schools and communities can invite students to take part in preparing festival food, telling folk stories and making handicrafts. Families can also keep small rituals, such as making dumplings together or visiting elders. When young people understand why a festival matters, they are more likely to keep it alive. Tradition survives not by being protected in museums, but by being practised in daily life.",
+      "e": "评分要点：分析原因（至少两点）；提出可行措施；有个人判断；结构完整；约 160 词。"
+    },
+    {
+      "kid": "252",
+      "k": "text",
+      "d": "medium",
+      "sc": 15,
+      "stem": "Write an essay of about 160 words on the following topic: More people are choosing public transport or bicycles instead of private cars. Discuss the benefits of this change.",
+      "a": "参考范文：In many cities, more residents now take the subway or ride shared bicycles instead of driving. This change brings clear benefits. First, it reduces air pollution and traffic noise, which improves public health. Second, it eases congestion: a bus carrying fifty people takes far less road space than fifty cars. Third, it saves money for individuals, since fuel, parking and maintenance are expensive. Of course, public transport must be reliable and comfortable before people give up their cars, so governments should invest in better routes and safer bike lanes. If these conditions are met, green travel is not a sacrifice but a better way of living in a crowded city.",
+      "e": "评分要点：围绕益处展开，至少三点；有必要的条件说明；语言准确；约 160 词。"
+    },
+    {
+      "kid": "252",
+      "k": "text",
+      "d": "medium",
+      "sc": 15,
+      "stem": "Write an essay of about 160 words on the following topic: Lifelong learning is becoming necessary in a rapidly changing job market. Do you agree?",
+      "a": "参考范文：I strongly agree that lifelong learning has become necessary. Technologies appear and disappear within a decade, and the skills that secure a job today may be outdated tomorrow. A programmer who stops learning will soon fall behind, just as a teacher who ignores new tools will struggle to reach students. Lifelong learning, however, does not mean collecting certificates. It means keeping curiosity, reading widely and being willing to start as a beginner again. Employers can support this by offering training time, and individuals can set aside a few hours each week for study. The reward is not only a better career but also a mind that stays alive.",
+      "e": "评分要点：明确表态；说明理由并举例；界定概念；提出做法；约 160 词。"
+    },
+    {
+      "kid": "252",
+      "k": "text",
+      "d": "medium",
+      "sc": 15,
+      "stem": "Write an essay of about 160 words on the following topic: Some people worry that artificial intelligence will take away many jobs. What is your view?",
+      "a": "参考范文：Concerns about artificial intelligence replacing workers are understandable, but I think the picture is more complex. AI is very good at repeated, rule-based tasks, such as sorting data or answering standard questions, so some positions will certainly disappear. At the same time, it creates new work: someone must design, check and maintain these systems, and someone must handle the cases that machines cannot judge. The real challenge is not the technology itself but whether people can learn to work with it. Governments should provide retraining, and schools should teach students to think critically rather than simply memorize. Used with care, AI can free people from dull work instead of pushing them out.",
+      "e": "评分要点：辩证分析；指出受影响与新增岗位；提出应对措施；约 160 词。"
+    },
+    {
+      "kid": "252",
+      "k": "text",
+      "d": "easy",
+      "sc": 15,
+      "stem": "Write an essay of about 160 words on the following topic: Volunteering is often said to benefit the volunteer as much as the people helped. Do you agree?",
+      "a": "参考范文：I agree with this view. Volunteers certainly help others, but they also gain something that cannot be bought. When students teach children in a rural school or guide visitors in a museum, they learn to explain ideas clearly and to deal with unexpected problems. They also meet people whose lives are very different from their own, which broadens their understanding. Moreover, finishing a task that nobody forces them to do builds confidence. Of course, volunteering should not be treated as a way to decorate a resume; its value comes from real commitment. If volunteers give their time sincerely, the benefit is mutual, and sometimes the giver changes more than the receiver.",
+      "e": "评分要点：明确立场；从技能、视野、信心等角度论证；提醒动机；约 160 词。"
+    },
+    {
+      "kid": "252",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "A typical argumentative essay is organized as",
+      "o": [
+        "introduction, body paragraphs and conclusion",
+        "question, answer and example",
+        "title, poem and song",
+        "data, table and figure"
+      ],
+      "a": "A",
+      "e": "议论文基本结构为引言（提出观点）、主体（论证）、结论（总结）。"
+    },
+    {
+      "kid": "252",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "The main function of a topic sentence in a body paragraph is to",
+      "o": [
+        "state the central idea of that paragraph",
+        "give the writer's name",
+        "list all examples",
+        "repeat the title"
+      ],
+      "a": "A",
+      "e": "主题句概括该段中心意思，其余句子围绕它展开。"
+    },
+    {
+      "kid": "252",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "Which linking word signals a contrast between two ideas?",
+      "o": [
+        "However",
+        "Moreover",
+        "Therefore",
+        "Similarly"
+      ],
+      "a": "A",
+      "e": "however 表示转折；moreover 表递进，therefore 表因果，similarly 表类比。"
+    },
+    {
+      "kid": "252",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "In an essay describing a chart, the first paragraph should usually",
+      "o": [
+        "describe the main features of the data",
+        "give a personal story",
+        "list the writer's hobbies",
+        "argue for a policy"
+      ],
+      "a": "A",
+      "e": "图表作文首段应客观描述图表的主要数据特征，再引出观点。"
+    },
+    {
+      "kid": "252",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "Which is NOT appropriate in the concluding paragraph?",
+      "o": [
+        "Introducing a completely new argument",
+        "Restating the main idea",
+        "Summarizing key reasons",
+        "Offering a brief suggestion"
+      ],
+      "a": "A",
+      "e": "结论段应收束全文，不宜引入新的论点。"
+    },
+    {
+      "kid": "252",
+      "k": "singleChoice",
+      "d": "medium",
+      "sc": 2,
+      "stem": "In formal writing, which form is preferred?",
+      "o": [
+        "do not",
+        "don't",
+        "dont",
+        "do'nt"
+      ],
+      "a": "A",
+      "e": "正式书面语一般不使用缩写形式。"
+    },
+    {
+      "kid": "252",
+      "k": "singleChoice",
+      "d": "easy",
+      "sc": 2,
+      "stem": "If an essay is far shorter than the required length, the usual result is",
+      "o": [
+        "a loss of marks for incomplete content",
+        "a higher mark for conciseness",
+        "no effect at all",
+        "automatic full marks"
+      ],
+      "a": "A",
+      "e": "字数明显不足说明内容不完整，通常会被扣分。"
+    }
+  ]
+}

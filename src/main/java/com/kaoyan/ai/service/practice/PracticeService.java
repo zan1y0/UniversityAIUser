@@ -8,6 +8,7 @@ import static com.kaoyan.ai.common.Jsons.*;
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
 import com.kaoyan.ai.common.*;
+import com.kaoyan.ai.infrastructure.learning.LearningEventOutbox;
 import com.kaoyan.ai.persistence.repository.RecordRepository;
 import com.kaoyan.ai.service.analytics.KnowledgeTracingService;
 import com.kaoyan.ai.service.catalog.CatalogService;
@@ -25,11 +26,15 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class PracticeService {
+  @org.springframework.beans.factory.annotation.Value("${app.learning.independence-cooldown-seconds:1800}")
+  private long independenceCooldownSeconds;
+
   private final RecordRepository db;
   private final CatalogService catalog;
   private final AttemptMetadata metadata;
   private final KnowledgeTracingService knowledgeTracing;
   private final com.kaoyan.ai.infrastructure.ai.ModelGateway model;
+  private final LearningEventOutbox outbox;
 
   /**
    * 创建PracticeService实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
@@ -39,15 +44,18 @@ public class PracticeService {
    * @param metadata 作答、文件或任务元数据
    * @param model 模型调用组件或模型输出约束
    * @param knowledgeTracing 知识追踪和推荐业务服务
+   * @param outbox 学习行为事务性待投递箱
    */
   public PracticeService(
       RecordRepository db, CatalogService catalog, AttemptMetadata metadata,
-      com.kaoyan.ai.infrastructure.ai.ModelGateway model, KnowledgeTracingService knowledgeTracing) {
+      com.kaoyan.ai.infrastructure.ai.ModelGateway model, KnowledgeTracingService knowledgeTracing,
+      LearningEventOutbox outbox) {
     this.db = db;
     this.catalog = catalog;
     this.metadata = metadata;
     this.model = model;
     this.knowledgeTracing = knowledgeTracing;
+    this.outbox = outbox;
   }
 
   /**
@@ -143,6 +151,17 @@ public class PracticeService {
       case "op045" -> {
         String submittedAt = now();
         ObjectNode session = db.get("practice_sessions", c.path("id"), user);
+        String requestedAttemptId = b.path("attemptId").asText("");
+        if (!requestedAttemptId.isBlank()) {
+          ObjectNode prior = db.find("attempts", requestedAttemptId, user).orElse(null);
+          if (prior != null) {
+            require(
+                prior.path("sessionId").asText().equals(session.path("id").asText())
+                    && prior.path("questionVersionId").asText().equals(c.b("questionVersionId")),
+                "attemptId 不属于当前练习会话");
+            yield prior;
+          }
+        }
         ObjectNode selected = null;
         for (JsonNode x : session.path("questions"))
           if (x.path("versionId").asText().equals(c.b("questionVersionId")))
@@ -213,11 +232,13 @@ public class PracticeService {
         ObjectNode attempt =
             obj(
                 "id",
-                id(),
+                requestedAttemptId.isBlank() ? id() : requestedAttemptId,
                 "sessionId",
                 session.get("id"),
                 "questionVersionId",
                 c.b("questionVersionId"),
+                "recommendationId",
+                session.path("recommendationId").asText(null),
                 "answer",
                 b.get("answer"),
                 "correct",
@@ -235,11 +256,27 @@ public class PracticeService {
                 "createdAt",
                 now());
         metadata.copyQuestionMetadata(attempt, selected);
+        attempt.put("questionId", selected.path("id").asText());
+        attempt.put("questionKind", selected.path("kind").asText());
+        attempt.put("questionDifficulty", selected.path("difficulty").asText());
         attempt.set("durationMs", AttemptMetadata.duration(b.path("durationMs")));
         attempt.set("changed", b.get("changed"));
+        attempt.put("viewedExplanation", b.path("viewedExplanation").asBoolean(false));
+        boolean answeredBefore = db.list("attempts", user).stream().anyMatch(old ->
+            (old.path("questionVersionId").asText().equals(c.b("questionVersionId"))
+                || old.path("questionId").asText().equals(stored.path("question").path("id").asText()))
+                && recentlyExposed(old.path("createdAt").asText()));
+        boolean explanationRequested = db.list("behavior_events", user).stream().anyMatch(view ->
+            "server_explanation".equals(view.path("source").asText())
+                && c.b("questionVersionId").equals(view.path("itemId").asText())
+                && recentlyExposed(view.path("timestamp").asText()));
+        attempt.put("independent", !answeredBefore && !explanationRequested && !b.path("viewedExplanation").asBoolean(false));
+        attempt.put("origin", session.path("type").asText("practice"));
         attempt.put("submittedAt", submittedAt);
         assignSequence(user, session, attempt);
         db.create("attempts", attempt.path("id").asText(), user, attempt);
+        publishAnswerEvent(user, session, selected, attempt, source, b);
+        markRecommendationAnswered(user, session.path("recommendationId").asText(""), attempt);
         yield attempt;
       }
       case "op046" -> {
@@ -559,5 +596,107 @@ public class PracticeService {
       if (Instant.parse(a.path("createdAt").asText()).isAfter(limit)) return a;
     }
     return null;
+  }
+
+  /**
+   * 判题事务内写学习行为 outbox；Kafka 离线时先落库，恢复后由后台任务补发。
+   * 对错、难度、知识点、题型均取服务端保存值，不信任前端上报。
+   */
+  private void publishAnswerEvent(
+      String user, ObjectNode session, ObjectNode question, ObjectNode attempt,
+      String source, JsonNode body) {
+    String attemptId = attempt.path("id").asText();
+    ObjectNode event =
+        obj(
+            "eventId",
+            UUID.nameUUIDFromBytes((attemptId + "|answer_submit").getBytes(StandardCharsets.UTF_8))
+                .toString(),
+            "eventType",
+            "answer_submit",
+            "userId",
+            user,
+            "itemId",
+            attempt.path("questionVersionId").asText(),
+            "itemType",
+            "question",
+            "timestamp",
+            attempt.path("submittedAt").asText(),
+            "sessionId",
+            session.path("id").asText(),
+            "source",
+            source,
+            "attemptId",
+            attemptId,
+            "questionId",
+            attempt.path("questionId").asText(""),
+            "recommendationId",
+            attempt.path("recommendationId").asText(null),
+            "subjectId",
+            attempt.path("subjectId").asText(""),
+            "knowledgeId",
+            attempt.path("knowledgeId").asText(""),
+            "kind",
+            attempt.path("questionKind").asText(question.path("kind").asText("")),
+            "difficulty",
+            attempt.path("questionDifficulty").asText(question.path("difficulty").asText("")),
+            "correct",
+            attempt.path("correct").asBoolean(),
+            "durationMs",
+            attempt.path("durationMs").asLong(0),
+            "viewedExplanation",
+            attempt.path("viewedExplanation").asBoolean(false),
+            "independent",
+            attempt.path("independent").asBoolean(true),
+            "origin",
+            attempt.path("origin").asText("practice"),
+            "level",
+            body.path("level").asInt(0));
+    if (!catalog.isLeafKnowledge(attempt.path("subjectId").asText(),
+        attempt.path("knowledgeId").asText())) event.put("knowledgeId", "");
+    outbox.enqueue(user, "answer_submit", event);
+  }
+
+  private boolean recentlyExposed(String timestamp) {
+    try {
+      return java.time.Instant.parse(timestamp).isAfter(java.time.Instant.now()
+          .minusSeconds(Math.max(0, independenceCooldownSeconds)));
+    } catch (java.time.format.DateTimeParseException unknown) {
+      return true;
+    }
+  }
+
+  /** 运维重建沿用原始事实和事件标识，完全复用答题事件生产逻辑。 */
+  public void replayStoredAnswer(String user, ObjectNode saved) {
+    if (!saved.path("correct").isBoolean()) return;
+    ObjectNode stored;
+    try { stored = catalog.questionVersion(saved.path("questionVersionId").asText()); }
+    catch (ApiException missing) { return; }
+    ObjectNode question = (ObjectNode) stored.path("question");
+    ObjectNode attempt = saved.deepCopy();
+    metadata.copyQuestionMetadata(attempt, question);
+    attempt.put("questionId", question.path("id").asText());
+    attempt.put("questionKind", question.path("kind").asText());
+    attempt.put("questionDifficulty", question.path("difficulty").asText());
+    if (!attempt.hasNonNull("submittedAt")) attempt.put("submittedAt", attempt.path("createdAt").asText());
+    // 旧记录缺少独立性证据时采用保守值，保留作答统计。
+    if (!attempt.has("independent")) attempt.put("independent", false);
+    ObjectNode session = db.find("practice_sessions", attempt.path("sessionId").asText(), user)
+        .orElseGet(() -> obj("id", attempt.path("sessionId").asText()));
+    publishAnswerEvent(user, session, question, attempt,
+        attempt.path("source").asText("practice"), obj());
+  }
+
+  /** 推荐组被作答后标记状态，便于按 recommendationId 追踪闭环。 */
+  private void markRecommendationAnswered(String user, String recommendationId, ObjectNode attempt) {
+    if (recommendationId == null || recommendationId.isBlank()) return;
+    ObjectNode batch = db.find("recommendation_batches", recommendationId, user).orElse(null);
+    if (batch == null) return;
+    int version = db.version("recommendation_batches", recommendationId, user);
+    batch.put("status", "ANSWERED");
+    batch.put("answeredAt", now());
+    batch.put("attemptId", attempt.path("id").asText());
+    batch.put("answeredQuestionVersionId", attempt.path("questionVersionId").asText());
+    batch.put("version", version + 1);
+    db.update("recommendation_batches", recommendationId, user, batch, version);
   }
 }

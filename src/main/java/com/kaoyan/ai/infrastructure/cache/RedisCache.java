@@ -81,7 +81,7 @@ public class RedisCache {
 
   /**
    * 用于连通性检查；返回值正常为 PONG。
-   * 执行 Redis PING，供启动探测和真实连接测试确认服务响应。
+   * 执行 Redis PING，供启动探测和真实连接测试确认服务响应。最底层的字符串访问封装
    *
    * @return Redis 正常连接返回 PONG
    */

@@ -11,6 +11,7 @@ import com.kaoyan.ai.common.*;
 import com.kaoyan.ai.persistence.repository.ProgramQueryRepository;
 import com.kaoyan.ai.persistence.repository.RecordRepository;
 import com.kaoyan.ai.service.dispatch.DomainContext;
+import com.kaoyan.ai.service.program.ProgramSearchService;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Service;
 public class CatalogService {
   private final RecordRepository db;
   private final ProgramQueryRepository programs;
+  private final ProgramSearchService programSearch;
   /**
    * 模型为知识点生成的考点速记，键为 knowledgeId:type；仅保存在服务进程内，重启后按需重新生成。
    */
@@ -34,10 +36,13 @@ public class CatalogService {
    *
    * @param db 业务持久化访问组件
    * @param programs 院校专业查询仓储
+   * @param programSearch 关键词搜索服务
    */
-  public CatalogService(RecordRepository db, ProgramQueryRepository programs) {
+  public CatalogService(
+      RecordRepository db, ProgramQueryRepository programs, ProgramSearchService programSearch) {
     this.db = db;
     this.programs = programs;
+    this.programSearch = programSearch;
   }
 
   /**
@@ -141,9 +146,16 @@ public class CatalogService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   public ObjectNode subject(String id) {
-    for (ObjectNode t : records("knowledge_trees"))
-      if (t.path("subjectId").asText().equals(id)) return t;
-    throw ApiException.missing();
+    ObjectNode merged = null;
+    ArrayNode nodes = arr();
+    for (ObjectNode t : records("knowledge_trees")) {
+      if (!t.path("subjectId").asText().equals(id)) continue;
+      if (merged == null) merged = t.deepCopy();
+      for (JsonNode n : t.path("nodes")) nodes.add(n.deepCopy());
+    }
+    if (merged == null) throw ApiException.missing();
+    merged.set("nodes", nodes);
+    return merged;
   }
 
   /**
@@ -166,7 +178,17 @@ public class CatalogService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   public ObjectNode questionVersion(String id) {
-    return cachedPublicGet("questions", id);
+    try {
+      return cachedPublicGet("questions", id);
+    } catch (ApiException missing) {
+      // 题库导入时记录主键与题目版本号可能不同，回退按 payload.question.versionId 匹配。
+      for (ObjectNode record : records("questions")) {
+        if (id != null && id.equals(record.path("question").path("versionId").asText())) {
+          return record;
+        }
+      }
+      throw missing;
+    }
   }
 
   /**
@@ -205,8 +227,23 @@ public class CatalogService {
    * @param difficulty 可选题目难度条件
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
+  public boolean isLeafKnowledge(String subject, String knowledge) {
+    if (knowledge == null || knowledge.isBlank()) return false;
+    JsonNode tree;
+    try { tree = subject(subject); } catch (ApiException e) { return false; }
+    boolean found = false;
+    for (JsonNode node : tree.path("nodes")) {
+      if (knowledge.equals(node.path("parentId").asText())) return false;
+      if (knowledge.equals(node.path("id").asText())) found = true;
+    }
+    return found;
+  }
+
   public List<ObjectNode> questions(String subject, String knowledge, String difficulty) {
     return records("questions").stream()
+        .filter(q -> "published".equals(q.path("status").asText("published")))
+        .filter(q -> !q.path("published").isBoolean() || q.path("published").asBoolean())
+        .filter(q -> "published".equals(q.path("question").path("status").asText("published")))
         .filter(q -> q.path("question").path("subjectId").asText().equals(subject))
         .filter(
             q ->
@@ -276,7 +313,7 @@ public class CatalogService {
     JsonNode q = c.query(), b = c.body();
     return switch (op) {
       case "schoolOptions" -> programs.options(q);
-      case "op019" -> programs.search(q);
+      case "op019" -> programSearch.search(q);
       case "op020" -> {
         var data = programs.recommendationData(b.path("year").asInt(),
             SchoolRecommendations.candidateMajors(b), SchoolRecommendations.candidateCodes(b), SchoolRecommendations.candidateRegions(b));
@@ -310,7 +347,9 @@ public class CatalogService {
       case "op024" -> db.get("evaluations", c.path("id"), c.user());
       case "op025" -> {
         String key = c.q("subject") + ":" + c.q("examType") + ":" + c.q("year");
-        yield cachedPublicGet("knowledge_trees", key);
+        ObjectNode tree = cachedPublicGet("knowledge_trees", key).deepCopy();
+        tree.set("nodes", subject(tree.path("subjectId").asText()).path("nodes"));
+        yield publicTree(tree);
       }
       case "op027" -> {
         Map<String, JsonNode> points = new LinkedHashMap<>();
@@ -414,10 +453,10 @@ public class CatalogService {
     for (ObjectNode node : learningNodes(t)) {
       ObjectNode item = MAPPER.createObjectNode();
       item.set("id", node.get("id"));
-      item.set("parentId", node.get("parentId"));
+      item.set("parentId", node.path("parentId").asText("").isBlank() ? null : node.get("parentId"));
       item.set("name", node.get("name"));
       item.set("depth", node.get("depth"));
-      item.set("order", node.get("order"));
+      item.put("order", node.path("order").asInt(0));
       item.set("subjectId", node.get("subjectId"));
       nodes.add(item);
     }

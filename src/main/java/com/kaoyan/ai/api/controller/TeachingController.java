@@ -25,7 +25,7 @@ import org.springframework.web.multipart.MultipartFile;
 /**
  * 师生教学 HTTP 接口入口，处理指导关系、班级、任务发布、作业提交、附件和批改请求。
  * <p>职责边界：接收和绑定 HTTP 参数，读取当前请求身份并调用业务服务；数据持久化和核心业务规则由下层服务处理。</p>
- * <p>接口范围：{@code GET /api/v1/teacher/students}；{@code GET /api/v1/teacher/students/{id}/summary}；{@code GET /api/v1/teacher/tasks}；{@code POST /api/v1/teacher/tasks}；{@code PATCH /api/v1/teacher/tasks/{id}/cancel}；{@code GET /api/v1/teaching/teachers}；{@code POST /api/v1/teaching/teachers/{id}}；{@code DELETE /api/v1/teaching/teachers/{id}}；{@code GET /api/v1/teaching/tasks}；{@code PATCH /api/v1/teaching/tasks/{id}/complete}；{@code GET /api/v1/teacher/classes}；{@code POST /api/v1/teacher/classes}；{@code GET /api/v1/teaching/classes}；{@code POST /api/v1/teaching/classes/join}；{@code POST /api/v1/teaching/tasks/{id}/submission}；{@code PATCH /api/v1/teacher/tasks/{id}/grade}；{@code DELETE /api/v1/teaching/classes/{id}}；{@code POST /api/v1/teacher/classes/{id}/tasks}；{@code GET /api/v1/teacher/classes/{id}/students}；{@code POST /api/v1/teacher/tasks/publish}；{@code POST /api/v1/teaching/tasks/{id}/submission/attachment}；{@code GET /api/v1/teaching/tasks/{id}/submission/attachment}；{@code GET /api/v1/teacher/tasks/{id}/submission/attachment}。</p>
+ * <p>接口范围：{@code GET /api/v1/teacher/students}；{@code GET /api/v1/teacher/students/{id}/summary}；{@code GET /api/v1/teacher/tasks}；{@code POST /api/v1/teacher/tasks}；{@code PATCH /api/v1/teacher/tasks/{id}/cancel}；{@code GET /api/v1/teaching/teachers}；{@code POST /api/v1/teaching/teachers/{id}}；{@code DELETE /api/v1/teaching/teachers/{id}}；{@code GET /api/v1/teaching/tasks}；{@code PATCH /api/v1/teaching/tasks/{id}/complete}；{@code GET /api/v1/teacher/classes}；{@code POST /api/v1/teacher/classes}；{@code GET /api/v1/teaching/classes}；{@code POST /api/v1/teaching/classes/join}；{@code POST /api/v1/teaching/tasks/{id}/submission}；{@code PATCH /api/v1/teacher/tasks/{id}/grade}；{@code DELETE /api/v1/teaching/classes/{id}}；{@code POST /api/v1/teacher/classes/{id}/tasks}；{@code GET /api/v1/teacher/classes/{id}/students}；{@code POST /api/v1/teacher/tasks/publish}；{@code POST /api/v1/teaching/tasks/{id}/submission/attachment}；{@code GET /api/v1/teaching/tasks/{id}/submission/attachment}；{@code GET /api/v1/teacher/tasks/{id}/submission/attachment}；{@code GET /api/v1/teaching/tasks/{id}/attachments/{attachmentId}}。</p>
  * <p>主要协作依赖：{@code TeachingService teaching}；{@code SessionService sessions}；{@code ContractRegistry contract}。</p>
  */
 @RestController
@@ -453,6 +453,33 @@ public class TeachingController {
   @GetMapping("/api/v1/teacher/tasks/{id}/submission/attachment")
   public ResponseEntity<byte[]> teacherAttachment(@PathVariable String id, HttpServletRequest r) {
     return attachment("op113", id, true, r);
+  }
+
+  /**
+   * 下载老师随任务下发的作业附件；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
+   * <p>HTTP 接口：{@code GET /api/v1/teaching/tasks/{id}/attachments/{attachmentId}}；操作标识：{@code op144}。</p>
+   * <p>契约说明：任务所属学生或布置该任务的老师可下载，校验角色及资源归属。</p>
+   * <p>请求参数：path id（必填）；path attachmentId（必填）。</p>
+   * <p>响应约定：200 下载作业附件成功；400 业务错误；401 业务错误；403 业务错误；404 业务错误；500 业务错误。</p>
+   *
+   * @param id 教学任务 ID
+   * @param attachmentId 附件 ID
+   * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
+   * @return 包含 HTTP 状态、响应头及附件字节内容的接口响应
+   */
+  @GetMapping("/api/v1/teaching/tasks/{id}/attachments/{attachmentId}")
+  public ResponseEntity<byte[]> taskAttachment(@PathVariable String id, @PathVariable String attachmentId,
+      HttpServletRequest r) {
+    String user = validate("op144", null, Map.of("id", id, "attachmentId", attachmentId), r);
+    var file = teaching.taskAttachment(user, id, attachmentId);
+    MediaType type;
+    try { type = MediaType.parseMediaType(file.contentType()); }
+    catch (RuntimeException e) { type = MediaType.APPLICATION_OCTET_STREAM; }
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+        .contentType(type)
+        .header(HttpHeaders.CONTENT_DISPOSITION,
+            ContentDisposition.attachment().filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
+        .body(file.bytes());
   }
 
   /**
