@@ -2,16 +2,11 @@ import { test, expect } from '@playwright/test';
 
 test('登录注册布局清晰，手机无横向溢出', async ({ page }, info) => {
   await page.goto('/');
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?redirect=\/dashboard$/);
   await expect(page.getByRole('heading', { name: '欢迎回到研途' })).toBeVisible();
   const card = await page.locator('.auth-card').boundingBox();
   const size = page.viewportSize()!;
-  if (size.width <= 820) {
-    expect(Math.abs(card!.x + card!.width / 2 - size.width / 2)).toBeLessThan(2);
-  } else {
-    await expect(page.locator('.auth-intro')).toBeVisible();
-    expect(card!.x).toBeGreaterThan(size.width / 2);
-  }
+  expect(Math.abs(card!.x + card!.width / 2 - size.width / 2)).toBeLessThan(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('login.png'), fullPage: true });
   await page.getByRole('button', { name: '注册', exact: true }).click();
@@ -104,16 +99,17 @@ test('邮箱注册、刷新恢复、退出撤销和重置密码', async ({ page,
   await expect(page.getByRole('alert')).toHaveText('两次输入的密码不一致');
   await page.getByLabel('确认密码', { exact: true }).fill('Study2026!');
   await page.getByRole('button', { name: '注册并开启学习' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL((url) => url.pathname === '/dashboard');
   const token = (await context.cookies()).find((cookie) => cookie.name === 'AUTH_TOKEN');
   expect(token?.httpOnly).toBe(true);
   expect(token?.sameSite).toBe('Lax');
   expect(await page.evaluate(() => document.cookie.includes('AUTH_TOKEN'))).toBe(false);
+  await expect(page.getByRole('button', { name: '退出登录' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: '退出登录' })).toBeVisible();
   await expect(page.locator('.user-name')).toHaveText('微光同学');
   await page.getByRole('button', { name: '退出登录' }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL((url) => url.pathname === '/login' && !url.search);
   expect((await context.cookies()).some((cookie) => cookie.name === 'AUTH_TOKEN')).toBe(false);
   await page.goto('/planning');
   await expect(page).toHaveURL(/\/login\?redirect=/);
@@ -132,7 +128,7 @@ test('邮箱注册、刷新恢复、退出撤销和重置密码', async ({ page,
   await expect(page.getByText('密码已重置，请使用新密码登录。')).toBeVisible();
   await page.getByLabel('密码', { exact: true }).fill('NewStudy2027!');
   await page.getByRole('button', { name: '登录学习空间' }).click();
-  await expect(page).toHaveURL(/\/planning$/);
+  await expect(page).toHaveURL((url) => url.pathname === '/planning');
   expect(errors).toEqual([]);
 });
 

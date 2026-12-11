@@ -118,7 +118,7 @@ def main():
         if args.check:
             assert path.read_text(encoding='utf-8') == content, f'Outdated contract copy: {filename}'
         else:
-            path.write_text(content, encoding='utf-8')
+            path.write_text(content, encoding='utf-8', newline='\n')
     if args.check:
         generated = json.loads((ROOT / 'frontend/src/api/contract-data.json').read_text(encoding='utf-8'))
         assert generated['version'] == spec['info']['version'], 'Outdated frontend metadata version'

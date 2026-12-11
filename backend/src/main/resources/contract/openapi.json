@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "考研 AI 导学系统 · API 契约",
-    "version": "1.9.0-teaching-assignments",
+    "version": "1.10.0-unified-contract",
     "description": "与当前后端和仓库 frontend 对齐的前后端分离契约。新增 JWT 注册/登录/当前用户/退出及数字人附件上传；保留旧 Session 登录兼容。JWT 通过 HttpOnly AUTH_TOKEN Cookie 签发，不在响应 JSON 返回；也接受 Bearer JWT。所有写请求（包括 Bearer 调用、注册和登录）仍须携带 SESSION Cookie 绑定的 X-CSRF-Token。示例均为合成数据。 访问令牌默认900秒，HttpOnly REFRESH_TOKEN 最长7天且每次轮换；30分钟无认证请求失效。POST /auth/refresh 携带 SESSION 与 CSRF，旧刷新凭证重用会撤销会话。"
   },
   "servers": [
@@ -30732,7 +30732,7 @@
     },
     "/api/v1/teaching/tasks/{id}/attachments/{attachmentId}": {
       "get": {
-        "operationId": "op144",
+        "operationId": "op907",
         "tags": [
           "T01 教学与指导"
         ],
@@ -30848,6 +30848,1887 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error500"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/practice/recommendations": {
+      "get": {
+        "operationId": "op144",
+        "tags": [
+          "M06 刷题错题本专项训练"
+        ],
+        "summary": "获取实时推荐题组",
+        "description": "以 Flink 输出的叶子知识点掌握状态为依据；默认 3 道，排除原题与已作答题。",
+        "parameters": [
+          {
+            "name": "subjectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID"
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "knowledgeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID"
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "singleChoice",
+                "multipleChoice",
+                "text",
+                "numeric"
+              ]
+            },
+            "example": "singleChoice"
+          },
+          {
+            "name": "attemptId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID"
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "example": 3
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeRecommendationsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/practice/recommendations/status": {
+      "get": {
+        "operationId": "op145",
+        "tags": [
+          "M06 刷题错题本专项训练"
+        ],
+        "summary": "查询推荐是否已更新",
+        "description": "供提交后短轮询，避免把上一组结果当成本次结果。",
+        "parameters": [
+          {
+            "name": "subjectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID"
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "knowledgeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID"
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "singleChoice",
+                "multipleChoice",
+                "text",
+                "numeric"
+              ]
+            },
+            "example": "singleChoice"
+          },
+          {
+            "name": "attemptId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID"
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeRecommendationStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/practice/recommendations/{id}/events": {
+      "post": {
+        "operationId": "op146",
+        "tags": [
+          "M06 刷题错题本专项训练"
+        ],
+        "summary": "记录推荐曝光或点击",
+        "description": "携带 recommendationId 与关联 attemptId，写入行为事件用于闭环追踪。",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "资源 UUID；必须属于当前会话用户或公开资料",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID",
+              "examples": [
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "文本"
+            },
+            "description": "从 GET /session/csrf 获取；登录也须携带。",
+            "example": "example-value"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "eventType": {
+                    "type": "string",
+                    "enum": [
+                      "exposure",
+                      "click",
+                      "dismiss"
+                    ]
+                  },
+                  "itemId": {
+                    "type": "string"
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "eventType"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationEventResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/practice/recommendations/{id}/start": {
+      "post": {
+        "operationId": "op147",
+        "tags": [
+          "M06 刷题错题本专项训练"
+        ],
+        "summary": "开始推荐练习组",
+        "description": "把一次推荐组转换为专项练习会话，继续复用判题、错题本与重练链路。",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "资源 UUID；必须属于当前会话用户或公开资料",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID",
+              "examples": [
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "文本"
+            },
+            "description": "从 GET /session/csrf 获取；登录也须携带。",
+            "example": "example-value"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationStartResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "已创建推荐练习会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/analytics/behavior-events": {
+      "post": {
+        "operationId": "op901",
+        "tags": [
+          "M10 学习数据仪表盘"
+        ],
+        "summary": "批量上报行为事件",
+        "description": "单批 1-50 条、总量不超过 64KB；eventId 必须是 UUID 且 7 天内唯一，occurredAt 须在近 7 天到未来 5 分钟内，page 须以 / 开头。逐条校验失败进入 rejected，不阻断整批。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BehaviorEventBatch"
+              },
+              "example": {
+                "sessionId": "sess-0001",
+                "appVersion": "1.9.0",
+                "events": [
+                  {
+                    "eventId": "11111111-1111-4111-8111-111111111111",
+                    "name": "page_view",
+                    "page": "/dashboard",
+                    "occurredAt": "2026-10-11T08:00:00Z",
+                    "props": {
+                      "dwellMs": 1200
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "事件批次已受理",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response901"
+                },
+                "example": {
+                  "code": "OK",
+                  "message": "example-value",
+                  "data": {
+                    "accepted": 1,
+                    "duplicate": 0,
+                    "droppedProps": 0,
+                    "rejected": [],
+                    "queuedAt": "2026-10-11T08:00:00Z",
+                    "topic": "example-value"
+                  },
+                  "traceId": "example-value"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED,INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                },
+                "example": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED,INSUFFICIENT_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error422"
+                },
+                "example": {
+                  "code": "VALIDATION_FAILED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error429"
+                },
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
+                },
+                "example": {
+                  "code": "INTERNAL_ERROR",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DEPENDENCY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                },
+                "example": {
+                  "code": "DEPENDENCY_UNAVAILABLE",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "文本"
+            },
+            "description": "从 GET /session/csrf 获取；登录也须携带。",
+            "example": "example-value"
+          }
+        ]
+      }
+    },
+    "/api/v1/analytics/behavior/features/{userId}": {
+      "get": {
+        "operationId": "op902",
+        "tags": [
+          "M10 学习数据仪表盘"
+        ],
+        "summary": "查询用户行为特征快照",
+        "description": "userId 传 me 表示本人；非管理员只能查自己。特征未生成时返回 404 FEATURE_NOT_READY。响应头带 X-Feature-Freshness（特征新鲜度秒数）。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "用户 ID 或 me",
+            "schema": {
+              "type": "string",
+              "description": "用户 ID 或 me",
+              "examples": [
+                "me"
+              ]
+            },
+            "example": "me"
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "description": "特征窗口：realtime 实时或 7d 近七天，缺省 realtime",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "realtime",
+                "7d"
+              ],
+              "default": "realtime"
+            },
+            "example": "realtime"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "特征快照",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response902"
+                },
+                "example": {
+                  "code": "OK",
+                  "message": "example-value",
+                  "data": {
+                    "userId": "11111111-1111-4111-8111-111111111111",
+                    "computedAt": "2026-10-11T08:00:00Z",
+                    "window": "realtime"
+                  },
+                  "traceId": "example-value"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED,INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                },
+                "example": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error403"
+                },
+                "example": {
+                  "code": "FORBIDDEN",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND,FEATURE_NOT_READY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                },
+                "example": {
+                  "code": "RESOURCE_NOT_FOUND",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error429"
+                },
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
+                },
+                "example": {
+                  "code": "INTERNAL_ERROR",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DEPENDENCY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                },
+                "example": {
+                  "code": "DEPENDENCY_UNAVAILABLE",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/behavior/features/{userId}/tags": {
+      "get": {
+        "operationId": "op903",
+        "tags": [
+          "M10 学习数据仪表盘"
+        ],
+        "summary": "查询用户画像标签",
+        "description": "按置信度下限过滤 7 天窗口内的画像标签；响应头带 X-Data-Origin。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "用户 ID 或 me",
+            "schema": {
+              "type": "string",
+              "description": "用户 ID 或 me",
+              "examples": [
+                "me"
+              ]
+            },
+            "example": "me"
+          },
+          {
+            "name": "minConfidence",
+            "in": "query",
+            "required": false,
+            "description": "置信度下限，0-1，缺省 0.6",
+            "schema": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0.6
+            },
+            "example": 0.6
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "画像标签",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response903"
+                },
+                "example": {
+                  "code": "OK",
+                  "message": "example-value",
+                  "data": {
+                    "userId": "11111111-1111-4111-8111-111111111111",
+                    "dataSource": "USER_BEHAVIOR_TRACKING",
+                    "tags": []
+                  },
+                  "traceId": "example-value"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED,INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                },
+                "example": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error403"
+                },
+                "example": {
+                  "code": "FORBIDDEN",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND,FEATURE_NOT_READY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                },
+                "example": {
+                  "code": "RESOURCE_NOT_FOUND",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error429"
+                },
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
+                },
+                "example": {
+                  "code": "INTERNAL_ERROR",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DEPENDENCY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                },
+                "example": {
+                  "code": "DEPENDENCY_UNAVAILABLE",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/behavior/features/query": {
+      "post": {
+        "operationId": "op904",
+        "tags": [
+          "M10 学习数据仪表盘"
+        ],
+        "summary": "批量查询用户行为特征",
+        "description": "userIds 1-100 个且不可重复；非管理员只能查询本人。未生成特征的 ID 进入 missing。响应头带 X-Data-Origin。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BehaviorFeatureQuery"
+              },
+              "example": {
+                "userIds": [
+                  "11111111-1111-4111-8111-111111111111"
+                ],
+                "window": "realtime"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "批量特征结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response904"
+                },
+                "example": {
+                  "code": "OK",
+                  "message": "example-value",
+                  "data": {
+                    "dataSource": "USER_BEHAVIOR_TRACKING",
+                    "items": [],
+                    "missing": []
+                  },
+                  "traceId": "example-value"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED,INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                },
+                "example": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error403"
+                },
+                "example": {
+                  "code": "FORBIDDEN",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error429"
+                },
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
+                },
+                "example": {
+                  "code": "INTERNAL_ERROR",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DEPENDENCY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                },
+                "example": {
+                  "code": "DEPENDENCY_UNAVAILABLE",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "文本"
+            },
+            "description": "从 GET /session/csrf 获取；登录也须携带。",
+            "example": "example-value"
+          }
+        ]
+      }
+    },
+    "/api/v1/analytics/behavior/metrics/{userId}": {
+      "get": {
+        "operationId": "op905",
+        "tags": [
+          "M10 学习数据仪表盘"
+        ],
+        "summary": "查询用户行为数值指标",
+        "description": "取实时窗口的 8 维行为指标；响应头带 X-Feature-Freshness。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "用户 ID 或 me",
+            "schema": {
+              "type": "string",
+              "description": "用户 ID 或 me",
+              "examples": [
+                "me"
+              ]
+            },
+            "example": "me"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "行为指标",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response905"
+                },
+                "example": {
+                  "code": "OK",
+                  "message": "example-value",
+                  "data": {
+                    "userId": "11111111-1111-4111-8111-111111111111",
+                    "computedAt": "2026-10-11T08:00:00Z",
+                    "dataSource": "USER_BEHAVIOR_TRACKING",
+                    "metrics": {}
+                  },
+                  "traceId": "example-value"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED,INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                },
+                "example": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error403"
+                },
+                "example": {
+                  "code": "FORBIDDEN",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND,FEATURE_NOT_READY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                },
+                "example": {
+                  "code": "RESOURCE_NOT_FOUND",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error429"
+                },
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
+                },
+                "example": {
+                  "code": "INTERNAL_ERROR",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DEPENDENCY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                },
+                "example": {
+                  "code": "DEPENDENCY_UNAVAILABLE",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/behavior/timeline/{userId}": {
+      "get": {
+        "operationId": "op906",
+        "tags": [
+          "M10 学习数据仪表盘"
+        ],
+        "summary": "查询脱敏行为时间线",
+        "description": "按 occurredAt 倒序返回脱敏事件摘要，limit 1-200 缺省 50；before 为游标时间，只返回早于该时间的事件。**只能查看本人。**",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "用户 ID 或 me",
+            "schema": {
+              "type": "string",
+              "description": "用户 ID 或 me",
+              "examples": [
+                "me"
+              ]
+            },
+            "example": "me"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "返回条数，1-200，缺省 50",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            },
+            "example": 50
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "游标时间（UTC，Z 结尾），只取早于该时刻的事件",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-10-11T08:00:00Z"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "行为时间线",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response906"
+                },
+                "example": {
+                  "code": "OK",
+                  "message": "example-value",
+                  "data": {
+                    "userId": "11111111-1111-4111-8111-111111111111",
+                    "dataSource": "USER_BEHAVIOR_TRACKING",
+                    "items": [],
+                    "nextBefore": null
+                  },
+                  "traceId": "example-value"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED,INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                },
+                "example": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error403"
+                },
+                "example": {
+                  "code": "FORBIDDEN",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error429"
+                },
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
+                },
+                "example": {
+                  "code": "INTERNAL_ERROR",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DEPENDENCY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                },
+                "example": {
+                  "code": "DEPENDENCY_UNAVAILABLE",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/practice/questions/{id}/preferences": {
+      "get": {
+        "operationId": "questionPreferencesGet",
+        "tags": [
+          "M06 刷题错题本专项训练"
+        ],
+        "summary": "查询本人的题目点赞与收藏",
+        "description": "按题目版本查询当前登录学生的偏好；未设置时均为 false。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "资源 UUID；必须属于当前会话用户或公开资料",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID",
+              "examples": [
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionPreferencesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED,INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                },
+                "example": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                },
+                "example": {
+                  "code": "RESOURCE_NOT_FOUND",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VERSION_CONFLICT,INVALID_STATE,IDEMPOTENCY_MISMATCH,PLAN_NOT_DRAFT,EXAM_CLOSED,ACCOUNT_EXISTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error409"
+                },
+                "example": {
+                  "code": "VERSION_CONFLICT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED,INSUFFICIENT_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error422"
+                },
+                "example": {
+                  "code": "VALIDATION_FAILED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error429"
+                },
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "重试等待秒数",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
+                },
+                "example": {
+                  "code": "INTERNAL_ERROR",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DEPENDENCY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                },
+                "example": {
+                  "code": "DEPENDENCY_UNAVAILABLE",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "PROVIDER_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error504"
+                },
+                "example": {
+                  "code": "PROVIDER_TIMEOUT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "questionPreferencesPut",
+        "tags": [
+          "M06 刷题错题本专项训练"
+        ],
+        "summary": "更新本人的题目点赞或收藏",
+        "description": "按题目版本查询当前登录学生的偏好；未设置时均为 false。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "资源 UUID；必须属于当前会话用户或公开资料",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID",
+              "examples": [
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "文本"
+            },
+            "description": "从 GET /session/csrf 获取；登录也须携带。",
+            "example": "example-value"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionPreferencesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED,INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                },
+                "example": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                },
+                "example": {
+                  "code": "RESOURCE_NOT_FOUND",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VERSION_CONFLICT,INVALID_STATE,IDEMPOTENCY_MISMATCH,PLAN_NOT_DRAFT,EXAM_CLOSED,ACCOUNT_EXISTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error409"
+                },
+                "example": {
+                  "code": "VERSION_CONFLICT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED,INSUFFICIENT_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error422"
+                },
+                "example": {
+                  "code": "VALIDATION_FAILED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error429"
+                },
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "重试等待秒数",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
+                },
+                "example": {
+                  "code": "INTERNAL_ERROR",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DEPENDENCY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                },
+                "example": {
+                  "code": "DEPENDENCY_UNAVAILABLE",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "PROVIDER_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error504"
+                },
+                "example": {
+                  "code": "PROVIDER_TIMEOUT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionPreferenceInput"
               }
             }
           }
@@ -33664,6 +35545,17 @@
             "examples": [
               "2026-10-11T08:00:00Z"
             ]
+          },
+          "recommendationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -33859,6 +35751,34 @@
                 "type": "null"
               }
             ]
+          },
+          "recommendationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questionId": {
+            "type": "string"
+          },
+          "questionKind": {
+            "type": "string"
+          },
+          "questionDifficulty": {
+            "type": "string"
+          },
+          "viewedExplanation": {
+            "type": "boolean"
+          },
+          "independent": {
+            "type": "boolean"
+          },
+          "origin": {
+            "type": "string"
           }
         },
         "required": [
@@ -40283,6 +42203,26 @@
                 "type": "null"
               }
             ]
+          },
+          "attemptId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "公开资源 UUID；禁止数字 ID"
+          },
+          "recommendationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "公开资源 UUID；禁止数字 ID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "viewedExplanation": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -45335,6 +47275,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          },
+          "knowledgeName": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "知识点名称，取自知识树 nodes[].name；缺失时前端回退到知识点 ID。"
           }
         },
         "required": [
@@ -45481,6 +47426,16 @@
               }
             ],
             "description": "推理服务返回的策略分数，规则降级时为 null。"
+          },
+          "knowledgeName": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "知识点名称，取自知识树 nodes[].name；缺失时前端回退到知识点 ID。"
+          },
+          "questionStem": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "题干摘要，取自题库 questions[].stem；缺失时前端回退到题目 ID。"
           }
         },
         "required": [
@@ -46990,6 +48945,1064 @@
           "fileName",
           "contentType",
           "sizeBytes"
+        ],
+        "additionalProperties": false
+      },
+      "BehaviorEventInput": {
+        "type": "object",
+        "description": "单条行为事件；name 须属于行为事件目录，props 会按目录白名单裁剪。",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "客户端生成的幂等标识"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "行为事件名，取值为行为事件目录中的已知事件"
+          },
+          "page": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^/[^\\s?#]*$",
+            "description": "页面路径，须以 / 开头且不含查询串"
+          },
+          "module": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "业务模块，缺省按页面推断"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "事件发生时间，UTC，Z 结尾"
+          },
+          "props": {
+            "type": "object",
+            "description": "事件附加属性，按目录白名单裁剪"
+          },
+          "itemId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "itemType": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "recommendationId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "attemptId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "subjectId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "knowledgeId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "difficulty": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "eventId",
+          "name",
+          "page",
+          "occurredAt"
+        ],
+        "additionalProperties": false
+      },
+      "BehaviorEventBatch": {
+        "type": "object",
+        "description": "行为事件批次，单批 1-50 条且不超过 64KB。",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "客户端会话标识"
+          },
+          "appVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "客户端版本"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "发送时间，可缺省"
+          },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/BehaviorEventInput"
+            }
+          }
+        },
+        "required": [
+          "sessionId",
+          "appVersion",
+          "events"
+        ],
+        "additionalProperties": false
+      },
+      "BehaviorIngestReceipt": {
+        "type": "object",
+        "description": "受理回执；被拒条目按条返回原因，不阻断整批。",
+        "properties": {
+          "accepted": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "duplicate": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "droppedProps": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rejected": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "eventId": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "INVALID_PROPS",
+                    "UNKNOWN_EVENT",
+                    "TIME_OUT_OF_RANGE",
+                    "TOO_LARGE"
+                  ]
+                }
+              },
+              "required": [
+                "eventId",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "queuedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "topic": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accepted",
+          "duplicate",
+          "droppedProps",
+          "rejected",
+          "queuedAt",
+          "topic"
+        ],
+        "additionalProperties": false
+      },
+      "BehaviorFeatureSnapshot": {
+        "type": "object",
+        "description": "行为特征快照，字段由特征任务生成；未生成时接口返回 404 FEATURE_NOT_READY。"
+      },
+      "BehaviorTags": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "dataSource": {
+            "type": "string",
+            "const": "USER_BEHAVIOR_TRACKING"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "userId",
+          "dataSource",
+          "tags"
+        ],
+        "additionalProperties": false
+      },
+      "BehaviorFeatureQuery": {
+        "type": "object",
+        "properties": {
+          "userIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "window": {
+            "type": "string",
+            "enum": [
+              "realtime",
+              "7d"
+            ],
+            "default": "realtime"
+          }
+        },
+        "required": [
+          "userIds"
+        ],
+        "additionalProperties": false
+      },
+      "BehaviorFeatureBatch": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "type": "string",
+            "const": "USER_BEHAVIOR_TRACKING"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BehaviorFeatureSnapshot"
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dataSource",
+          "items",
+          "missing"
+        ],
+        "additionalProperties": false
+      },
+      "BehaviorMetrics": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "computedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dataSource": {
+            "type": "string",
+            "const": "USER_BEHAVIOR_TRACKING"
+          },
+          "metrics": {
+            "type": "object",
+            "description": "8 维行为指标，键由特征任务定义"
+          }
+        },
+        "required": [
+          "userId",
+          "computedAt",
+          "dataSource",
+          "metrics"
+        ],
+        "additionalProperties": false
+      },
+      "BehaviorTimeline": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "dataSource": {
+            "type": "string",
+            "const": "USER_BEHAVIOR_TRACKING"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "eventId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "page": {
+                  "type": "string"
+                },
+                "module": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "脱敏后的事件摘要"
+                }
+              },
+              "required": [
+                "eventId",
+                "name",
+                "occurredAt",
+                "page",
+                "summary"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextBefore": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "下一页游标；没有更多时为 null"
+          }
+        },
+        "required": [
+          "userId",
+          "dataSource",
+          "items",
+          "nextBefore"
+        ],
+        "additionalProperties": false
+      },
+      "Response901": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/BehaviorIngestReceipt"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response902": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/BehaviorFeatureSnapshot"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response903": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/BehaviorTags"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response904": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/BehaviorFeatureBatch"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response905": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/BehaviorMetrics"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response906": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/BehaviorTimeline"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "PracticeRecommendationItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "公开资源 UUID；禁止数字 ID",
+            "examples": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "公开资源 UUID；禁止数字 ID",
+            "examples": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "公开资源 UUID；禁止数字 ID",
+            "examples": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          },
+          "knowledgeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "公开资源 UUID；禁止数字 ID",
+            "examples": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "singleChoice",
+              "multipleChoice",
+              "text",
+              "numeric"
+            ],
+            "description": "固定枚举；区分大小写"
+          },
+          "stem": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000,
+            "description": "文本"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "minItems": 0,
+            "maxItems": 20
+          },
+          "difficulty": {
+            "type": "string",
+            "enum": [
+              "easy",
+              "medium",
+              "hard"
+            ],
+            "description": "固定枚举；区分大小写"
+          },
+          "maxScore": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 150,
+            "description": "JSON 数值，不传字符串"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "minItems": 0,
+            "maxItems": 30
+          },
+          "knowledgeVersion": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "difficultyGrade": {
+            "type": "string"
+          },
+          "knowledgeName": {
+            "type": "string"
+          },
+          "related": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "versionId",
+          "subjectId",
+          "knowledgeId",
+          "kind",
+          "stem",
+          "options",
+          "difficulty",
+          "maxScore",
+          "sources"
+        ],
+        "additionalProperties": false,
+        "description": "练习和模考试题展示 DTO，绝不包含正确答案或解析。非选择题 options=[]。"
+      },
+      "PracticeRecommendationStatus": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "attemptId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "retryAfterMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "targetDifficulty": {
+            "type": "string",
+            "enum": [
+              "easy",
+              "medium",
+              "hard"
+            ]
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stateVersion": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "attemptId",
+          "pending",
+          "ready",
+          "reason",
+          "retryAfterMs"
+        ],
+        "additionalProperties": false
+      },
+      "PracticeRecommendationBatch": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "attemptId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "retryAfterMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "targetDifficulty": {
+            "type": "string",
+            "enum": [
+              "easy",
+              "medium",
+              "hard"
+            ]
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommendationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "knowledgeId": {
+            "type": "string"
+          },
+          "knowledgeName": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeRecommendationItem"
+            },
+            "maxItems": 3
+          },
+          "stateVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "flinkProcessedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stats": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "pending",
+          "ready",
+          "reason",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "RecommendationEventReceipt": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recorded": {
+            "type": "boolean"
+          },
+          "recommendationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "eventId",
+          "recorded",
+          "recommendationId"
+        ],
+        "additionalProperties": false
+      },
+      "PracticeRecommendationsResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PracticeRecommendationBatch"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "PracticeRecommendationStatusResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PracticeRecommendationStatus"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "RecommendationEventResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RecommendationEventReceipt"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "RecommendationStartResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PracticeSession"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "QuestionPreferences": {
+        "type": "object",
+        "properties": {
+          "liked": {
+            "type": "boolean"
+          },
+          "favorite": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "questionVersionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "liked",
+          "favorite"
+        ],
+        "additionalProperties": false
+      },
+      "QuestionPreferenceInput": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "liked",
+              "favorite"
+            ]
+          },
+          "value": {
+            "type": "boolean"
+          },
+          "sessionId": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "action",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "QuestionPreferencesResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/QuestionPreferences"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
         ],
         "additionalProperties": false
       }

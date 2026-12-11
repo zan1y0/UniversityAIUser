@@ -997,14 +997,23 @@ class BackendContractTests {
             202);
     String mid = accepted.path("messageId").asText();
     JsonNode msg = call(c, "GET", "/qa/messages/" + mid, null, null, 200);
-    if (Set.of("queued", "running").contains(msg.path("status").asText()))
-      call(
-          c,
-          "POST",
-          "/qa/messages/" + mid + "/cancel",
-          obj("version", msg.get("version")),
-          null,
-          200);
+    if (Set.of("queued", "running").contains(msg.path("status").asText())) {
+      // Worker 可能在读取后推进版本；冲突时必须确认确有并发更新，不能把 409 当成取消成功。
+      MvcResult cancelled = mvc.perform(post(PREFIX + "/qa/messages/" + mid + "/cancel")
+          .session(c.session).header("X-CSRF-Token", c.csrf)
+          .contentType(MediaType.APPLICATION_JSON).content(obj("version", msg.get("version")).toString()))
+          .andReturn();
+      JsonNode cancellation = parse(cancelled.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+      if (cancelled.getResponse().getStatus() == 409) {
+        assertEquals("VERSION_CONFLICT", cancellation.path("code").asText());
+        JsonNode updated = call(c, "GET", "/qa/messages/" + mid, null, null, 200);
+        assertTrue(updated.path("version").asInt() > msg.path("version").asInt());
+      } else {
+        assertEquals(200, cancelled.getResponse().getStatus(), cancellation.toString());
+        assertEquals("cancelled", cancellation.path("data").path("status").asText());
+        assertEquals(msg.path("version").asInt() + 1, cancellation.path("data").path("version").asInt());
+      }
+    }
     call(c, "DELETE", "/files/" + fid, null, null, 204);
   }
 
@@ -1356,6 +1365,37 @@ class BackendContractTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
+  @Test
+  @Order(20)
+  void recommendationAndPreferenceContractsKeepStudentOwnership() throws Exception {
+    Client student = login("student2");
+    String query = "?subjectId=30000000-0000-4000-8000-000000000003"
+        + "&knowledgeId=92000000-0000-4000-8000-000000000001&kind=singleChoice";
+    JsonNode status = call(student, "GET", "/practice/recommendations/status" + query, null, null, 200);
+    assertTrue(status.path("ready").asBoolean());
+    assertTrue(status.path("attemptId").isNull());
+    JsonNode batch = call(student, "GET", "/practice/recommendations" + query, null, null, 200);
+    assertFalse(batch.path("items").isEmpty());
+    assertTrue(batch.path("items").size() <= 3);
+    String batchId = batch.path("recommendationId").asText();
+    JsonNode event = call(student, "POST", "/practice/recommendations/" + batchId + "/events",
+        obj("eventType", "click"), null, 200);
+    assertTrue(event.path("recorded").asBoolean());
+    JsonNode session = call(student, "POST", "/practice/recommendations/" + batchId + "/start",
+        null, null, 200);
+    assertEquals(batchId, session.path("recommendationId").asText());
+    assertFalse(session.toString().contains("correctAnswer"));
+    String preferencePath = "/practice/questions/" + session.path("questions").path(0).path("versionId").asText()
+        + "/preferences";
+    JsonNode preference = call(student, "PUT", preferencePath, obj("action", "liked", "value", true), null, 200);
+    contract.validate(contract.schema("QuestionPreferences"), preference, 500);
+    assertTrue(call(student, "GET", preferencePath, null, null, 200).path("liked").asBoolean());
+    Client other = login("student");
+    assertFalse(call(other, "GET", preferencePath, null, null, 200).path("liked").asBoolean());
+    call(other, "POST", "/practice/recommendations/" + batchId + "/start", null, null, 404);
+    call(student, "PUT", preferencePath, obj("action", "liked", "value", "yes"), null, 422);
+  }
+
   @AfterAll
   static void report() throws Exception {
     Files.createDirectories(Path.of("target/verification"));

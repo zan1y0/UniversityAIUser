@@ -457,7 +457,7 @@ public class TeachingController {
 
   /**
    * 下载老师随任务下发的作业附件；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
-   * <p>HTTP 接口：{@code GET /api/v1/teaching/tasks/{id}/attachments/{attachmentId}}；操作标识：{@code op144}。</p>
+   * <p>HTTP 接口：{@code GET /api/v1/teaching/tasks/{id}/attachments/{attachmentId}}；操作标识：{@code op907}。</p>
    * <p>契约说明：任务所属学生或布置该任务的老师可下载，校验角色及资源归属。</p>
    * <p>请求参数：path id（必填）；path attachmentId（必填）。</p>
    * <p>响应约定：200 下载作业附件成功；400 业务错误；401 业务错误；403 业务错误；404 业务错误；500 业务错误。</p>
@@ -470,7 +470,7 @@ public class TeachingController {
   @GetMapping("/api/v1/teaching/tasks/{id}/attachments/{attachmentId}")
   public ResponseEntity<byte[]> taskAttachment(@PathVariable String id, @PathVariable String attachmentId,
       HttpServletRequest r) {
-    String user = validate("op144", null, Map.of("id", id, "attachmentId", attachmentId), r);
+    String user = validate("op907", null, Map.of("id", id, "attachmentId", attachmentId), r);
     var file = teaching.taskAttachment(user, id, attachmentId);
     MediaType type;
     try { type = MediaType.parseMediaType(file.contentType()); }

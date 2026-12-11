@@ -1,5 +1,5 @@
 // 从 contracts/openapi.json 生成；禁止手工修改。
-export const CONTRACT_VERSION = "1.8.0-school-decisions";
+export const CONTRACT_VERSION = "1.10.0-unified-contract";
 export type Source = { "title": string; "url": string; "publisher": string; "publishedAt": (string) | (null); "retrievedAt": string; "version": string };
 export type CurrentUser = { "id": string; "loginName": string; "displayName": string };
 export type Baseline = { "subjectId": string; "score": number; "maxScore": number };
@@ -38,7 +38,7 @@ export type QaMessageInput = ({ "subjectId"?: string; "text": string; "requestId
 export type QaGuidance = { "steps": (string)[]; "hints": (string)[]; "method": string; "sources": (Source)[]; "modelVersion": string };
 export type QaMessage = { "id": string; "conversationId": string; "role": "user" | "assistant"; "inputText": string; "status": "queued" | "running" | "completed" | "failed_retryable" | "failed" | "cancelled"; "guidance": (QaGuidance) | (null); "contextVersion": number; "version": number; "createdAt": string };
 export type QaResult = { "kind": "qa"; "message": QaMessage };
-export type PracticeSession = { "id": string; "type": "daily" | "weekly" | "special"; "subjectId": string; "knowledgeId": (string) | (null); "difficulty": "easy" | "medium" | "hard"; "questions": (Question)[]; "createdAt": string };
+export type PracticeSession = { "id": string; "type": "daily" | "weekly" | "special"; "subjectId": string; "knowledgeId": (string) | (null); "difficulty": "easy" | "medium" | "hard"; "questions": (Question)[]; "createdAt": string; "recommendationId"?: (string) | (null) };
 export type PracticeAttempt = { "id": string; "sessionId": string; "questionVersionId": string; "answer": Answer; "correct": boolean; "score": number; "maxScore": number; "correctAnswer": Answer; "explanation": Explanation; "wrongItemId": (string) | (null); "createdAt": string; "durationMs"?: (number) | (null); "changed"?: (boolean) | (null); "knowledgeId"?: (string) | (null); "subjectId"?: (string) | (null); "knowledgeVersion"?: (number) | (null); "difficultyGrade"?: ("easy" | "medium" | "hard") | (null); "seq"?: (number) | (null); "attemptNo"?: (number) | (null); "submittedAt"?: (string) | (null); "recommendationId"?: (string) | (null); "questionId"?: string; "questionKind"?: string; "questionDifficulty"?: string; "viewedExplanation"?: boolean; "independent"?: boolean; "origin"?: string };
 export type WrongItem = { "id": string; "question": Question; "attemptCount": number; "lastAttemptAt": string; "mastered": boolean; "knowledgeId": string; "version": number; "subjectId": string; "source": "required" | "professional"; "courseName": string; "status": "pending" | "mastered"; "removed": boolean; "removedAt"?: string | null };
 export type KnowledgeProgress = { "subjectId": string; "timeRange": "week" | "month" | "all"; "items": ({ "knowledgeId": string; "attemptCount": number; "correctCount": number; "mastery": (number) | (null) })[]; "algorithmVersion": string };
@@ -324,9 +324,9 @@ export type Response137 = { "code": "OK"; "message": string; "traceId": string; 
 export type Request138 = { "announcement": string; "reason": string };
 export type Response138 = { "code": "OK"; "message": string; "traceId": string; "data": {  } };
 export type ExamScoreDimension = { "name": string; "score": number; "maxScore": number; "feedback": string; "questionId"?: (string) | (null); "questionVersionId"?: (string) | (null); "correct"?: (boolean) | (null) };
-export type MasteryEstimate = { "knowledgeName"?: string; "knowledgeId": string; "sampleCount": number; "mastery": (number) | (null); "confidence": (number) | (null); "stddev": (number) | (null); "weight": (number) | (null); "source": "model" | "blend" | "bandit" | "greedy" | "rule"; "modelVersion": string };
+export type MasteryEstimate = { "knowledgeId": string; "sampleCount": number; "mastery": (number) | (null); "confidence": (number) | (null); "stddev": (number) | (null); "weight": (number) | (null); "source": "model" | "blend" | "bandit" | "greedy" | "rule"; "modelVersion": string; "knowledgeName"?: string };
 export type RecommendationReason = { "code": string; "message": string; "sampleCount"?: number; "correctCount"?: number; "prerequisiteId"?: string; "mastery"?: (number) | (null) };
-export type KnowledgeRecommendation = { "knowledgeName"?: string; "questionStem"?: string; "questionVersionId": string; "knowledgeId": string; "confidence": (number) | (null); "stddev": (number) | (null); "weight": (number) | (null); "source": "model" | "blend" | "bandit" | "greedy" | "rule"; "modelVersion": string; "reason": RecommendationReason; "questionId"?: string; "rank"?: number; "ucbScore"?: (number) | (null) };
+export type KnowledgeRecommendation = { "questionVersionId": string; "knowledgeId": string; "confidence": (number) | (null); "stddev": (number) | (null); "weight": (number) | (null); "source": "model" | "blend" | "bandit" | "greedy" | "rule"; "modelVersion": string; "reason": RecommendationReason; "questionId"?: string; "rank"?: number; "ucbScore"?: (number) | (null); "knowledgeName"?: string; "questionStem"?: string };
 export type TrainingSequenceEvent = { "userId": string; "eventId": string; "source": "practice" | "exam"; "sessionId": string; "seq": number; "questionVersionId": string; "knowledgeId": (string) | (null); "subjectId": (string) | (null); "knowledgeVersion": (number) | (null); "difficultyGrade": ("easy" | "medium" | "hard") | (null); "status": "answered" | "skipped" | "unanswered"; "correct": (boolean) | (null); "score": (number) | (null); "maxScore": (number) | (null); "scoreRatio": (number) | (null); "createdAt": string; "scoredAt": string; "durationMs": (number) | (null); "qualityFlags": (string)[]; "attemptNo"?: (number) | (null); "changed"?: (boolean) | (null) };
 export type MasteryEstimates = { "subjectId": string; "asOf": string; "items": (KnowledgeMasteryDetail)[]; "algorithmVersion"?: string };
 export type Response139 = { "code": "OK"; "message": string; "data": MasteryEstimates; "traceId": string };
@@ -368,7 +368,9 @@ export type SchoolOptions = { "years": (number)[]; "selectedYear": (number) | (n
 export type ResponseSchoolOptions = { "code": "OK"; "message": string; "data": SchoolOptions; "traceId": string };
 export type Response142 = { "code": "OK"; "message": string; "data": WrongItem; "traceId": string };
 export type Response143 = { "code": "OK"; "message": string; "data": PracticeSession; "traceId": string };
-export type BehaviorEventInput = { "eventId": string; "name": string; "page": string; "module"?: string; "occurredAt": string; "props"?: {  } };
+export type TeachingTaskAttachmentInput = { "fileName": string; "contentType": string; "data": string };
+export type TeachingTaskAttachment = { "id": string; "fileName": string; "contentType": string; "sizeBytes": number };
+export type BehaviorEventInput = { "eventId": string; "name": string; "page": string; "module"?: string; "occurredAt": string; "props"?: {  }; "itemId"?: string; "itemType"?: string; "source"?: string; "recommendationId"?: string; "attemptId"?: string; "subjectId"?: string; "knowledgeId"?: string; "kind"?: string; "difficulty"?: string };
 export type BehaviorEventBatch = { "sessionId": string; "appVersion": string; "sentAt"?: string; "events": (BehaviorEventInput)[] };
 export type BehaviorIngestReceipt = { "accepted": number; "duplicate": number; "droppedProps": number; "rejected": ({ "eventId": string; "reason": "INVALID_PROPS" | "UNKNOWN_EVENT" | "TIME_OUT_OF_RANGE" | "TOO_LARGE" })[]; "queuedAt": string; "topic": string };
 export type BehaviorFeatureSnapshot = {  };
@@ -377,14 +379,23 @@ export type BehaviorFeatureQuery = { "userIds": (string)[]; "window"?: "realtime
 export type BehaviorFeatureBatch = { "dataSource": "USER_BEHAVIOR_TRACKING"; "items": (BehaviorFeatureSnapshot)[]; "missing": (string)[] };
 export type BehaviorMetrics = { "userId": string; "computedAt": string; "dataSource": "USER_BEHAVIOR_TRACKING"; "metrics": {  } };
 export type BehaviorTimeline = { "userId": string; "dataSource": "USER_BEHAVIOR_TRACKING"; "items": ({ "eventId": string; "name": string; "occurredAt": string; "page": string; "module"?: string; "summary": string })[]; "nextBefore": string | null };
-export type TeachingTaskAttachmentInput = { "fileName": string; "contentType": string; "data": string };
-export type TeachingTaskAttachment = { "id": string; "fileName": string; "contentType": string; "sizeBytes": number };
 export type Response901 = { "code": "OK"; "message": string; "data": BehaviorIngestReceipt; "traceId": string };
 export type Response902 = { "code": "OK"; "message": string; "data": BehaviorFeatureSnapshot; "traceId": string };
 export type Response903 = { "code": "OK"; "message": string; "data": BehaviorTags; "traceId": string };
 export type Response904 = { "code": "OK"; "message": string; "data": BehaviorFeatureBatch; "traceId": string };
 export type Response905 = { "code": "OK"; "message": string; "data": BehaviorMetrics; "traceId": string };
 export type Response906 = { "code": "OK"; "message": string; "data": BehaviorTimeline; "traceId": string };
+export type PracticeRecommendationItem = { "id": string; "versionId": string; "subjectId": string; "knowledgeId": string; "kind": "singleChoice" | "multipleChoice" | "text" | "numeric"; "stem": string; "options": (Option)[]; "difficulty": "easy" | "medium" | "hard"; "maxScore": number; "sources": (Source)[]; "knowledgeVersion"?: (number) | (null); "difficultyGrade"?: string; "knowledgeName"?: string; "related"?: boolean; "reason"?: string };
+export type PracticeRecommendationStatus = { "pending": boolean; "ready": boolean; "attemptId": (string) | (null); "reason": string; "retryAfterMs": number; "level"?: number; "targetDifficulty"?: "easy" | "medium" | "hard"; "updatedAt"?: (string) | (null); "stateVersion"?: number };
+export type PracticeRecommendationBatch = { "pending": boolean; "ready": boolean; "attemptId"?: (string) | (null); "reason": string; "retryAfterMs"?: number; "level"?: number; "targetDifficulty"?: "easy" | "medium" | "hard"; "updatedAt"?: (string) | (null); "recommendationId"?: string; "subjectId"?: string; "knowledgeId"?: string; "knowledgeName"?: string; "kind"?: string; "items": (PracticeRecommendationItem)[]; "stateVersion"?: number; "generatedAt"?: string; "flinkProcessedAt"?: (string) | (null); "stats"?: {  } };
+export type RecommendationEventReceipt = { "eventId": string; "recorded": boolean; "recommendationId": string };
+export type PracticeRecommendationsResponse = { "code": "OK"; "message": string; "data": PracticeRecommendationBatch; "traceId": string };
+export type PracticeRecommendationStatusResponse = { "code": "OK"; "message": string; "data": PracticeRecommendationStatus; "traceId": string };
+export type RecommendationEventResponse = { "code": "OK"; "message": string; "data": RecommendationEventReceipt; "traceId": string };
+export type RecommendationStartResponse = { "code": "OK"; "message": string; "data": PracticeSession; "traceId": string };
+export type QuestionPreferences = { "liked": boolean; "favorite": boolean; "version"?: number; "questionVersionId"?: string };
+export type QuestionPreferenceInput = { "action": "liked" | "favorite"; "value": boolean; "sessionId"?: string };
+export type QuestionPreferencesResponse = { "code": "OK"; "message": string; "data": QuestionPreferences; "traceId": string };
 export interface Operations {
   op001: { input: {  }; output: Csrf };
   op002: { input: { body: LoginInput }; output: AuthIdentity };
@@ -546,15 +557,17 @@ export interface Operations {
   schoolOptions: { input: { query?: { "year"?: number } }; output: SchoolOptions };
   op142: { input: { path: { "id": string } }; output: WrongItem };
   op143: { input: { path: { "id": string } }; output: PracticeSession };
-  op144: { input: { query: { "subjectId": string; "knowledgeId"?: string; "kind"?: "singleChoice" | "multipleChoice" | "text" | "numeric"; "attemptId"?: string; "limit"?: number } }; output: unknown };
-  op145: { input: { query?: { "subjectId"?: string; "knowledgeId"?: string; "kind"?: "singleChoice" | "multipleChoice" | "text" | "numeric"; "attemptId"?: string } }; output: unknown };
-  op146: { input: { path: { "id": string }; body: { "eventType": "exposure" | "click" | "dismiss"; "itemId"?: string; "sessionId"?: string } }; output: unknown };
-  op147: { input: { path: { "id": string } }; output: unknown };
+  op907: { input: { path: { "id": string; "attachmentId": string } }; output: Blob };
+  op144: { input: { query: { "subjectId": string; "knowledgeId"?: string; "kind"?: "singleChoice" | "multipleChoice" | "text" | "numeric"; "attemptId"?: string; "limit"?: number } }; output: PracticeRecommendationBatch };
+  op145: { input: { query?: { "subjectId"?: string; "knowledgeId"?: string; "kind"?: "singleChoice" | "multipleChoice" | "text" | "numeric"; "attemptId"?: string } }; output: PracticeRecommendationStatus };
+  op146: { input: { path: { "id": string }; body: { "eventType": "exposure" | "click" | "dismiss"; "itemId"?: string; "sessionId"?: string } }; output: RecommendationEventReceipt };
+  op147: { input: { path: { "id": string } }; output: PracticeSession };
   op901: { input: { body: BehaviorEventBatch }; output: BehaviorIngestReceipt };
   op902: { input: { path: { "userId": string }; query?: { "window"?: "realtime" | "7d" } }; output: BehaviorFeatureSnapshot };
   op903: { input: { path: { "userId": string }; query?: { "minConfidence"?: number } }; output: BehaviorTags };
   op904: { input: { body: BehaviorFeatureQuery }; output: BehaviorFeatureBatch };
   op905: { input: { path: { "userId": string } }; output: BehaviorMetrics };
   op906: { input: { path: { "userId": string }; query?: { "limit"?: number; "before"?: string } }; output: BehaviorTimeline };
-  op907: { input: { path: { "id": string; "attachmentId": string } }; output: Blob };
+  questionPreferencesGet: { input: { path: { "id": string } }; output: QuestionPreferences };
+  questionPreferencesPut: { input: { path: { "id": string }; body: QuestionPreferenceInput }; output: QuestionPreferences };
 }

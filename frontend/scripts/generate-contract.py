@@ -1,7 +1,7 @@
 from pathlib import Path
 import json,re
 root=Path(__file__).resolve().parents[1]
-spec=json.loads((root/'contracts/openapi.json').read_text(encoding='utf-8'))
+spec=json.loads((root.parent/'contracts/openapi.json').read_text(encoding='utf-8'))
 schemas=spec['components']['schemas']
 def ts(s):
  if '$ref' in s:return s['$ref'].split('/')[-1]
@@ -40,6 +40,6 @@ for path,methods in spec['paths'].items():
   defs.append(f'  {o["operationId"]}: {{ input: {inp}; output: {out} }};')
   ops[o['operationId']]={'path':path,'method':method.upper(),'title':o['summary'],'tag':o['tags'][0],'description':o['description'],'parameters':ps,'body':next(iter(pb.values()))['schema'] if pb else None,'multipart':'multipart/form-data' in pb,'response':media.get('schema'),'status':int(next(c for c in o['responses'] if c.startswith('2'))),'idempotent':any(p['name']=='Idempotency-Key' for p in ps)}
 lines+=['export interface Operations {',*defs,'}']
-(root/'src/api/generated.ts').write_text('\n'.join(lines)+'\n',encoding='utf-8')
-(root/'src/api/contract-data.json').write_text(json.dumps({'version':spec['info']['version'],'schemas':schemas,'operations':ops},ensure_ascii=False,separators=(',',':')),encoding='utf-8')
+(root/'src/api/generated.ts').write_text('\n'.join(lines)+'\n',encoding='utf-8',newline='\n')
+(root/'src/api/contract-data.json').write_text(json.dumps({'version':spec['info']['version'],'schemas':schemas,'operations':ops},ensure_ascii=False,separators=(',',':')),encoding='utf-8',newline='\n')
 print('Generated',len(ops),'typed operations and',len(schemas),'schemas')

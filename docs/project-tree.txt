@@ -266,6 +266,7 @@ UniversityAIUser/
 │   │   │       │       │   ├── V25__question_preferences.sql
 │   │   │       │       │   ├── V26__program_search_outbox.sql
 │   │   │       │       │   ├── V27__daily_learning_statistics.sql
+│   │   │       │       │   ├── V28__teaching_assignment_attachments.sql
 │   │   │       │       │   ├── V2__jwt_sessions.sql
 │   │   │       │       │   ├── V3__rbac_teaching.sql
 │   │   │       │       │   ├── V4__study_supervision.sql
@@ -793,6 +794,7 @@ UniversityAIUser/
 │   │   └── validate_data.py
 │   ├── add-messaging-contract.py
 │   ├── import_programs_2023_2026.py
+│   ├── requirements-contract.txt
 │   ├── sync-contract.py
 │   ├── test-apifox.ps1
 │   └── update-school-decision-contract.py

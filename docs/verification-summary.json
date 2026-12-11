@@ -3,18 +3,22 @@
   "frontend": {
     "unitPassed": 58,
     "build": "passed",
-    "authE2ePassed": 2,
-    "authE2eFailed": 4
+    "authE2ePassed": 6,
+    "authE2eFailed": 0,
+    "authDevPassed": 6,
+    "authProductionPassed": 6
   },
   "backend": {
     "compilePackage": "passed",
-    "verifyPassed": false,
-    "tests": 178,
-    "failures": 8,
-    "skipped": 39,
+    "verifyPassed": true,
+    "tests": 179,
+    "failures": 0,
+    "skipped": 34,
     "newFailureNames": [],
     "mysqlPersistencePassed": 2,
-    "unchangedSourceResourceFiles": 285
+    "errors": 0,
+    "passed": 145,
+    "migrationBaselineUnchangedSourceFiles": 285
   },
   "httpSmoke": [
     {
@@ -40,5 +44,11 @@
       "errors": []
     }
   ],
-  "dockerEngineAvailable": false
+  "dockerEngineAvailable": false,
+  "contract": {
+    "version": "1.10.0-unified-contract",
+    "operations": 173,
+    "examplesValidated": 1603,
+    "copiesAndGeneratedMetadata": "passed"
+  }
 }

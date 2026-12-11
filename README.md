@@ -55,7 +55,7 @@ mvn package
 java -jar target/kaoyan-ai-server-0.0.1-SNAPSHOT.jar --spring.profiles.active=mysql
 ```
 
-接口入口为 `/api/v1`，CSRF 获取接口为 `GET /api/v1/session/csrf`。当前既有测试失败与外部服务限制见迁移记录。
+接口入口为 `/api/v1`，CSRF 获取接口为 `GET /api/v1/session/csrf`。回归结果及外部服务验证边界见迁移记录。
 
 ## 部署
 

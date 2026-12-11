@@ -37,6 +37,7 @@ public class RecommendationService {
   /** op144：取推荐题组；带 attemptId 时先确认 Flink 已处理该作答。 */
   public ObjectNode recommendations(
       String user, String subjectId, String knowledgeId, String kind, String attemptId, int requestedLimit) {
+    if (isBlank(attemptId)) attemptId = null;
     int limit = Math.max(1, Math.min(MAX_LIMIT, requestedLimit <= 0 ? DEFAULT_LIMIT : requestedLimit));
     ObjectNode attempt = null;
     if (attemptId != null && !attemptId.isBlank()) {
@@ -233,6 +234,7 @@ public class RecommendationService {
 
   /** op145：只查状态，不创建推荐组，供前端有界重试。 */
   public ObjectNode status(String user, String subjectId, String knowledgeId, String kind, String attemptId) {
+    if (isBlank(attemptId)) attemptId = null;
     ObjectNode attempt = null;
     if (!isBlank(attemptId)) {
       attempt = db.find("attempts", attemptId, user).orElse(null);
