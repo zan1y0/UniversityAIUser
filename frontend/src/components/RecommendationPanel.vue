@@ -1,36 +1,28 @@
+// 为练习页提供「推荐练习」：来源是后端已实现的 op140（GET /api/v1/analytics/recommendations）。
+// 该接口按知识追踪掌握度与规则兜底给出推荐的knowledge点与依据，不依赖外部大模型；
+// 点击推荐项时用 op043 按知识点创建一次专项练习。
 <script setup lang="ts">
 import { nextTick, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import { track, trackExposure } from '../composables/useBehaviorTracker';
-import type { PracticeSession } from '../api/generated';
+import type { KnowledgeRecommendations, PracticeSession } from '../api/generated';
 
 type Item = {
-  id: string;
-  versionId: string;
-  stem: string;
-  options: Array<{ id: string; text: string }>;
-  kind: string;
-  difficulty: string;
-  difficultyGrade: string;
   knowledgeId: string;
   knowledgeName: string;
-  related: boolean;
+  questionStem: string;
   reason: string;
+  confidence: number | null;
+  source: string;
+  modelVersion: string;
+  mastery: number | null;
 };
 
 type Group = {
-  recommendationId: string;
-  attemptId: string | null;
-  pending: boolean;
-  ready: boolean;
   subjectId: string;
-  knowledgeId: string;
-  knowledgeName: string;
-  kind: string;
-  level: number;
-  targetDifficulty: string;
-  reason: string;
+  asOf: string;
+  algorithmVersion: string;
   items: Item[];
 };
 
@@ -42,132 +34,112 @@ const props = defineProps<{
   source?: string;
   title?: string;
 }>();
-const emit = defineEmits<{ start: [session: PracticeSession]; ready: [recommendationId: string] }>();
+const emit = defineEmits<{ start: [session: PracticeSession]; ready: [id: string] }>();
 
 const panel = ref<HTMLElement | null>(null);
 const group = ref<Group | null>(null);
 const loading = ref(false);
-const pending = ref(false);
 const note = ref('');
 const starting = ref(false);
-const difficultyText: Record<string, string> = { easy: '基础', medium: '中等', hard: '困难' };
+const startingId = ref('');
 let exposedFor = '';
 
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function percent(value: number | null): string {
+  if (value === null || Number.isNaN(value)) return '置信度未知';
+  return `置信度 ${Math.round(value * 100)}%`;
+}
+
+function reasonOf(item: Item): string {
+  return item.reason || '掌握度较低的考点，建议先练';
 }
 
 async function load() {
   if (!props.subjectId) return;
   loading.value = true;
   note.value = '';
-  pending.value = false;
   group.value = null;
   try {
-    let result = (await execute('op144', {
-      query: {
-        subjectId: props.subjectId,
-        ...(props.knowledgeId ? { knowledgeId: props.knowledgeId } : {}),
-        ...(props.kind ? { kind: props.kind } : {}),
-        ...(props.attemptId ? { attemptId: props.attemptId } : {}),
-        limit: 3,
-      },
-    })) as Group;
-
-    // Flink 还没处理刚提交的作答：有界重试状态接口，避免把上一组结果当成这一组。
-    if (result.pending) {
-      pending.value = true;
-      for (let i = 0; i < 8; i++) {
-        await sleep(900);
-        const status = (await execute('op145', {
-          query: {
-            subjectId: props.subjectId,
-            ...(props.attemptId ? { attemptId: props.attemptId } : {}),
-          },
-        })) as { ready: boolean };
-        if (status.ready) {
-          result = (await execute('op144', {
-            query: {
-              subjectId: props.subjectId,
-              ...(props.knowledgeId ? { knowledgeId: props.knowledgeId } : {}),
-              ...(props.kind ? { kind: props.kind } : {}),
-              ...(props.attemptId ? { attemptId: props.attemptId } : {}),
-              limit: 3,
-            },
-          })) as Group;
-          break;
-        }
-      }
-      pending.value = result.pending;
-      if (result.pending) note.value = '推荐仍在更新，你可以稍后刷新，或先继续当前练习。';
+    const result = (await execute('op140', {
+      query: { subjectId: props.subjectId },
+    })) as unknown as KnowledgeRecommendations;
+    const items: Item[] = (result.items ?? []).map((item) => ({
+      knowledgeId: item.knowledgeId,
+      knowledgeName: item.knowledgeName || item.questionStem || '知识点',
+      questionStem: item.questionStem || '',
+      reason: item.reason?.message || '',
+      confidence: item.confidence ?? null,
+      source: item.source || 'rule',
+      modelVersion: item.modelVersion || '',
+      mastery: item.reason?.mastery ?? null,
+    }));
+    group.value = {
+      subjectId: result.subjectId || props.subjectId,
+      asOf: result.asOf || '',
+      algorithmVersion: result.algorithmVersion || '',
+      items,
+    };
+    if (!items.length) {
+      note.value = '暂无可推荐的知识点；先完成几次练习，样本足够后会给出建议。';
+      return;
     }
-
-    group.value = result;
-    if (!result.pending) emit('ready', result.recommendationId);
-    if (result.items.length) {
-      await nextTick();
-      if (panel.value && exposedFor !== result.recommendationId) {
-        exposedFor = result.recommendationId;
-        trackExposure(panel.value, {
-          source: props.source || 'recommendation',
-          recommendationId: result.recommendationId,
-          attemptId: props.attemptId,
-          subjectId: result.subjectId,
-          knowledgeId: result.knowledgeId,
-          kind: result.kind,
-          difficulty: result.targetDifficulty,
-          itemType: 'recommendation_group',
-          props: { itemCount: result.items.length },
-        });
-      }
+    emit('ready', props.subjectId);
+    await nextTick();
+    if (panel.value && exposedFor !== props.subjectId) {
+      exposedFor = props.subjectId;
+      trackExposure(panel.value, {
+        source: props.source || 'recommendation',
+        attemptId: props.attemptId,
+        subjectId: props.subjectId,
+        knowledgeId: items[0]?.knowledgeId,
+        itemType: 'recommendation_group',
+        props: { itemCount: items.length, algorithmVersion: group.value.algorithmVersion },
+      });
     }
   } catch (error) {
-    note.value = error instanceof ApiError ? error.message : '加载推荐失败，请稍后重试';
+    note.value =
+      error instanceof ApiError && error.message
+        ? error.message
+        : '加载推荐失败，请稍后重试';
   } finally {
     loading.value = false;
   }
 }
 
-async function start(next?: Item) {
-  if (!group.value || starting.value) return;
+async function start(item: Item) {
+  if (starting.value) return;
+  const knowledge = item.knowledgeId || props.knowledgeId;
+  if (!knowledge) {
+    note.value = '这条推荐没有给出知识点，暂时无法直接开练。';
+    return;
+  }
   starting.value = true;
+  startingId.value = item.knowledgeId;
   note.value = '';
   try {
-    // 推荐组事件既走后端 op146 留下可追踪记录，也带 recommendationId 进入统一行为流。
-    const sid = sessionStorage.getItem('kaoyan.behavior.session') || crypto.randomUUID();
-    sessionStorage.setItem('kaoyan.behavior.session', sid);
-    await execute('op146', {
-      path: { id: group.value.recommendationId },
-      body: {
-        eventType: 'click',
-        itemId: next?.id || group.value.items[0]?.id,
-        sessionId: sid,
-      },
-    }, { key: crypto.randomUUID() });
-    track('recommendation_click', { itemCount: group.value.items.length }, {
+    const session = (await execute(
+      'op043',
+      { body: { type: 'special', subjectId: props.subjectId, knowledgeId: knowledge, difficulty: 'medium' } },
+      { key: crypto.randomUUID() },
+    )) as unknown as PracticeSession;
+    track('recommendation_click', { itemCount: group.value?.items.length ?? 0 }, {
       source: props.source || 'recommendation',
-      recommendationId: group.value.recommendationId,
       attemptId: props.attemptId,
-      itemId: next?.id || group.value.items[0]?.id,
-      itemType: 'question',
-      subjectId: group.value.subjectId,
-      knowledgeId: group.value.knowledgeId,
-      kind: group.value.kind,
-      difficulty: group.value.targetDifficulty,
+      subjectId: props.subjectId,
+      knowledgeId: knowledge,
+      itemType: 'knowledge',
     });
-    const session = (await execute('op147', { path: { id: group.value.recommendationId } }, {
-      key: crypto.randomUUID(),
-    })) as PracticeSession;
     emit('start', session);
   } catch (error) {
-    note.value = error instanceof ApiError ? error.message : '创建推荐练习失败，请稍后重试';
+    note.value =
+      error instanceof ApiError && error.message ? error.message : '创建推荐练习失败，请稍后重试';
   } finally {
     starting.value = false;
+    startingId.value = '';
   }
 }
 
 watch(
-  () => [props.subjectId, props.knowledgeId, props.kind, props.attemptId],
+  () => [props.subjectId, props.attemptId],
   () => void load(),
 );
 onMounted(() => void load());
@@ -178,43 +150,36 @@ onMounted(() => void load());
     <div class="rec-head">
       <div>
         <h3>{{ title || '为你推荐' }}</h3>
-        <p class="rec-sub">依据最近作答与 Flink 实时掌握状态生成，最多 3 道。</p>
+        <p class="rec-sub">依据最近作答与知识追踪掌握度给出建议，最多 3 条；点击即可开始专项练习。</p>
       </div>
-      <span v-if="group" class="rec-level">
-        当前 {{ difficultyText[group.targetDifficulty] || group.targetDifficulty }}层
-      </span>
     </div>
 
-    <p v-if="loading || pending" class="rec-pending">
-      <span class="rec-dot" />{{ pending ? '正在更新推荐…' : '正在获取推荐…' }}
-    </p>
+    <p v-if="loading" class="rec-pending"><span class="rec-dot" />正在获取推荐…</p>
     <p v-if="note" class="rec-note">{{ note }}</p>
 
-    <template v-if="group && !pending">
-      <p v-if="group.items.length" class="rec-reason">{{ group.reason }}</p>
-      <p v-else class="rec-note">{{ group.reason }}</p>
-      <ol v-if="group.items.length" class="rec-list">
-        <li v-for="(item, index) in group.items" :key="item.versionId">
-          <button class="rec-item" @click="start(item)">
-            <span class="rec-index">{{ index + 1 }}</span>
-            <span class="rec-body">
-              <b>{{ item.stem }}</b>
-              <span class="rec-meta">
-                <span class="tag">{{ difficultyText[item.difficulty] || item.difficulty }}</span>
-                <span v-if="item.related" class="tag related">相关练习</span>
-                <span class="muted small">{{ item.knowledgeName }}</span>
-              </span>
+    <ol v-if="group && group.items.length" class="rec-list">
+      <li v-for="(item, index) in group.items" :key="item.knowledgeId">
+        <button class="rec-item" :disabled="starting" @click="start(item)">
+          <span class="rec-index">{{ index + 1 }}</span>
+          <span class="rec-body">
+            <b>{{ item.knowledgeName }}</b>
+            <span class="rec-meta">
+              <span class="muted small">{{ percent(item.confidence) }}</span>
+              <span v-if="item.questionStem" class="muted small">{{ item.questionStem }}</span>
             </span>
-          </button>
-        </li>
-      </ol>
-      <div v-if="group.items.length" class="rec-actions">
-        <button class="btn" :disabled="starting" @click="start()">
-          {{ starting ? '正在创建…' : '练习同类题' }}
+            <span class="muted small">{{ reasonOf(item) }}</span>
+          </span>
+          <span v-if="startingId === item.knowledgeId" class="muted small">正在创建…</span>
         </button>
-        <span class="muted small">作答后推荐会随新表现更新</span>
-      </div>
-    </template>
+      </li>
+    </ol>
+
+    <div v-if="group && group.items.length" class="rec-actions">
+      <span class="muted small">掌握度会随新的作答结果更新</span>
+    </div>
+    <p v-if="group?.asOf" class="muted small rec-actions">
+      数据截止 {{ group.asOf.slice(0, 16).replace('T', ' ') }}
+    </p>
   </section>
 </template>
 
@@ -222,7 +187,7 @@ onMounted(() => void load());
 .rec-card {
   margin-top: 14px;
   padding: 14px 16px;
-  border: 1px solid #dbe4ff;
+  border: 1px solid #f8eae2;
   border-radius: 14px;
   background: linear-gradient(135deg, #f8faff 0%, #fff 60%);
 }
@@ -235,19 +200,19 @@ onMounted(() => void load());
 .rec-head h3 {
   margin: 0;
   font-size: 14px;
-  color: #1e3a8a;
+  color: #824826;
 }
 .rec-sub {
   margin: 3px 0 0;
   font-size: 11.5px;
-  color: #6b7280;
+  color: #80786b;
 }
 .rec-level {
   flex: 0 0 auto;
   font-size: 10.5px;
-  color: #1d4ed8;
+  color: #c46731;
   background: #eef2ff;
-  border: 1px solid #c7d2fe;
+  border: 1px solid #f4ded1;
   border-radius: 999px;
   padding: 2px 9px;
 }
@@ -257,13 +222,13 @@ onMounted(() => void load());
   gap: 8px;
   margin: 12px 0 0;
   font-size: 12.5px;
-  color: #1d4ed8;
+  color: #c46731;
 }
 .rec-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #2563eb;
+  background: #cf7541;
   animation: rec-pulse 1s ease-in-out infinite;
 }
 @keyframes rec-pulse {
@@ -275,7 +240,7 @@ onMounted(() => void load());
   margin: 10px 0 8px;
   font-size: 12.5px;
   line-height: 1.65;
-  color: #374151;
+  color: #49453f;
 }
 .rec-note {
   margin: 10px 0 0;
@@ -284,7 +249,7 @@ onMounted(() => void load());
 }
 .rec-list {
   list-style: none;
-  margin: 0;
+  margin: 10px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -302,8 +267,11 @@ onMounted(() => void load());
   cursor: pointer;
 }
 .rec-item:hover {
-  border-color: #a5b4fc;
+  border-color: #ecc9b5;
   background: #f8faff;
+}
+.rec-item:disabled {
+  cursor: progress;
 }
 .rec-index {
   flex: 0 0 auto;
@@ -311,7 +279,7 @@ onMounted(() => void load());
   height: 20px;
   border-radius: 50%;
   background: #eef2ff;
-  color: #1d4ed8;
+  color: #c46731;
   font-size: 11px;
   display: grid;
   place-items: center;
@@ -326,7 +294,7 @@ onMounted(() => void load());
   font-size: 12.5px;
   font-weight: 500;
   line-height: 1.6;
-  color: #111827;
+  color: #1f1d19;
 }
 .rec-meta {
   display: flex;
@@ -343,6 +311,6 @@ onMounted(() => void load());
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 10px;
+  margin: 10px 0 0;
 }
 </style>

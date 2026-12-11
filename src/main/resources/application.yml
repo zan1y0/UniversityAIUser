@@ -11,7 +11,7 @@ spring:
     # 本机邮件账号：已被 .gitignore 忽略，授权码不进仓库，也不进 IDEA 运行配置。
     # 文件缺失或留空时只是不注册 JavaMailSender，业务仍可启动。
     # 本机模型账号：密钥只放本地文件，不进仓库；缺失时 AI 生成类功能会提示未配置。
-    import: optional:file:./.local-data/mail-local.properties,optional:file:./.local-data/redis-local.properties,optional:file:./.local-data/cache-local.properties,optional:file:./.local-data/mq-local.properties,optional:file:./.local-data/ai-local.properties,optional:file:./.local-data/es-local.properties
+    import: optional:file:./.local-data/mail-local.properties,optional:file:./.local-data/redis-local.properties,optional:file:./.local-data/cache-local.properties,optional:file:./.local-data/mq-local.properties,optional:file:./.local-data/analytics-local.properties,optional:file:./.local-data/ai-local.properties,optional:file:./.local-data/es-local.properties,optional:file:./.local-data/flyway-local.properties
   # 账号邮件 SMTP 连接参数，由 SmtpAccountMail 用于验证码和邀请投递。
   mail:
     host: ${APP_SMTP_HOST:}
@@ -96,6 +96,9 @@ springdoc:
 app:
   # 用户行为采集：消息队列开关与特征计算引擎。
   analytics:
+    # 采集总开关；关闭后上报接口返回 503 COLLECTION_DISABLED，前端不再产生新事件。
+    collect:
+      enabled: ${APP_ANALYTICS_COLLECT_ENABLED:true}
     # 行为事件队列；关闭时事件直写数据库，不影响启动。
     rabbit:
       enabled: ${APP_ANALYTICS_RABBIT_ENABLED:false}
@@ -107,7 +110,7 @@ app:
       dead-letter-queue: ${APP_ANALYTICS_RABBIT_DLQ:kaoyan.behavior.dlq}
       dead-letter-routing-key: ${APP_ANALYTICS_RABBIT_DLQ_KEY:behavior.dead}
     feature:
-      # local 为 Spring 定时任务兜底；部署 Flink 后改为 flink
+      # local 为 Spring 定时任务兜底；部署 Flink 后改为 flink（Flink 同时产出 realtime 与 7d 两份快照）
       engine: ${APP_ANALYTICS_FEATURE_ENGINE:local}
       interval-ms: ${APP_ANALYTICS_FEATURE_INTERVAL_MS:60000}
       initial-delay-ms: ${APP_ANALYTICS_FEATURE_INITIAL_DELAY_MS:30000}
@@ -159,9 +162,9 @@ app:
     from: ${APP_MAIL_FROM:}
     code-secret: ${APP_EMAIL_CODE_SECRET:}
     public-url: ${APP_PUBLIC_URL:http://localhost:5173}
-  # 允许携带认证 Cookie 的前端来源，由 SecurityConfiguration 构造跨域规则。
+  # 允许携带认证 Cookie 的前端来源，由 SecurityConfiguration 构造跨域规则；5174 是本机 5173 被占用时的开发端口。
   cors:
-    allowed-origins: ${APP_ALLOWED_ORIGINS:http://127.0.0.1:5173,http://localhost:5173}
+    allowed-origins: ${APP_ALLOWED_ORIGINS:http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5174,http://localhost:5174}
   # JWT 签名与会话期限：访问令牌、刷新绝对期限及空闲期限均由 JwtService 校验，时间单位秒。
   jwt:
     secret: ${APP_JWT_SECRET:}
@@ -196,14 +199,19 @@ app:
 ai:
   # 知识追踪 HTTP 服务开关、地址、超时和模型版本，失败由预测器降级。
   kt:
+    # 默认关闭：未部署推理服务时全部走规则口径，接口照常返回。
     enabled: ${AI_KT_ENABLED:false}
     base-url: ${AI_KT_BASE_URL:http://127.0.0.1:8000}
     timeout-ms: ${AI_KT_TIMEOUT_MS:800}
-    # 必须与模型服务返回的 modelVersion 完全一致，否则 HttpMasteryPredictor
-    # 会按"不可用"静默降级（日志里会打 WARN，不会抛异常）。
-    # 当前部署的是无 ID 版 DKT 权重 dkt_b_noid100.pt，导出值为 kt-dkt-noid-v1。
+    # 必须与推理服务返回的 modelVersion 完全一致，否则 HttpMasteryPredictor
+    # 会按"不可用"静默降级（日志里 WARN 会同时给出期望值与实际值，不会抛异常）。
+    # 当前部署的是无 ID 版 DKT（深度知识追踪）权重 dkt_b_noid100.pt，导出值为 kt-dkt-noid-v1。
     model-version: ${AI_KT_MODEL_VERSION:kt-dkt-noid-v1}
     previous-model-version: ${AI_KT_PREVIOUS_MODEL_VERSION:}
+    # 在线反馈闭环：作答提交后异步回传 LinUCB 奖励，超时和不影响主提交；ai.kt.enabled=false 时一律不发。
+    feedback-enabled: ${AI_KT_FEEDBACK_ENABLED:true}
+    # 反馈调用是后台旁路，超时必须远小于主接口，失败只记日志。
+    feedback-timeout-ms: ${AI_KT_FEEDBACK_TIMEOUT_MS:200}
   # 大模型服务连接及文本、视觉、音频模型选择，供 ModelGateway 调用。
   llm:
     base-url: ${AI_LLM_BASE_URL:}

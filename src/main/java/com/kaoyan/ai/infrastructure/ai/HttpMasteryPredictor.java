@@ -4,7 +4,10 @@
 package com.kaoyan.ai.infrastructure.ai;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.SocketTimeoutException;
 import java.net.URI;
+import java.util.Locale;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,7 +20,9 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 /**
@@ -26,12 +31,27 @@ import org.springframework.web.client.RestClientResponseException;
  */
 @Component
 public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner {
+  /** 降级原因：模型未启用。 */
+  public static final String REASON_DISABLED = "model_disabled";
+  /** 降级原因：模型版本与配置不一致。 */
+  public static final String REASON_VERSION_MISMATCH = "model_version_mismatch";
+  /** 降级原因：调用超时。 */
+  public static final String REASON_TIMEOUT = "model_timeout";
+  /** 降级原因：响应结构或 JSON 不合法。 */
+  public static final String REASON_INVALID = "model_response_invalid";
+  /** 降级原因：服务返回错误状态码。 */
+  public static final String REASON_HTTP_ERROR = "model_http_error";
+  /** 降级原因：连接失败或地址无效等其它不可用情形。 */
+  public static final String REASON_UNAVAILABLE = "model_unavailable_or_invalid";
   private static final Logger LOG = LoggerFactory.getLogger(HttpMasteryPredictor.class);
+  private static final ObjectMapper JSON = new ObjectMapper();
   private final JdbcTemplate jdbc;
   private final RestClient client;
   private final String version;
   private final String previousVersion;
   private final boolean enabled;
+  /** 上一次预测失败原因，按线程记录，仅用于上层日志区分降级来源。 */
+  private final ThreadLocal<String> fallbackReason = new ThreadLocal<>();
 
   /**
    * 创建HttpMasteryPredictor实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
@@ -96,38 +116,60 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
 
   /**
    * 按模型协议提交掌握度输入，检查响应结构和版本，异常或不合格结果按不可用返回供上层降级。
+   * <p>失败时把原因写入线程内的降级原因，调用方可用 {@link #lastFallbackReason()} 区分「未启用 / 版本不匹配 / 超时 / 响应不合法 / 服务异常」。</p>
    *
    * @param input 预测或择校规则的完整输入
    * @return 可选处理结果，不存在或实现不可用时返回空 Optional
    */
   @Override
   public Optional<JsonNode> predict(JsonNode input) {
-    if (client == null) return Optional.empty();
+    fallbackReason.remove();
+    if (client == null) {
+      fallbackReason.set(enabled ? REASON_UNAVAILABLE : REASON_DISABLED);
+      return Optional.empty();
+    }
     try {
-      JsonNode output = client.post().uri("/v1/mastery").contentType(MediaType.APPLICATION_JSON)
-          .body(input).retrieve().body(JsonNode.class);
-      if (output != null && output.isObject()) {
-        String actual = output.path("modelVersion").asText("");
-        if (!version.equals(actual)) {
-          // 版本不一致必须打 warn：否则服务明明连通了，却因为版本号对不上静默降级，
-          // 排查时只能看到"算法版本还是 empirical-correct-rate-v1"，极难定位。
-          LOG.warn(
-              "模型服务版本不匹配：ai.kt.model-version={} 但服务返回 modelVersion={}；"
-                  + "本次按不可用处理并降级。请让两边版本号一致。",
-              version, actual.isEmpty() ? "(缺失)" : actual);
-        } else if (output.path("knowledgeMastery").isArray()
-            && output.path("recommendedQuestions").isArray()) {
-          return Optional.of(output);
-        } else {
-          LOG.warn("模型服务响应缺少 knowledgeMastery / recommendedQuestions 数组，按不可用处理");
-        }
+      String raw = client.post().uri("/v1/mastery").contentType(MediaType.APPLICATION_JSON)
+          .body(input).retrieve().body(String.class);
+      if (raw == null || raw.isBlank()) {
+        fallbackReason.set(REASON_INVALID);
+        return Optional.empty();
       }
+      JsonNode output = JSON.readTree(raw);
+      if (output == null || !output.isObject()) {
+        fallbackReason.set(REASON_INVALID);
+        return Optional.empty();
+      }
+      String actual = output.path("modelVersion").asText();
+      if (!version.equals(actual)) {
+        // 版本不匹配是最常见的静默降级来源：WARN 里同时给出期望值与实际值，便于直接定位配置错位。
+        LOG.warn("知识追踪模型版本不匹配，按规则降级 expected={} actual={}", version, actual);
+        fallbackReason.set(REASON_VERSION_MISMATCH);
+        return Optional.empty();
+      }
+      if (output.path("knowledgeMastery").isArray() && output.path("recommendedQuestions").isArray())
+        return Optional.of(output);
+      LOG.warn("模型服务响应缺少 knowledgeMastery / recommendedQuestions 数组，按不可用处理");
+      fallbackReason.set(REASON_INVALID);
     } catch (RestClientResponseException e) {
+      fallbackReason.set(REASON_HTTP_ERROR);
       if (e.getStatusCode().is4xxClientError())
         LOG.warn("知识追踪请求被拒绝，请核对接口契约 modelVersion={} status={}", version, e.getStatusCode().value());
       else LOG.debug("知识追踪服务异常 modelVersion={} status={}", version, e.getStatusCode().value());
-    } catch (RuntimeException e) {
-      LOG.debug("知识追踪模型调用失败 modelVersion={} error={}", version, e.getClass().getSimpleName());
+    } catch (ResourceAccessException e) {
+      boolean timeout = isTimeout(e);
+      fallbackReason.set(timeout ? REASON_TIMEOUT : REASON_UNAVAILABLE);
+      LOG.debug("知识追踪模型不可达 modelVersion={} reason={} error={}", version, fallbackReason.get(),
+          e.getClass().getSimpleName());
+    } catch (RestClientException e) {
+      // 读超时可能被包装成「读取响应失败」的 RestClientException，异常链里仍能找到 SocketTimeoutException。
+      fallbackReason.set(isTimeout(e) ? REASON_TIMEOUT : REASON_UNAVAILABLE);
+      LOG.debug("知识追踪模型调用失败 modelVersion={} reason={} error={}", version,
+          fallbackReason.get(), e.getClass().getSimpleName());
+    } catch (Exception e) {
+      // JSON 结构错误与读流异常都在这里收口，绝不让推理故障穿透到业务接口。
+      fallbackReason.set(REASON_INVALID);
+      LOG.debug("知识追踪模型响应不合法 modelVersion={} error={}", version, e.getClass().getSimpleName());
     }
     return Optional.empty();
   }
@@ -160,6 +202,33 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
       LOG.debug("LinUCB 反馈回传失败 knowledgeId={} error={}", knowledgeId, e.getClass().getSimpleName());
       return false;
     }
+  }
+
+  /**
+   * 返回当前线程上一次预测的降级原因，成功后为空。
+   *
+   * @return 降级原因常量之一；本次预测成功或尚未调用时为 null
+   */
+  @Override
+  public String lastFallbackReason() {
+    return fallbackReason.get();
+  }
+
+  /**
+   * 判断异常链里是否出现超时，读超时在不同 JDK 和连接工厂下可能被包装了多层。
+   *
+   * @param error 调用过程中捕获的异常
+   * @return 异常链中出现套接字超时或超时字样时为 true
+   */
+  private static boolean isTimeout(Throwable error) {
+    for (Throwable current = error; current != null; current = current.getCause()) {
+      if (current instanceof SocketTimeoutException) return true;
+      String name = current.getClass().getSimpleName().toLowerCase(Locale.ROOT);
+      String message = current.getMessage() == null ? "" : current.getMessage().toLowerCase(Locale.ROOT);
+      if (name.contains("timeout") || message.contains("timed out") || message.contains("timeout"))
+        return true;
+    }
+    return false;
   }
 
   /**

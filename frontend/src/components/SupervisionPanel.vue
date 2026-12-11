@@ -14,14 +14,13 @@ import {
   type TaskAction,
 } from '../api/study-supervision';
 
-const props = defineProps<{ demo: boolean; settings: boolean; open: boolean }>();
+const props = defineProps<{ settings: boolean; open: boolean }>();
 const emit = defineEmits<{
   status: [mode: StudyMode, count: number];
   speak: [text: string];
   motion: [mode: StudyMode];
   showTasks: [];
 }>();
-const demoKey = 'kaoyan-demo-supervision-mode';
 const mode = ref<StudyMode>('GENTLE');
 const modeKnown = ref(false);
 const state = ref<StudySupervisionState>();
@@ -66,7 +65,7 @@ watch(
 );
 
 async function refresh(force = false) {
-  if (props.demo || cancel.signal.aborted || (!force && (refreshing || pending.value))) return;
+  if (cancel.signal.aborted || (!force && (refreshing || pending.value))) return;
   refreshing = true;
   const version = ++revision;
   const date = day.value;
@@ -84,7 +83,7 @@ async function refresh(force = false) {
   } catch (error) {
     if (version !== revision || cancel.signal.aborted) return;
     loadError.value = missingStudyEndpoint(error)
-      ? '当前后端版本支持切换模式；任务提醒和专注计时需更新后端后使用。'
+      ? '任务提醒和专注计时暂时不可用，仍可切换督学模式。'
       : '暂时无法加载任务和计时数据，仍可切换模式。';
     if (!modeKnown.value) {
       try {
@@ -107,23 +106,14 @@ function invalidate() {
   refreshing = false;
 }
 async function choose(selected: StudyMode) {
-  if (pending.value || (selected === mode.value && (props.demo || modeKnown.value))) return;
+  if (pending.value || (selected === mode.value && modeKnown.value)) return;
   pending.value = true;
   invalidate();
   actionError.value = '';
   previewNote.value = '';
   try {
-    if (props.demo) {
-      try {
-        localStorage.setItem(demoKey, selected);
-      } catch {
-        /* 演示仍可使用。 */
-      }
-      mode.value = selected;
-    } else {
-      mode.value = (await studySupervision.save(selected, cancel.signal)).mode;
-      modeKnown.value = true;
-    }
+    mode.value = (await studySupervision.save(selected, cancel.signal)).mode;
+    modeKnown.value = true;
     emit('motion', selected);
     void refresh(true);
   } catch {
@@ -163,7 +153,7 @@ function showPreview() {
   previewNote.value = '';
   if (preview.value) emit('motion', mode.value);
 }
-function demoAction(action: string) {
+function previewAction(action: string) {
   previewNote.value = action;
   emit('motion', mode.value);
 }
@@ -175,20 +165,11 @@ function countdown(end: string) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 }
 onMounted(() => {
-  if (props.demo) {
-    try {
-      const saved = localStorage.getItem(demoKey);
-      if (modes.includes(saved as StudyMode)) mode.value = saved as StudyMode;
-    } catch {
-      /* 演示仍可使用。 */
-    }
-  } else {
-    void refresh();
-    heartbeat = setInterval(() => void refresh(), 15_000);
-    ticker = setInterval(() => {
-      clock.value = Date.now();
-    }, 500);
-  }
+  void refresh();
+  heartbeat = setInterval(() => void refresh(), 15_000);
+  ticker = setInterval(() => {
+    clock.value = Date.now();
+  }, 500);
 });
 onBeforeUnmount(() => {
   cancel.abort();
@@ -218,7 +199,7 @@ onBeforeUnmount(() => {
       <p>{{ studyModes[mode].description }}</p>
       <div class="study-actions">
         <button type="button" :aria-expanded="preview" @click="showPreview">预览督学反馈</button>
-        <button v-if="!demo" type="button" :aria-expanded="manage" @click="manage = !manage">
+        <button type="button" :aria-expanded="manage" @click="manage = !manage">
           管理任务时间
         </button>
       </div>
@@ -227,9 +208,9 @@ onBeforeUnmount(() => {
     <div v-if="loadError && settings" class="study-card study-error" role="status">
       {{ loadError }} <button type="button" @click="refresh()">重试加载</button>
     </div>
-    <section v-if="settings && preview" class="study-card" aria-label="答辩预览">
+    <section v-if="settings && preview" class="study-card" aria-label="督学提醒示例">
       <div class="study-head">
-        <strong>答辩预览 · 模拟数据</strong
+        <strong>督学提醒示例</strong
         ><span class="study-badge">{{ studyModes[mode].label }}</span>
       </div>
       <p>{{ sample.title }} · 计划 10:00 · 现在 10:10 · 尚未开始</p>
@@ -239,25 +220,25 @@ onBeforeUnmount(() => {
         <button
           class="primary"
           type="button"
-          @click="demoAction(mode === 'GENTLE' ? '已演示启动 5 分钟专注。' : '已演示开始任务。')"
+          @click="previewAction(mode === 'GENTLE' ? '已模拟启动 5 分钟专注。' : '已模拟开始任务。')"
         >
           {{ labels[sample.action] }}
         </button>
-        <button v-if="mode === 'STRICT'" type="button" @click="demoAction('已演示打开调整时间。')">
+        <button v-if="mode === 'STRICT'" type="button" @click="previewAction('已模拟打开调整时间。')">
           调整时间
         </button>
         <button type="button" @click="emit('speak', sample.text)">
           <Volume2 :size="15" />朗读提醒
         </button>
       </div>
-      <p v-if="previewNote" role="status">{{ previewNote }} 预览不会修改正式数据。</p>
+      <p v-if="previewNote" role="status">{{ previewNote }} 这只是示例，不会影响你的学习数据。</p>
       <strong>完成反馈</strong>
       <p>{{ supervisionPreview[mode].feedback }}</p>
       <div class="study-actions">
-        <button v-if="mode === 'GENTLE'" type="button" @click="demoAction('已演示继续学习。')">
+        <button v-if="mode === 'GENTLE'" type="button" @click="previewAction('已模拟继续学习。')">
           继续学习
         </button>
-        <button v-if="mode === 'GENTLE'" type="button" @click="demoAction('已演示休息。')">
+        <button v-if="mode === 'GENTLE'" type="button" @click="previewAction('已模拟休息。')">
           先休息
         </button>
         <button type="button" @click="emit('speak', supervisionPreview[mode].feedback)">
@@ -266,7 +247,7 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <section v-if="settings && manage && !demo" class="study-card" aria-label="管理任务时间">
+    <section v-if="settings && manage" class="study-card" aria-label="管理任务时间">
       <label>计划日期 <input v-model="day" type="date" /></label>
       <p v-if="!state?.tasks.length">
         这一天没有待办任务。可在「学习计划」确认计划，再为任务设置开始时间。
@@ -499,10 +480,10 @@ onBeforeUnmount(() => {
   gap: 4px;
   padding: 5px 8px;
   min-height: 32px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #efe7e3;
   border-radius: 8px;
   background: white;
-  color: #1F2937;
+  color: #2f2c27;
   cursor: pointer;
   font: inherit;
   font-size: 13px;

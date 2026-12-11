@@ -46,4 +46,11 @@ public interface MasteryPredictor {
   default boolean feedback(String userId, String knowledgeId, double reward) {
     return false;
   }
+
+  /**
+   * 返回最近一次预测失败的原因，供上层日志区分降级来源；规则实现和预测成功时为空。
+   *
+   * @return 降级原因标识；没有失败或实现不区分原因时为 null
+   */
+  default String lastFallbackReason() { return null; }
 }

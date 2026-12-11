@@ -26,7 +26,7 @@ async function change() {
   });
   if (done) {
     clearCsrf();
-    app.setMode('live');
+    app.clearSession();
     app.notify('邮箱已更新，请重新登录');
     await router.replace('/login');
   }

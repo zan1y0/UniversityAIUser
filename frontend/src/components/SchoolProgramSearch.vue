@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {track,vImpression} from '../composables/learning';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { execute } from '../api/contract';
 import type { Operations, Program, ProgramPage } from '../api/generated';
@@ -40,6 +41,7 @@ async function query(filters: Query) {
   }
 }
 function submit() {
+  track('query',{source:'school_search',itemType:'list',itemId:'programs'});
   void query({
     year: year.value,
     ...(major.value.trim() ? { major: major.value.trim() } : {}),
@@ -128,7 +130,7 @@ onBeforeUnmount(() => lifetime.abort());
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in page.items" :key="item.id">
+          <tr v-for="item in page.items" :key="item.id" v-impression="{source:'school_search',itemType:'program',itemId:item.id}">
             <th scope="row">
               {{ item.schoolName }}<small>{{ item.programName }}</small>
             </th>

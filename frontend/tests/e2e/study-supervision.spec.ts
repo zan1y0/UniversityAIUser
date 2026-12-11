@@ -55,37 +55,6 @@ test('旧后端没有督学任务接口时，仍能用数字人设置切换模�
   await expect(strict).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('机器人设置里的三个答辩预览共用模拟任务且不写入正式数据', async ({ page }) => {
-  const calls: string[] = [];
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname.startsWith('/api/v1/study-supervision'))
-      calls.push(request.url());
-  });
-  await page.goto('/login');
-  await page.getByRole('button', { name: '先逛逛学习空间' }).click();
-  await page.getByRole('button', { name: '研小途，切换对话' }).click();
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  const options = page.getByRole('group', { name: '模式切换' });
-  await page.getByRole('button', { name: '预览督学反馈' }).click();
-  const preview = page.getByRole('region', { name: '答辩预览' });
-  for (const [mode, action, reminder, feedback] of [
-    ['学霸模式', '开始推荐任务', '优先级：高', '实际学习 20 分钟'],
-    ['温柔模式', '先学 5 分钟', '先读一句，找出主谓宾', '又推进了一项'],
-    ['严管模式', '立即开始计时', '当前尚未开始', '剩余 2 项任务'],
-  ]) {
-    const option = options.getByRole('button', { name: mode });
-    await option.click();
-    await expect(option).toHaveAttribute('aria-pressed', 'true');
-    await expect(preview.getByText(/英语长难句 · 计划 10:00/)).toBeVisible();
-    await expect(preview.getByText(reminder, { exact: false })).toBeVisible();
-    await expect(preview.getByText(feedback, { exact: false })).toBeVisible();
-    await preview.getByRole('button', { name: action }).click();
-    await expect(preview.getByRole('status')).toContainText('预览不会修改正式数据');
-  }
-  await preview.getByRole('button', { name: '调整时间' }).click();
-  expect(calls).toEqual([]);
-});
-
 test('正式卡片改期、启动正确任务并在切换模式时保留计时', async ({ page }) => {
   const realTask = '11111111-1111-4111-8111-111111111111';
   let mode: StudyMode = 'STRICT';

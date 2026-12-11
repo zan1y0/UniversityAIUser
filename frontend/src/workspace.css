@@ -63,8 +63,8 @@
 }
 .app-shell:is(.mode-demo, .mode-live) .card,
 .app-shell:is(.mode-demo, .mode-live) .card:hover {
-  box-shadow: 0 6px 24px rgb(37 68 88 / 3%);
-  border-color: #e8eef3;
+  box-shadow: 0 6px 24px rgb(70 64 55 / 3%);
+  border-color: #f2ece9;
   transform: none;
 }
 .app-shell:is(.mode-demo, .mode-live) .card-heading h2 {
@@ -106,9 +106,9 @@
   width: fit-content;
   max-width: 100%;
   overflow-x: auto;
-  border: 1px solid #e7edf1;
+  border: 1px solid #f0ebe7;
   border-radius: 12px;
-  background: #edf2f5;
+  background: #f5f0ed;
 }
 .workspace-tabs button {
   flex: 0 0 auto;
@@ -125,7 +125,7 @@
 .workspace-tabs button.active {
   color: var(--primary-dark);
   background: #fff;
-  box-shadow: 0 2px 8px rgb(37 68 88 / 5%);
+  box-shadow: 0 2px 8px rgb(70 64 55 / 5%);
   font-weight: 650;
 }
 .workspace-panel {
@@ -198,8 +198,8 @@
   gap: 24px;
   margin-bottom: 22px;
   padding: 28px 32px;
-  background: linear-gradient(110deg, #eaf6f3, #f2f7fa 75%);
-  border: 1px solid #e0eeeb;
+  background: linear-gradient(110deg, #f2f0ee, #f7f6f5 75%);
+  border: 1px solid #e9e7e5;
   border-radius: 20px;
 }
 .study-welcome h2 {
@@ -209,7 +209,7 @@
 }
 .study-welcome p {
   font-size: 14px;
-  color: #718a94;
+  color: #927e73;
 }
 .study-welcome .welcome-kicker {
   color: var(--primary-dark);
@@ -227,8 +227,8 @@
   margin-right: 12px;
   border-radius: 50%;
   border: 7px solid rgb(255 255 255 / 60%);
-  color: #4c9094;
-  background: #d8eeea;
+  color: #906750;
+  background: #e7e3df;
 }
 .app-shell:is(.mode-demo, .mode-live) .dash-kpi {
   margin-bottom: 24px;
@@ -253,7 +253,7 @@
   flex-direction: row;
   align-items: center;
   padding: 14px;
-  background: #f7fafb;
+  background: #faf9f8;
   border-radius: 10px;
   font-weight: 500;
   font-size: 14px;
@@ -285,7 +285,7 @@
   cursor: pointer;
   font-size: 15px;
   font-weight: 600;
-  color: #536d7b;
+  color: #6e6860;
 }
 .workspace-help[open] summary {
   margin-bottom: 16px;

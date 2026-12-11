@@ -35,6 +35,7 @@ public class PracticeService {
   private final KnowledgeTracingService knowledgeTracing;
   private final com.kaoyan.ai.infrastructure.ai.ModelGateway model;
   private final LearningEventOutbox outbox;
+  private final com.kaoyan.ai.service.analytics.BanditFeedbackService feedback;
 
   /**
    * 创建PracticeService实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
@@ -45,17 +46,20 @@ public class PracticeService {
    * @param model 模型调用组件或模型输出约束
    * @param knowledgeTracing 知识追踪和推荐业务服务
    * @param outbox 学习行为事务性待投递箱
+   * @param feedback 在线反馈旁路，作答提交后异步回传推荐奖励
    */
   public PracticeService(
       RecordRepository db, CatalogService catalog, AttemptMetadata metadata,
       com.kaoyan.ai.infrastructure.ai.ModelGateway model, KnowledgeTracingService knowledgeTracing,
-      LearningEventOutbox outbox) {
+      LearningEventOutbox outbox,
+      com.kaoyan.ai.service.analytics.BanditFeedbackService feedback) {
     this.db = db;
     this.catalog = catalog;
     this.metadata = metadata;
     this.model = model;
     this.knowledgeTracing = knowledgeTracing;
     this.outbox = outbox;
+    this.feedback = feedback;
   }
 
   /**
@@ -172,63 +176,20 @@ public class PracticeService {
             recentAttempt(user, session.path("id").asText(), c.b("questionVersionId"), b.path("answer"));
         if (duplicate != null) yield duplicate;
         ObjectNode stored = catalog.questionVersion(c.b("questionVersionId"));
+        // 主观题不再由模型估分：先以未判定状态入库，等学生对照参考答案自评。
+        boolean pending = selected.path("kind").asText().equals("text");
         double awarded;
         boolean ok;
-        if (selected.path("kind").asText().equals("text")) {
-          JsonNode feedback =
-              model.withSchema(
-                  "ScoreDimension",
-                  "按参考答案评分：题目 "
-                      + selected
-                      + "，学生作答 "
-                      + b.path("answer")
-                      + "，参考答案 "
-                      + stored.path("correctAnswer")
-                      + "；maxScore="
-                      + selected.path("maxScore").asDouble());
-          awarded = feedback.path("score").asDouble();
-          require(awarded <= selected.path("maxScore").asDouble(), "模型评分超过题目满分");
-          ok = awarded >= selected.path("maxScore").asDouble() * 0.6;
+        if (pending) {
+          awarded = 0;
+          ok = false;
         } else {
           ok = correct(stored.path("correctAnswer"), b.path("answer"));
           awarded = ok ? selected.path("maxScore").asDouble() : 0;
         }
-        String wrongId = null;
+        String wrongId = pending ? null : recordOutcome(user, selected, c.b("questionVersionId"), ok);
+        // 题库来源（必修课/专业课）：错题归类与作答事件都按它打标。
         String source = sourceOf(selected);
-        if (!ok) {
-          ObjectNode wrong = findWrong(user, source, c.b("questionVersionId"));
-          if (wrong == null) {
-            wrongId = wrongKey(user, source, c.b("questionVersionId"));
-            db.create("wrong_items", wrongId, user, wrongItem(wrongId, selected, 1, "pending", false));
-          } else {
-            wrongId = wrong.path("id").asText();
-            int v = wrong.path("version").asInt();
-            wrong.put("attemptCount", wrong.path("attemptCount").asInt(1) + 1);
-            wrong.put("lastAttemptAt", now());
-            wrong.put("status", "pending");
-            wrong.put("mastered", false);
-            wrong.put("removed", false);
-            wrong.remove("removedAt");
-            fillCourse(wrong, selected);
-            wrong.put("version", v + 1);
-            db.update("wrong_items", wrongId, user, wrong, v);
-          }
-        } else {
-          ObjectNode wrong = findWrong(user, source, c.b("questionVersionId"));
-          if (wrong != null) {
-            wrongId = wrong.path("id").asText();
-            String current =
-                wrong.path("status").asText(wrong.path("mastered").asBoolean() ? "mastered" : "pending");
-            if (!"mastered".equals(current)) {
-              int v = wrong.path("version").asInt();
-              wrong.put("status", "mastered");
-              wrong.put("mastered", true);
-              fillCourse(wrong, selected);
-              wrong.put("version", v + 1);
-              db.update("wrong_items", wrongId, user, wrong, v);
-            }
-          }
-        }
         ObjectNode attempt =
             obj(
                 "id",
@@ -255,6 +216,10 @@ public class PracticeService {
                 wrongId,
                 "createdAt",
                 now());
+        if (pending) {
+          attempt.putNull("correct");
+          attempt.putNull("score");
+        }
         metadata.copyQuestionMetadata(attempt, selected);
         attempt.put("questionId", selected.path("id").asText());
         attempt.put("questionKind", selected.path("kind").asText());
@@ -277,6 +242,37 @@ public class PracticeService {
         db.create("attempts", attempt.path("id").asText(), user, attempt);
         publishAnswerEvent(user, session, selected, attempt, source, b);
         markRecommendationAnswered(user, session.path("recommendationId").asText(""), attempt);
+        // 作答已落库：反馈只入队，由后台线程在 200ms 超时内回传，主提交的耗时不受影响。
+        if (!pending)
+          feedback.reportAsync(user, selected.path("subjectId").asText(),
+              selected.path("knowledgeId").asText(), attempt.path("id").asText(),
+              attempt.path("seq").asInt(), ok);
+        yield attempt;
+      }
+      case "op146" -> {
+        ObjectNode attempt = db.get("attempts", c.path("id"), user);
+        String kind = attempt.path("questionKind").asText("");
+        require("text".equals(kind), "仅主观题需要自评");
+        require(attempt.path("correct").isNull() && attempt.path("score").isNull(), "该题已完成自评");
+        require(b.hasNonNull("correct"), "请先判断对错");
+        require(b.hasNonNull("score"), "请填写自评得分");
+        boolean ok = b.path("correct").asBoolean();
+        double max = attempt.path("maxScore").asDouble();
+        double score = b.path("score").asDouble();
+        require(score >= 0 && score <= max, "自评得分必须在 0 到满分之间");
+        require(!ok || score > 0, "判为正确时得分要大于 0");
+        ObjectNode stored = catalog.questionVersion(attempt.path("questionVersionId").asText());
+        ObjectNode question = catalog.displayQuestion(stored);
+        String wrongId = recordOutcome(user, question, attempt.path("questionVersionId").asText(), ok);
+        int version = attempt.path("version").asInt(1);
+        attempt.put("correct", ok);
+        attempt.put("score", score);
+        attempt.put("wrongItemId", wrongId);
+        attempt.put("version", version + 1);
+        db.update("attempts", c.path("id"), user, attempt, version);
+        feedback.reportAsync(user, question.path("subjectId").asText(),
+            question.path("knowledgeId").asText(), attempt.path("id").asText(),
+            attempt.path("seq").asInt(), ok);
         yield attempt;
       }
       case "op046" -> {
@@ -446,6 +442,55 @@ public class PracticeService {
     return UUID.nameUUIDFromBytes(
             (user + "|" + source + "|" + versionId).getBytes(StandardCharsets.UTF_8))
         .toString();
+  }
+
+  /**
+   * 按判分结果维护错题本：答错收录为待复习，答对时把已有错题标记为已掌握。
+   *
+   * @param user 记录所属学生的 ID
+   * @param question 题目快照
+   * @param versionId 题目版本标识
+   * @param ok 本次是否判定为正确
+   * @return 关联的错题记录主键，未命中错题时为 null
+   */
+  private String recordOutcome(String user, JsonNode question, String versionId, boolean ok) {
+    String source = sourceOf(question);
+    String wrongId = null;
+    if (!ok) {
+      ObjectNode wrong = findWrong(user, source, versionId);
+      if (wrong == null) {
+        wrongId = wrongKey(user, source, versionId);
+        db.create("wrong_items", wrongId, user, wrongItem(wrongId, question, 1, "pending", false));
+      } else {
+        wrongId = wrong.path("id").asText();
+        int v = wrong.path("version").asInt();
+        wrong.put("attemptCount", wrong.path("attemptCount").asInt(1) + 1);
+        wrong.put("lastAttemptAt", now());
+        wrong.put("status", "pending");
+        wrong.put("mastered", false);
+        wrong.put("removed", false);
+        wrong.remove("removedAt");
+        fillCourse(wrong, question);
+        wrong.put("version", v + 1);
+        db.update("wrong_items", wrongId, user, wrong, v);
+      }
+    } else {
+      ObjectNode wrong = findWrong(user, source, versionId);
+      if (wrong != null) {
+        wrongId = wrong.path("id").asText();
+        String current =
+            wrong.path("status").asText(wrong.path("mastered").asBoolean() ? "mastered" : "pending");
+        if (!"mastered".equals(current)) {
+          int v = wrong.path("version").asInt();
+          wrong.put("status", "mastered");
+          wrong.put("mastered", true);
+          fillCourse(wrong, question);
+          wrong.put("version", v + 1);
+          db.update("wrong_items", wrongId, user, wrong, v);
+        }
+      }
+    }
+    return wrongId;
   }
 
   /**

@@ -1,19 +1,23 @@
 <script setup lang="ts">
 import { useClickGuard } from '../composables/useClickGuard';
 import { createDebouncedSaveQueue } from '../composables/debouncedSaveQueue';
+import { track } from '../composables/useBehaviorTracker';
 import WorkspacePanels from '../components/WorkspacePanels.vue';
+import SelfAssessmentCard from '../components/SelfAssessmentCard.vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import type {
   Answer,
   ExamResult,
+  ExamScoreDimension,
   ExamSession,
   Paper,
   PaperPage,
   Question,
   Ranking,
 } from '../api/generated';
+import { KIND_LABEL, answerOf, isChoice } from '../domain/answer-input';
 
 const workspacePanel = ref('main');
 const subjects = [
@@ -38,8 +42,13 @@ const remaining = ref(0);
 const busy = ref(false);
 const errorText = ref('');
 const notice = ref('');
+const timeUp = ref(false);
+const assessingId = ref('');
 let clock = 0;
 let offset = 0;
+let autoSubmitAttempts = 0;
+// 是否已交卷：未交卷就离开页面记为一次模考中途退出。
+let submitted = false;
 
 const stage = computed<'list' | 'taking' | 'scoring' | 'done'>(() => {
   if (
@@ -57,6 +66,57 @@ watch(stage, () => {
 });
 const answeredCount = computed(() => Object.keys(answers.value).length);
 const totalQuestions = computed(() => session.value?.questions.length ?? 0);
+/** 交卷后仍待学生自评的主观题明细。 */
+const pendingDims = computed<ExamScoreDimension[]>(() =>
+  (result.value?.dimensions ?? []).filter(
+    (dim) => dim.questionKind === 'text' && dim.correct === null && dim.score === null,
+  ),
+);
+
+/** 把答案对象转成可读文本，用于自评时对照参考作答。 */
+function answerTextOf(answer?: Answer | null): string {
+  if (!answer) return '—';
+  if (answer.kind === 'multipleChoice') return answer.optionIds.join('、');
+  if (answer.kind === 'singleChoice') return answer.optionId;
+  if (answer.kind === 'numeric') return answer.value;
+  return answer.content;
+}
+
+/** 模考作答里该题的原文，找不到时返回空字符串。 */
+function myExamAnswer(questionId?: string | null): string {
+  const saved = questionId ? answers.value[questionId] : undefined;
+  return saved ? answerTextOf(saved) : '';
+}
+
+/**
+ * 提交单道主观题的自评：全部主观题自评完成后才结出总分。
+ */
+async function submitSelf(dim: ExamScoreDimension, payload: { correct: boolean; score: number }) {
+  if (!session.value || !dim.questionVersionId) return;
+  assessingId.value = dim.questionVersionId;
+  errorText.value = '';
+  const key = uid();
+  try {
+    result.value = await execute(
+      'op147',
+      {
+        path: { id: session.value.id },
+        body: {
+          questionVersionId: dim.questionVersionId,
+          correct: payload.correct,
+          score: payload.score,
+          requestId: key,
+        },
+      },
+      { key },
+    );
+    if (result.value?.scoringStatus === 'completed') await loadRanking();
+  } catch (error) {
+    errorText.value = message(error, '自评提交失败，请稍后重试');
+  } finally {
+    assessingId.value = '';
+  }
+}
 const currentIndex = computed(() => {
   const list = session.value?.questions ?? [];
   return list.findIndex((q) => q.id === activeId.value);
@@ -91,6 +151,15 @@ function tick() {
   if (!session.value) return;
   const deadline = Date.parse(session.value.deadlineAt);
   remaining.value = Math.floor((deadline - (Date.now() - offset)) / 1000);
+  if (remaining.value <= 0) autoSubmit();
+}
+
+function autoSubmit() {
+  if (stage.value !== 'taking' || busy.value || autoSubmitAttempts >= 5) return;
+  autoSubmitAttempts += 1;
+  timeUp.value = true;
+  notice.value = '考试时间到，正在自动交卷…';
+  void submit();
 }
 
 async function search() {
@@ -117,6 +186,8 @@ async function start(paper: Paper) {
   busy.value = true;
   errorText.value = '';
   notice.value = '';
+  timeUp.value = false;
+  autoSubmitAttempts = 0;
   try {
     const requestId = uid();
     const created = await execute(
@@ -127,6 +198,7 @@ async function start(paper: Paper) {
     session.value = created;
     answers.value = {};
     versions.value = {};
+    drafts.value = {};
     for (const saved of created.answers) {
       if (saved.answer) answers.value[saved.questionId] = saved.answer;
       versions.value[saved.questionId] = saved.version;
@@ -137,6 +209,13 @@ async function start(paper: Paper) {
     offset = Date.now() - Date.parse(created.serverTime);
     tick();
     clock = window.setInterval(tick, 1000);
+    // 模考开始与中途离开是逃避率（mockExamEscapeRate）的两个组成部分。
+    track(
+      'exam_session',
+      { phase: 'start', questionCount: created.questions.length },
+      { source: 'exams', itemType: 'exam', attemptId: created.id },
+    );
+    submitted = false;
   } catch (error) {
     errorText.value = message(error, '开始模考失败，请稍后重试');
   } finally {
@@ -203,24 +282,68 @@ const saveQueue = createDebouncedSaveQueue<string, Answer>(
 const startGuard = useClickGuard(start, { cooldown: 800 });
 const submitGuard = useClickGuard(submit, { cooldown: 800 });
 
+// 主观题和填空题没有选项，用文本框作答；写入作答与选择题共用同一套防抖保存。
+// 草稿单独保存，避免填空题输入到一半（如「-」）时被校验拦下导致输入框回退。
+const drafts = ref<Record<string, string>>({});
+const textAnswer = computed({
+  get: () => {
+    const current = active.value;
+    if (!current) return '';
+    const draft = drafts.value[current.id];
+    if (draft !== undefined) return draft;
+    const saved = answers.value[current.id];
+    if (!saved) return '';
+    if (saved.kind === 'text') return saved.content;
+    if (saved.kind === 'numeric') return saved.value;
+    return '';
+  },
+  set: (value: string) => {
+    const current = active.value;
+    if (!current || busy.value || remaining.value <= 0) return;
+    drafts.value = { ...drafts.value, [current.id]: value };
+    const built = answerOf(current.kind, [], value);
+    if (!built.answer) return;
+    answers.value = { ...answers.value, [current.id]: built.answer };
+    saveQueue.schedule(current.id, built.answer);
+  },
+});
+
 async function submit() {
   if (!session.value || busy.value) return;
   busy.value = true;
   errorText.value = '';
   try {
     await saveQueue.flush();
-    const submitted = await execute(
+    const receipt = await execute(
       'op061',
       { path: { id: session.value.id }, body: { version: session.value.version } },
       { key: uid() },
     );
-    if (submitted && typeof submitted === 'object' && 'scoringStatus' in submitted) {
-      result.value = submitted as unknown as ExamResult;
+    submitted = true;
+    track(
+      'exam_session',
+      {
+        phase: 'submit',
+        answeredRatio: totalQuestions.value > 0 ? answeredCount.value / totalQuestions.value : 0,
+        remainingSec: Math.max(0, remaining.value),
+        questionCount: totalQuestions.value,
+      },
+      { source: 'exams', itemType: 'exam', attemptId: session.value.id },
+    );
+    if (receipt && typeof receipt === 'object' && 'scoringStatus' in receipt) {
+      result.value = receipt as unknown as ExamResult;
     }
     if (clock) clearInterval(clock);
     await pollResult();
   } catch (error) {
-    errorText.value = message(error, '交卷失败，请稍后重试');
+    if (error instanceof ApiError && error.status === 409) {
+      // 服务端定时任务已按截止时间关闭本次考试，这里只等结果，不再重复交卷。
+      if (clock) clearInterval(clock);
+      if (!result.value) result.value = { scoringStatus: 'queued' } as unknown as ExamResult;
+      await pollResult();
+    } else {
+      errorText.value = message(error, '交卷失败，请稍后重试');
+    }
   } finally {
     busy.value = false;
   }
@@ -229,9 +352,18 @@ async function submit() {
 async function pollResult() {
   if (!session.value) return;
   for (let i = 0; i < 15; i += 1) {
-    const current = await execute('op062', { path: { id: session.value.id } });
-    result.value = current;
-    if (['completed', 'failed', 'failed_retryable'].includes(current.scoringStatus)) break;
+    try {
+      const current = await execute('op062', { path: { id: session.value.id } });
+      result.value = current;
+      if (
+        ['completed', 'pending_self_assessment', 'failed', 'failed_retryable'].includes(
+          current.scoringStatus,
+        )
+      )
+        break;
+    } catch {
+      // 结果快照尚未生成，继续等待下一次轮询。
+    }
     await new Promise((resolve) => setTimeout(resolve, 1500));
   }
   if (result.value?.scoringStatus === 'completed') await loadRanking();
@@ -270,13 +402,28 @@ function reset() {
   ranking.value = null;
   answers.value = {};
   versions.value = {};
+  drafts.value = {};
   activeId.value = '';
   notice.value = '';
+  timeUp.value = false;
+  autoSubmitAttempts = 0;
   void search();
 }
 
 onMounted(search);
 onBeforeUnmount(() => {
+  // 未交卷离开页面记一次 leave，供模考逃避率统计。
+  if (session.value && !submitted)
+    track(
+      'exam_session',
+      {
+        phase: 'leave',
+        answeredRatio: totalQuestions.value > 0 ? answeredCount.value / totalQuestions.value : 0,
+        remainingSec: Math.max(0, remaining.value),
+        questionCount: totalQuestions.value,
+      },
+      { source: 'exams', itemType: 'exam', attemptId: session.value.id },
+    );
   saveQueue.cancel();
   saveController.abort();
   if (clock) clearInterval(clock);
@@ -363,10 +510,12 @@ onBeforeUnmount(() => {
           <section class="card">
             <div class="card-heading">
               <h2>第 {{ currentIndex + 1 }} / {{ totalQuestions }} 题</h2>
-              <span class="muted small">{{ active.kind }} · {{ active.maxScore }} 分</span>
+              <span class="muted small"
+                >{{ KIND_LABEL[active.kind] }} · {{ active.maxScore }} 分</span
+              >
             </div>
             <p class="question-head">{{ active.stem }}</p>
-            <div class="dash-list">
+            <div v-if="isChoice(active.kind)" class="dash-list">
               <button
                 v-for="option in active.options"
                 :key="option.id"
@@ -378,9 +527,30 @@ onBeforeUnmount(() => {
                 >{{ option.text }}
               </button>
             </div>
+            <div v-else class="q-text">
+              <input
+                v-if="active.kind === 'numeric'"
+                v-model="textAnswer"
+                class="q-input"
+                type="text"
+                inputmode="decimal"
+                placeholder="填写数值答案"
+              />
+              <textarea
+                v-else
+                v-model="textAnswer"
+                class="q-input"
+                rows="7"
+                maxlength="10000"
+                placeholder="填写你的解答，交卷后按参考答案评分"
+              ></textarea>
+            </div>
             <div class="dash-toolbar">
               <button class="btn secondary" :disabled="!canGo(-1)" @click="go(-1)">上一题</button>
-              <button class="btn secondary" :disabled="!canGo(1)" @click="go(1)">下一题</button>
+              <button v-if="canGo(1)" class="btn secondary" @click="go(1)">下一题</button>
+              <button v-else class="btn" :disabled="busy" @click="submitGuard.trigger()">
+                {{ busy ? '交卷中…' : '交卷并评分' }}
+              </button>
               <span class="muted small">{{ notice }}</span>
             </div>
             <p v-if="errorText" class="dash-error">{{ errorText }}</p>
@@ -394,6 +564,7 @@ onBeforeUnmount(() => {
               <span class="muted small">异步评分</span>
             </div>
             <p class="dash-notice">客观题即时判分，主观题按评分口径估算，出分后这里会自动更新。</p>
+            <p v-if="timeUp" class="dash-notice">考试时间到，已自动交卷，等待评分结果。</p>
           </section>
         </template>
 
@@ -413,7 +584,7 @@ onBeforeUnmount(() => {
                   <span>客观题</span><b>{{ result?.objectiveScore ?? '—' }}</b>
                 </li>
                 <li>
-                  <span>主观题估算</span><b>{{ result?.subjectiveEstimate ?? '—' }}</b>
+                  <span>主观题自评</span><b>{{ result?.subjectiveEstimate ?? '—' }}</b>
                 </li>
                 <li>
                   <span>已作答</span><b>{{ answeredCount }}/{{ totalQuestions }}</b>
@@ -424,13 +595,41 @@ onBeforeUnmount(() => {
                 </li>
               </ul>
             </div>
+            <div v-if="pendingDims.length" class="dash-notice">
+              <b>还有 {{ pendingDims.length }} 道主观题等你自评</b>
+              <p class="muted small">
+                对照参考作答自己判正误并给分；不提交直接离开＝跳过，该题不计分。
+              </p>
+              <div
+                v-for="dim in pendingDims"
+                :key="dim.questionVersionId ?? dim.name"
+                class="self-assess-item"
+              >
+                <p class="question-stem">
+                  {{
+                    session?.questions.find((q) => q.id === dim.questionId)?.stem ?? dim.name
+                  }}
+                </p>
+                <p class="muted small">你的作答：{{ myExamAnswer(dim.questionId) || '未作答' }}</p>
+                <p>参考作答：{{ answerTextOf(dim.correctAnswer) }}</p>
+                <p class="muted small">{{ dim.explanation?.summary }}</p>
+                <SelfAssessmentCard
+                  :max-score="dim.maxScore"
+                  :busy="assessingId === dim.questionVersionId"
+                  @submit="(value) => submitSelf(dim, value)"
+                />
+              </div>
+            </div>
+
             <div v-if="result?.dimensions.length" class="dash-list">
               <div v-for="dim in result.dimensions" :key="dim.name" class="dash-row">
                 <div class="dash-row-main">
                   <div class="dash-row-title">{{ dim.name }}</div>
                   <div class="dash-row-meta">{{ dim.feedback }}</div>
                 </div>
-                <span class="dash-row-col">{{ dim.score }}/{{ dim.maxScore }}</span>
+                <span class="dash-row-col">
+                  {{ dim.score === null ? '待自评' : `${dim.score}/${dim.maxScore}` }}
+                </span>
               </div>
             </div>
             <div class="dash-toolbar">
@@ -544,7 +743,7 @@ onBeforeUnmount(() => {
   padding: 10px 12px;
   font-size: 12.5px;
   text-align: left;
-  color: #1f2937;
+  color: #2f2c27;
   background: #fff;
   border: 1px solid #e5e7eb;
   border-radius: 8px;
@@ -570,6 +769,25 @@ onBeforeUnmount(() => {
   background: var(--c-accent-soft);
   border-radius: 6px;
 }
+.q-text {
+  margin-top: 4px;
+}
+.q-input {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #2f2c27;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  resize: vertical;
+}
+.q-input:focus {
+  outline: none;
+  border-color: var(--c-accent-ring);
+  background: #f8faff;
+}
 .answer-sheet {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -579,7 +797,7 @@ onBeforeUnmount(() => {
 .sheet-dot {
   height: 28px;
   font-size: 11px;
-  color: #6b7280;
+  color: #80786b;
   background: #f9fafb;
   border: 1px solid #e5e7eb;
   border-radius: 6px;

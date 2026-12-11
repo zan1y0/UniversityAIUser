@@ -220,70 +220,20 @@ public class PracticeController {
   }
 
   /**
-   * 获取 Flink 驱动的同类题推荐组；由统一执行器完成契约校验、业务调用及响应封装。
-   * <p>HTTP 接口：{@code GET /api/v1/practice/recommendations}；操作标识：{@code op144}。</p>
-   * <p>契约说明：默认最多 3 道；同叶子知识点、同题型、目标难度优先，候选不足时按说明放宽。</p>
+   * 提交主观题自评；由统一执行器完成契约校验、业务调用及响应封装。
+   * <p>HTTP 接口：{@code POST /api/v1/practice/attempts/{id}/self-assessment}；操作标识：{@code op146}。</p>
+   * <p>契约说明：学生对照参考作答自行判定正误并给分；跳过自评不计分，也不计入错题本。</p>
    *
    * @param paths 接口路径参数集合
    * @param body 请求正文或待写入的业务 JSON
    * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @GetMapping("/api/v1/practice/recommendations")
-  public ResponseEntity<?> op144(
-      @PathVariable Map<String, String> paths,
-      @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
-    return api.execute("op144", paths, body, request);
-  }
-
-  /**
-   * 查询本次作答的推荐是否已被 Flink 处理；由统一执行器完成契约校验、业务调用及响应封装。
-   * <p>HTTP 接口：{@code GET /api/v1/practice/recommendations/status}；操作标识：{@code op145}。</p>
-   *
-   * @param paths 接口路径参数集合
-   * @param body 请求正文或待写入的业务 JSON
-   * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
-   * @return 包含 HTTP 状态、响应头及约定正文的接口响应
-   */
-  @GetMapping("/api/v1/practice/recommendations/status")
-  public ResponseEntity<?> op145(
-      @PathVariable Map<String, String> paths,
-      @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
-    return api.execute("op145", paths, body, request);
-  }
-
-  /**
-   * 记录推荐曝光、点击或关闭；由统一执行器完成契约校验、业务调用及响应封装。
-   * <p>HTTP 接口：{@code POST /api/v1/practice/recommendations/{id}/events}；操作标识：{@code op146}。</p>
-   *
-   * @param paths 接口路径参数集合
-   * @param body 请求正文或待写入的业务 JSON
-   * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
-   * @return 包含 HTTP 状态、响应头及约定正文的接口响应
-   */
-  @PostMapping("/api/v1/practice/recommendations/{id}/events")
+  @PostMapping("/api/v1/practice/attempts/{id}/self-assessment")
   public ResponseEntity<?> op146(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
       HttpServletRequest request) {
     return api.execute("op146", paths, body, request);
-  }
-
-  /**
-   * 将一次推荐组变成可作答的练习会话；操作标识：{@code op147}。
-   *
-   * @param paths 接口路径参数集合
-   * @param body 请求正文或待写入的业务 JSON
-   * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
-   * @return 包含 HTTP 状态、响应头及约定正文的接口响应
-   */
-  @PostMapping("/api/v1/practice/recommendations/{id}/start")
-  public ResponseEntity<?> op147(
-      @PathVariable Map<String, String> paths,
-      @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
-    return api.execute("op147", paths, body, request);
   }
 }

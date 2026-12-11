@@ -134,20 +134,12 @@ public class DomainDispatcher {
       return n == 25 ? catalog.publicTree((ObjectNode) out) : out;
     }
     if (n >= 37 && n <= 42) return qa.execute(op, c);
-    if (n >= 43 && n <= 49 || n == 142 || n == 143) return practice.execute(op, c);
-    if (n >= 144 && n <= 147) {
-      return switch (op) {
-        case "op144" -> recommendations.recommendations(
-            c.user(), c.q("subjectId"), c.q("knowledgeId"), c.q("kind"), c.q("attemptId"), c.query().path("limit").asInt());
-        case "op145" -> recommendations.status(
-            c.user(), c.q("subjectId"), c.q("knowledgeId"), c.q("kind"), c.q("attemptId"));
-        case "op146" -> recommendations.track(c.user(), c.path("id"), c.body());
-        case "op147" -> recommendations.start(c.user(), c.path("id"));
-        default -> throw new IllegalArgumentException(op);
-      };
-    }
+    // op144 起的分派以 YC 契约（当前合并采用的一侧）为准：op146 是主观题自评，归练习域；
+    // op147 是模考主观题自评，归考试域（见下方 58-64 分支）。ZYH 侧原先把 144-147 整体指向
+    // 学习推荐服务，但它的契约里没有对应路径，编号与 op144/146/147 撞车，故不保留。
+    if (n >= 43 && n <= 49 || n == 142 || n == 143 || n == 146) return practice.execute(op, c);
     if (n >= 51 && n <= 56) return plans.execute(op, c);
-    if (n >= 58 && n <= 64) return exams.execute(op, c);
+    if (n >= 58 && n <= 64 || n == 147) return exams.execute(op, c);
     if (n >= 65 && n <= 69) return interviews.execute(op, c);
     if (n >= 71 && n <= 74) return analytics.execute(op, c);
     if (n >= 139 && n <= 141) return knowledgeTracing.execute(op, c);

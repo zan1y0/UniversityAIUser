@@ -31,6 +31,7 @@ export function useSpeech(onText?: (text: string) => void) {
   function stop() {
     recognition?.abort();
     listening.value = false;
+    error.value = '';
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     speaking.value = false;
   }
@@ -77,8 +78,10 @@ export function useSpeech(onText?: (text: string) => void) {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = lang;
     utterance.onend = () => (speaking.value = false);
-    utterance.onerror = () => {
+    utterance.onerror = (event) => {
       speaking.value = false;
+      // 主动停止或切换讲解时浏览器也会抛 interrupted/canceled，不代表播放失败。
+      if (event.error === 'interrupted' || event.error === 'canceled') return;
       error.value = '语音播放失败，请阅读文字。';
     };
     speaking.value = true;

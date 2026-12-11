@@ -232,6 +232,31 @@ class MasteryContractTests {
   }
 
   /**
+   * 验证知识点名称与题干直接取自知识树和题库的 payload，缺字段时留空交给前端回退。
+   */
+  @Test
+  void knowledgeNamesAndQuestionStemsComeFromCatalogPayload() {
+    var service = service();
+    when(catalog.learningNodes(any())).thenReturn(List.of(
+        obj("id", knowledge, "name", "顺序表"), obj("id", unseen, "name", "线性表")));
+    when(catalog.questions(subject, null, null)).thenReturn(List.of(
+        obj("id", question, "versionId", version, "knowledgeId", knowledge,
+            "stem", "This is the small town ______ we first met."),
+        obj("id", id(), "versionId", id(), "knowledgeId", unseen)));
+    var mastery = execute(service, "op139");
+    assertEquals("顺序表", mastery.path("items").path(0).path("knowledgeName").asText());
+    assertEquals("线性表", mastery.path("items").path(1).path("knowledgeName").asText());
+    when(predictor.predict(any())).thenReturn(Optional.of(output().set("recommendedQuestions",
+        arr(obj("questionId", question, "rank", 1)))));
+    var recommendation = execute(service, "op140").path("items").path(0);
+    assertEquals("顺序表", recommendation.path("knowledgeName").asText());
+    assertEquals("This is the small town ______ we first met.",
+        recommendation.path("questionStem").asText());
+    var noName = service();
+    assertEquals("", execute(noName, "op139").path("items").path(0).path("knowledgeName").asText());
+  }
+
+  /**
    * 验证规则预测与统计口径一致，忽略非法作答标签。
    */
   @Test

@@ -1,9 +1,8 @@
-export type AppMode = 'demo' | 'live';
-/** 个人主页选定的报考专业：演示模式只用学科，真实接口模式靠 programId 定位院校专业。 */
+/** 个人主页选定的报考专业：选定院校专业后靠 programId 定位，未选定时只有学科。 */
 export interface MajorChoice {
   /** 学科名（计算机 / 教育学 / 经管 / 医学）。 */
   discipline: string;
-  /** 展示名称：演示模式是学科名，真实接口模式是院校专业名。 */
+  /** 展示名称：选了院校专业是专业名，只选学科时是学科名。 */
   label: string;
   programId?: string;
   schoolName?: string;
@@ -35,15 +34,6 @@ export interface School {
   scoreRange: string;
   risk: string;
   source: string;
-}
-export interface Question {
-  id: string;
-  subject: Subject;
-  topic: string;
-  stem: string;
-  options: string[];
-  answer: number;
-  explanation: string;
 }
 export interface Attempt {
   questionId: string;

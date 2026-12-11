@@ -3,18 +3,23 @@
  */
 package com.kaoyan.ai.service.behavior;
 
-import static com.kaoyan.ai.common.Jsons.*;
-
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.*;
 import java.util.*;
 
 /**
  * 行为特征计算：输入近 7 天事件，输出指标快照与画像标签。
+ *
+ * <p>本类刻意不依赖 Spring 与项目内其他工具类，只使用 Jackson 与 JDK，
+ * 因此可以被 Flink 作业在构建期直接复制源码编译，保证两个引擎的计算口径完全一致。</p>
  * <p>口径约束：只使用行为事件，不读取用户自报的学习事实（op071）或业务表。</p>
  */
 public final class BehaviorMetrics {
+  private static final ObjectMapper MAPPER = new ObjectMapper();
+  private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
   private static final Set<String> STUDY_PAGES = Set.of(
       "/public-courses", "/professional-courses", "/qa", "/practice", "/planning", "/exams",
       "/interview");
@@ -119,7 +124,7 @@ public final class BehaviorMetrics {
     double aiDependency = aiDependency(qaPerHour, cancelRate, answerCount);
     double churnRisk = clamp(0.6 * (1 - activeDays.size() / 7.0) + 0.4 * friction);
 
-    ObjectNode m = obj();
+    ObjectNode m = MAPPER.createObjectNode();
     m.put("studyMinutesToday", Math.round(studyTodayMs / 60000.0));
     m.put("studyMinutes7d", Math.round(study7dMs / 60000.0));
     m.put("activeDays7d", activeDays.size());
@@ -135,7 +140,7 @@ public final class BehaviorMetrics {
     if (lastEventAt == null) m.putNull("lastEventAt");
     else m.put("lastEventAt", lastEventAt.toString());
 
-    ObjectNode extra = obj();
+    ObjectNode extra = MAPPER.createObjectNode();
     extra.put("nightRatio", totalStudyMs > 0 ? nightMs / (double) totalStudyMs : 0);
     extra.put("weekendRatio", totalStudyMs > 0 ? weekendMs / (double) totalStudyMs : 0);
     extra.put("medianAnswerSeconds", Double.isNaN(medianAnswer) ? -1 : medianAnswer);
@@ -154,18 +159,30 @@ public final class BehaviorMetrics {
   }
 
   /**
-   * 生成写入特征表的完整快照，包含指标、标签与数据来源标注。
+   * 生成 7 天窗口的特征快照，包含指标、标签与数据来源标注。
    *
    * @param events 事件的 payload 列表
    * @param uid 用户 ID
    * @return 特征快照
    */
   public static ObjectNode snapshot(List<ObjectNode> events, String uid) {
+    return snapshot(events, uid, "7d");
+  }
+
+  /**
+   * 生成指定窗口的特征快照，包含指标、标签与数据来源标注。
+   *
+   * @param events 事件的 payload 列表
+   * @param uid 用户 ID
+   * @param window 窗口标识，realtime 或 7d
+   * @return 特征快照
+   */
+  public static ObjectNode snapshot(List<ObjectNode> events, String uid, String window) {
     Computed computed = compute(events);
-    ObjectNode payload = obj();
+    ObjectNode payload = MAPPER.createObjectNode();
     payload.put("userId", uid);
     payload.put("computedAt", Instant.now().toString());
-    payload.put("window", "7d");
+    payload.put("window", window == null || window.isBlank() ? "7d" : window);
     payload.put("dataSource", "USER_BEHAVIOR_TRACKING");
     payload.put("derivedFrom", "behavior_events");
     payload.set("metrics", computed.metrics());
@@ -183,7 +200,7 @@ public final class BehaviorMetrics {
    * @return 标签数组
    */
   public static ArrayNode tags(ObjectNode metrics, ObjectNode extras) {
-    ArrayNode tags = arr();
+    ArrayNode tags = MAPPER.createArrayNode();
     String computedAt = metrics.path("lastEventAt").isTextual()
         ? metrics.path("lastEventAt").asText() : Instant.now().toString();
     int activeDays = metrics.path("activeDays7d").asInt(0);
@@ -207,7 +224,12 @@ public final class BehaviorMetrics {
   }
 
   private static ObjectNode tag(String code, String label, double confidence, String computedAt) {
-    return obj("code", code, "label", label, "confidence", round(confidence), "computedAt", computedAt);
+    ObjectNode node = MAPPER.createObjectNode();
+    node.put("code", code);
+    node.put("label", label);
+    node.put("confidence", round(confidence));
+    node.put("computedAt", computedAt);
+    return node;
   }
 
   private static double frictionScore(List<Timed> list) {

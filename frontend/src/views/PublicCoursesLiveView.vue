@@ -8,6 +8,7 @@ import { useAppStore } from '../stores/app';
 import { useStudyStore } from '../stores/study';
 import { useSpeech } from '../composables/useSpeech';
 import AppIcon from '../components/AppIcon.vue';
+import { fixedExplanation, FIXED_MODEL_VERSION } from '../data/fixed-explanations';
 
 type ApiSubject = 'politics' | 'english' | 'math';
 const subjects: { value: ApiSubject; label: string; local: DomainSubject }[] = [
@@ -57,9 +58,22 @@ const activeId = ref('');
 const busy = ref(false);
 const errorText = ref('');
 const notice = ref('');
+// 未配置大模型时，讲解改用本地固定内容；命中一次后后续不再重复请求后端。
+const fixedOnly = ref(false);
+const FIXED_NOTICE = '当前显示本地固定讲解，未调用 AI 模型；接入模型后会自动改为生成讲解。';
 
 const roots = computed(() => nodes.value.filter((n) => n.depth === 0));
 const activeNode = computed(() => nodes.value.find((n) => n.id === activeId.value) ?? null);
+// 章节（高等数学、线性代数等）下的知识点默认收住，点一下才展开，避免一屏塞满。
+const expandedIds = ref<string[]>([]);
+function isOpen(id: string): boolean {
+  return expandedIds.value.includes(id);
+}
+function toggle(id: string) {
+  expandedIds.value = isOpen(id)
+    ? expandedIds.value.filter((item) => item !== id)
+    : [...expandedIds.value, id];
+}
 const activePoints = computed(() =>
   points.value.filter((p) => p.knowledgeId === activeId.value && p.type === pointType.value),
 );
@@ -84,7 +98,17 @@ function done(node: KnowledgeNode): boolean {
   return study.state.completedUnits.includes(node.id);
 }
 function msg(error: unknown, fallback: string): string {
-  return error instanceof ApiError ? error.message : fallback;
+  if (error instanceof ApiError && error.message) return error.message;
+  if (error instanceof Error && error.message) return error.message;
+  return fallback;
+}
+// 后端未配置大模型时会明确给出这句；命中即改用本地固定讲解，而不是反复报错。
+function modelMissing(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('尚未配置模型服务');
+}
+function fixed(node: KnowledgeNode) {
+  const parent = node.parentId ? nodes.value.find((n) => n.id === node.parentId) : undefined;
+  return fixedExplanation(node, level.value, parent?.name);
 }
 function uid(): string {
   return crypto.randomUUID();
@@ -116,6 +140,8 @@ async function load() {
     });
     nodes.value = tree.nodes;
     activeId.value = tree.nodes[0]?.id ?? '';
+    // 换科目或换年份后收起所有章节，保持默认收起的状态。
+    expandedIds.value = [];
     await loadPoints();
   } catch (error) {
     errorText.value = msg(error, '知识体系读取失败，请稍后重试');
@@ -128,14 +154,19 @@ async function load() {
 
 function choose(node: KnowledgeNode) {
   activeId.value = node.id;
-  explanation.value = null;
-  notice.value = '';
+  explanation.value = fixedOnly.value ? fixed(node) : null;
+  notice.value = fixedOnly.value ? FIXED_NOTICE : '';
   speech.stop();
 }
 
 async function explain() {
   const node = activeNode.value;
   if (!node) return;
+  if (fixedOnly.value) {
+    explanation.value = fixed(node);
+    notice.value = FIXED_NOTICE;
+    return;
+  }
   busy.value = true;
   errorText.value = '';
   notice.value = '正在生成分层讲解…';
@@ -165,8 +196,15 @@ async function explain() {
     }
     notice.value = '讲解仍在生成，稍后重试';
   } catch (error) {
-    errorText.value = msg(error, '讲解生成失败，请稍后重试');
-    notice.value = '';
+    if (modelMissing(error)) {
+      fixedOnly.value = true;
+      explanation.value = fixed(node);
+      notice.value = FIXED_NOTICE;
+      errorText.value = '';
+    } else {
+      errorText.value = msg(error, '讲解生成失败，请稍后重试');
+      notice.value = '';
+    }
   } finally {
     busy.value = false;
   }
@@ -251,31 +289,59 @@ onMounted(load);
             <button class="btn secondary unit-btn" @click.stop="choose(node)">查看</button>
           </div>
 
-          <div
-            v-for="child in childrenOf(node.id)"
-            :key="child.id"
-            class="unit child"
-            :class="{ active: child.id === activeId }"
-            role="button"
-            tabindex="0"
-            @click="choose(child)"
-            @keydown.enter="choose(child)"
-          >
-            <span class="unit-idx"></span>
-            <div class="unit-body">
-              <p class="unit-title">
-                {{ child.name }}
-              </p>
+          <template v-for="child in childrenOf(node.id)" :key="child.id">
+            <div
+              class="unit child"
+              :class="{ active: child.id === activeId }"
+              role="button"
+              tabindex="0"
+              @click="choose(child)"
+              @keydown.enter="choose(child)"
+            >
+              <span class="unit-idx"></span>
+              <div class="unit-body">
+                <p class="unit-title">
+                  {{ child.name }}
+                </p>
+              </div>
+              <span class="unit-count" :class="{ empty: !pointCount(child.id) }">
+                {{ pointCount(child.id) ? pointCount(child.id) + ' 条考点' : '—' }}
+              </span>
+              <button
+                v-if="childrenOf(child.id).length"
+                type="button"
+                class="unit-toggle"
+                :aria-expanded="isOpen(child.id)"
+                :aria-controls="`points-${child.id}`"
+                @click.stop="toggle(child.id)"
+              >
+                {{ childrenOf(child.id).length }} 个知识点
+                <span class="unit-toggle__caret" aria-hidden="true">{{
+                  isOpen(child.id) ? '▲' : '▼'
+                }}</span>
+              </button>
+              <button class="btn secondary unit-btn" @click.stop="choose(child)">查看</button>
             </div>
-            <span class="unit-count" :class="{ empty: !pointCount(child.id) }">
-              {{ pointCount(child.id) ? pointCount(child.id) + ' 条考点' : '—' }}
-            </span>
-            <button class="btn secondary unit-btn" @click.stop="choose(child)">查看</button>
-          </div>
+            <ul v-if="childrenOf(child.id).length && isOpen(child.id)" :id="`points-${child.id}`" class="unit-points">
+              <li v-for="leaf in childrenOf(child.id)" :key="leaf.id">
+                <button
+                  type="button"
+                  class="unit-point"
+                  :class="{ active: leaf.id === activeId }"
+                  @click="choose(leaf)"
+                >
+                  <span class="unit-point__name">{{ leaf.name }}</span>
+                  <span class="unit-count" :class="{ empty: !pointCount(leaf.id) }">
+                    {{ pointCount(leaf.id) ? pointCount(leaf.id) + ' 条考点' : '—' }}
+                  </span>
+                </button>
+              </li>
+            </ul>
+          </template>
         </template>
       </div>
 
-      <p class="units-note">章节下含子知识点，列表内滚动查看其余条目 · 数据来自知识体系接口</p>
+      <p class="units-note">章节下含子知识点，列表内滚动查看其余条目</p>
     </section>
 
     <section v-if="activeNode" class="card reader-card">
@@ -314,6 +380,9 @@ onMounted(load);
               提示：{{ explanation.hints.join('；') }}
             </p>
             <p class="explain-meta">{{ explanation.method }} · {{ explanation.modelVersion }}</p>
+            <p v-if="explanation.modelVersion === FIXED_MODEL_VERSION" class="explain-hint">
+              这份讲解是本地预置的学习思路，没有调用 AI 模型，也不是针对你个人生成的；接入模型后会自动切换为生成讲解。
+            </p>
           </template>
           <div v-else class="explain-empty">
             <p>尚未生成这个知识点的讲解。</p>
@@ -382,37 +451,37 @@ onMounted(load);
 .subject-select {
   height: 28px;
   padding: 0 26px 0 10px;
-  border: 1px solid #e8eef3;
+  border: 1px solid #f2ece9;
   border-radius: 7px;
   background: #fff;
   font-size: 12px;
-  color: #243447;
+  color: #3c372f;
   cursor: pointer;
 }
 .mini-input {
   width: 96px;
   height: 28px;
   padding: 0 10px;
-  border: 1px solid #e8eef3;
+  border: 1px solid #f2ece9;
   border-radius: 7px;
   font-size: 12px;
-  color: #243447;
+  color: #3c372f;
 }
 .text-btn {
   border: 0;
   background: none;
   font-size: 12px;
-  color: var(--c-accent-dark, #347e8c);
+  color: var(--c-accent-dark, #6c6254);
   cursor: pointer;
 }
 .text-btn:disabled {
-  color: #9aa9b5;
+  color: #b3a49c;
   cursor: default;
 }
 .units-empty {
   margin-top: 8px;
   padding: 26px 0;
-  border: 1px dashed #e2e9ef;
+  border: 1px dashed #eee7e3;
   border-radius: 8px;
   text-align: center;
   font-size: 12px;
@@ -429,7 +498,7 @@ onMounted(load);
   scrollbar-color: transparent transparent;
 }
 .units:hover {
-  scrollbar-color: rgba(148, 166, 180, 0.55) transparent;
+  scrollbar-color: rgba(178, 160, 150, 0.55) transparent;
 }
 .units::-webkit-scrollbar {
   width: 8px;
@@ -442,7 +511,7 @@ onMounted(load);
   border-radius: 8px;
 }
 .units:hover::-webkit-scrollbar-thumb {
-  background: rgba(148, 166, 180, 0.55);
+  background: rgba(178, 160, 150, 0.55);
 }
 .unit {
   display: flex;
@@ -455,13 +524,13 @@ onMounted(load);
   scroll-snap-align: start;
 }
 .unit + .unit {
-  box-shadow: inset 0 1px 0 #f1f4f7;
+  box-shadow: inset 0 1px 0 #f7f3f1;
 }
 .unit:hover {
-  background: #fbfcfd;
+  background: #fcfcfc;
 }
 .unit.active {
-  background: #eef6f7;
+  background: #f7f1ee;
 }
 .unit.child {
   padding-left: 46px;
@@ -469,7 +538,7 @@ onMounted(load);
 .unit-idx {
   width: 22px;
   font-size: 11px;
-  color: #9aa9b5;
+  color: #b3a49c;
   font-variant-numeric: tabular-nums;
 }
 .unit-body {
@@ -483,7 +552,7 @@ onMounted(load);
   gap: 8px;
   font-size: 13px;
   font-weight: 600;
-  color: #243447;
+  color: #3c372f;
 }
 .unit-meta {
   margin: 2px 0 0;
@@ -497,17 +566,76 @@ onMounted(load);
   font-variant-numeric: tabular-nums;
 }
 .unit-count.empty {
-  color: #b6c2cc;
+  color: #cabfb8;
 }
 .unit-btn {
   flex: none;
   padding: 5px 12px;
   font-size: 12px;
 }
+/* 章节下知识点的折叠开关：默认收起，点开后展开知识点列表。 */
+.unit-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  font-size: 11.5px;
+  color: #c46731;
+  background: #eef2ff;
+  border: 1px solid #f4ded1;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.unit-toggle:hover {
+  background: #f9ede6;
+  border-color: #e4b295;
+}
+.unit-toggle__caret {
+  font-size: 9px;
+  line-height: 1;
+}
+.unit-points {
+  margin: 0;
+  padding: 4px 8px 6px 46px;
+  list-style: none;
+  background: #fcfcfc;
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 #f7f3f1;
+}
+.unit-point {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 12px;
+  color: #524d46;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+}
+.unit-point:hover {
+  background: #f6f5f4;
+}
+.unit-point.active {
+  background: #f7f1ee;
+  color: #784527;
+}
+.unit-point__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
 .units-note {
   margin: 10px 0 0;
   padding-top: 10px;
-  border-top: 1px dashed #e8eef3;
+  border-top: 1px dashed #f2ece9;
   font-size: 11px;
   color: #7d8e9d;
 }
@@ -526,7 +654,7 @@ onMounted(load);
   color: #7d8e9d;
 }
 .reader-notice {
-  color: var(--c-accent-dark, #347e8c);
+  color: var(--c-accent-dark, #6c6254);
 }
 .dash-error {
   margin: 8px 0 0;
@@ -552,14 +680,14 @@ onMounted(load);
   background: #f7fafc;
   font-size: 12.5px;
   line-height: 1.9;
-  color: #35495c;
+  color: #4f4a42;
 }
 .explain-steps {
   margin: 10px 0 0;
   padding-left: 18px;
   font-size: 12px;
   line-height: 1.9;
-  color: #3d5164;
+  color: #57524a;
 }
 .explain-hint {
   margin: 10px 0 0;
@@ -572,7 +700,7 @@ onMounted(load);
 }
 .explain-empty {
   padding: 22px 16px;
-  border: 1px dashed #e2e9ef;
+  border: 1px dashed #eee7e3;
   border-radius: 8px;
   text-align: center;
   font-size: 12px;
@@ -585,7 +713,7 @@ onMounted(load);
 .explain-meta {
   margin: 10px 0 0;
   font-size: 10.5px;
-  color: #9aa9b5;
+  color: #b3a49c;
 }
 .point-tabs {
   display: flex;
@@ -594,7 +722,7 @@ onMounted(load);
 }
 .point-tab {
   padding: 3px 9px;
-  border: 1px solid #e8eef3;
+  border: 1px solid #f2ece9;
   border-radius: 999px;
   background: #fff;
   font-size: 11px;
@@ -602,9 +730,9 @@ onMounted(load);
   cursor: pointer;
 }
 .point-tab.on {
-  border-color: var(--c-accent-border, #cfe6e9);
-  background: var(--c-accent-soft, #eaf5f5);
-  color: var(--c-accent-dark, #347e8c);
+  border-color: var(--c-accent-border, #e8d9d0);
+  background: var(--c-accent-soft, #f4eeeb);
+  color: var(--c-accent-dark, #6c6254);
 }
 .point-list {
   margin: 0;
@@ -613,7 +741,7 @@ onMounted(load);
 }
 .point-list li {
   padding: 8px 0;
-  border-top: 1px solid #f1f4f7;
+  border-top: 1px solid #f7f3f1;
   font-size: 12px;
   line-height: 1.75;
 }
@@ -624,16 +752,16 @@ onMounted(load);
 .point-list b {
   display: block;
   font-weight: 600;
-  color: #243447;
+  color: #3c372f;
 }
 .point-list span {
-  color: #5b6f80;
+  color: #7d695e;
 }
 .point-empty {
   margin: 0;
   padding: 16px 0;
   font-size: 11.5px;
-  color: #9aa9b5;
+  color: #b3a49c;
 }
 .reader-actions {
   margin-top: 14px;
@@ -650,7 +778,7 @@ onMounted(load);
   margin: 10px 0 0;
   font-size: 10.5px;
   line-height: 1.7;
-  color: #9aa9b5;
+  color: #b3a49c;
 }
 .inline-error {
   margin: 8px 0 0;

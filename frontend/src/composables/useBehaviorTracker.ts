@@ -44,6 +44,14 @@ function moduleOf(page: string): string {
   return 'WEB';
 }
 
+/** 页面滚动进度（0-100）；没有可滚动空间时固定为 0。 */
+function scrollPercent(): number {
+  const doc = document.documentElement;
+  const max = doc.scrollHeight - doc.clientHeight;
+  if (max <= 0) return 0;
+  return Math.round(Math.max(0, Math.min(100, (doc.scrollTop / max) * 100)));
+}
+
 /** 只保留短标量，敏感字段直接丢弃，避免密码、令牌或验证码进入埋点。 */
 function clean(props: Record<string, unknown> | undefined): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -172,14 +180,12 @@ export function usePageDwell(source: string, item?: { itemId?: string; itemType?
   }, 1000);
   const flushDwell = () => {
     if (visibleMs.value < 1000) return;
+    // 事件名必须与后端字典的 page_leave 一致，dwellMs 只上报有效学习时长（activeMs）。
     track(
-      'dwell',
+      'page_leave',
       {
         dwellMs: Math.round(activeMs.value),
-        visibleMs: Math.round(visibleMs.value),
-        activeMs: Math.round(activeMs.value),
-        idleMs: Math.round(idleMs.value),
-        pausedCount: pausedCount.value,
+        scrollPct: scrollPercent(),
       },
       { source, itemId: item?.itemId, itemType: item?.itemType },
     );

@@ -13,6 +13,7 @@ import com.kaoyan.ai.persistence.repository.RecordRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -28,12 +29,29 @@ public class BehaviorIngestService {
   private final RecordRepository db;
   private final BehaviorEventPublisher publisher;
   private final com.kaoyan.ai.infrastructure.learning.LearningEventOutbox outbox;
+  private final BehaviorRateLimiter limiter;
+  private final boolean collectEnabled;
 
-  public BehaviorIngestService(RecordRepository db, BehaviorEventPublisher publisher,
-      com.kaoyan.ai.infrastructure.learning.LearningEventOutbox outbox) {
+  /**
+   * 创建行为接入服务。
+   *
+   * @param db 聚合表仓储，用于幂等去重
+   * @param publisher 下游发布器，队列不可用时自动降级直写
+   * @param outbox 学习推荐行为流发件箱，供 Kafka 旁路投递
+   * @param limiter 单用户上报限流
+   * @param collectEnabled 采集总开关，关闭时上报接口返回 503
+   */
+  public BehaviorIngestService(
+      RecordRepository db,
+      BehaviorEventPublisher publisher,
+      com.kaoyan.ai.infrastructure.learning.LearningEventOutbox outbox,
+      BehaviorRateLimiter limiter,
+      @Value("${app.analytics.collect.enabled:true}") boolean collectEnabled) {
     this.db = db;
     this.publisher = publisher;
     this.outbox = outbox;
+    this.limiter = limiter;
+    this.collectEnabled = collectEnabled;
   }
 
   /**
@@ -45,6 +63,8 @@ public class BehaviorIngestService {
    */
   @org.springframework.transaction.annotation.Transactional
   public ObjectNode ingest(String user, JsonNode body) {
+    if (!collectEnabled)
+      throw new ApiException(503, "COLLECTION_DISABLED", "行为采集已关闭");
     if (body == null || !body.isObject())
       throw new ApiException(400, "INVALID_REQUEST", "请求体必须是对象");
     JsonNode events = body.path("events");
@@ -54,6 +74,7 @@ public class BehaviorIngestService {
       throw new ApiException(400, "INVALID_REQUEST", "单批最多 50 条事件");
     if (body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_BODY_BYTES)
       throw new ApiException(413, "PAYLOAD_TOO_LARGE", "单批不超过 64KB");
+    limiter.check(user, events.size());
 
     String sessionId = body.path("sessionId").asText("");
     String appVersion = body.path("appVersion").asText("");

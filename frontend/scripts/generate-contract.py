@@ -25,11 +25,10 @@ for path,methods in spec['paths'].items():
   response=next((r for code,r in o['responses'].items() if code.startswith('2')), {})
   media=response.get('content',{}).get('application/json',{})
   out='undefined'
-  if media and '$ref' in media['schema']:
+  if media and '$ref' in media.get('schema',{}):
    resp=schemas[media['schema']['$ref'].split('/')[-1]]
-   out=ts(resp['properties']['data'])
-  elif media:
-   out='unknown'
+   out=ts(resp['properties']['data']) if 'data' in resp.get('properties',{}) else 'unknown'
+  elif media:out='unknown'
   elif path.endswith('/events'):out='EventPayload'
   elif any(m.get('schema',{}).get('format')=='binary' for m in response.get('content',{}).values()):out='Blob'
   prop={}

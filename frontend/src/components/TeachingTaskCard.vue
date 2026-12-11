@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { teaching } from '../api/teaching';
-import type { TeachingTask } from '../api/generated';
+import type { TeachingTask, TeachingTaskAttachment } from '../api/generated';
 import { useAppStore } from '../stores/app';
 
 const props = defineProps<{
@@ -72,6 +72,20 @@ function download() {
   });
 }
 
+function downloadTaskFile(item: TeachingTaskAttachment) {
+  return run(async () => {
+    const blob = await teaching.downloadTaskAttachment(props.task.id, item.id);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = item.fileName;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+}
+
 function transition() {
   return run(async () => {
     const { id, version } = props.task;
@@ -91,6 +105,22 @@ function transition() {
       <p class="muted">老师：{{ person || '指导老师' }} · 截止：{{ formatTime(task.deadline) }}</p>
       <p v-if="className" class="muted">班级：{{ className }}</p>
     </template>
+    <template v-if="task.assignment">
+      <p class="muted">作业内容</p>
+      <p class="homework-text">{{ task.assignment }}</p>
+    </template>
+    <div v-if="task.attachments?.length" class="task-files">
+      <button
+        v-for="item in task.attachments"
+        :key="item.id"
+        class="btn"
+        type="button"
+        :disabled="busy"
+        @click="downloadTaskFile(item)"
+      >
+        下载附件 {{ item.fileName }}
+      </button>
+    </div>
     <p v-if="task.completedAt && task.status === 'completed'" class="muted">完成于 {{ formatTime(task.completedAt) }}</p>
     <p v-if="task.status === 'pending' && new Date(task.deadline).getTime() < Date.now()" class="inline-error">任务已逾期。</p>
     <template v-if="task.submission">
@@ -137,10 +167,11 @@ function transition() {
 .task-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .task-heading h3 { margin: 0; }
 .task-card label { display: grid; gap: 8px; margin: 14px 0; }
-.task-card input, .task-card textarea { width: 100%; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 9px; font: inherit; }
+.task-card input, .task-card textarea { width: 100%; padding: 10px 12px; border: 1px solid #dfd4cd; border-radius: 9px; font: inherit; }
 .task-card details { margin: 10px 0; }
 .task-card summary { cursor: pointer; }
 .task-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.task-files { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .homework-text { white-space: pre-wrap; }
 </style>
 

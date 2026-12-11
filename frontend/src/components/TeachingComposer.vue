@@ -15,14 +15,60 @@ const recipients = defineModel<TeachingPublishClassTarget[]>('recipients', { req
 
 const title = ref('');
 const description = ref('');
+const assignment = ref('');
+const files = ref<File[]>([]);
 const deadline = ref('');
 const requiresSubmission = ref(false);
 const picked = ref<string[]>([]);
 const busy = ref(false);
 const error = ref('');
 
+const maxAttachments = 3;
+const maxAttachmentBytes = 2 * 1024 * 1024;
+
 function toggle(id: string, checked: boolean) {
   picked.value = checked ? [...picked.value, id] : picked.value.filter((value) => value !== id);
+}
+
+function addFiles(event: Event) {
+  error.value = '';
+  const input = event.target as HTMLInputElement;
+  const incoming = Array.from(input.files ?? []);
+  input.value = '';
+  const kept = [...files.value];
+  for (const item of incoming) {
+    if (kept.length >= maxAttachments) {
+      error.value = `最多上传 ${maxAttachments} 个附件`;
+      break;
+    }
+    if (!item.size) {
+      error.value = `附件 ${item.name} 是空文件`;
+      continue;
+    }
+    if (item.size > maxAttachmentBytes) {
+      error.value = `附件 ${item.name} 超过 2 MiB`;
+      continue;
+    }
+    if (kept.some((value) => value.name === item.name && value.size === item.size)) continue;
+    kept.push(item);
+  }
+  files.value = kept;
+}
+
+function removeFile(index: number) {
+  files.value = files.value.filter((_, position) => position !== index);
+}
+
+function readBase64(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result ?? '');
+      resolve(text.slice(text.indexOf(',') + 1));
+    };
+    reader.onerror = () => reject(new Error(`读取附件 ${file.name} 失败`));
+    reader.readAsDataURL(file);
+  });
 }
 
 async function publish() {
@@ -49,15 +95,26 @@ async function publish() {
     title: name,
     description: description.value.trim(),
     deadline: date.toISOString(),
+    ...(assignment.value.trim() ? { assignment: assignment.value.trim() } : {}),
     ...(recipients.value.length ? { classes: recipients.value } : {}),
     ...(picked.value.length ? { studentIds: picked.value } : {}),
     ...(requiresSubmission.value ? { requiresSubmission: true } : {}),
   };
   busy.value = true;
   try {
+    if (files.value.length)
+      body.attachments = await Promise.all(
+        files.value.map(async (item) => ({
+          fileName: item.name,
+          contentType: item.type || 'application/octet-stream',
+          data: await readBase64(item),
+        })),
+      );
     const result = await teaching.publish(body);
     title.value = '';
     description.value = '';
+    assignment.value = '';
+    files.value = [];
     deadline.value = '';
     requiresSubmission.value = false;
     picked.value = [];
@@ -100,6 +157,33 @@ async function publish() {
         :disabled="busy"
       ></textarea>
     </label>
+    <label class="dl-field">
+      <span>作业内容（可选）</span>
+      <textarea
+        v-model="assignment"
+        class="dl-input"
+        rows="4"
+        maxlength="5000"
+        placeholder="本次作业的题目、要求或步骤，学生可在任务里直接看到"
+        :disabled="busy"
+      ></textarea>
+    </label>
+    <div class="dl-field">
+      <span>作业附件（可选，最多 3 个，每个不超过 2 MiB）</span>
+      <input
+        class="dl-input"
+        type="file"
+        multiple
+        :disabled="busy"
+        @change="addFiles"
+      />
+      <ul v-if="files.length" class="attach-list">
+        <li v-for="(item, index) in files" :key="`${item.name}-${index}`">
+          <span>{{ item.name }}<small> · {{ Math.max(1, Math.ceil(item.size / 1024)) }} KB</small></span>
+          <button class="btn" type="button" :disabled="busy" @click="removeFile(index)">移除</button>
+        </li>
+      </ul>
+    </div>
 
     <TeachingRecipients
       v-if="props.classes.length"
@@ -157,7 +241,7 @@ async function publish() {
 }
 .student-picker {
   padding: 12px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #dfd4cd;
   border-radius: 9px;
 }
 .student-picker summary {
@@ -187,6 +271,23 @@ async function publish() {
   align-items: center;
   gap: 8px;
   font-size: 14px;
+}
+.attach-list {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.attach-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+.attach-list small {
+  color: #718392;
 }
 @media (max-width: 720px) {
   .composer-row {

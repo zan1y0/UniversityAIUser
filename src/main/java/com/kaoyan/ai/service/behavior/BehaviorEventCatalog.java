@@ -111,7 +111,7 @@ public final class BehaviorEventCatalog {
     event("empty_state", "scene", Spec.text(64));
     event("task_edit", "field", Spec.text(24), "deltaMinutes", Spec.number(-1440, 1440));
     event("wrong_review", "daysSinceFirstWrong", Spec.number(0, 3650),
-        "historyOpened", Spec.bool());
+        "historyOpened", Spec.bool(), "attemptCount", Spec.number(0, 100));
     event("recognition_done", "confidence", Spec.number(0, 1), "edited", Spec.bool(),
         "ok", Spec.bool());
     event("school_compare", "count", Spec.number(2, 4));
@@ -123,6 +123,12 @@ public final class BehaviorEventCatalog {
     event("message_send", "channel", Spec.text(16), "chars", Spec.number(1, 2000));
     event("form_invalid", "form", Spec.text(64), "field", Spec.text(64));
     event("slow_request", "op", Spec.text(32), "durationMs", Spec.number(3000, 120000));
+    event("card_exposure", "position", Spec.number(-200000, 200000));
+    event("recommendation_click", "itemCount", Spec.number(0, 100));
+    event("explanation_view", "from", Spec.text(16));
+    event("share", "channel", Spec.text(16), "targetType", Spec.text(16));
+    event("like_toggle", "action", Spec.text(8), "targetType", Spec.text(16));
+    event("favorite_toggle", "action", Spec.text(8), "targetType", Spec.text(16));
   }
 
   private BehaviorEventCatalog() {}
