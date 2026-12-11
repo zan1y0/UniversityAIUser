@@ -7,6 +7,9 @@ import { execute, type OperationId } from '../api/contract';
 import { localDate } from '../domain/logic';
 import ChartPanel from '../components/ChartPanel.vue';
 import AppIcon from '../components/AppIcon.vue';
+import MasteryPanel from '../components/MasteryPanel.vue';
+import RecommendationList from '../components/RecommendationList.vue';
+import type { KnowledgeRecommendation, MasteryEstimate } from '../api/generated';
 
 interface CurvePoint {
   date: string;
@@ -69,6 +72,15 @@ const subjectOptions = computed(() => catalog.options('subjectId'));
 const radarLoading = ref(false);
 const radarError = ref('');
 
+// 掌握度与推荐都按同一 subjectId 请求，各自维护加载与错误状态，互不拖累。
+const masteryItems = ref<MasteryEstimate[] | null>(null);
+const masteryLoading = ref(false);
+const masteryError = ref('');
+const masteryVersion = ref('');
+const recommendationItems = ref<KnowledgeRecommendation[] | null>(null);
+const recommendationLoading = ref(false);
+const recommendationError = ref('');
+
 const saving = ref(false);
 const saveError = ref('');
 const savedMinutes = ref<number | null>(null);
@@ -122,7 +134,7 @@ function localTime(offsetMinutes: number): string {
 const trendOption = computed(() => {
   const curve = dashboard.value?.curve || [];
   return {
-    color: ['#4c9caa'],
+    color: ['#a57051'],
     tooltip: { trigger: 'axis' },
     grid: { left: 35, right: 15, top: 20, bottom: 25 },
     xAxis: {
@@ -130,13 +142,13 @@ const trendOption = computed(() => {
       data: curve.map((p) => p.date.slice(5)),
       axisLine: { lineStyle: { color: '#E5E7EB' } },
       axisTick: { show: false },
-      axisLabel: { color: '#6B7280', fontSize: 10 },
+      axisLabel: { color: '#80786b', fontSize: 10 },
     },
     yAxis: {
       type: 'value',
       name: '分钟',
-      nameTextStyle: { color: '#6B7280', fontSize: 10 },
-      axisLabel: { color: '#6B7280', fontSize: 10 },
+      nameTextStyle: { color: '#80786b', fontSize: 10 },
+      axisLabel: { color: '#80786b', fontSize: 10 },
       splitLine: { lineStyle: { color: '#F9FAFB', type: 'dashed' } },
     },
     series: [
@@ -144,7 +156,7 @@ const trendOption = computed(() => {
         type: 'line',
         smooth: true,
         symbolSize: 5,
-        areaStyle: { color: '#eaf5f5' },
+        areaStyle: { color: '#f4eeeb' },
         data: curve.map((p) => p.studyMinutes),
       },
     ],
@@ -154,10 +166,10 @@ const trendOption = computed(() => {
 const radarOption = computed(() => {
   const items = radar.value?.items || [];
   return {
-    color: ['#4c9caa'],
+    color: ['#a57051'],
     radar: {
       indicator: items.map((i) => ({ name: i.name, max: 100 })),
-      axisName: { color: '#6B7280', fontSize: 11 },
+      axisName: { color: '#80786b', fontSize: 11 },
       splitNumber: 3,
       splitLine: { lineStyle: { color: '#F3F4F6' } },
       splitArea: { areaStyle: { color: ['#FFFFFF', '#FBFBFE'] } },
@@ -171,7 +183,7 @@ const radarOption = computed(() => {
         data: [
           {
             value: items.map((i) => (i.mastery === null ? 0 : Math.round(i.mastery * 100))),
-            areaStyle: { color: 'rgba(79, 70, 229, 0.14)' },
+            areaStyle: { color: 'rgba(213, 133, 86, 0.14)' },
           },
         ],
       },
@@ -231,6 +243,55 @@ async function loadRadar(): Promise<void> {
   }
 }
 
+/** 读取知识点掌握度；模型未启用时后端返回规则口径，界面用徽标标出降级来源。 */
+async function loadMastery(): Promise<void> {
+  if (!subjectId.value) {
+    masteryItems.value = null;
+    masteryError.value = '';
+    return;
+  }
+  masteryLoading.value = true;
+  masteryError.value = '';
+  try {
+    const data = await execute('op139', { query: { subjectId: subjectId.value } });
+    masteryItems.value = data.items;
+    masteryVersion.value = data.algorithmVersion || '';
+  } catch (e) {
+    // 无网络或会话失效时进入明确错误态，交给 MasteryPanel 显示重试，不让页面崩掉。
+    masteryError.value = e instanceof Error ? e.message : '掌握度读取失败';
+    masteryItems.value = null;
+  } finally {
+    masteryLoading.value = false;
+  }
+}
+
+/** 读取推荐练习；与掌握度分开加载，一个失败不影响另一个。 */
+async function loadRecommendations(): Promise<void> {
+  if (!subjectId.value) {
+    recommendationItems.value = null;
+    recommendationError.value = '';
+    return;
+  }
+  recommendationLoading.value = true;
+  recommendationError.value = '';
+  try {
+    const data = await execute('op140', { query: { subjectId: subjectId.value } });
+    recommendationItems.value = data.items;
+  } catch (e) {
+    recommendationError.value = e instanceof Error ? e.message : '推荐练习读取失败';
+    recommendationItems.value = null;
+  } finally {
+    recommendationLoading.value = false;
+  }
+}
+
+/** 切换学科时三个分析面板一起刷新，保证掌握度、推荐与雷达口径一致。 */
+function refreshAnalysis(): void {
+  void loadRadar();
+  void loadMastery();
+  void loadRecommendations();
+}
+
 function setDays(value: number): void {
   if (days.value === value) return;
   days.value = value;
@@ -266,12 +327,14 @@ async function saveEvent(): Promise<void> {
     focusSelfReport = parsed;
   }
   saving.value = true;
+  // 契约规定 eventId 必须与 Idempotency-Key 完全一致，因此只生成一次。
+  const eventId = crypto.randomUUID();
   try {
     const result = (await execute(
       'op071' as OperationId,
       {
         body: {
-          eventId: crypto.randomUUID(),
+          eventId,
           type: form.value.type,
           startAt: start.toISOString(),
           endAt: end.toISOString(),
@@ -279,7 +342,7 @@ async function saveEvent(): Promise<void> {
           focusSelfReport,
         },
       },
-      { key: crypto.randomUUID() },
+      { key: eventId },
     )) as { effectiveMinutes: number };
     savedMinutes.value = result.effectiveMinutes;
     app.notify(`已记录一次学习，计入 ${result.effectiveMinutes} 分钟`);
@@ -416,7 +479,7 @@ onMounted(() => {
           </div>
           <div class="dl-field">
             <label for="radar-subject">学科</label>
-            <select id="radar-subject" v-model="subjectId" class="dl-input" @change="loadRadar">
+            <select id="radar-subject" v-model="subjectId" class="dl-input" @change="refreshAnalysis">
               <option value="">请选择学科</option>
               <option v-for="item in subjectOptions" :key="String(item.value)" :value="item.value">
                 {{ item.text }}
@@ -444,8 +507,23 @@ onMounted(() => {
             <RouterLink to="/practice" class="btn secondary dash-empty-cta-sm">去练习</RouterLink>
           </div>
         </section>
-      </div></template
-    >
+
+        <MasteryPanel
+          :items="masteryItems"
+          :loading="masteryLoading"
+          :error="masteryError"
+          :algorithm-version="masteryVersion"
+          @retry="loadMastery"
+        />
+
+        <RecommendationList
+          :items="recommendationItems"
+          :loading="recommendationLoading"
+          :error="recommendationError"
+          :subject-id="subjectId"
+          @retry="loadRecommendations"
+        /></div
+    ></template>
     <template #report
       ><div class="panel-content">
         <section class="card">

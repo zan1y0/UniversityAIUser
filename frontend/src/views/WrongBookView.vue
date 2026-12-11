@@ -513,13 +513,13 @@ onMounted(() => {
   border-radius: 8px;
   background: transparent;
   font-size: 12.5px;
-  color: #4b5563;
+  color: #5b5853;
   cursor: pointer;
 }
 .seg-btn.on {
   background: #fff;
-  color: #111827;
-  box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
+  color: #1f1d19;
+  box-shadow: 0 1px 2px rgb(32 29 25 / 8%);
 }
 .wrong-list {
   list-style: none;
@@ -535,7 +535,7 @@ onMounted(() => {
   justify-content: space-between;
   gap: 14px;
   padding: 12px 14px;
-  border: 1px solid #eef0f3;
+  border: 1px solid #f3f0ee;
   border-radius: 12px;
   background: #fff;
 }
@@ -547,7 +547,7 @@ onMounted(() => {
   margin: 0 0 6px;
   font-size: 13px;
   line-height: 1.6;
-  color: #111827;
+  color: #1f1d19;
 }
 .wrong-meta {
   display: flex;
@@ -572,9 +572,9 @@ onMounted(() => {
   border-color: #fde68a;
 }
 .status-badge.is-done {
-  color: #047857;
+  color: #48702b;
   background: #f0fdf4;
-  border-color: #bbf7d0;
+  border-color: #dfd9d3;
 }
 .dash-error {
   margin: 8px 0 0;
@@ -585,7 +585,7 @@ onMounted(() => {
   margin: 10px 0 12px;
   font-size: 13.5px;
   line-height: 1.75;
-  color: #111827;
+  color: #1f1d19;
 }
 .q-options {
   display: flex;
@@ -604,7 +604,7 @@ onMounted(() => {
   background: #fff;
   text-align: left;
   font-size: 12.5px;
-  color: #1f2937;
+  color: #2f2c27;
   cursor: pointer;
   transition:
     border-color 0.15s ease,
@@ -623,9 +623,9 @@ onMounted(() => {
 .q-badge {
   flex: 0 0 auto;
   font-size: 10.5px;
-  color: #047857;
+  color: #48702b;
   background: #f0fdf4;
-  border: 1px solid #bbf7d0;
+  border: 1px solid #dfd9d3;
   border-radius: 999px;
   padding: 1px 8px;
 }
@@ -639,7 +639,7 @@ onMounted(() => {
   background: var(--c-accent-soft);
 }
 .q-option.right {
-  border-color: #bbf7d0;
+  border-color: #dfd9d3;
   background: #f0fdf4;
 }
 .q-option.wrong {
@@ -647,9 +647,9 @@ onMounted(() => {
   background: #fef2f2;
 }
 .dash-notice.is-right {
-  border-color: #bbf7d0;
+  border-color: #dfd9d3;
   background: #f0fdf4;
-  color: #047857;
+  color: #48702b;
 }
 .dash-notice.is-wrong {
   border-color: #fecaca;

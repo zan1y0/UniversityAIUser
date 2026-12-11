@@ -544,7 +544,7 @@ onBeforeUnmount(() => {
   padding: 10px 12px;
   font-size: 12.5px;
   text-align: left;
-  color: #1f2937;
+  color: #2f2c27;
   background: #fff;
   border: 1px solid #e5e7eb;
   border-radius: 8px;
@@ -579,7 +579,7 @@ onBeforeUnmount(() => {
 .sheet-dot {
   height: 28px;
   font-size: 11px;
-  color: #6b7280;
+  color: #80786b;
   background: #f9fafb;
   border: 1px solid #e5e7eb;
   border-radius: 6px;

@@ -1,0 +1,55 @@
+/* ============================================================
+   响应式覆盖层
+   引入顺序：在所有样式之后（main.ts 最后一行 import）。
+   约定：本文件只允许出现 max-width 媒体查询，≥1281px 的桌面端
+   不产生任何样式差异。若需调整桌面端，请改 styles.css。
+
+   起因：workspace.css 在 styles.css 之后加载，其中 .dash-kpi、
+   .dash-quick 直接写死桌面列数且没有断点，把 styles.css 里
+   1180px 档的两列规则覆盖掉了，导致 1024–1280px 窗口里指标卡被
+   压到 169px、快捷入口被压到 159px。
+   ============================================================ */
+
+/* ---------- 1180px 及以下：小窗口笔记本、左右分屏 ---------- */
+@media (max-width: 1180px) {
+  /* 四列指标卡改为两列；三列变体（真实模式工作台）维持原列数 */
+  .app-shell:is(.mode-demo, .mode-live) .dash-kpi:has(.dash-kpi-item:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .app-shell:is(.mode-demo, .mode-live)
+    .dash-kpi:has(.dash-kpi-item:nth-child(4))
+    .dash-kpi-item:not(:last-child) {
+    border-right: 0;
+  }
+
+  /* 学习快捷入口：四列改两列，单项不再被压到 160px */
+  .app-shell:is(.mode-demo, .mode-live) .dash-quick-row .dash-quick:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 侧栏收窄只作用于 901–1180px：900px 及以下侧栏已改为抽屉，
+   内容区必须整宽，不能再保留左侧偏移。 */
+@media (max-width: 1180px) and (min-width: 901px) {
+  .app-shell:is(.mode-demo, .mode-live) .sidebar {
+    width: 216px;
+  }
+  .app-shell:is(.mode-demo, .mode-live) .workspace {
+    margin-left: 216px;
+    width: calc(100% - 216px);
+  }
+}
+
+/* 窄屏筛选条：单列堆叠（覆盖本文件里更早的列定义） */
+@media (max-width: 760px) {
+  .app-shell .dash-toolbar,
+  .app-shell:is(.mode-demo, .mode-live) .dash-toolbar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px;
+  }
+  .app-shell .dash-toolbar .field,
+  .app-shell .dash-toolbar .btn {
+    width: 100% !important;
+  }
+}

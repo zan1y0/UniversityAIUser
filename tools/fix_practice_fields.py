@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-SRC = Path(r"D:\STUDY\UniversityAIUser\db\import\practice-2027\src")
+SRC = Path(__file__).resolve().parents[1] / "database/import/practice-2027/src"
 DIFF = {"easy", "medium", "hard"}
 fixed_total = 0
 for path in sorted(SRC.glob("*.json")):

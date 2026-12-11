@@ -2,9 +2,10 @@
 import json
 import re
 import sys
+from pathlib import Path
 import urllib.parse
 
-sys.path.insert(0, r"D:\STUDY\UniversityAIUser\scripts\scrape")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _probe_chsi import get_text, post_json  # noqa: E402
 
 MAJOR_CODE = "0812"
@@ -38,7 +39,7 @@ qs = urllib.parse.urlencode(
     }
 )
 html = get_text("/zsml/zydetail.do?" + qs)
-out = r"D:\STUDY\UniversityAIUser\scripts\scrape\_cache\zydetail_081200.html"
+out = str(Path(__file__).resolve().parent / "_cache/zydetail_081200.html")
 import os
 
 os.makedirs(os.path.dirname(out), exist_ok=True)

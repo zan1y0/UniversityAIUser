@@ -76,7 +76,7 @@ async function toggleRoster(classId: string) {
 </template>
 
 <style scoped>
-.recipients { padding: 12px; border: 1px solid #CBD5E1; border-radius: 9px; }
+.recipients { padding: 12px; border: 1px solid #dfd4cd; border-radius: 9px; }
 .recipients summary { cursor: pointer; }
 .recipient-class { padding: 10px 0; border-bottom: 1px solid #F9FAFB; }
 .recipient-class:last-child { border-bottom: 0; padding-bottom: 0; }

@@ -1,0 +1,813 @@
+UniversityAIUser/
+├── .git/  [唯一 Git 元数据；不展开内部文件]
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── apifox/
+│   ├── README.md
+│   ├── auth-jwt.apifox-cli.json
+│   ├── auth-jwt.postman_collection.json
+│   ├── backend-local.apifox-cli.json
+│   └── backend-local.postman_collection.json
+├── backend/
+│   ├── .mvn/
+│   │   └── wrapper/
+│   │       └── maven-wrapper.properties
+│   ├── deploy/
+│   │   └── maven-settings.xml
+│   ├── scripts/
+│   │   ├── SmtpProbe.java
+│   │   ├── setup-local-auth.ps1
+│   │   ├── start-auth-local.ps1
+│   │   ├── start-local.ps1
+│   │   ├── start-mysql.ps1
+│   │   ├── test-backend.ps1
+│   │   ├── test-mysql.ps1
+│   │   └── test-smtp.ps1
+│   ├── src/
+│   │   ├── main/
+│   │   │   ├── java/
+│   │   │   │   └── com/
+│   │   │   │       └── kaoyan/
+│   │   │   │           └── ai/
+│   │   │   │               ├── api/
+│   │   │   │               │   ├── advice/
+│   │   │   │               │   │   └── ApiAdvice.java
+│   │   │   │               │   ├── contract/
+│   │   │   │               │   │   ├── ApiExecutor.java
+│   │   │   │               │   │   └── ContractRegistry.java
+│   │   │   │               │   ├── controller/
+│   │   │   │               │   │   ├── AdminController.java
+│   │   │   │               │   │   ├── AnalyticsController.java
+│   │   │   │               │   │   ├── AuthController.java
+│   │   │   │               │   │   ├── AvatarController.java
+│   │   │   │               │   │   ├── BehaviorController.java
+│   │   │   │               │   │   ├── ExamController.java
+│   │   │   │               │   │   ├── InterviewController.java
+│   │   │   │               │   │   ├── MessagingController.java
+│   │   │   │               │   │   ├── NewsController.java
+│   │   │   │               │   │   ├── PlanController.java
+│   │   │   │               │   │   ├── PracticeController.java
+│   │   │   │               │   │   ├── ProfessionalCourseController.java
+│   │   │   │               │   │   ├── PublicCourseController.java
+│   │   │   │               │   │   ├── QaController.java
+│   │   │   │               │   │   ├── QuestionInteractionController.java
+│   │   │   │               │   │   ├── SchoolController.java
+│   │   │   │               │   │   ├── StudyModeController.java
+│   │   │   │               │   │   ├── SupportController.java
+│   │   │   │               │   │   └── TeachingController.java
+│   │   │   │               │   └── security/
+│   │   │   │               │       ├── RequestIdentity.java
+│   │   │   │               │       ├── SecurityConfiguration.java
+│   │   │   │               │       ├── SecurityErrors.java
+│   │   │   │               │       ├── SessionCsrfTokenRepository.java
+│   │   │   │               │       └── SessionFilter.java
+│   │   │   │               ├── common/
+│   │   │   │               │   ├── ApiException.java
+│   │   │   │               │   └── Jsons.java
+│   │   │   │               ├── infrastructure/
+│   │   │   │               │   ├── ai/
+│   │   │   │               │   │   ├── FallbackMasteryPredictor.java
+│   │   │   │               │   │   ├── HttpMasteryPredictor.java
+│   │   │   │               │   │   ├── MasteryPredictor.java
+│   │   │   │               │   │   ├── ModelGateway.java
+│   │   │   │               │   │   └── RuleMasteryPredictor.java
+│   │   │   │               │   ├── bootstrap/
+│   │   │   │               │   │   ├── AdminInitializer.java
+│   │   │   │               │   │   ├── LearningDemoAccounts.java
+│   │   │   │               │   │   ├── LearningMetadataAudit.java
+│   │   │   │               │   │   ├── LearningRecommendationDataImporter.java
+│   │   │   │               │   │   └── LocalDataInitializer.java
+│   │   │   │               │   ├── cache/
+│   │   │   │               │   │   ├── BusinessDataChanged.java
+│   │   │   │               │   │   ├── CatalogCache.java
+│   │   │   │               │   │   ├── CatalogWarmup.java
+│   │   │   │               │   │   ├── RedisCache.java
+│   │   │   │               │   │   └── RedisConnectivityCheck.java
+│   │   │   │               │   ├── learning/
+│   │   │   │               │   │   ├── LearningEventOutbox.java
+│   │   │   │               │   │   ├── LearningKafkaConfig.java
+│   │   │   │               │   │   ├── LearningOutboxReplay.java
+│   │   │   │               │   │   └── RecommendationStateConsumer.java
+│   │   │   │               │   ├── mail/
+│   │   │   │               │   │   └── SmtpAccountMail.java
+│   │   │   │               │   ├── mq/
+│   │   │   │               │   │   ├── BehaviorEventConsumer.java
+│   │   │   │               │   │   ├── BehaviorEventPublisher.java
+│   │   │   │               │   │   ├── BehaviorRabbitConfig.java
+│   │   │   │               │   │   ├── BehaviorRabbitProperties.java
+│   │   │   │               │   │   ├── EventBroadcast.java
+│   │   │   │               │   │   ├── EventBroadcastListener.java
+│   │   │   │               │   │   ├── JdbcBehaviorEventPublisher.java
+│   │   │   │               │   │   ├── JobQueueListener.java
+│   │   │   │               │   │   ├── JobQueued.java
+│   │   │   │               │   │   ├── MqProperties.java
+│   │   │   │               │   │   ├── MqPublisher.java
+│   │   │   │               │   │   ├── MqStartupProbe.java
+│   │   │   │               │   │   ├── RabbitBehaviorEventPublisher.java
+│   │   │   │               │   │   └── RabbitConfig.java
+│   │   │   │               │   ├── search/
+│   │   │   │               │   │   ├── ElasticsearchHttpGateway.java
+│   │   │   │               │   │   ├── ElasticsearchProperties.java
+│   │   │   │               │   │   ├── ProgramSearchDocument.java
+│   │   │   │               │   │   ├── ProgramSearchGateway.java
+│   │   │   │               │   │   ├── ProgramSearchMapping.java
+│   │   │   │               │   │   ├── ProgramSearchQuery.java
+│   │   │   │               │   │   ├── ProgramSearchResult.java
+│   │   │   │               │   │   ├── SearchBulkException.java
+│   │   │   │               │   │   └── SearchUnavailableException.java
+│   │   │   │               │   ├── storage/
+│   │   │   │               │   │   ├── AudioInspector.java
+│   │   │   │               │   │   └── FileService.java
+│   │   │   │               │   └── task/
+│   │   │   │               │       ├── LearningStatisticsConfiguration.java
+│   │   │   │               │       └── LearningStatisticsProperties.java
+│   │   │   │               ├── persistence/
+│   │   │   │               │   ├── entity/
+│   │   │   │               │   │   ├── AggregateRecord.java
+│   │   │   │               │   │   ├── AggregateTable.java
+│   │   │   │               │   │   ├── DailyLearningStatistics.java
+│   │   │   │               │   │   ├── EmailAccount.java
+│   │   │   │               │   │   ├── IdempotencyEntry.java
+│   │   │   │               │   │   ├── MessagingModels.java
+│   │   │   │               │   │   ├── OutboxRecord.java
+│   │   │   │               │   │   ├── OwnerPayload.java
+│   │   │   │               │   │   ├── ProgramCatalogRow.java
+│   │   │   │               │   │   ├── TaskAttachment.java
+│   │   │   │               │   │   ├── TaskAttachmentFile.java
+│   │   │   │               │   │   ├── TeachingAttachment.java
+│   │   │   │               │   │   ├── TeachingAttachmentContent.java
+│   │   │   │               │   │   ├── TeachingClass.java
+│   │   │   │               │   │   ├── TeachingSubmission.java
+│   │   │   │               │   │   ├── TeachingTask.java
+│   │   │   │               │   │   ├── TokenSession.java
+│   │   │   │               │   │   └── UserAccount.java
+│   │   │   │               │   ├── mapper/
+│   │   │   │               │   │   ├── AggregateMapper.java
+│   │   │   │               │   │   ├── AuthTokenMapper.java
+│   │   │   │               │   │   ├── EmailChallengeMapper.java
+│   │   │   │               │   │   ├── EventOutboxMapper.java
+│   │   │   │               │   │   ├── IdempotencyMapper.java
+│   │   │   │               │   │   ├── IdentityMapper.java
+│   │   │   │               │   │   ├── LearningStatisticsMapper.java
+│   │   │   │               │   │   ├── MessagingMapper.java
+│   │   │   │               │   │   ├── ProgramQueryMapper.java
+│   │   │   │               │   │   ├── RbacMapper.java
+│   │   │   │               │   │   ├── TeachingMapper.java
+│   │   │   │               │   │   └── UserAccountMapper.java
+│   │   │   │               │   ├── migration/
+│   │   │   │               │   │   ├── BackfillTeachingNotices.java
+│   │   │   │               │   │   ├── NormalizeCatalogPrograms.java
+│   │   │   │               │   │   ├── V12__backfill_teaching_notices.java
+│   │   │   │               │   │   └── V8__normalize_2026_catalog_programs.java
+│   │   │   │               │   ├── mybatis/
+│   │   │   │               │   │   └── QueryCacheInterceptor.java
+│   │   │   │               │   └── repository/
+│   │   │   │               │       ├── EventOutboxRepository.java
+│   │   │   │               │       ├── IdempotencyRepository.java
+│   │   │   │               │       ├── PredictionResultRepository.java
+│   │   │   │               │       ├── ProgramQueryRepository.java
+│   │   │   │               │       ├── RecordRepository.java
+│   │   │   │               │       └── UserAccountRepository.java
+│   │   │   │               ├── service/
+│   │   │   │               │   ├── analytics/
+│   │   │   │               │   │   ├── AnalyticsService.java
+│   │   │   │               │   │   ├── KnowledgeTracingService.java
+│   │   │   │               │   │   ├── LearningStatisticsRun.java
+│   │   │   │               │   │   ├── LearningStatisticsService.java
+│   │   │   │               │   │   └── TrainingSequenceService.java
+│   │   │   │               │   ├── auth/
+│   │   │   │               │   │   ├── AccountInputs.java
+│   │   │   │               │   │   ├── AccountLifecycle.java
+│   │   │   │               │   │   ├── AccountMail.java
+│   │   │   │               │   │   ├── AdminAccounts.java
+│   │   │   │               │   │   ├── EmailAuthService.java
+│   │   │   │               │   │   ├── EmailVerificationService.java
+│   │   │   │               │   │   ├── JwtService.java
+│   │   │   │               │   │   ├── PermissionService.java
+│   │   │   │               │   │   └── SessionService.java
+│   │   │   │               │   ├── avatar/
+│   │   │   │               │   │   └── AvatarService.java
+│   │   │   │               │   ├── behavior/
+│   │   │   │               │   │   ├── BehaviorEventCatalog.java
+│   │   │   │               │   │   ├── BehaviorFeatureAggregator.java
+│   │   │   │               │   │   ├── BehaviorFeatureService.java
+│   │   │   │               │   │   ├── BehaviorIngestService.java
+│   │   │   │               │   │   └── BehaviorMetrics.java
+│   │   │   │               │   ├── catalog/
+│   │   │   │               │   │   ├── CatalogService.java
+│   │   │   │               │   │   └── SchoolRecommendations.java
+│   │   │   │               │   ├── dispatch/
+│   │   │   │               │   │   ├── DomainContext.java
+│   │   │   │               │   │   └── DomainDispatcher.java
+│   │   │   │               │   ├── event/
+│   │   │   │               │   │   └── EventService.java
+│   │   │   │               │   ├── exam/
+│   │   │   │               │   │   ├── ExamDeadlineService.java
+│   │   │   │               │   │   └── ExamService.java
+│   │   │   │               │   ├── interview/
+│   │   │   │               │   │   └── InterviewService.java
+│   │   │   │               │   ├── job/
+│   │   │   │               │   │   ├── JobRecovery.java
+│   │   │   │               │   │   ├── JobService.java
+│   │   │   │               │   │   ├── JobWorker.java
+│   │   │   │               │   │   └── PolicyImportService.java
+│   │   │   │               │   ├── messaging/
+│   │   │   │               │   │   ├── MessagingEvents.java
+│   │   │   │               │   │   └── MessagingService.java
+│   │   │   │               │   ├── news/
+│   │   │   │               │   │   └── NewsService.java
+│   │   │   │               │   ├── plan/
+│   │   │   │               │   │   └── PlanService.java
+│   │   │   │               │   ├── practice/
+│   │   │   │               │   │   ├── AttemptMetadata.java
+│   │   │   │               │   │   ├── PartialScoringException.java
+│   │   │   │               │   │   ├── PracticeService.java
+│   │   │   │               │   │   └── RecommendationService.java
+│   │   │   │               │   ├── profile/
+│   │   │   │               │   │   └── ProfileService.java
+│   │   │   │               │   ├── program/
+│   │   │   │               │   │   ├── ProgramSearchOutboxWorker.java
+│   │   │   │               │   │   ├── ProgramSearchRebuildRunner.java
+│   │   │   │               │   │   ├── ProgramSearchRebuildService.java
+│   │   │   │               │   │   └── ProgramSearchService.java
+│   │   │   │               │   ├── qa/
+│   │   │   │               │   │   └── QaService.java
+│   │   │   │               │   ├── study/
+│   │   │   │               │   │   ├── ReminderService.java
+│   │   │   │               │   │   ├── StudyFocusService.java
+│   │   │   │               │   │   ├── StudyMode.java
+│   │   │   │               │   │   └── StudySupervisionService.java
+│   │   │   │               │   └── teaching/
+│   │   │   │               │       ├── TeachingNotice.java
+│   │   │   │               │       └── TeachingService.java
+│   │   │   │               ├── task/
+│   │   │   │               │   └── DailyLearningStatisticsTask.java
+│   │   │   │               └── KaoyanAiApplication.java
+│   │   │   └── resources/
+│   │   │       ├── contract/
+│   │   │       │   └── openapi.json
+│   │   │       ├── db/
+│   │   │       │   ├── demo/
+│   │   │       │   │   └── learning-recommendation-demo.sql
+│   │   │       │   └── migration/
+│   │   │       │       ├── h2/
+│   │   │       │       │   ├── V10__teacher_accounts_classes_and_homework.sql
+│   │   │       │       │   ├── V11__teaching_publications_and_attachments.sql
+│   │   │       │       │   ├── V13__email_identity.sql
+│   │   │       │       │   ├── V14__kt_model_versions.sql
+│   │   │       │       │   ├── V15__kt_prediction_results.sql
+│   │   │       │       │   ├── V16__messaging.sql
+│   │   │       │       │   ├── V1__initial_schema.sql
+│   │   │       │       │   ├── V20__refresh_and_idle_sessions.sql
+│   │   │       │       │   ├── V22__behavior_tracking.sql
+│   │   │       │       │   ├── V23__normalize_teaching_notice_kind.sql
+│   │   │       │       │   ├── V24__learning_recommendation.sql
+│   │   │       │       │   ├── V25__question_preferences.sql
+│   │   │       │       │   ├── V26__program_search_outbox.sql
+│   │   │       │       │   ├── V27__daily_learning_statistics.sql
+│   │   │       │       │   ├── V2__jwt_sessions.sql
+│   │   │       │       │   ├── V3__rbac_teaching.sql
+│   │   │       │       │   ├── V4__study_supervision.sql
+│   │   │       │       │   ├── V5__official_school_programs.sql
+│   │   │       │       │   ├── V6__catalog_2026_from_chsi.sql
+│   │   │       │       │   ├── V7__catalog_2026_from_chsi_batch2.sql
+│   │   │       │       │   └── V9__school_retest_history.sql
+│   │   │       │       └── mysql/
+│   │   │       │           ├── V10__teacher_accounts_classes_and_homework.sql
+│   │   │       │           ├── V11__teaching_publications_and_attachments.sql
+│   │   │       │           ├── V13__email_identity.sql
+│   │   │       │           ├── V14__kt_model_versions.sql
+│   │   │       │           ├── V15__kt_prediction_results.sql
+│   │   │       │           ├── V16__messaging.sql
+│   │   │       │           ├── V17__program_query_index.sql
+│   │   │       │           ├── V18__program_query_covering_index.sql
+│   │   │       │           ├── V19__program_score_precision.sql
+│   │   │       │           ├── V1__initial_schema.sql
+│   │   │       │           ├── V20__refresh_and_idle_sessions.sql
+│   │   │       │           ├── V21__program_catalog_code.sql
+│   │   │       │           ├── V22__behavior_tracking.sql
+│   │   │       │           ├── V23__normalize_teaching_notice_kind.sql
+│   │   │       │           ├── V24__teaching_assignment_attachments.sql
+│   │   │       │           ├── V25__learning_recommendation.sql
+│   │   │       │           ├── V26__question_preferences.sql
+│   │   │       │           ├── V27__program_school_column.sql
+│   │   │       │           ├── V28__program_filter_indexes.sql
+│   │   │       │           ├── V29__program_search_outbox.sql
+│   │   │       │           ├── V2__jwt_sessions.sql
+│   │   │       │           ├── V30__program_search_outbox_collation.sql
+│   │   │       │           ├── V31__daily_learning_statistics.sql
+│   │   │       │           ├── V3__rbac_teaching.sql
+│   │   │       │           ├── V4__study_supervision.sql
+│   │   │       │           ├── V5__official_school_programs.sql
+│   │   │       │           ├── V6__catalog_2026_from_chsi.sql
+│   │   │       │           ├── V7__catalog_2026_from_chsi_batch2.sql
+│   │   │       │           └── V9__school_retest_history.sql
+│   │   │       ├── mapper/
+│   │   │       │   ├── .gitkeep
+│   │   │       │   ├── AggregateMapper.xml
+│   │   │       │   ├── AuthTokenMapper.xml
+│   │   │       │   ├── EmailChallengeMapper.xml
+│   │   │       │   ├── EventOutboxMapper.xml
+│   │   │       │   ├── IdempotencyMapper.xml
+│   │   │       │   ├── IdentityMapper.xml
+│   │   │       │   ├── LearningStatisticsMapper.xml
+│   │   │       │   ├── ProgramQueryMapper.xml
+│   │   │       │   ├── RbacMapper.xml
+│   │   │       │   ├── TeachingMapper.xml
+│   │   │       │   └── UserAccountMapper.xml
+│   │   │       ├── static/
+│   │   │       │   ├── assets/
+│   │   │       │   │   └── avatar.svg
+│   │   │       │   └── contract/
+│   │   │       │       └── openapi.json
+│   │   │       ├── application-dev.yml
+│   │   │       ├── application-local.yml
+│   │   │       ├── application-mysql.yml
+│   │   │       ├── application-prod.yml
+│   │   │       └── application.yml
+│   │   └── test/
+│   │       ├── java/
+│   │       │   └── com/
+│   │       │       └── kaoyan/
+│   │       │           └── ai/
+│   │       │               ├── infrastructure/
+│   │       │               │   ├── ai/
+│   │       │               │   │   ├── AvatarModelResultTests.java
+│   │       │               │   │   ├── KnowledgeTracingTests.java
+│   │       │               │   │   └── MasteryContractTests.java
+│   │       │               │   ├── cache/
+│   │       │               │   │   ├── CatalogWarmupTests.java
+│   │       │               │   │   ├── QueryCacheIntegrationTests.java
+│   │       │               │   │   └── RedisCacheTests.java
+│   │       │               │   ├── mq/
+│   │       │               │   │   ├── JobQueueListenerTests.java
+│   │       │               │   │   ├── MqPublisherTests.java
+│   │       │               │   │   └── RabbitDeliveryIntegrationTests.java
+│   │       │               │   └── search/
+│   │       │               │       ├── ElasticsearchPropertiesBindingTests.java
+│   │       │               │       └── ProgramSearchDocumentTests.java
+│   │       │               ├── persistence/
+│   │       │               │   ├── migration/
+│   │       │               │   │   └── MigrationLayoutTests.java
+│   │       │               │   └── mybatis/
+│   │       │               │       └── QueryCacheInterceptorTests.java
+│   │       │               ├── service/
+│   │       │               │   ├── analytics/
+│   │       │               │   │   ├── LearningStatisticsServiceTests.java
+│   │       │               │   │   └── LearningStatisticsTimeZoneTests.java
+│   │       │               │   ├── behavior/
+│   │       │               │   │   └── BehaviorMetricsTest.java
+│   │       │               │   ├── catalog/
+│   │       │               │   │   └── SchoolRecommendationsTests.java
+│   │       │               │   ├── practice/
+│   │       │               │   │   └── RecommendationServiceTest.java
+│   │       │               │   ├── program/
+│   │       │               │   │   ├── ProgramSearchOutboxWorkerTests.java
+│   │       │               │   │   ├── ProgramSearchRebuildServiceTests.java
+│   │       │               │   │   └── ProgramSearchServiceTests.java
+│   │       │               │   └── study/
+│   │       │               │       ├── StudySupervisionMysqlTests.java
+│   │       │               │       └── StudySupervisionTests.java
+│   │       │               ├── AuthIntegrationTests.java
+│   │       │               ├── BackendContractTests.java
+│   │       │               ├── BackendModelFlowTests.java
+│   │       │               ├── DatabaseDeliverablesTests.java
+│   │       │               ├── EmailIdentityMigrationTests.java
+│   │       │               ├── EmailSecurityMysqlTests.java
+│   │       │               ├── EmailSecurityTests.java
+│   │       │               ├── KaoyanAiApplicationTests.java
+│   │       │               ├── KnowledgeTracingIntegrationTests.java
+│   │       │               ├── LocalDataInitializerTests.java
+│   │       │               ├── MessagingIntegrationTests.java
+│   │       │               ├── MybatisMysqlApplicationTests.java
+│   │       │               ├── MybatisMysqlIntegrationTests.java
+│   │       │               ├── MysqlPersistenceTests.java
+│   │       │               ├── ProductionSecurityTests.java
+│   │       │               ├── ProgramQueryMysqlTests.java
+│   │       │               ├── RbacIntegrationTests.java
+│   │       │               └── RbacMysqlIntegrationTests.java
+│   │       └── resources/
+│   │           └── mockito-extensions/
+│   │               ├── org.mockito.plugins.MemberAccessor
+│   │               └── org.mockito.plugins.MockMaker
+│   ├── .dockerignore
+│   ├── Dockerfile
+│   └── pom.xml
+├── contracts/
+│   ├── openapi.json
+│   ├── openapi.yaml
+│   └── validation-report.json
+├── database/
+│   ├── import/
+│   │   ├── practice-2027/
+│   │   │   ├── src/
+│   │   │   │   ├── cs408-1.json
+│   │   │   │   ├── cs408-2.json
+│   │   │   │   ├── cs408-3.json
+│   │   │   │   ├── english-1.json
+│   │   │   │   ├── english-2.json
+│   │   │   │   ├── english-3.json
+│   │   │   │   ├── math-1.json
+│   │   │   │   ├── math-2.json
+│   │   │   │   ├── math-3.json
+│   │   │   │   ├── politics-1.json
+│   │   │   │   ├── politics-2.json
+│   │   │   │   └── politics-3.json
+│   │   │   └── questions.json
+│   │   └── doc-questions.json
+│   ├── model/
+│   │   ├── 01_schema.mysql.sql
+│   │   ├── 02_demo_data.mysql.sql
+│   │   ├── 03_rbac.mysql.sql
+│   │   ├── README.md
+│   │   ├── UniversityAIUser.pdm
+│   │   ├── 数据库设计说明书.docx
+│   │   └── 验证记录.json
+│   ├── mysql/
+│   │   └── create-database.sql
+│   ├── postgresql/
+│   │   └── enable-and-verify.sql
+│   └── 数据表说明.md
+├── deploy/
+│   ├── scripts/
+│   │   ├── configure-nginx.ps1
+│   │   ├── deploy-production.ps1
+│   │   ├── sync-nginx.ps1
+│   │   └── test-nginx.ps1
+│   └── .env.example
+├── docs/
+│   ├── deliverables/
+│   │   ├── redis-demo/
+│   │   │   ├── code/
+│   │   │   │   ├── code-01-form.png
+│   │   │   │   ├── code-02-submit.png
+│   │   │   │   ├── code-03-client.png
+│   │   │   │   ├── code-04-attempt.png
+│   │   │   │   ├── code-05-unwrap.png
+│   │   │   │   ├── code-06-contract.png
+│   │   │   │   ├── code-07-controller.png
+│   │   │   │   ├── code-08-executor.png
+│   │   │   │   ├── code-09-dispatch.png
+│   │   │   │   ├── code-10-catalog.png
+│   │   │   │   ├── code-11-search.png
+│   │   │   │   ├── code-12-repo.png
+│   │   │   │   ├── code-13-interceptor.png
+│   │   │   │   ├── code-14-keys.png
+│   │   │   │   ├── code-15-catalog-cache.png
+│   │   │   │   ├── code-16-mapper.png
+│   │   │   │   ├── code-17-xml.png
+│   │   │   │   ├── code-18-cache-write.png
+│   │   │   │   └── code-cards.html
+│   │   │   ├── ui/
+│   │   │   │   ├── 01-login.png
+│   │   │   │   ├── 02-dashboard.png
+│   │   │   │   ├── 03-query-page.png
+│   │   │   │   ├── 04-fill-form.png
+│   │   │   │   ├── 05-result-miss.png
+│   │   │   │   ├── 05-result.png
+│   │   │   │   ├── 05b-result-miss-full.png
+│   │   │   │   ├── 06-result-again.png
+│   │   │   │   ├── 06-result-hit.png
+│   │   │   │   ├── 06b-result-hit-full.png
+│   │   │   │   └── 07-redis-cli.png
+│   │   │   ├── build_doc.py
+│   │   │   ├── demo-log-hit.json
+│   │   │   ├── demo-log.json
+│   │   │   ├── demo-redis-cli.ps1
+│   │   │   └── render_pdf.py
+│   │   ├── 查询业务Redis调用流程说明（带代码路径与演示截图）.docx
+│   │   └── 查询业务Redis调用流程说明（带代码路径与演示截图）_预览.pdf
+│   ├── diagrams/
+│   │   ├── out/
+│   │   │   ├── 00-页面地图与路由总览-route-map.drawio
+│   │   │   ├── 01-全局布局与应用外壳-app-shell.drawio
+│   │   │   ├── 02-登录与注册-login.drawio
+│   │   │   ├── 03-账号激活-activate.drawio
+│   │   │   ├── 04-学习工作台-dashboard.drawio
+│   │   │   ├── 05-数字人陪伴督学-companion.drawio
+│   │   │   ├── 06-智能择校与专业分析-schools.drawio
+│   │   │   ├── 07-公共课智能辅导-public-courses.drawio
+│   │   │   ├── 08-专业课学习支持-professional-courses.drawio
+│   │   │   ├── 09-AI答疑与解题-qa.drawio
+│   │   │   ├── 10-刷题与错题训练-practice.drawio
+│   │   │   ├── 11-个性化学习规划-planning.drawio
+│   │   │   ├── 12-模考与估分系统-exams.drawio
+│   │   │   ├── 13-复试AI训练-interview.drawio
+│   │   │   ├── 14-资讯与政策提醒-news.drawio
+│   │   │   ├── 15-教学工作台-teaching.drawio
+│   │   │   ├── 16-账号设置-account.drawio
+│   │   │   ├── 17-平台管理-admin.drawio
+│   │   │   ├── 18-无权限与404-forbidden-not-found.drawio
+│   │   │   ├── 19-真实模式契约工作台-contract-workspace.drawio
+│   │   │   └── 20-接口契约与数据表对照-contract-map.drawio
+│   │   ├── preview/
+│   │   │   ├── 00.png
+│   │   │   ├── 01.png
+│   │   │   ├── 02.png
+│   │   │   ├── 02b.png
+│   │   │   ├── 03.png
+│   │   │   ├── 04.png
+│   │   │   ├── 05.png
+│   │   │   ├── 06.png
+│   │   │   ├── 07.png
+│   │   │   ├── 08.png
+│   │   │   ├── 09.png
+│   │   │   ├── 10.png
+│   │   │   ├── 11.png
+│   │   │   ├── 12.png
+│   │   │   ├── 13.png
+│   │   │   ├── 14.png
+│   │   │   ├── 15.png
+│   │   │   ├── 15b.png
+│   │   │   ├── 16.png
+│   │   │   ├── 17.png
+│   │   │   ├── 18.png
+│   │   │   ├── 19.png
+│   │   │   └── 20.png
+│   │   ├── audit_contract.py
+│   │   ├── build.py
+│   │   ├── contract_map.py
+│   │   ├── drawio_kit.py
+│   │   ├── drawio_shell.py
+│   │   ├── gen_map.py
+│   │   ├── lib.py
+│   │   ├── pages.py
+│   │   ├── preview.py
+│   │   ├── render.py
+│   │   └── schema_dump.py
+│   ├── security/
+│   │   └── 2026-11-16-ZAP报告分析.md
+│   ├── 项目交付文档/
+│   │   ├── 01-项目业务流程说明.docx
+│   │   ├── 02-Redis逻辑与实现说明.docx
+│   │   └── 03-RabbitMQ逻辑与实现说明.docx
+│   ├── 2023-2025院校专业数据说明.md
+│   ├── 2023-2026院校专业数据说明.md
+│   ├── API接口契约与协作规范.md
+│   ├── Elasticsearch独立评估.md
+│   ├── MyBatis迁移与MySQL验证.md
+│   ├── Nginx部署与CDN接入.md
+│   ├── ZAP零基础入门与项目实战.md
+│   ├── api.md
+│   ├── architecture.md
+│   ├── behavior-realtime.openapi.yaml
+│   ├── database.md
+│   ├── doc-question-import.md
+│   ├── file-changes.tsv
+│   ├── learning-recommendation.md
+│   ├── monorepo-migration.md
+│   ├── practice-2027-import.md
+│   ├── project-tree.txt
+│   ├── removed-documents.txt
+│   ├── verification-summary.json
+│   ├── 大学生考研AI导学系统接口设计文档.docx
+│   ├── 我的消息模块设计与接口.md
+│   ├── 数字人陪伴督学.md
+│   ├── 智能择校实现与验收.md
+│   ├── 本机Redis连接说明.md
+│   ├── 本机pgvector安装说明.md
+│   ├── 模型服务接口契约与后端实现清单.md
+│   ├── 模型训练后端接入说明.md
+│   ├── 用户行为埋点与实时特征接口文档.md
+│   ├── 登录注册与JWT.md
+│   ├── 认证续期与HTTPS部署.md
+│   ├── 院校专业数据抓取与说明.md
+│   └── 院校专业查询与数据.md
+├── flink/
+│   ├── behavior-profile-job/
+│   │   ├── src/
+│   │   │   └── main/
+│   │   │       └── java/
+│   │   │           └── com/
+│   │   │               └── kaoyan/
+│   │   │                   └── ai/
+│   │   │                       └── flink/
+│   │   │                           └── BehaviorProfileJob.java
+│   │   ├── README.md
+│   │   └── pom.xml
+│   └── learning-recommendation-job/
+│       ├── src/
+│       │   ├── main/
+│       │   │   └── java/
+│       │   │       └── com/
+│       │   │           └── kaoyan/
+│       │   │               └── ai/
+│       │   │                   └── flink/
+│       │   │                       ├── LearningRecommendationJob.java
+│       │   │                       └── RecommendationRules.java
+│       │   └── test/
+│       │       └── java/
+│       │           └── com/
+│       │               └── kaoyan/
+│       │                   └── ai/
+│       │                       └── flink/
+│       │                           └── RecommendationRulesTest.java
+│       └── pom.xml
+├── frontend/
+│   ├── contracts/
+│   │   ├── openapi.json
+│   │   ├── openapi.yaml
+│   │   └── validation-report.json
+│   ├── deploy/
+│   │   ├── README.md
+│   │   ├── nginx.conf
+│   │   └── nginx.windows.conf
+│   ├── docs/
+│   │   ├── screenshots/
+│   │   │   ├── home-compact-1366x768.png
+│   │   │   └── home-compact-1600x900.png
+│   │   ├── API接口契约与协作规范.md
+│   │   ├── analytics-behavior.openapi.yaml
+│   │   ├── analytics-behavior.props.json
+│   │   ├── 数字人聊天接入.md
+│   │   ├── 登录注册与JWT.md
+│   │   └── 行为采集接口设计.md
+│   ├── public/
+│   │   └── images/
+│   │       └── library-login-bg.jpg
+│   ├── scripts/
+│   │   └── generate-contract.py
+│   ├── src/
+│   │   ├── api/
+│   │   │   ├── backend.ts
+│   │   │   ├── client.ts
+│   │   │   ├── contract-data.json
+│   │   │   ├── contract.ts
+│   │   │   ├── errors.ts
+│   │   │   ├── generated.ts
+│   │   │   ├── messages.ts
+│   │   │   ├── schema.ts
+│   │   │   ├── study-supervision.ts
+│   │   │   └── teaching.ts
+│   │   ├── components/
+│   │   │   ├── AppIcon.vue
+│   │   │   ├── AsyncState.vue
+│   │   │   ├── AvatarGuide.vue
+│   │   │   ├── ChartPanel.vue
+│   │   │   ├── ChatPanel.vue
+│   │   │   ├── ContractField.vue
+│   │   │   ├── ContractResult.vue
+│   │   │   ├── ContractWorkspace.vue
+│   │   │   ├── FloatingCompanion.vue
+│   │   │   ├── HomeNav.vue
+│   │   │   ├── LearningRecommendations.vue
+│   │   │   ├── MasteryPanel.vue
+│   │   │   ├── ModuleHub.vue
+│   │   │   ├── NotificationBell.vue
+│   │   │   ├── RecommendationList.vue
+│   │   │   ├── RecommendationPanel.vue
+│   │   │   ├── SchoolDecisionPanel.vue
+│   │   │   ├── SchoolProgramSearch.vue
+│   │   │   ├── SchoolSourceLinks.vue
+│   │   │   ├── StudyTimer.vue
+│   │   │   ├── SupervisionPanel.vue
+│   │   │   ├── TeachingComposer.vue
+│   │   │   ├── TeachingRecipients.vue
+│   │   │   ├── TeachingTaskCard.vue
+│   │   │   ├── TeachingTaskItem.vue
+│   │   │   └── WorkspacePanels.vue
+│   │   ├── composables/
+│   │   │   ├── debouncedSaveQueue.ts
+│   │   │   ├── learning.ts
+│   │   │   ├── useBehaviorTracker.ts
+│   │   │   ├── useClickGuard.ts
+│   │   │   ├── useJobTask.ts
+│   │   │   ├── useLoad.ts
+│   │   │   └── useSpeech.ts
+│   │   ├── data/
+│   │   │   ├── fixed-explanations.ts
+│   │   │   └── professional-catalog.ts
+│   │   ├── directives/
+│   │   │   └── debounce.ts
+│   │   ├── domain/
+│   │   │   ├── auth.ts
+│   │   │   ├── contract-ui.ts
+│   │   │   ├── live-subjects.ts
+│   │   │   ├── logic.ts
+│   │   │   ├── majors.ts
+│   │   │   ├── mastery.ts
+│   │   │   ├── regions.ts
+│   │   │   ├── session-storage.ts
+│   │   │   └── types.ts
+│   │   ├── router/
+│   │   │   └── index.ts
+│   │   ├── stores/
+│   │   │   ├── app.ts
+│   │   │   ├── catalog.ts
+│   │   │   ├── messages.ts
+│   │   │   └── study.ts
+│   │   ├── views/
+│   │   │   ├── AccountView.vue
+│   │   │   ├── ActivationView.vue
+│   │   │   ├── AdminView.vue
+│   │   │   ├── CompanionLiveView.vue
+│   │   │   ├── DashboardLiveView.vue
+│   │   │   ├── ExamsLiveView.vue
+│   │   │   ├── ForbiddenView.vue
+│   │   │   ├── HomeDeck.vue
+│   │   │   ├── InterviewLiveView.vue
+│   │   │   ├── LoginView.vue
+│   │   │   ├── MessagesLiveView.vue
+│   │   │   ├── MessagesView.vue
+│   │   │   ├── NewsLiveView.vue
+│   │   │   ├── NotFoundView.vue
+│   │   │   ├── PlanningLiveView.vue
+│   │   │   ├── PracticeLiveView.vue
+│   │   │   ├── ProfessionalCoursesLiveView.vue
+│   │   │   ├── ProfileView.vue
+│   │   │   ├── PublicCoursesLiveView.vue
+│   │   │   ├── QaLiveView.vue
+│   │   │   ├── SchoolsLiveView.vue
+│   │   │   ├── TeachingLiveView.vue
+│   │   │   ├── WrongBookView.vue
+│   │   │   └── home-views.ts
+│   │   ├── App.vue
+│   │   ├── main.ts
+│   │   ├── responsive.css
+│   │   ├── styles.css
+│   │   └── workspace.css
+│   ├── tests/
+│   │   ├── e2e/
+│   │   │   ├── auth.spec.ts
+│   │   │   ├── avatar-chat.spec.ts
+│   │   │   ├── contract.spec.ts
+│   │   │   ├── messages.spec.ts
+│   │   │   ├── rbac.spec.ts
+│   │   │   └── study-supervision.spec.ts
+│   │   ├── fixtures/
+│   │   │   ├── job-results.json
+│   │   │   └── responses.json
+│   │   └── unit/
+│   │       ├── avatar-chat.test.ts
+│   │       ├── click-guard.test.ts
+│   │       ├── contract.test.ts
+│   │       ├── debounce-directive.test.ts
+│   │       ├── debounced-save-queue.test.ts
+│   │       ├── fixed-explanations.test.ts
+│   │       ├── logic.test.ts
+│   │       ├── mastery.test.ts
+│   │       ├── rbac.test.ts
+│   │       └── request-guard.test.ts
+│   ├── .dockerignore
+│   ├── .env.example
+│   ├── .prettierignore
+│   ├── .prettierrc.json
+│   ├── Dockerfile
+│   ├── README.md
+│   ├── index.html
+│   ├── package-lock.json
+│   ├── package.json
+│   ├── playwright.config.ts
+│   ├── tsconfig.json
+│   ├── vite.config.ts
+│   └── vitest.config.ts
+├── output/
+│   ├── presentations/
+│   │   └── 大学生考研AI导学系统_技术栈与结构解析.pptx
+│   ├── 4组 研途AI导学系统_前后端分离修订版.docx
+│   └── 4组 研途AI导学系统_项目核对修订版.docx
+├── scripts/
+│   ├── scrape/
+│   │   ├── _probe_chsi.py
+│   │   ├── _probe_detail.py
+│   │   ├── build_2023_package.py
+│   │   ├── build_kaoyan_dataset.py
+│   │   ├── build_programs.py
+│   │   ├── chsi_catalog.py
+│   │   ├── chsi_units.py
+│   │   ├── common.py
+│   │   ├── export_excel.py
+│   │   ├── export_kaoyan_excel.py
+│   │   ├── export_sql.py
+│   │   ├── harvest_school_library.py
+│   │   ├── kaoyan_cn.py
+│   │   ├── list_majors.py
+│   │   ├── prioritize_pairs.py
+│   │   ├── scrape_34_pdf.py
+│   │   ├── scrape_chsi.py
+│   │   ├── scrape_chsi_scorelines.py
+│   │   ├── scrape_scorelines.py
+│   │   ├── select_targets.py
+│   │   ├── target_schools.py
+│   │   └── validate_data.py
+│   ├── add-messaging-contract.py
+│   ├── import_programs_2023_2026.py
+│   ├── sync-contract.py
+│   ├── test-apifox.ps1
+│   └── update-school-decision-contract.py
+├── tools/
+│   ├── build_practice_2027.py
+│   ├── fix_practice_fields.py
+│   ├── import_doc_questions.py
+│   ├── import_practice_2027.py
+│   ├── make_practice_docx.py
+│   ├── verify_learning.py
+│   └── verify_learning_recovery.py
+├── .env.example
+├── .gitattributes
+├── .gitignore
+├── README.md
+├── compose.production.yml
+├── docker-compose.learning.yml
+└── docker-compose.yml

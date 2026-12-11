@@ -114,7 +114,7 @@ def main() -> int:
 
     for dialect in ("mysql", "h2"):
         dst = os.path.join(
-            ROOT, "src", "main", "resources", "db", "migration", dialect,
+            ROOT, "backend", "src", "main", "resources", "db", "migration", dialect,
             "V7__catalog_2026_from_chsi_batch2.sql",
         )
         os.makedirs(os.path.dirname(dst), exist_ok=True)

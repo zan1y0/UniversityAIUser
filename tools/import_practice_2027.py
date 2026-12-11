@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """把 2027 考研练习题集（621 题）写入 MySQL 的 questions 聚合表。
 
-数据源：db/import/practice-2027/questions.json
+数据源：database/import/practice-2027/questions.json
 对应文档：C:\\Users\\jack\\Desktop\\2027考研练习题集（含答案解析）.docx
 
 特点：
@@ -29,7 +29,7 @@ from urllib.parse import quote
 import pymysql
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA_FILE = ROOT / "db" / "import" / "practice-2027" / "questions.json"
+DATA_FILE = ROOT / "database" / "import" / "practice-2027" / "questions.json"
 SOURCE_DOCX = r"C:\Users\jack\Desktop\2027考研练习题集（含答案解析）.docx"
 NAMESPACE = uuid.UUID("20270701-2027-4a27-9a27-202707010001")
 VALID_KINDS = {"singleChoice", "multipleChoice", "text", "numeric"}
@@ -48,7 +48,7 @@ def read_mysql_config() -> dict:
         "user": os.environ.get("MYSQL_USER", "root"),
         "password": os.environ.get("MYSQL_PASSWORD", ""),
     }
-    local = ROOT / ".local-data" / "mysql-local.properties"
+    local = ROOT / "backend" / ".local-data" / "mysql-local.properties"
     if local.exists():
         for line in local.read_text(encoding="utf-8").splitlines():
             line = line.strip()

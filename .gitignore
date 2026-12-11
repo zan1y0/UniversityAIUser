@@ -89,3 +89,13 @@ docs/项目内容报告.md
 docs/DKT训练知识点与选用依据.md
 docs/DKT训练方案决策书.md
 
+
+# Monorepo 本机文件与构建缓存
+backend/data/
+backend/output/
+output/
+*.bundle
+*.tsbuildinfo
+**/dependency-reduced-pom.xml
+frontend/test-results-*/
+.build-tmp/

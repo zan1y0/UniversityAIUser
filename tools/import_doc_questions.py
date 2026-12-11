@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """把人工核对的文档题目写入 MySQL 的 questions 聚合表。
 
-数据文件：db/import/doc-questions.json
+数据文件：database/import/doc-questions.json
 - 题目记录 id 与 versionId 由 (doc, number) 稳定生成，重复执行不会产生新题。
 - 只允许写入现有 knowledge_trees 中的叶子节点，避免把题目挂到章节节点后
   导致 Flink 推荐无法按叶子知识点匹配。
@@ -25,7 +25,7 @@ from urllib.parse import quote
 import pymysql
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA_FILE = ROOT / "db" / "import" / "doc-questions.json"
+DATA_FILE = ROOT / "database" / "import" / "doc-questions.json"
 SEED_NAMESPACE = uuid.UUID("6d3f58c8-2f4a-5b0e-9a11-2f6f0c9d7a10")
 VALID_KINDS = {"singleChoice", "multipleChoice", "text", "numeric"}
 VALID_DIFFICULTIES = {"easy", "medium", "hard", "简单", "中等", "困难"}
@@ -43,7 +43,7 @@ def read_mysql_config() -> dict:
         "user": os.environ.get("MYSQL_USER", "root"),
         "password": os.environ.get("MYSQL_PASSWORD", ""),
     }
-    local = ROOT / ".local-data" / "mysql-local.properties"
+    local = ROOT / "backend" / ".local-data" / "mysql-local.properties"
     if local.exists():
         for line in local.read_text(encoding="utf-8").splitlines():
             line = line.strip()

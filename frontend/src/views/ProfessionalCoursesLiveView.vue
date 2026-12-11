@@ -145,10 +145,10 @@ watch(
       <div class="scope-title">我的专业 · {{ choice?.label ?? '还没有选择报考专业' }}</div>
       <p class="muted">
         <template v-if="programId"
-          >{{ choice?.schoolName }} · {{ majorLabel(choice?.discipline ?? '计算机') }} ·
-          {{ year }} 年 · {{ subjects.length }} 个学科</template
+          >学科门类：{{ majorLabel(choice?.discipline ?? '计算机') }} · {{ choice?.schoolName }} ·
+          {{ year }} 年</template
         >
-        <template v-else>在个人主页选定院校专业后，这里才会加载对应的知识体系。</template>
+        <template v-else>在个人主页选定院校专业后，这里才会显示你的专业。</template>
       </p>
     </div>
     <RouterLink v-if="!programId" to="/profile" class="btn secondary"
@@ -166,32 +166,6 @@ watch(
 
   <template v-else>
     <p v-if="errorText" class="dash-error">{{ errorText }}</p>
-
-    <section v-if="subjects.length > 1" class="card">
-      <div class="card-heading">
-        <h2>院校专业下的学科</h2>
-        <span class="muted small">{{ subjects.length }} 个</span>
-      </div>
-      <div class="dash-list">
-        <button
-          v-for="subject in subjects"
-          :key="subject.id"
-          class="dash-row subject-row"
-          :class="{ active: subject.id === subjectId }"
-          @click="
-            subjectId = subject.id;
-            loadDetail();
-          "
-        >
-          <div class="dash-row-main">
-            <div class="dash-row-title">{{ subject.name }}</div>
-            <div class="dash-row-meta">
-              {{ subject.year }} 年 · {{ subject.bookIds.length }} 本参考书
-            </div>
-          </div>
-        </button>
-      </div>
-    </section>
 
     <section v-if="nodes.length" class="card">
       <div class="card-heading">
@@ -268,15 +242,7 @@ watch(
     </section>
 
     <section v-if="busy && !subjects.length" class="card">
-      <div class="dash-empty"><h3>正在加载学科配置…</h3></div>
-    </section>
-
-    <section v-else-if="!busy && !subjects.length" class="card">
-      <div class="dash-empty">
-        <h3>这个专业还没有发布学科配置</h3>
-        <p>换一个院校专业，或确认年份是否对得上（学科配置按年份发布）。</p>
-        <RouterLink to="/profile" class="btn secondary">换一个专业</RouterLink>
-      </div>
+      <div class="dash-empty"><h3>正在读取专业内容…</h3></div>
     </section>
 
     <div v-if="subjects.length" class="panel-grid">
@@ -378,7 +344,7 @@ watch(
 }
 .caret {
   display: inline-flex;
-  color: #9aa8b6;
+  color: #b4a59c;
   transition: transform 0.15s ease;
 }
 .caret.open {
@@ -412,7 +378,7 @@ watch(
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: #c7d2dc;
+  background: #dacfc9;
   flex: none;
 }
 .child-main {
@@ -434,8 +400,8 @@ watch(
   margin: 2px 0 14px;
   padding: 12px 14px;
   border-radius: 8px;
-  background: #f8fafb;
-  border: 1px solid #eef2f5;
+  background: #fafaf9;
+  border: 1px solid #f4f1ef;
 }
 .explain-head {
   display: flex;
@@ -449,7 +415,7 @@ watch(
   padding: 1px 7px;
   border-radius: 999px;
   background: #eef2ff;
-  color: #4b54c7;
+  color: #be7b54;
   font-size: 10.5px;
 }
 .explain-summary {
@@ -470,7 +436,7 @@ watch(
   padding-left: 18px;
   font-size: 11.5px;
   line-height: 1.7;
-  color: #8a6a2f;
+  color: #685f51;
 }
 .subject-row {
   width: 100%;

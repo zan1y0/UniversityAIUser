@@ -1,13 +1,13 @@
 # MyBatis 分层与 MySQL 使用说明
 
-更新日期：2026-11-08。当前目录已进一步按功能归组，阅读顺序见 [包目录与调用顺序](包目录与调用顺序.md)。
+更新日期：2026-11-08。当前目录已进一步按功能归组，阅读顺序见 [包目录与调用顺序](architecture.md)。
 
 ## 当前架构
 
 后端使用 Java 17、Spring Boot 3.3.5、MyBatis Spring Boot Starter 3.0.4。3.0 系列与项目的 Spring Boot 3 / Java 17 兼容；参考 [MyBatis 官方兼容说明](https://mybatis.org/spring-boot-starter/mybatis-spring-boot-autoconfigure/)。
 
 ```text
-src/main/java/com/kaoyan/ai/
+backend/src/main/java/com/kaoyan/ai/
 ├─ api/                       controller、contract、security、advice
 ├─ service/                   11 模块业务，auth 认证服务，task 后台任务
 ├─ persistence/
@@ -18,7 +18,7 @@ src/main/java/com/kaoyan/ai/
 ├─ common/                    JSON 工具和业务异常
 └─ KaoyanAiApplication.java
 
-src/main/resources/
+backend/src/main/resources/
 ├─ mapper/                    5 个 Mapper XML，集中维护 SQL
 ├─ db/migration/              原有 MySQL、H2 的 Flyway V1/V2 迁移
 └─ application*.yml
@@ -52,7 +52,7 @@ src/main/resources/
 在项目根目录执行：
 
 ```powershell
-./scripts/start-mysql.ps1
+./backend/scripts/start-mysql.ps1
 ```
 
 脚本使用 Java 17，构建 JAR 后以 `mysql` profile 启动。也可在 IDEA 运行主类 `com.kaoyan.ai.KaoyanAiApplication`，设置参数 `--spring.profiles.active=mysql`，工作目录设为仓库根目录。
@@ -65,13 +65,13 @@ src/main/resources/
 
 ```powershell
 # 常规回归，使用独立 H2 测试数据库
-./scripts/test-backend.ps1
+./backend/scripts/test-backend.ps1
 
 # 显式验证本机 MySQL 及完整应用认证链路
-./scripts/test-mysql.ps1
+./backend/scripts/test-mysql.ps1
 
 # 如果使用项目中的 Maven 依赖缓存
-./scripts/test-mysql.ps1 -MavenRepository .tools/maven-cache
+./backend/scripts/test-mysql.ps1 -MavenRepository .tools/maven-cache
 ```
 
 MySQL 专项测试默认跳过，只有指定 `mysql.integration=true` 才运行：
@@ -87,4 +87,4 @@ MySQL 回滚不会回收已经分配的自增序号，因此事件 ID 可以出�
 
 ## 本次验证结果
 
-Java 17 下完成全量构建及回归：共 44 项，43 项通过、1 项旧临时库专项测试按条件跳过，失败和错误均为 0。新增 3 项 MySQL 专项测试均已连接本机 `kaoyan_ai`（MySQL 8.0.46）执行通过。Flyway 确认既有结构为 V2，无需迁移。结果索引见 [MyBatis验证结果](MyBatis验证结果.json)，原始报告见 `target/surefire-reports/`。
+Java 17 下完成全量构建及回归：共 44 项，43 项通过、1 项旧临时库专项测试按条件跳过，失败和错误均为 0。新增 3 项 MySQL 专项测试均已连接本机 `kaoyan_ai`（MySQL 8.0.46）执行通过。Flyway 确认既有结构为 V2，无需迁移。结果索引见 [MyBatis验证结果](monorepo-migration.md)，原始报告见 `target/surefire-reports/`。

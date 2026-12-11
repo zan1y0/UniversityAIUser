@@ -195,7 +195,7 @@ function download() {
   display: grid;
   gap: 8px;
   padding: 14px 16px;
-  border: 1px solid #e8eef3;
+  border: 1px solid #f2ece9;
   border-radius: 12px;
   background: #fff;
 }
@@ -225,7 +225,7 @@ function download() {
   flex: none;
   padding: 2px 8px;
   border-radius: 8px;
-  background: #f1f5f9;
+  background: #f6f5f4;
   color: #647787;
   font-size: 12px;
 }
@@ -235,12 +235,12 @@ function download() {
 }
 .status.graded,
 .status.completed {
-  background: #e8f6ef;
-  color: #047857;
+  background: #f1efed;
+  color: #48702b;
 }
 .status.cancelled {
   background: #f3f4f6;
-  color: #9ca3af;
+  color: #aea89d;
 }
 .overdue {
   margin: 0;
@@ -259,7 +259,7 @@ function download() {
   margin: 8px 0 0;
   white-space: pre-wrap;
   font-size: 14px;
-  color: #374151;
+  color: #49453f;
 }
 .task-actions {
   display: flex;

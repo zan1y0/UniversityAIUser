@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-11",
+  "frontend": {
+    "unitPassed": 58,
+    "build": "passed",
+    "authE2ePassed": 2,
+    "authE2eFailed": 4
+  },
+  "backend": {
+    "compilePackage": "passed",
+    "verifyPassed": false,
+    "tests": 178,
+    "failures": 8,
+    "skipped": 39,
+    "newFailureNames": [],
+    "mysqlPersistencePassed": 2,
+    "unchangedSourceResourceFiles": 285
+  },
+  "httpSmoke": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "loginUrl": "http://127.0.0.1:15173/login?redirect=/dashboard",
+      "csrf": 200,
+      "unauthenticated": 401,
+      "overflow": false,
+      "errors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "loginUrl": "http://127.0.0.1:15173/login?redirect=/dashboard",
+      "csrf": 200,
+      "unauthenticated": 401,
+      "overflow": false,
+      "errors": []
+    }
+  ],
+  "dockerEngineAvailable": false
+}

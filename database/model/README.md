@@ -26,7 +26,7 @@
 
 ## 持久化代码
 
-项目 `src/main/java/com/kaoyan/ai/persistence`：RecordRepository 管理 34 张聚合表；本次新增 UserAccountRepository、IdempotencyRepository、EventOutboxRepository，并接入 SessionService、ApiExecutor、EventService、LocalDataInitializer。接口契约未变，数据库原 V1 迁移未修改。
+项目 `backend/src/main/java/com/kaoyan/ai/persistence`：RecordRepository 管理 34 张聚合表；本次新增 UserAccountRepository、IdempotencyRepository、EventOutboxRepository，并接入 SessionService、ApiExecutor、EventService、LocalDataInitializer。接口契约未变，数据库原 V1 迁移未修改。
 
 原 21 项测试、新增 4 项持久化测试及 1 项显式开启的 MySQL 往返测试通过。MySQL 测试仅使用本次创建的独立验证库，测试事务回滚；正常构建默认跳过该 MySQL 测试。
 

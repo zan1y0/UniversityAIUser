@@ -16,7 +16,7 @@
 | 采集、点赞收藏 | `BehaviorController`、`BehaviorIngestService`、`QuestionInteractionController` |
 | 事务与幂等 | `api/contract/ApiExecutor.java` |
 | Kafka 投递与状态消费 | `infrastructure/learning/LearningEventOutbox.java`、`LearningKafkaConfig.java`、`RecommendationStateConsumer.java` |
-| Flink 核心计算 | `flink/learning-recommendation-job/src/main/java/com/kaoyan/ai/flink/RecommendationRules.java`、`LearningRecommendationJob.java` |
+| Flink 核心计算 | `flink/learning-recommendation-job/backend/src/main/java/com/kaoyan/ai/flink/RecommendationRules.java`、`LearningRecommendationJob.java` |
 | 选题 | `service/practice/RecommendationService.java` |
 
 公共课和专业课共用 `questions` 表，使用 `subjectId` 和来源元数据区分。记录主键、`question.id` 和 `question.versionId` 是不同概念。提交使用版本 ID，独立题目计数使用题目 ID。同一题的不同版本不会累计为不同题。`question.knowledgeId` 是现有单一主考点字段。此功能仅接受该 ID 在本科目知识树中存在且无子节点的题目。没有从标签名或题干推断主考点。

@@ -5,8 +5,8 @@
 ## 配置来源
 
 - `frontend/deploy/nginx.conf`：唯一维护的 Docker Nginx 模板。
-- `scripts/sync-nginx.ps1`：从模板生成 Windows 配置，可同步到桌面前端，避免两份配置继续分叉。
-- `scripts/configure-nginx.ps1`：按实际前端目录、后端、证书、端口生成 Windows 配置，执行 `nginx -t` 后才允许启动或重载。
+- `deploy/scripts/sync-nginx.ps1`：从模板生成 Windows 配置，可同步到桌面前端，避免两份配置继续分叉。
+- `deploy/scripts/configure-nginx.ps1`：按实际前端目录、后端、证书、端口生成 Windows 配置，执行 `nginx -t` 后才允许启动或重载。
 - `compose.production.yml`：独立生产编排，包含 MySQL、后端、前端 Nginx。不要与开发用 `docker-compose.yml` 合并。
 
 Docker 后端显式监听 `0.0.0.0:8080`，仅容器网络可达，不发布数据库和后端端口；上传文件和数据库分别使用持久卷。Redis、RabbitMQ 在这套最小部署中关闭，使用项目已有的数据库回退机制。它不会连接本机已运行的 Oracle、RabbitMQ 或本机 MySQL。
@@ -21,8 +21,8 @@ Docker 后端显式监听 `0.0.0.0:8080`，仅容器网络可达，不发布数�
 ```powershell
 Copy-Item deploy/.env.example .env.production
 # 编辑 .env.production 后检查；不会输出展开后的密码。
-pwsh -File scripts/deploy-production.ps1 -CheckOnly
-pwsh -File scripts/deploy-production.ps1
+pwsh -File deploy/scripts/deploy-production.ps1 -CheckOnly
+pwsh -File deploy/scripts/deploy-production.ps1
 ```
 
 本机避开已有服务时，在 `.env.production` 中设置以下内容，并使用覆盖 localhost 的测试证书；公网服务器通常继续使用默认 80/443。
@@ -65,7 +65,7 @@ docker compose --env-file .env.production -f compose.production.yml exec fronten
 先准备 Nginx 和证书。以下命令从统一模板生成配置，自动解析真实 `dist` 绝对路径，不再依赖旧的 `D:/UniversityAIUserPage/...` 路径。
 
 ```powershell
-pwsh -File scripts/configure-nginx.ps1 -NginxHome D:/tools/nginx `
+pwsh -File deploy/scripts/configure-nginx.ps1 -NginxHome D:/tools/nginx `
   -FrontendRoot C:/Users/jack/Desktop/UniversityAIUserPage `
   -Backend 127.0.0.1:8080 -Domain localhost `
   -Certificate D:/certs/fullchain.pem -PrivateKey D:/certs/privkey.pem `
@@ -81,8 +81,8 @@ nginx.exe -p D:/tools/nginx/ -c conf/university-ai.conf -s quit
 同步桌面副本：
 
 ```powershell
-pwsh -File scripts/sync-nginx.ps1
-pwsh -File scripts/sync-nginx.ps1 -FrontendRoot C:/Users/jack/Desktop/UniversityAIUserPage
+pwsh -File deploy/scripts/sync-nginx.ps1
+pwsh -File deploy/scripts/sync-nginx.ps1 -FrontendRoot C:/Users/jack/Desktop/UniversityAIUserPage
 ```
 
 ## 接入 CDN 时的规则
@@ -109,7 +109,7 @@ CDN 到源站使用 HTTPS 并验证证书；Host 和 TLS SNI 使用实际源站�
 PowerShell 7：
 
 ```powershell
-pwsh -File scripts/test-nginx.ps1 -BaseUrl https://你的域名 -HttpUrl http://你的域名
+pwsh -File deploy/scripts/test-nginx.ps1 -BaseUrl https://你的域名 -HttpUrl http://你的域名
 ```
 
 默认严格验证证书。只有本机自签测试时才传 `-AllowUntrustedCertificate`，这不会写入系统信任库。默认报告写到忽略提交的 `.local-data/nginx-verification.json`。
@@ -117,7 +117,7 @@ pwsh -File scripts/test-nginx.ps1 -BaseUrl https://你的域名 -HttpUrl http://
 需要验证登录、文件上传下载、SSE 首帧与心跳、刷新凭证及测试文件清理时，使用专门测试账号：
 
 ```powershell
-pwsh -File scripts/test-nginx.ps1 -BaseUrl https://你的域名 -HttpUrl http://你的域名 `
+pwsh -File deploy/scripts/test-nginx.ps1 -BaseUrl https://你的域名 -HttpUrl http://你的域名 `
   -Email 测试账号邮箱 -PasswordFile 本机密码文件路径
 ```
 

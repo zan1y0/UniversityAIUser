@@ -3,8 +3,11 @@ import { debounce } from '../composables/useClickGuard';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
-import type { Program, ProgramComparison, ProgramFacts } from '../api/generated';
+import type { Operations, Program, ProgramComparison, ProgramFacts } from '../api/generated';
 import { provinceOptions } from '../domain/regions';
+
+// 复用契约里 op019 的查询参数类型，避免手写类型与生成类型不一致导致推断退化。
+type ProgramQuery = NonNullable<Operations['op019']['input']['query']>;
 
 const view = ref<'list' | 'compare'>('list');
 const year = ref(new Date().getFullYear());
@@ -94,15 +97,7 @@ async function search() {
   status.value = 'loading';
   errorText.value = '';
   try {
-    const query: {
-      year: number;
-      major?: string;
-      region?: string;
-      score?: number;
-      difficulty?: 'easy' | 'medium' | 'hard';
-      page?: number;
-      pageSize?: number;
-    } = { year: year.value, page: 1, pageSize: 20 };
+    const query: ProgramQuery = { year: year.value, page: 1, pageSize: 20 };
     if (form.major.trim()) query.major = form.major.trim();
     if (form.region !== '全部地区') query.region = form.region;
     if (form.score) query.score = Number(form.score);
@@ -388,7 +383,7 @@ onBeforeUnmount(() => {
 }
 .group-label {
   font-weight: 600;
-  color: var(--c-text, #243447);
+  color: var(--c-text, #3c372f);
 }
 .group-count {
   margin-left: auto;
@@ -399,16 +394,16 @@ onBeforeUnmount(() => {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--c-accent, #4c9caa);
+  background: var(--c-accent, #a57051);
 }
 .tier-dot.hard {
   background: #d97706;
 }
 .tier-dot.medium {
-  background: var(--c-accent, #4c9caa);
+  background: var(--c-accent, #a57051);
 }
 .tier-dot.easy {
-  background: #2f7d5d;
+  background: #60584c;
 }
 /* 标题条与梯队条贴合：抵掉 live 主题默认的 18px margin 与 16px flex gap */
 .school-page .dash-body > .dash-main {
@@ -442,7 +437,7 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
 }
 .school-scroll:hover {
-  scrollbar-color: rgba(148, 166, 180, 0.55) transparent;
+  scrollbar-color: rgba(178, 160, 150, 0.55) transparent;
 }
 .school-scroll::-webkit-scrollbar {
   width: 8px;
@@ -455,10 +450,10 @@ onBeforeUnmount(() => {
   border-radius: 8px;
 }
 .school-scroll:hover::-webkit-scrollbar-thumb {
-  background: rgba(148, 166, 180, 0.55);
+  background: rgba(178, 160, 150, 0.55);
 }
 .ok {
-  color: #047857;
+  color: #48702b;
 }
 .warn {
   color: #b45309;

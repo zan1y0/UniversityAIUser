@@ -23,7 +23,7 @@
 
 ### 1. P1：同步配置不能按报告的 YAML 层级正确绑定（已复现）
 
-位置：`src/main/resources/application.yml:174`、`src/main/java/com/kaoyan/ai/infrastructure/search/ElasticsearchProperties.java:27`、`src/main/java/com/kaoyan/ai/service/program/ProgramSearchOutboxWorker.java:29`。
+位置：`backend/src/main/resources/application.yml:174`、`backend/src/main/java/com/kaoyan/ai/infrastructure/search/ElasticsearchProperties.java:27`、`backend/src/main/java/com/kaoyan/ai/service/program/ProgramSearchOutboxWorker.java:29`。
 
 YAML 和 worker 条件使用 `app.elasticsearch.sync.enabled`，配置类却使用平级 `syncEnabled`、`syncBatchSize`、`syncIntervalMs`，没有嵌套 sync 对象。worker 实例创建条件与 relay 内部开关不是同一绑定路径。
 

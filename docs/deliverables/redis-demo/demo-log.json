@@ -1,0 +1,144 @@
+{
+  "steps": [
+    {
+      "name": "01-login",
+      "url": "http://127.0.0.1:5173/login"
+    },
+    {
+      "name": "02-dashboard",
+      "url": "http://127.0.0.1:5173/dashboard"
+    },
+    {
+      "name": "03-query-page",
+      "url": "http://127.0.0.1:5173/schools?contract=1"
+    },
+    {
+      "name": "04-fill-form",
+      "url": "http://127.0.0.1:5173/schools?contract=1"
+    },
+    {
+      "name": "05-result-miss",
+      "url": "http://127.0.0.1:5173/schools?contract=1"
+    },
+    {
+      "name": "05b-result-miss-full",
+      "url": "http://127.0.0.1:5173/schools?contract=1"
+    },
+    {
+      "name": "06-result-hit",
+      "url": "http://127.0.0.1:5173/schools?contract=1"
+    },
+    {
+      "name": "06b-result-hit-full",
+      "url": "http://127.0.0.1:5173/schools?contract=1"
+    }
+  ],
+  "redis": {
+    "dbBefore": 62,
+    "deleted": 61,
+    "dbEmpty": 1,
+    "beforeKeys": 61,
+    "newKeys": [
+      {
+        "key": "kaoyan:query:v2:9cedc3d30477b6b9c6fad4f9dcf89b1641e7bef8f0c0bf654c91b8e373d30a3e:c238085b-9af3-4958-924a-a709c708b72b:3ebc001572e7ced0331733c76a0639b69a528d8caed88e368afc73d48042e368",
+        "ttl": 1799,
+        "bytes": 4,
+        "has2027": false,
+        "hasShanghai": false,
+        "hasComputer": false
+      },
+      {
+        "key": "kaoyan:query:v2:9cedc3d30477b6b9c6fad4f9dcf89b1641e7bef8f0c0bf654c91b8e373d30a3e:c238085b-9af3-4958-924a-a709c708b72b:61bd8a8f76356f0334cff4234769c46de31c5482aa85e1120c9cd96362e869eb",
+        "ttl": 1799,
+        "bytes": 2,
+        "has2027": false,
+        "hasShanghai": false,
+        "hasComputer": false
+      },
+      {
+        "key": "kaoyan:query:v2:9cedc3d30477b6b9c6fad4f9dcf89b1641e7bef8f0c0bf654c91b8e373d30a3e:c238085b-9af3-4958-924a-a709c708b72b:a288d21cb1e3de63c293ddcbffc2fbf8d2638a24b7de02e12556c7de27678a9c",
+        "ttl": 1799,
+        "bytes": 3,
+        "has2027": false,
+        "hasShanghai": false,
+        "hasComputer": false
+      },
+      {
+        "key": "kaoyan:query:v2:9cedc3d30477b6b9c6fad4f9dcf89b1641e7bef8f0c0bf654c91b8e373d30a3e:c238085b-9af3-4958-924a-a709c708b72b:adf449813153b4e079da363e3b8bec6d114ed9031eb50bd054f6eced40ea8757",
+        "ttl": 1799,
+        "bytes": 3,
+        "has2027": false,
+        "hasShanghai": false,
+        "hasComputer": false
+      },
+      {
+        "key": "kaoyan:query:v2:9cedc3d30477b6b9c6fad4f9dcf89b1641e7bef8f0c0bf654c91b8e373d30a3e:c238085b-9af3-4958-924a-a709c708b72b:f37226336f4bea9c6639c86b7c0b1d3eda5f1faa398848bcef3df4f68a703930",
+        "ttl": 1799,
+        "bytes": 3,
+        "has2027": false,
+        "hasShanghai": false,
+        "hasComputer": false
+      },
+      {
+        "key": "kaoyan:query:v2:9cedc3d30477b6b9c6fad4f9dcf89b1641e7bef8f0c0bf654c91b8e373d30a3e:c238085b-9af3-4958-924a-a709c708b72b:f815cbe792c306034bc96e463d7919354a113cbf16bbf97c919048e77cdbc8c3",
+        "ttl": 1799,
+        "bytes": 3,
+        "has2027": false,
+        "hasShanghai": false,
+        "hasComputer": false
+      },
+      {
+        "key": "kaoyan:query:v2:9cedc3d30477b6b9c6fad4f9dcf89b1641e7bef8f0c0bf654c91b8e373d30a3e:c238085b-9af3-4958-924a-a709c708b72b:a3e46ed4e49c2e982b4b1eacab95e63367ed3ea462ecf1961e05115a3b74a84a",
+        "ttl": 1798,
+        "bytes": 3,
+        "has2027": false,
+        "hasShanghai": false,
+        "hasComputer": false
+      },
+      {
+        "key": "kaoyan:query:v2:9cedc3d30477b6b9c6fad4f9dcf89b1641e7bef8f0c0bf654c91b8e373d30a3e:c238085b-9af3-4958-924a-a709c708b72b:dcb9bd6817137f7ffeb3dfcd0c8f2a9f3f508c65a8421e1f62b6996acf350aef",
+        "ttl": 1799,
+        "bytes": 3,
+        "has2027": false,
+        "hasShanghai": false,
+        "hasComputer": false
+      },
+      {
+        "key": "kaoyan:query:v2:9cedc3d30477b6b9c6fad4f9dcf89b1641e7bef8f0c0bf654c91b8e373d30a3e:c238085b-9af3-4958-924a-a709c708b72b:3a96c7337b99bfac22953958939187b1f2ca4d15937ff3d25dca4cbfa7ae0060",
+        "ttl": 1799,
+        "bytes": 3,
+        "has2027": false,
+        "hasShanghai": false,
+        "hasComputer": false
+      },
+      {
+        "key": "kaoyan:query:v2:9cedc3d30477b6b9c6fad4f9dcf89b1641e7bef8f0c0bf654c91b8e373d30a3e:c238085b-9af3-4958-924a-a709c708b72b:59f57cc3d55d2ada1ac7d214129df0425c9592211067bcf4cb57641b405a10f2",
+        "ttl": 1800,
+        "bytes": 51112,
+        "has2027": false,
+        "hasShanghai": false,
+        "hasComputer": false
+      },
+      {
+        "key": "kaoyan:query:v2:9cedc3d30477b6b9c6fad4f9dcf89b1641e7bef8f0c0bf654c91b8e373d30a3e:c238085b-9af3-4958-924a-a709c708b72b:27b723ad146f7918f45f8fc2224a1771464ddaa3216040f8531af9988a1fc57f",
+        "ttl": 1798,
+        "bytes": 568,
+        "has2027": true,
+        "hasShanghai": true,
+        "hasComputer": true
+      }
+    ],
+    "afterFirstCount": 12
+  },
+  "timing": {
+    "first": {
+      "url": "http://127.0.0.1:5173/api/v1/schools/programs?major=%E8%AE%A1%E7%AE%97%E6%9C%BA&region=%E4%B8%8A%E6%B5%B7&year=2027&page=1",
+      "responseEndMs": 45.595,
+      "clickToSelectorMs": 660
+    },
+    "second": {
+      "responseEndMs": 38.466,
+      "clickToSelectorMs": 656
+    }
+  }
+}

@@ -491,7 +491,7 @@ onMounted(() => {
   margin: 10px 0 12px;
   font-size: 13.5px;
   line-height: 1.75;
-  color: #111827;
+  color: #1f1d19;
 }
 .q-options {
   display: flex;
@@ -510,7 +510,7 @@ onMounted(() => {
   background: #fff;
   text-align: left;
   font-size: 12.5px;
-  color: #1f2937;
+  color: #2f2c27;
   cursor: pointer;
   transition:
     border-color 0.15s ease,
@@ -529,9 +529,9 @@ onMounted(() => {
 .q-badge {
   flex: 0 0 auto;
   font-size: 10.5px;
-  color: #047857;
+  color: #48702b;
   background: #f0fdf4;
-  border: 1px solid #bbf7d0;
+  border: 1px solid #dfd9d3;
   border-radius: 999px;
   padding: 1px 8px;
 }
@@ -545,7 +545,7 @@ onMounted(() => {
   background: var(--c-accent-soft);
 }
 .q-option.right {
-  border-color: #bbf7d0;
+  border-color: #dfd9d3;
   background: #f0fdf4;
 }
 .q-option.wrong {
@@ -553,9 +553,9 @@ onMounted(() => {
   background: #fef2f2;
 }
 .dash-notice.is-right {
-  border-color: #bbf7d0;
+  border-color: #dfd9d3;
   background: #f0fdf4;
-  color: #047857;
+  color: #48702b;
 }
 .dash-notice.is-wrong {
   border-color: #fecaca;

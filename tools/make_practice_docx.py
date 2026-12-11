@@ -14,10 +14,10 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
-ROOT = Path(r"D:\STUDY\UniversityAIUser")
-DATA = ROOT / "db" / "import" / "practice-2027" / "questions.json"
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "database" / "import" / "practice-2027" / "questions.json"
 OUT = ROOT / "2027考研练习题集（含答案解析）.docx"
-PROPS = ROOT / ".local-data" / "mysql-local.properties"
+PROPS = ROOT / "backend" / ".local-data" / "mysql-local.properties"
 
 SUBJECT_TITLES = OrderedDict([
     ("30000000-0000-4000-8000-000000000001", ("第一部分", "数学一")),
@@ -329,7 +329,7 @@ def build():
     h = doc.add_heading("附录 A　数据字段与入库说明", level=1)
     h.paragraph_format.page_break_before = True
     doc.add_paragraph(
-        "本练习集的机读版本存放于 db/import/practice-2027/questions.json，字段与 db/import/doc-questions.json 一致，"
+        "本练习集的机读版本存放于 database/import/practice-2027/questions.json，字段与 database/import/doc-questions.json 一致，"
         "可直接套用 tools/import_doc_questions.py 的 payload 构造逻辑。每题包含 doc、number、subjectId、knowledgeId、kind、stem、"
         "options、answer、difficulty、maxScore、explanation 十一个字段。")
     doc.add_paragraph(

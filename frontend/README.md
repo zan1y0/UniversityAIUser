@@ -79,4 +79,4 @@ npm run test:e2e
 
 契约更新后可使用可选生成工具：`npm run contract:generate`（需Python 3），之后运行格式化、类型检查与测试。生成器仅同步类型与运行时Schema，不新增接口、不实现后端。
 
-历史说明与旧验证记录保留在docs，当前能力和验证结论以本README及最新审查记录为准。当前 `Dockerfile` 和 `deploy/nginx.conf` 已同步后端仓库；Windows 配置由后端仓库的 `scripts/sync-nginx.ps1` 生成，请勿独立维护两份配置。
+历史说明与旧验证记录保留在docs，当前能力和验证结论以本README及最新审查记录为准。当前 `Dockerfile` 和 `deploy/nginx.conf` 已同步后端仓库；Windows 配置由后端仓库的 `deploy/scripts/sync-nginx.ps1` 生成，请勿独立维护两份配置。

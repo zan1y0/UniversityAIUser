@@ -1,0 +1,578 @@
+状态	原路径/路径	新路径（仅重命名）
+M	.env.example
+M	.gitattributes
+M	.github/workflows/ci.yml
+M	.gitignore
+M	README.md
+R100	.dockerignore	backend/.dockerignore
+R100	.mvn/wrapper/maven-wrapper.properties	backend/.mvn/wrapper/maven-wrapper.properties
+R100	Dockerfile	backend/Dockerfile
+R100	deploy/maven-settings.xml	backend/deploy/maven-settings.xml
+R100	pom.xml	backend/pom.xml
+R100	scripts/SmtpProbe.java	backend/scripts/SmtpProbe.java
+R100	scripts/setup-local-auth.ps1	backend/scripts/setup-local-auth.ps1
+R100	scripts/start-auth-local.ps1	backend/scripts/start-auth-local.ps1
+R100	scripts/start-local.ps1	backend/scripts/start-local.ps1
+R100	scripts/start-mysql.ps1	backend/scripts/start-mysql.ps1
+R100	scripts/test-backend.ps1	backend/scripts/test-backend.ps1
+R100	scripts/test-mysql.ps1	backend/scripts/test-mysql.ps1
+R100	scripts/test-smtp.ps1	backend/scripts/test-smtp.ps1
+R100	src/main/java/com/kaoyan/ai/KaoyanAiApplication.java	backend/src/main/java/com/kaoyan/ai/KaoyanAiApplication.java
+R100	src/main/java/com/kaoyan/ai/api/advice/ApiAdvice.java	backend/src/main/java/com/kaoyan/ai/api/advice/ApiAdvice.java
+R100	src/main/java/com/kaoyan/ai/api/contract/ApiExecutor.java	backend/src/main/java/com/kaoyan/ai/api/contract/ApiExecutor.java
+R100	src/main/java/com/kaoyan/ai/api/contract/ContractRegistry.java	backend/src/main/java/com/kaoyan/ai/api/contract/ContractRegistry.java
+R100	src/main/java/com/kaoyan/ai/api/controller/AdminController.java	backend/src/main/java/com/kaoyan/ai/api/controller/AdminController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/AnalyticsController.java	backend/src/main/java/com/kaoyan/ai/api/controller/AnalyticsController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/AuthController.java	backend/src/main/java/com/kaoyan/ai/api/controller/AuthController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/AvatarController.java	backend/src/main/java/com/kaoyan/ai/api/controller/AvatarController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/BehaviorController.java	backend/src/main/java/com/kaoyan/ai/api/controller/BehaviorController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/ExamController.java	backend/src/main/java/com/kaoyan/ai/api/controller/ExamController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/InterviewController.java	backend/src/main/java/com/kaoyan/ai/api/controller/InterviewController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/MessagingController.java	backend/src/main/java/com/kaoyan/ai/api/controller/MessagingController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/NewsController.java	backend/src/main/java/com/kaoyan/ai/api/controller/NewsController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/PlanController.java	backend/src/main/java/com/kaoyan/ai/api/controller/PlanController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/PracticeController.java	backend/src/main/java/com/kaoyan/ai/api/controller/PracticeController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/ProfessionalCourseController.java	backend/src/main/java/com/kaoyan/ai/api/controller/ProfessionalCourseController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/PublicCourseController.java	backend/src/main/java/com/kaoyan/ai/api/controller/PublicCourseController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/QaController.java	backend/src/main/java/com/kaoyan/ai/api/controller/QaController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/QuestionInteractionController.java	backend/src/main/java/com/kaoyan/ai/api/controller/QuestionInteractionController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/SchoolController.java	backend/src/main/java/com/kaoyan/ai/api/controller/SchoolController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/StudyModeController.java	backend/src/main/java/com/kaoyan/ai/api/controller/StudyModeController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/SupportController.java	backend/src/main/java/com/kaoyan/ai/api/controller/SupportController.java
+R100	src/main/java/com/kaoyan/ai/api/controller/TeachingController.java	backend/src/main/java/com/kaoyan/ai/api/controller/TeachingController.java
+R100	src/main/java/com/kaoyan/ai/api/security/RequestIdentity.java	backend/src/main/java/com/kaoyan/ai/api/security/RequestIdentity.java
+R100	src/main/java/com/kaoyan/ai/api/security/SecurityConfiguration.java	backend/src/main/java/com/kaoyan/ai/api/security/SecurityConfiguration.java
+R100	src/main/java/com/kaoyan/ai/api/security/SecurityErrors.java	backend/src/main/java/com/kaoyan/ai/api/security/SecurityErrors.java
+R100	src/main/java/com/kaoyan/ai/api/security/SessionCsrfTokenRepository.java	backend/src/main/java/com/kaoyan/ai/api/security/SessionCsrfTokenRepository.java
+R100	src/main/java/com/kaoyan/ai/api/security/SessionFilter.java	backend/src/main/java/com/kaoyan/ai/api/security/SessionFilter.java
+R100	src/main/java/com/kaoyan/ai/common/ApiException.java	backend/src/main/java/com/kaoyan/ai/common/ApiException.java
+R100	src/main/java/com/kaoyan/ai/common/Jsons.java	backend/src/main/java/com/kaoyan/ai/common/Jsons.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/ai/FallbackMasteryPredictor.java	backend/src/main/java/com/kaoyan/ai/infrastructure/ai/FallbackMasteryPredictor.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/ai/HttpMasteryPredictor.java	backend/src/main/java/com/kaoyan/ai/infrastructure/ai/HttpMasteryPredictor.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/ai/MasteryPredictor.java	backend/src/main/java/com/kaoyan/ai/infrastructure/ai/MasteryPredictor.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/ai/ModelGateway.java	backend/src/main/java/com/kaoyan/ai/infrastructure/ai/ModelGateway.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/ai/RuleMasteryPredictor.java	backend/src/main/java/com/kaoyan/ai/infrastructure/ai/RuleMasteryPredictor.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/bootstrap/AdminInitializer.java	backend/src/main/java/com/kaoyan/ai/infrastructure/bootstrap/AdminInitializer.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/bootstrap/LearningDemoAccounts.java	backend/src/main/java/com/kaoyan/ai/infrastructure/bootstrap/LearningDemoAccounts.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/bootstrap/LearningMetadataAudit.java	backend/src/main/java/com/kaoyan/ai/infrastructure/bootstrap/LearningMetadataAudit.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/bootstrap/LearningRecommendationDataImporter.java	backend/src/main/java/com/kaoyan/ai/infrastructure/bootstrap/LearningRecommendationDataImporter.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/bootstrap/LocalDataInitializer.java	backend/src/main/java/com/kaoyan/ai/infrastructure/bootstrap/LocalDataInitializer.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/cache/BusinessDataChanged.java	backend/src/main/java/com/kaoyan/ai/infrastructure/cache/BusinessDataChanged.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/cache/CatalogCache.java	backend/src/main/java/com/kaoyan/ai/infrastructure/cache/CatalogCache.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/cache/CatalogWarmup.java	backend/src/main/java/com/kaoyan/ai/infrastructure/cache/CatalogWarmup.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/cache/RedisCache.java	backend/src/main/java/com/kaoyan/ai/infrastructure/cache/RedisCache.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/cache/RedisConnectivityCheck.java	backend/src/main/java/com/kaoyan/ai/infrastructure/cache/RedisConnectivityCheck.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/learning/LearningEventOutbox.java	backend/src/main/java/com/kaoyan/ai/infrastructure/learning/LearningEventOutbox.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/learning/LearningKafkaConfig.java	backend/src/main/java/com/kaoyan/ai/infrastructure/learning/LearningKafkaConfig.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/learning/LearningOutboxReplay.java	backend/src/main/java/com/kaoyan/ai/infrastructure/learning/LearningOutboxReplay.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/learning/RecommendationStateConsumer.java	backend/src/main/java/com/kaoyan/ai/infrastructure/learning/RecommendationStateConsumer.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/mail/SmtpAccountMail.java	backend/src/main/java/com/kaoyan/ai/infrastructure/mail/SmtpAccountMail.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/mq/BehaviorEventConsumer.java	backend/src/main/java/com/kaoyan/ai/infrastructure/mq/BehaviorEventConsumer.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/mq/BehaviorEventPublisher.java	backend/src/main/java/com/kaoyan/ai/infrastructure/mq/BehaviorEventPublisher.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/mq/BehaviorRabbitConfig.java	backend/src/main/java/com/kaoyan/ai/infrastructure/mq/BehaviorRabbitConfig.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/mq/BehaviorRabbitProperties.java	backend/src/main/java/com/kaoyan/ai/infrastructure/mq/BehaviorRabbitProperties.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/mq/EventBroadcast.java	backend/src/main/java/com/kaoyan/ai/infrastructure/mq/EventBroadcast.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/mq/EventBroadcastListener.java	backend/src/main/java/com/kaoyan/ai/infrastructure/mq/EventBroadcastListener.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/mq/JdbcBehaviorEventPublisher.java	backend/src/main/java/com/kaoyan/ai/infrastructure/mq/JdbcBehaviorEventPublisher.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/mq/JobQueueListener.java	backend/src/main/java/com/kaoyan/ai/infrastructure/mq/JobQueueListener.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/mq/JobQueued.java	backend/src/main/java/com/kaoyan/ai/infrastructure/mq/JobQueued.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/mq/MqProperties.java	backend/src/main/java/com/kaoyan/ai/infrastructure/mq/MqProperties.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/mq/MqPublisher.java	backend/src/main/java/com/kaoyan/ai/infrastructure/mq/MqPublisher.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/mq/MqStartupProbe.java	backend/src/main/java/com/kaoyan/ai/infrastructure/mq/MqStartupProbe.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/mq/RabbitBehaviorEventPublisher.java	backend/src/main/java/com/kaoyan/ai/infrastructure/mq/RabbitBehaviorEventPublisher.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/mq/RabbitConfig.java	backend/src/main/java/com/kaoyan/ai/infrastructure/mq/RabbitConfig.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/search/ElasticsearchHttpGateway.java	backend/src/main/java/com/kaoyan/ai/infrastructure/search/ElasticsearchHttpGateway.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/search/ElasticsearchProperties.java	backend/src/main/java/com/kaoyan/ai/infrastructure/search/ElasticsearchProperties.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/search/ProgramSearchDocument.java	backend/src/main/java/com/kaoyan/ai/infrastructure/search/ProgramSearchDocument.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/search/ProgramSearchGateway.java	backend/src/main/java/com/kaoyan/ai/infrastructure/search/ProgramSearchGateway.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/search/ProgramSearchMapping.java	backend/src/main/java/com/kaoyan/ai/infrastructure/search/ProgramSearchMapping.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/search/ProgramSearchQuery.java	backend/src/main/java/com/kaoyan/ai/infrastructure/search/ProgramSearchQuery.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/search/ProgramSearchResult.java	backend/src/main/java/com/kaoyan/ai/infrastructure/search/ProgramSearchResult.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/search/SearchBulkException.java	backend/src/main/java/com/kaoyan/ai/infrastructure/search/SearchBulkException.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/search/SearchUnavailableException.java	backend/src/main/java/com/kaoyan/ai/infrastructure/search/SearchUnavailableException.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/storage/AudioInspector.java	backend/src/main/java/com/kaoyan/ai/infrastructure/storage/AudioInspector.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/storage/FileService.java	backend/src/main/java/com/kaoyan/ai/infrastructure/storage/FileService.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/task/LearningStatisticsConfiguration.java	backend/src/main/java/com/kaoyan/ai/infrastructure/task/LearningStatisticsConfiguration.java
+R100	src/main/java/com/kaoyan/ai/infrastructure/task/LearningStatisticsProperties.java	backend/src/main/java/com/kaoyan/ai/infrastructure/task/LearningStatisticsProperties.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/AggregateRecord.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/AggregateRecord.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/AggregateTable.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/AggregateTable.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/DailyLearningStatistics.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/DailyLearningStatistics.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/EmailAccount.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/EmailAccount.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/IdempotencyEntry.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/IdempotencyEntry.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/MessagingModels.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/MessagingModels.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/OutboxRecord.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/OutboxRecord.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/OwnerPayload.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/OwnerPayload.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/ProgramCatalogRow.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/ProgramCatalogRow.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/TaskAttachment.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/TaskAttachment.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/TaskAttachmentFile.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/TaskAttachmentFile.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/TeachingAttachment.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/TeachingAttachment.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/TeachingAttachmentContent.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/TeachingAttachmentContent.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/TeachingClass.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/TeachingClass.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/TeachingSubmission.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/TeachingSubmission.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/TeachingTask.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/TeachingTask.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/TokenSession.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/TokenSession.java
+R100	src/main/java/com/kaoyan/ai/persistence/entity/UserAccount.java	backend/src/main/java/com/kaoyan/ai/persistence/entity/UserAccount.java
+R100	src/main/java/com/kaoyan/ai/persistence/mapper/AggregateMapper.java	backend/src/main/java/com/kaoyan/ai/persistence/mapper/AggregateMapper.java
+R100	src/main/java/com/kaoyan/ai/persistence/mapper/AuthTokenMapper.java	backend/src/main/java/com/kaoyan/ai/persistence/mapper/AuthTokenMapper.java
+R100	src/main/java/com/kaoyan/ai/persistence/mapper/EmailChallengeMapper.java	backend/src/main/java/com/kaoyan/ai/persistence/mapper/EmailChallengeMapper.java
+R100	src/main/java/com/kaoyan/ai/persistence/mapper/EventOutboxMapper.java	backend/src/main/java/com/kaoyan/ai/persistence/mapper/EventOutboxMapper.java
+R100	src/main/java/com/kaoyan/ai/persistence/mapper/IdempotencyMapper.java	backend/src/main/java/com/kaoyan/ai/persistence/mapper/IdempotencyMapper.java
+R100	src/main/java/com/kaoyan/ai/persistence/mapper/IdentityMapper.java	backend/src/main/java/com/kaoyan/ai/persistence/mapper/IdentityMapper.java
+R100	src/main/java/com/kaoyan/ai/persistence/mapper/LearningStatisticsMapper.java	backend/src/main/java/com/kaoyan/ai/persistence/mapper/LearningStatisticsMapper.java
+R100	src/main/java/com/kaoyan/ai/persistence/mapper/MessagingMapper.java	backend/src/main/java/com/kaoyan/ai/persistence/mapper/MessagingMapper.java
+R100	src/main/java/com/kaoyan/ai/persistence/mapper/ProgramQueryMapper.java	backend/src/main/java/com/kaoyan/ai/persistence/mapper/ProgramQueryMapper.java
+R100	src/main/java/com/kaoyan/ai/persistence/mapper/RbacMapper.java	backend/src/main/java/com/kaoyan/ai/persistence/mapper/RbacMapper.java
+R100	src/main/java/com/kaoyan/ai/persistence/mapper/TeachingMapper.java	backend/src/main/java/com/kaoyan/ai/persistence/mapper/TeachingMapper.java
+R100	src/main/java/com/kaoyan/ai/persistence/mapper/UserAccountMapper.java	backend/src/main/java/com/kaoyan/ai/persistence/mapper/UserAccountMapper.java
+R100	src/main/java/com/kaoyan/ai/persistence/migration/BackfillTeachingNotices.java	backend/src/main/java/com/kaoyan/ai/persistence/migration/BackfillTeachingNotices.java
+R100	src/main/java/com/kaoyan/ai/persistence/migration/NormalizeCatalogPrograms.java	backend/src/main/java/com/kaoyan/ai/persistence/migration/NormalizeCatalogPrograms.java
+R100	src/main/java/com/kaoyan/ai/persistence/migration/V12__backfill_teaching_notices.java	backend/src/main/java/com/kaoyan/ai/persistence/migration/V12__backfill_teaching_notices.java
+R100	src/main/java/com/kaoyan/ai/persistence/migration/V8__normalize_2026_catalog_programs.java	backend/src/main/java/com/kaoyan/ai/persistence/migration/V8__normalize_2026_catalog_programs.java
+R100	src/main/java/com/kaoyan/ai/persistence/mybatis/QueryCacheInterceptor.java	backend/src/main/java/com/kaoyan/ai/persistence/mybatis/QueryCacheInterceptor.java
+R100	src/main/java/com/kaoyan/ai/persistence/repository/EventOutboxRepository.java	backend/src/main/java/com/kaoyan/ai/persistence/repository/EventOutboxRepository.java
+R100	src/main/java/com/kaoyan/ai/persistence/repository/IdempotencyRepository.java	backend/src/main/java/com/kaoyan/ai/persistence/repository/IdempotencyRepository.java
+R100	src/main/java/com/kaoyan/ai/persistence/repository/PredictionResultRepository.java	backend/src/main/java/com/kaoyan/ai/persistence/repository/PredictionResultRepository.java
+R100	src/main/java/com/kaoyan/ai/persistence/repository/ProgramQueryRepository.java	backend/src/main/java/com/kaoyan/ai/persistence/repository/ProgramQueryRepository.java
+R100	src/main/java/com/kaoyan/ai/persistence/repository/RecordRepository.java	backend/src/main/java/com/kaoyan/ai/persistence/repository/RecordRepository.java
+R100	src/main/java/com/kaoyan/ai/persistence/repository/UserAccountRepository.java	backend/src/main/java/com/kaoyan/ai/persistence/repository/UserAccountRepository.java
+R100	src/main/java/com/kaoyan/ai/service/analytics/AnalyticsService.java	backend/src/main/java/com/kaoyan/ai/service/analytics/AnalyticsService.java
+R100	src/main/java/com/kaoyan/ai/service/analytics/KnowledgeTracingService.java	backend/src/main/java/com/kaoyan/ai/service/analytics/KnowledgeTracingService.java
+R100	src/main/java/com/kaoyan/ai/service/analytics/LearningStatisticsRun.java	backend/src/main/java/com/kaoyan/ai/service/analytics/LearningStatisticsRun.java
+R100	src/main/java/com/kaoyan/ai/service/analytics/LearningStatisticsService.java	backend/src/main/java/com/kaoyan/ai/service/analytics/LearningStatisticsService.java
+R100	src/main/java/com/kaoyan/ai/service/analytics/TrainingSequenceService.java	backend/src/main/java/com/kaoyan/ai/service/analytics/TrainingSequenceService.java
+R100	src/main/java/com/kaoyan/ai/service/auth/AccountInputs.java	backend/src/main/java/com/kaoyan/ai/service/auth/AccountInputs.java
+R100	src/main/java/com/kaoyan/ai/service/auth/AccountLifecycle.java	backend/src/main/java/com/kaoyan/ai/service/auth/AccountLifecycle.java
+R100	src/main/java/com/kaoyan/ai/service/auth/AccountMail.java	backend/src/main/java/com/kaoyan/ai/service/auth/AccountMail.java
+R100	src/main/java/com/kaoyan/ai/service/auth/AdminAccounts.java	backend/src/main/java/com/kaoyan/ai/service/auth/AdminAccounts.java
+R100	src/main/java/com/kaoyan/ai/service/auth/EmailAuthService.java	backend/src/main/java/com/kaoyan/ai/service/auth/EmailAuthService.java
+R100	src/main/java/com/kaoyan/ai/service/auth/EmailVerificationService.java	backend/src/main/java/com/kaoyan/ai/service/auth/EmailVerificationService.java
+R100	src/main/java/com/kaoyan/ai/service/auth/JwtService.java	backend/src/main/java/com/kaoyan/ai/service/auth/JwtService.java
+R100	src/main/java/com/kaoyan/ai/service/auth/PermissionService.java	backend/src/main/java/com/kaoyan/ai/service/auth/PermissionService.java
+R100	src/main/java/com/kaoyan/ai/service/auth/SessionService.java	backend/src/main/java/com/kaoyan/ai/service/auth/SessionService.java
+R100	src/main/java/com/kaoyan/ai/service/avatar/AvatarService.java	backend/src/main/java/com/kaoyan/ai/service/avatar/AvatarService.java
+R100	src/main/java/com/kaoyan/ai/service/behavior/BehaviorEventCatalog.java	backend/src/main/java/com/kaoyan/ai/service/behavior/BehaviorEventCatalog.java
+R100	src/main/java/com/kaoyan/ai/service/behavior/BehaviorFeatureAggregator.java	backend/src/main/java/com/kaoyan/ai/service/behavior/BehaviorFeatureAggregator.java
+R100	src/main/java/com/kaoyan/ai/service/behavior/BehaviorFeatureService.java	backend/src/main/java/com/kaoyan/ai/service/behavior/BehaviorFeatureService.java
+R100	src/main/java/com/kaoyan/ai/service/behavior/BehaviorIngestService.java	backend/src/main/java/com/kaoyan/ai/service/behavior/BehaviorIngestService.java
+R100	src/main/java/com/kaoyan/ai/service/behavior/BehaviorMetrics.java	backend/src/main/java/com/kaoyan/ai/service/behavior/BehaviorMetrics.java
+R100	src/main/java/com/kaoyan/ai/service/catalog/CatalogService.java	backend/src/main/java/com/kaoyan/ai/service/catalog/CatalogService.java
+R100	src/main/java/com/kaoyan/ai/service/catalog/SchoolRecommendations.java	backend/src/main/java/com/kaoyan/ai/service/catalog/SchoolRecommendations.java
+R100	src/main/java/com/kaoyan/ai/service/dispatch/DomainContext.java	backend/src/main/java/com/kaoyan/ai/service/dispatch/DomainContext.java
+R100	src/main/java/com/kaoyan/ai/service/dispatch/DomainDispatcher.java	backend/src/main/java/com/kaoyan/ai/service/dispatch/DomainDispatcher.java
+R100	src/main/java/com/kaoyan/ai/service/event/EventService.java	backend/src/main/java/com/kaoyan/ai/service/event/EventService.java
+R100	src/main/java/com/kaoyan/ai/service/exam/ExamDeadlineService.java	backend/src/main/java/com/kaoyan/ai/service/exam/ExamDeadlineService.java
+R100	src/main/java/com/kaoyan/ai/service/exam/ExamService.java	backend/src/main/java/com/kaoyan/ai/service/exam/ExamService.java
+R100	src/main/java/com/kaoyan/ai/service/interview/InterviewService.java	backend/src/main/java/com/kaoyan/ai/service/interview/InterviewService.java
+R100	src/main/java/com/kaoyan/ai/service/job/JobRecovery.java	backend/src/main/java/com/kaoyan/ai/service/job/JobRecovery.java
+R100	src/main/java/com/kaoyan/ai/service/job/JobService.java	backend/src/main/java/com/kaoyan/ai/service/job/JobService.java
+R100	src/main/java/com/kaoyan/ai/service/job/JobWorker.java	backend/src/main/java/com/kaoyan/ai/service/job/JobWorker.java
+R100	src/main/java/com/kaoyan/ai/service/job/PolicyImportService.java	backend/src/main/java/com/kaoyan/ai/service/job/PolicyImportService.java
+R100	src/main/java/com/kaoyan/ai/service/messaging/MessagingEvents.java	backend/src/main/java/com/kaoyan/ai/service/messaging/MessagingEvents.java
+R100	src/main/java/com/kaoyan/ai/service/messaging/MessagingService.java	backend/src/main/java/com/kaoyan/ai/service/messaging/MessagingService.java
+R100	src/main/java/com/kaoyan/ai/service/news/NewsService.java	backend/src/main/java/com/kaoyan/ai/service/news/NewsService.java
+R100	src/main/java/com/kaoyan/ai/service/plan/PlanService.java	backend/src/main/java/com/kaoyan/ai/service/plan/PlanService.java
+R100	src/main/java/com/kaoyan/ai/service/practice/AttemptMetadata.java	backend/src/main/java/com/kaoyan/ai/service/practice/AttemptMetadata.java
+R100	src/main/java/com/kaoyan/ai/service/practice/PartialScoringException.java	backend/src/main/java/com/kaoyan/ai/service/practice/PartialScoringException.java
+R100	src/main/java/com/kaoyan/ai/service/practice/PracticeService.java	backend/src/main/java/com/kaoyan/ai/service/practice/PracticeService.java
+R100	src/main/java/com/kaoyan/ai/service/practice/RecommendationService.java	backend/src/main/java/com/kaoyan/ai/service/practice/RecommendationService.java
+R100	src/main/java/com/kaoyan/ai/service/profile/ProfileService.java	backend/src/main/java/com/kaoyan/ai/service/profile/ProfileService.java
+R100	src/main/java/com/kaoyan/ai/service/program/ProgramSearchOutboxWorker.java	backend/src/main/java/com/kaoyan/ai/service/program/ProgramSearchOutboxWorker.java
+R100	src/main/java/com/kaoyan/ai/service/program/ProgramSearchRebuildRunner.java	backend/src/main/java/com/kaoyan/ai/service/program/ProgramSearchRebuildRunner.java
+R100	src/main/java/com/kaoyan/ai/service/program/ProgramSearchRebuildService.java	backend/src/main/java/com/kaoyan/ai/service/program/ProgramSearchRebuildService.java
+R100	src/main/java/com/kaoyan/ai/service/program/ProgramSearchService.java	backend/src/main/java/com/kaoyan/ai/service/program/ProgramSearchService.java
+R100	src/main/java/com/kaoyan/ai/service/qa/QaService.java	backend/src/main/java/com/kaoyan/ai/service/qa/QaService.java
+R100	src/main/java/com/kaoyan/ai/service/study/ReminderService.java	backend/src/main/java/com/kaoyan/ai/service/study/ReminderService.java
+R100	src/main/java/com/kaoyan/ai/service/study/StudyFocusService.java	backend/src/main/java/com/kaoyan/ai/service/study/StudyFocusService.java
+R100	src/main/java/com/kaoyan/ai/service/study/StudyMode.java	backend/src/main/java/com/kaoyan/ai/service/study/StudyMode.java
+R100	src/main/java/com/kaoyan/ai/service/study/StudySupervisionService.java	backend/src/main/java/com/kaoyan/ai/service/study/StudySupervisionService.java
+R100	src/main/java/com/kaoyan/ai/service/teaching/TeachingNotice.java	backend/src/main/java/com/kaoyan/ai/service/teaching/TeachingNotice.java
+R100	src/main/java/com/kaoyan/ai/service/teaching/TeachingService.java	backend/src/main/java/com/kaoyan/ai/service/teaching/TeachingService.java
+R100	src/main/java/com/kaoyan/ai/task/DailyLearningStatisticsTask.java	backend/src/main/java/com/kaoyan/ai/task/DailyLearningStatisticsTask.java
+R100	src/main/resources/application-dev.yml	backend/src/main/resources/application-dev.yml
+R100	src/main/resources/application-local.yml	backend/src/main/resources/application-local.yml
+R100	src/main/resources/application-mysql.yml	backend/src/main/resources/application-mysql.yml
+R100	src/main/resources/application-prod.yml	backend/src/main/resources/application-prod.yml
+R100	src/main/resources/application.yml	backend/src/main/resources/application.yml
+R100	src/main/resources/contract/openapi.json	backend/src/main/resources/contract/openapi.json
+R100	src/main/resources/db/demo/learning-recommendation-demo.sql	backend/src/main/resources/db/demo/learning-recommendation-demo.sql
+R100	src/main/resources/db/migration/h2/V10__teacher_accounts_classes_and_homework.sql	backend/src/main/resources/db/migration/h2/V10__teacher_accounts_classes_and_homework.sql
+R100	src/main/resources/db/migration/h2/V11__teaching_publications_and_attachments.sql	backend/src/main/resources/db/migration/h2/V11__teaching_publications_and_attachments.sql
+R100	src/main/resources/db/migration/h2/V13__email_identity.sql	backend/src/main/resources/db/migration/h2/V13__email_identity.sql
+R100	src/main/resources/db/migration/h2/V14__kt_model_versions.sql	backend/src/main/resources/db/migration/h2/V14__kt_model_versions.sql
+R100	src/main/resources/db/migration/h2/V15__kt_prediction_results.sql	backend/src/main/resources/db/migration/h2/V15__kt_prediction_results.sql
+R100	src/main/resources/db/migration/h2/V16__messaging.sql	backend/src/main/resources/db/migration/h2/V16__messaging.sql
+R100	src/main/resources/db/migration/h2/V1__initial_schema.sql	backend/src/main/resources/db/migration/h2/V1__initial_schema.sql
+R100	src/main/resources/db/migration/h2/V20__refresh_and_idle_sessions.sql	backend/src/main/resources/db/migration/h2/V20__refresh_and_idle_sessions.sql
+R100	src/main/resources/db/migration/h2/V22__behavior_tracking.sql	backend/src/main/resources/db/migration/h2/V22__behavior_tracking.sql
+R100	src/main/resources/db/migration/h2/V23__normalize_teaching_notice_kind.sql	backend/src/main/resources/db/migration/h2/V23__normalize_teaching_notice_kind.sql
+R100	src/main/resources/db/migration/h2/V24__learning_recommendation.sql	backend/src/main/resources/db/migration/h2/V24__learning_recommendation.sql
+R100	src/main/resources/db/migration/h2/V25__question_preferences.sql	backend/src/main/resources/db/migration/h2/V25__question_preferences.sql
+R100	src/main/resources/db/migration/h2/V26__program_search_outbox.sql	backend/src/main/resources/db/migration/h2/V26__program_search_outbox.sql
+R100	src/main/resources/db/migration/h2/V27__daily_learning_statistics.sql	backend/src/main/resources/db/migration/h2/V27__daily_learning_statistics.sql
+R100	src/main/resources/db/migration/h2/V2__jwt_sessions.sql	backend/src/main/resources/db/migration/h2/V2__jwt_sessions.sql
+R100	src/main/resources/db/migration/h2/V3__rbac_teaching.sql	backend/src/main/resources/db/migration/h2/V3__rbac_teaching.sql
+R100	src/main/resources/db/migration/h2/V4__study_supervision.sql	backend/src/main/resources/db/migration/h2/V4__study_supervision.sql
+R100	src/main/resources/db/migration/h2/V5__official_school_programs.sql	backend/src/main/resources/db/migration/h2/V5__official_school_programs.sql
+R100	src/main/resources/db/migration/h2/V6__catalog_2026_from_chsi.sql	backend/src/main/resources/db/migration/h2/V6__catalog_2026_from_chsi.sql
+R100	src/main/resources/db/migration/h2/V7__catalog_2026_from_chsi_batch2.sql	backend/src/main/resources/db/migration/h2/V7__catalog_2026_from_chsi_batch2.sql
+R100	src/main/resources/db/migration/h2/V9__school_retest_history.sql	backend/src/main/resources/db/migration/h2/V9__school_retest_history.sql
+R100	src/main/resources/db/migration/mysql/V10__teacher_accounts_classes_and_homework.sql	backend/src/main/resources/db/migration/mysql/V10__teacher_accounts_classes_and_homework.sql
+R100	src/main/resources/db/migration/mysql/V11__teaching_publications_and_attachments.sql	backend/src/main/resources/db/migration/mysql/V11__teaching_publications_and_attachments.sql
+R100	src/main/resources/db/migration/mysql/V13__email_identity.sql	backend/src/main/resources/db/migration/mysql/V13__email_identity.sql
+R100	src/main/resources/db/migration/mysql/V14__kt_model_versions.sql	backend/src/main/resources/db/migration/mysql/V14__kt_model_versions.sql
+R100	src/main/resources/db/migration/mysql/V15__kt_prediction_results.sql	backend/src/main/resources/db/migration/mysql/V15__kt_prediction_results.sql
+R100	src/main/resources/db/migration/mysql/V16__messaging.sql	backend/src/main/resources/db/migration/mysql/V16__messaging.sql
+R100	src/main/resources/db/migration/mysql/V17__program_query_index.sql	backend/src/main/resources/db/migration/mysql/V17__program_query_index.sql
+R100	src/main/resources/db/migration/mysql/V18__program_query_covering_index.sql	backend/src/main/resources/db/migration/mysql/V18__program_query_covering_index.sql
+R100	src/main/resources/db/migration/mysql/V19__program_score_precision.sql	backend/src/main/resources/db/migration/mysql/V19__program_score_precision.sql
+R100	src/main/resources/db/migration/mysql/V1__initial_schema.sql	backend/src/main/resources/db/migration/mysql/V1__initial_schema.sql
+R100	src/main/resources/db/migration/mysql/V20__refresh_and_idle_sessions.sql	backend/src/main/resources/db/migration/mysql/V20__refresh_and_idle_sessions.sql
+R100	src/main/resources/db/migration/mysql/V21__program_catalog_code.sql	backend/src/main/resources/db/migration/mysql/V21__program_catalog_code.sql
+R100	src/main/resources/db/migration/mysql/V22__behavior_tracking.sql	backend/src/main/resources/db/migration/mysql/V22__behavior_tracking.sql
+R100	src/main/resources/db/migration/mysql/V23__normalize_teaching_notice_kind.sql	backend/src/main/resources/db/migration/mysql/V23__normalize_teaching_notice_kind.sql
+R100	src/main/resources/db/migration/mysql/V24__teaching_assignment_attachments.sql	backend/src/main/resources/db/migration/mysql/V24__teaching_assignment_attachments.sql
+R100	src/main/resources/db/migration/mysql/V25__learning_recommendation.sql	backend/src/main/resources/db/migration/mysql/V25__learning_recommendation.sql
+R100	src/main/resources/db/migration/mysql/V26__question_preferences.sql	backend/src/main/resources/db/migration/mysql/V26__question_preferences.sql
+R100	src/main/resources/db/migration/mysql/V27__program_school_column.sql	backend/src/main/resources/db/migration/mysql/V27__program_school_column.sql
+R100	src/main/resources/db/migration/mysql/V28__program_filter_indexes.sql	backend/src/main/resources/db/migration/mysql/V28__program_filter_indexes.sql
+R100	src/main/resources/db/migration/mysql/V29__program_search_outbox.sql	backend/src/main/resources/db/migration/mysql/V29__program_search_outbox.sql
+R100	src/main/resources/db/migration/mysql/V2__jwt_sessions.sql	backend/src/main/resources/db/migration/mysql/V2__jwt_sessions.sql
+R100	src/main/resources/db/migration/mysql/V30__program_search_outbox_collation.sql	backend/src/main/resources/db/migration/mysql/V30__program_search_outbox_collation.sql
+R100	src/main/resources/db/migration/mysql/V31__daily_learning_statistics.sql	backend/src/main/resources/db/migration/mysql/V31__daily_learning_statistics.sql
+R100	src/main/resources/db/migration/mysql/V3__rbac_teaching.sql	backend/src/main/resources/db/migration/mysql/V3__rbac_teaching.sql
+R100	src/main/resources/db/migration/mysql/V4__study_supervision.sql	backend/src/main/resources/db/migration/mysql/V4__study_supervision.sql
+R100	src/main/resources/db/migration/mysql/V5__official_school_programs.sql	backend/src/main/resources/db/migration/mysql/V5__official_school_programs.sql
+R100	src/main/resources/db/migration/mysql/V6__catalog_2026_from_chsi.sql	backend/src/main/resources/db/migration/mysql/V6__catalog_2026_from_chsi.sql
+R100	src/main/resources/db/migration/mysql/V7__catalog_2026_from_chsi_batch2.sql	backend/src/main/resources/db/migration/mysql/V7__catalog_2026_from_chsi_batch2.sql
+R100	src/main/resources/db/migration/mysql/V9__school_retest_history.sql	backend/src/main/resources/db/migration/mysql/V9__school_retest_history.sql
+R100	src/main/resources/mapper/.gitkeep	backend/src/main/resources/mapper/.gitkeep
+R100	src/main/resources/mapper/AggregateMapper.xml	backend/src/main/resources/mapper/AggregateMapper.xml
+R100	src/main/resources/mapper/AuthTokenMapper.xml	backend/src/main/resources/mapper/AuthTokenMapper.xml
+R100	src/main/resources/mapper/EmailChallengeMapper.xml	backend/src/main/resources/mapper/EmailChallengeMapper.xml
+R100	src/main/resources/mapper/EventOutboxMapper.xml	backend/src/main/resources/mapper/EventOutboxMapper.xml
+R100	src/main/resources/mapper/IdempotencyMapper.xml	backend/src/main/resources/mapper/IdempotencyMapper.xml
+R100	src/main/resources/mapper/IdentityMapper.xml	backend/src/main/resources/mapper/IdentityMapper.xml
+R100	src/main/resources/mapper/LearningStatisticsMapper.xml	backend/src/main/resources/mapper/LearningStatisticsMapper.xml
+R100	src/main/resources/mapper/ProgramQueryMapper.xml	backend/src/main/resources/mapper/ProgramQueryMapper.xml
+R100	src/main/resources/mapper/RbacMapper.xml	backend/src/main/resources/mapper/RbacMapper.xml
+R100	src/main/resources/mapper/TeachingMapper.xml	backend/src/main/resources/mapper/TeachingMapper.xml
+R100	src/main/resources/mapper/UserAccountMapper.xml	backend/src/main/resources/mapper/UserAccountMapper.xml
+R100	src/main/resources/static/assets/avatar.svg	backend/src/main/resources/static/assets/avatar.svg
+R100	src/main/resources/static/contract/openapi.json	backend/src/main/resources/static/contract/openapi.json
+R100	src/test/java/com/kaoyan/ai/AuthIntegrationTests.java	backend/src/test/java/com/kaoyan/ai/AuthIntegrationTests.java
+R100	src/test/java/com/kaoyan/ai/BackendContractTests.java	backend/src/test/java/com/kaoyan/ai/BackendContractTests.java
+R100	src/test/java/com/kaoyan/ai/BackendModelFlowTests.java	backend/src/test/java/com/kaoyan/ai/BackendModelFlowTests.java
+R100	src/test/java/com/kaoyan/ai/DatabaseDeliverablesTests.java	backend/src/test/java/com/kaoyan/ai/DatabaseDeliverablesTests.java
+R100	src/test/java/com/kaoyan/ai/EmailIdentityMigrationTests.java	backend/src/test/java/com/kaoyan/ai/EmailIdentityMigrationTests.java
+R100	src/test/java/com/kaoyan/ai/EmailSecurityMysqlTests.java	backend/src/test/java/com/kaoyan/ai/EmailSecurityMysqlTests.java
+R100	src/test/java/com/kaoyan/ai/EmailSecurityTests.java	backend/src/test/java/com/kaoyan/ai/EmailSecurityTests.java
+R100	src/test/java/com/kaoyan/ai/KaoyanAiApplicationTests.java	backend/src/test/java/com/kaoyan/ai/KaoyanAiApplicationTests.java
+R100	src/test/java/com/kaoyan/ai/KnowledgeTracingIntegrationTests.java	backend/src/test/java/com/kaoyan/ai/KnowledgeTracingIntegrationTests.java
+R100	src/test/java/com/kaoyan/ai/LocalDataInitializerTests.java	backend/src/test/java/com/kaoyan/ai/LocalDataInitializerTests.java
+R100	src/test/java/com/kaoyan/ai/MessagingIntegrationTests.java	backend/src/test/java/com/kaoyan/ai/MessagingIntegrationTests.java
+R100	src/test/java/com/kaoyan/ai/MybatisMysqlApplicationTests.java	backend/src/test/java/com/kaoyan/ai/MybatisMysqlApplicationTests.java
+R100	src/test/java/com/kaoyan/ai/MybatisMysqlIntegrationTests.java	backend/src/test/java/com/kaoyan/ai/MybatisMysqlIntegrationTests.java
+R100	src/test/java/com/kaoyan/ai/MysqlPersistenceTests.java	backend/src/test/java/com/kaoyan/ai/MysqlPersistenceTests.java
+R100	src/test/java/com/kaoyan/ai/ProductionSecurityTests.java	backend/src/test/java/com/kaoyan/ai/ProductionSecurityTests.java
+R100	src/test/java/com/kaoyan/ai/ProgramQueryMysqlTests.java	backend/src/test/java/com/kaoyan/ai/ProgramQueryMysqlTests.java
+R100	src/test/java/com/kaoyan/ai/RbacIntegrationTests.java	backend/src/test/java/com/kaoyan/ai/RbacIntegrationTests.java
+R100	src/test/java/com/kaoyan/ai/RbacMysqlIntegrationTests.java	backend/src/test/java/com/kaoyan/ai/RbacMysqlIntegrationTests.java
+R100	src/test/java/com/kaoyan/ai/infrastructure/ai/AvatarModelResultTests.java	backend/src/test/java/com/kaoyan/ai/infrastructure/ai/AvatarModelResultTests.java
+R100	src/test/java/com/kaoyan/ai/infrastructure/ai/KnowledgeTracingTests.java	backend/src/test/java/com/kaoyan/ai/infrastructure/ai/KnowledgeTracingTests.java
+R100	src/test/java/com/kaoyan/ai/infrastructure/ai/MasteryContractTests.java	backend/src/test/java/com/kaoyan/ai/infrastructure/ai/MasteryContractTests.java
+R100	src/test/java/com/kaoyan/ai/infrastructure/cache/CatalogWarmupTests.java	backend/src/test/java/com/kaoyan/ai/infrastructure/cache/CatalogWarmupTests.java
+R100	src/test/java/com/kaoyan/ai/infrastructure/cache/QueryCacheIntegrationTests.java	backend/src/test/java/com/kaoyan/ai/infrastructure/cache/QueryCacheIntegrationTests.java
+R100	src/test/java/com/kaoyan/ai/infrastructure/cache/RedisCacheTests.java	backend/src/test/java/com/kaoyan/ai/infrastructure/cache/RedisCacheTests.java
+R100	src/test/java/com/kaoyan/ai/infrastructure/mq/JobQueueListenerTests.java	backend/src/test/java/com/kaoyan/ai/infrastructure/mq/JobQueueListenerTests.java
+R100	src/test/java/com/kaoyan/ai/infrastructure/mq/MqPublisherTests.java	backend/src/test/java/com/kaoyan/ai/infrastructure/mq/MqPublisherTests.java
+R100	src/test/java/com/kaoyan/ai/infrastructure/mq/RabbitDeliveryIntegrationTests.java	backend/src/test/java/com/kaoyan/ai/infrastructure/mq/RabbitDeliveryIntegrationTests.java
+R100	src/test/java/com/kaoyan/ai/infrastructure/search/ElasticsearchPropertiesBindingTests.java	backend/src/test/java/com/kaoyan/ai/infrastructure/search/ElasticsearchPropertiesBindingTests.java
+R100	src/test/java/com/kaoyan/ai/infrastructure/search/ProgramSearchDocumentTests.java	backend/src/test/java/com/kaoyan/ai/infrastructure/search/ProgramSearchDocumentTests.java
+R100	src/test/java/com/kaoyan/ai/persistence/migration/MigrationLayoutTests.java	backend/src/test/java/com/kaoyan/ai/persistence/migration/MigrationLayoutTests.java
+R100	src/test/java/com/kaoyan/ai/persistence/mybatis/QueryCacheInterceptorTests.java	backend/src/test/java/com/kaoyan/ai/persistence/mybatis/QueryCacheInterceptorTests.java
+R100	src/test/java/com/kaoyan/ai/service/analytics/LearningStatisticsServiceTests.java	backend/src/test/java/com/kaoyan/ai/service/analytics/LearningStatisticsServiceTests.java
+R100	src/test/java/com/kaoyan/ai/service/analytics/LearningStatisticsTimeZoneTests.java	backend/src/test/java/com/kaoyan/ai/service/analytics/LearningStatisticsTimeZoneTests.java
+R100	src/test/java/com/kaoyan/ai/service/behavior/BehaviorMetricsTest.java	backend/src/test/java/com/kaoyan/ai/service/behavior/BehaviorMetricsTest.java
+R100	src/test/java/com/kaoyan/ai/service/catalog/SchoolRecommendationsTests.java	backend/src/test/java/com/kaoyan/ai/service/catalog/SchoolRecommendationsTests.java
+R100	src/test/java/com/kaoyan/ai/service/practice/RecommendationServiceTest.java	backend/src/test/java/com/kaoyan/ai/service/practice/RecommendationServiceTest.java
+R100	src/test/java/com/kaoyan/ai/service/program/ProgramSearchOutboxWorkerTests.java	backend/src/test/java/com/kaoyan/ai/service/program/ProgramSearchOutboxWorkerTests.java
+R100	src/test/java/com/kaoyan/ai/service/program/ProgramSearchRebuildServiceTests.java	backend/src/test/java/com/kaoyan/ai/service/program/ProgramSearchRebuildServiceTests.java
+R100	src/test/java/com/kaoyan/ai/service/program/ProgramSearchServiceTests.java	backend/src/test/java/com/kaoyan/ai/service/program/ProgramSearchServiceTests.java
+R100	src/test/java/com/kaoyan/ai/service/study/StudySupervisionMysqlTests.java	backend/src/test/java/com/kaoyan/ai/service/study/StudySupervisionMysqlTests.java
+R100	src/test/java/com/kaoyan/ai/service/study/StudySupervisionTests.java	backend/src/test/java/com/kaoyan/ai/service/study/StudySupervisionTests.java
+R100	src/test/resources/mockito-extensions/org.mockito.plugins.MemberAccessor	backend/src/test/resources/mockito-extensions/org.mockito.plugins.MemberAccessor
+R100	src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker	backend/src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker
+M	compose.production.yml
+R100	db/import/doc-questions.json	database/import/doc-questions.json
+R100	db/import/practice-2027/questions.json	database/import/practice-2027/questions.json
+R100	db/import/practice-2027/src/cs408-1.json	database/import/practice-2027/src/cs408-1.json
+R100	db/import/practice-2027/src/cs408-2.json	database/import/practice-2027/src/cs408-2.json
+R100	db/import/practice-2027/src/cs408-3.json	database/import/practice-2027/src/cs408-3.json
+R100	db/import/practice-2027/src/english-1.json	database/import/practice-2027/src/english-1.json
+R100	db/import/practice-2027/src/english-2.json	database/import/practice-2027/src/english-2.json
+R100	db/import/practice-2027/src/english-3.json	database/import/practice-2027/src/english-3.json
+R100	db/import/practice-2027/src/math-1.json	database/import/practice-2027/src/math-1.json
+R100	db/import/practice-2027/src/math-2.json	database/import/practice-2027/src/math-2.json
+R100	db/import/practice-2027/src/math-3.json	database/import/practice-2027/src/math-3.json
+R100	db/import/practice-2027/src/politics-1.json	database/import/practice-2027/src/politics-1.json
+R100	db/import/practice-2027/src/politics-2.json	database/import/practice-2027/src/politics-2.json
+R100	db/import/practice-2027/src/politics-3.json	database/import/practice-2027/src/politics-3.json
+M	database/model/README.md
+R100	database/create-database.mysql.sql	database/mysql/create-database.sql
+R100	database/pgvector/enable-and-verify.sql	database/postgresql/enable-and-verify.sql
+R087	scripts/configure-nginx.ps1	deploy/scripts/configure-nginx.ps1
+R094	scripts/deploy-production.ps1	deploy/scripts/deploy-production.ps1
+R070	scripts/sync-nginx.ps1	deploy/scripts/sync-nginx.ps1
+R098	scripts/test-nginx.ps1	deploy/scripts/test-nginx.ps1
+D	docs/DeepSeek-Harness-ES任务书.md
+D	docs/Elasticsearch实施报告.md
+D	docs/Elasticsearch实施方案.md
+M	docs/Elasticsearch独立评估.md
+M	docs/MyBatis迁移与MySQL验证.md
+D	docs/MyBatis验证结果.json
+M	docs/Nginx部署与CDN接入.md
+D	docs/Nginx部署验收记录.md
+D	docs/RBAC-瀹炵幇璇存槑-鏁版嵁搴撲笌閴存潈鎺堟潈閾捐矾.md
+D	docs/RBAC-第一阶段审计报告.md
+D	docs/RBAC与老师功能使用说明.md
+D	docs/RBAC验证结果.json
+D	docs/VSCode与IDEA联调.md
+M	docs/ZAP零基础入门与项目实战.md
+A	docs/api.md
+A	docs/architecture.md
+A	docs/database.md
+A	docs/deliverables/redis-demo/build_doc.py
+A	docs/deliverables/redis-demo/code/code-01-form.png
+A	docs/deliverables/redis-demo/code/code-02-submit.png
+A	docs/deliverables/redis-demo/code/code-03-client.png
+A	docs/deliverables/redis-demo/code/code-04-attempt.png
+A	docs/deliverables/redis-demo/code/code-05-unwrap.png
+A	docs/deliverables/redis-demo/code/code-06-contract.png
+A	docs/deliverables/redis-demo/code/code-07-controller.png
+A	docs/deliverables/redis-demo/code/code-08-executor.png
+A	docs/deliverables/redis-demo/code/code-09-dispatch.png
+A	docs/deliverables/redis-demo/code/code-10-catalog.png
+A	docs/deliverables/redis-demo/code/code-11-search.png
+A	docs/deliverables/redis-demo/code/code-12-repo.png
+A	docs/deliverables/redis-demo/code/code-13-interceptor.png
+A	docs/deliverables/redis-demo/code/code-14-keys.png
+A	docs/deliverables/redis-demo/code/code-15-catalog-cache.png
+A	docs/deliverables/redis-demo/code/code-16-mapper.png
+A	docs/deliverables/redis-demo/code/code-17-xml.png
+A	docs/deliverables/redis-demo/code/code-18-cache-write.png
+A	docs/deliverables/redis-demo/code/code-cards.html
+A	docs/deliverables/redis-demo/demo-log-hit.json
+A	docs/deliverables/redis-demo/demo-log.json
+A	docs/deliverables/redis-demo/demo-redis-cli.ps1
+A	docs/deliverables/redis-demo/render_pdf.py
+A	docs/deliverables/redis-demo/ui/01-login.png
+A	docs/deliverables/redis-demo/ui/02-dashboard.png
+A	docs/deliverables/redis-demo/ui/03-query-page.png
+A	docs/deliverables/redis-demo/ui/04-fill-form.png
+A	docs/deliverables/redis-demo/ui/05-result-miss.png
+A	docs/deliverables/redis-demo/ui/05-result.png
+A	docs/deliverables/redis-demo/ui/05b-result-miss-full.png
+A	docs/deliverables/redis-demo/ui/06-result-again.png
+A	docs/deliverables/redis-demo/ui/06-result-hit.png
+A	docs/deliverables/redis-demo/ui/06b-result-hit-full.png
+A	docs/deliverables/redis-demo/ui/07-redis-cli.png
+A	docs/deliverables/查询业务Redis调用流程说明（带代码路径与演示截图）.docx
+A	docs/deliverables/查询业务Redis调用流程说明（带代码路径与演示截图）_预览.pdf
+R086	drawio/audit_contract.py	docs/diagrams/audit_contract.py
+R100	drawio/build.py	docs/diagrams/build.py
+R100	drawio/contract_map.py	docs/diagrams/contract_map.py
+R100	drawio/drawio_kit.py	docs/diagrams/drawio_kit.py
+R100	drawio/drawio_shell.py	docs/diagrams/drawio_shell.py
+R097	drawio/gen_map.py	docs/diagrams/gen_map.py
+R100	drawio/lib.py	docs/diagrams/lib.py
+R100	drawio/out/00-页面地图与路由总览-route-map.drawio	docs/diagrams/out/00-页面地图与路由总览-route-map.drawio
+R100	drawio/out/01-全局布局与应用外壳-app-shell.drawio	docs/diagrams/out/01-全局布局与应用外壳-app-shell.drawio
+R100	drawio/out/02-登录与注册-login.drawio	docs/diagrams/out/02-登录与注册-login.drawio
+R100	drawio/out/03-账号激活-activate.drawio	docs/diagrams/out/03-账号激活-activate.drawio
+R100	drawio/out/04-学习工作台-dashboard.drawio	docs/diagrams/out/04-学习工作台-dashboard.drawio
+R100	drawio/out/05-数字人陪伴督学-companion.drawio	docs/diagrams/out/05-数字人陪伴督学-companion.drawio
+R100	drawio/out/06-智能择校与专业分析-schools.drawio	docs/diagrams/out/06-智能择校与专业分析-schools.drawio
+R100	drawio/out/07-公共课智能辅导-public-courses.drawio	docs/diagrams/out/07-公共课智能辅导-public-courses.drawio
+R100	drawio/out/08-专业课学习支持-professional-courses.drawio	docs/diagrams/out/08-专业课学习支持-professional-courses.drawio
+R100	drawio/out/09-AI答疑与解题-qa.drawio	docs/diagrams/out/09-AI答疑与解题-qa.drawio
+R100	drawio/out/10-刷题与错题训练-practice.drawio	docs/diagrams/out/10-刷题与错题训练-practice.drawio
+R100	drawio/out/11-个性化学习规划-planning.drawio	docs/diagrams/out/11-个性化学习规划-planning.drawio
+R100	drawio/out/12-模考与估分系统-exams.drawio	docs/diagrams/out/12-模考与估分系统-exams.drawio
+R100	drawio/out/13-复试AI训练-interview.drawio	docs/diagrams/out/13-复试AI训练-interview.drawio
+R100	drawio/out/14-资讯与政策提醒-news.drawio	docs/diagrams/out/14-资讯与政策提醒-news.drawio
+R100	drawio/out/15-教学工作台-teaching.drawio	docs/diagrams/out/15-教学工作台-teaching.drawio
+R100	drawio/out/16-账号设置-account.drawio	docs/diagrams/out/16-账号设置-account.drawio
+R100	drawio/out/17-平台管理-admin.drawio	docs/diagrams/out/17-平台管理-admin.drawio
+R100	drawio/out/18-无权限与404-forbidden-not-found.drawio	docs/diagrams/out/18-无权限与404-forbidden-not-found.drawio
+R100	drawio/out/19-真实模式契约工作台-contract-workspace.drawio	docs/diagrams/out/19-真实模式契约工作台-contract-workspace.drawio
+R100	drawio/out/20-接口契约与数据表对照-contract-map.drawio	docs/diagrams/out/20-接口契约与数据表对照-contract-map.drawio
+R100	drawio/pages.py	docs/diagrams/pages.py
+R100	drawio/preview.py	docs/diagrams/preview.py
+R100	drawio/preview/00.png	docs/diagrams/preview/00.png
+R100	drawio/preview/01.png	docs/diagrams/preview/01.png
+R100	drawio/preview/02.png	docs/diagrams/preview/02.png
+R100	drawio/preview/02b.png	docs/diagrams/preview/02b.png
+R100	drawio/preview/03.png	docs/diagrams/preview/03.png
+R100	drawio/preview/04.png	docs/diagrams/preview/04.png
+R100	drawio/preview/05.png	docs/diagrams/preview/05.png
+R100	drawio/preview/06.png	docs/diagrams/preview/06.png
+R100	drawio/preview/07.png	docs/diagrams/preview/07.png
+R100	drawio/preview/08.png	docs/diagrams/preview/08.png
+R100	drawio/preview/09.png	docs/diagrams/preview/09.png
+R100	drawio/preview/10.png	docs/diagrams/preview/10.png
+R100	drawio/preview/11.png	docs/diagrams/preview/11.png
+R100	drawio/preview/12.png	docs/diagrams/preview/12.png
+R100	drawio/preview/13.png	docs/diagrams/preview/13.png
+R100	drawio/preview/14.png	docs/diagrams/preview/14.png
+R100	drawio/preview/15.png	docs/diagrams/preview/15.png
+R100	drawio/preview/15b.png	docs/diagrams/preview/15b.png
+R100	drawio/preview/16.png	docs/diagrams/preview/16.png
+R100	drawio/preview/17.png	docs/diagrams/preview/17.png
+R100	drawio/preview/18.png	docs/diagrams/preview/18.png
+R100	drawio/preview/19.png	docs/diagrams/preview/19.png
+R100	drawio/preview/20.png	docs/diagrams/preview/20.png
+R100	drawio/render.py	docs/diagrams/render.py
+R081	drawio/schema_dump.py	docs/diagrams/schema_dump.py
+M	docs/doc-question-import.md
+M	docs/learning-recommendation.md
+A	docs/monorepo-migration.md
+M	docs/practice-2027-import.md
+A	docs/removed-documents.txt
+A	docs/verification-summary.json
+D	docs/包目录与调用顺序.md
+D	docs/后端实现与本地验证.md
+D	docs/后端审查核验.json
+D	docs/后端审查记录.md
+D	docs/后端数据字段待完善清单.md
+D	docs/后端目录与类说明.md
+D	docs/后端项目说明-包与类详解.md
+M	docs/数字人陪伴督学.md
+D	docs/本机MySQL连接说明.md
+M	docs/本机pgvector安装说明.md
+D	docs/模型训练执行手册.md
+D	docs/模型训练详细执行步骤.md
+M	docs/登录注册与JWT.md
+D	docs/知识追踪接入说明.md
+D	docs/统一邮箱认证与三角色RBAC-交付.md
+D	docs/统一邮箱认证与三角色RBAC-升级方案.md
+M	docs/认证续期与HTTPS部署.md
+D	docs/训练模块-实施方案.md
+M	docs/院校专业数据抓取与说明.md
+D	docs/项目说明/01-项目目录与分层.md
+D	docs/项目说明/02-后端src逐类说明.md
+D	docs/项目说明/03-完整交互流程.md
+D	docs/项目说明/04-前端src与联调.md
+D	docs/项目说明/05-接口与源码索引.md
+D	docs/项目说明/README.md
+D	docs/项目说明/源码覆盖清单.json
+D	flink/learning-recommendation-job/dependency-reduced-pom.xml
+D	frontend/.gitignore
+D	frontend/.vscode/extensions.json
+D	frontend/.vscode/launch.json
+D	frontend/.vscode/settings.json
+D	frontend/.vscode/tasks.json
+M	frontend/README.md
+M	frontend/contracts/openapi.json
+M	frontend/contracts/openapi.yaml
+M	frontend/contracts/validation-report.json
+M	frontend/deploy/nginx.windows.conf
+A	frontend/docs/screenshots/home-compact-1366x768.png
+A	frontend/docs/screenshots/home-compact-1600x900.png
+D	frontend/docs/分离清单.json
+D	frontend/docs/前端审查与本地验证.md
+D	frontend/docs/原前端实现说明.md
+D	frontend/docs/审查核验.json
+D	frontend/docs/独立项目验证记录.md
+M	frontend/docs/登录注册与JWT.md
+M	frontend/index.html
+A	frontend/public/images/library-login-bg.jpg
+M	frontend/scripts/generate-contract.py
+M	frontend/src/App.vue
+M	frontend/src/api/contract-data.json
+M	frontend/src/api/generated.ts
+M	frontend/src/api/teaching.ts
+M	frontend/src/components/AvatarGuide.vue
+M	frontend/src/components/ChatPanel.vue
+M	frontend/src/components/ContractWorkspace.vue
+D	frontend/src/components/CourseLibrary.vue
+M	frontend/src/components/FloatingCompanion.vue
+A	frontend/src/components/HomeNav.vue
+A	frontend/src/components/LearningRecommendations.vue
+D	frontend/src/components/LiveUnavailable.vue
+A	frontend/src/components/MasteryPanel.vue
+A	frontend/src/components/ModuleHub.vue
+M	frontend/src/components/NotificationBell.vue
+A	frontend/src/components/RecommendationList.vue
+M	frontend/src/components/RecommendationPanel.vue
+M	frontend/src/components/SchoolDecisionPanel.vue
+M	frontend/src/components/SchoolProgramSearch.vue
+M	frontend/src/components/SchoolSourceLinks.vue
+M	frontend/src/components/SupervisionPanel.vue
+M	frontend/src/components/TeachingComposer.vue
+M	frontend/src/components/TeachingRecipients.vue
+M	frontend/src/components/TeachingTaskCard.vue
+M	frontend/src/components/TeachingTaskItem.vue
+A	frontend/src/composables/learning.ts
+D	frontend/src/data/demo.ts
+A	frontend/src/data/fixed-explanations.ts
+A	frontend/src/data/professional-catalog.ts
+M	frontend/src/domain/logic.ts
+M	frontend/src/domain/majors.ts
+A	frontend/src/domain/mastery.ts
+M	frontend/src/domain/regions.ts
+M	frontend/src/domain/types.ts
+M	frontend/src/main.ts
+A	frontend/src/responsive.css
+M	frontend/src/router/index.ts
+M	frontend/src/stores/app.ts
+M	frontend/src/styles.css
+M	frontend/src/views/AccountView.vue
+D	frontend/src/views/CompanionView.vue
+M	frontend/src/views/DashboardLiveView.vue
+D	frontend/src/views/DashboardView.vue
+M	frontend/src/views/ExamsLiveView.vue
+D	frontend/src/views/ExamsView.vue
+A	frontend/src/views/HomeDeck.vue
+M	frontend/src/views/InterviewLiveView.vue
+D	frontend/src/views/InterviewView.vue
+M	frontend/src/views/LoginView.vue
+M	frontend/src/views/MessagesView.vue
+M	frontend/src/views/NewsLiveView.vue
+D	frontend/src/views/NewsView.vue
+M	frontend/src/views/PlanningLiveView.vue
+D	frontend/src/views/PlanningView.vue
+M	frontend/src/views/PracticeLiveView.vue
+D	frontend/src/views/PracticeView.vue
+M	frontend/src/views/ProfessionalCoursesLiveView.vue
+D	frontend/src/views/ProfessionalCoursesView.vue
+M	frontend/src/views/ProfileView.vue
+M	frontend/src/views/PublicCoursesLiveView.vue
+D	frontend/src/views/PublicCoursesView.vue
+M	frontend/src/views/QaLiveView.vue
+D	frontend/src/views/QaView.vue
+M	frontend/src/views/SchoolsLiveView.vue
+D	frontend/src/views/SchoolsView.vue
+M	frontend/src/views/TeachingLiveView.vue
+D	frontend/src/views/TeachingView.vue
+M	frontend/src/views/WrongBookView.vue
+A	frontend/src/views/home-views.ts
+M	frontend/src/workspace.css
+D	frontend/tests/e2e/modules.spec.ts
+M	frontend/tests/e2e/study-supervision.spec.ts
+D	frontend/tests/e2e/workspace-live.spec.ts
+M	frontend/tests/unit/contract.test.ts
+A	frontend/tests/unit/fixed-explanations.test.ts
+M	frontend/tests/unit/logic.test.ts
+A	frontend/tests/unit/mastery.test.ts
+D	frontend/tests/unit/session-refresh.test.ts
+M	scripts/import_programs_2023_2026.py
+M	scripts/scrape/_probe_detail.py
+M	scripts/scrape/export_sql.py
+M	scripts/sync-contract.py
+M	tools/build_practice_2027.py
+M	tools/fix_practice_fields.py
+M	tools/import_doc_questions.py
+M	tools/import_practice_2027.py
+M	tools/make_practice_docx.py
+A	docs/file-changes.tsv
+A	docs/project-tree.txt

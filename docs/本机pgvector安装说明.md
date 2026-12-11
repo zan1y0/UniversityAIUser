@@ -48,7 +48,7 @@ nmake /F Makefile.win install
 
 该实例仅用于本机临时测试，使用 trust 认证；不要将其作为应用或生产数据库启动。
 
-运行 `database/pgvector/enable-and-verify.sql`，验证通过：
+运行 `database/postgresql/enable-and-verify.sql`，验证通过：
 
 1. `CREATE EXTENSION vector` 成功，版本为 0.8.7。
 2. 创建 `vector(3)` 临时列并写入三条向量成功。
@@ -73,6 +73,6 @@ FROM pg_extension
 WHERE extname = 'vector';
 ```
 
-也可以在目标数据库直接执行仓库中的 `database/pgvector/enable-and-verify.sql`，同时完成启用和最小验证。脚本会保留扩展，回滚临时测试表和索引。建议用 pgAdmin 自动提交模式或通过 psql 执行，避免工具额外包裹整个文件事务。
+也可以在目标数据库直接执行仓库中的 `database/postgresql/enable-and-verify.sql`，同时完成启用和最小验证。脚本会保留扩展，回滚临时测试表和索引。建议用 pgAdmin 自动提交模式或通过 psql 执行，避免工具额外包裹整个文件事务。
 
 后续接入 Java 时，再单独配置 PostgreSQL JDBC 驱动、向量数据源、独立迁移和 Embedding 模型。本次未修改现有 MySQL/H2 数据源与后端依赖。

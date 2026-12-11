@@ -1,0 +1,17 @@
+{
+  "dbBefore": 424815,
+  "deleted": 424814,
+  "dbEmpty": 1,
+  "first": {
+    "responseEndMs": 71.033,
+    "clickToSelectorMs": 2688
+  },
+  "afterFirstCount": 0,
+  "newKeys": [],
+  "second": {
+    "responseEndMs": 31.642,
+    "clickToSelectorMs": 2650
+  },
+  "afterSecondKeys": 10,
+  "mainKeyTtlAfterSecond": null
+}

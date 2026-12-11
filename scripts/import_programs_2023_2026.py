@@ -31,7 +31,7 @@ import openpyxl
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 XLSX = os.path.join(ROOT, "data", "2023_2026", "2023-2026院校专业数据.xlsx")
-PROPS = os.path.join(ROOT, ".local-data", "mysql-local.properties")
+PROPS = os.path.join(ROOT, "backend", ".local-data", "mysql-local.properties")
 MYSQL = r"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe"
 
 NAMESPACE = uuid.UUID("6f1c1a3e-6f4a-4f0e-9f7e-6a1b2c3d4e5f")

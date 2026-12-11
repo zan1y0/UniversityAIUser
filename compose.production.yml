@@ -24,7 +24,7 @@ services:
 
   backend:
     build:
-      context: .
+      context: ./backend
       args:
         MAVEN_IMAGE: ${MAVEN_IMAGE:-maven:3.9-eclipse-temurin-17}
         JAVA_IMAGE: ${JAVA_IMAGE:-eclipse-temurin:17-jre-jammy}

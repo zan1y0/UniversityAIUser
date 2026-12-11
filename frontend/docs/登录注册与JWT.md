@@ -7,7 +7,7 @@
 后端项目根目录运行：
 
 ```powershell
-./scripts/start-auth-local.ps1
+./backend/scripts/start-auth-local.ps1
 ```
 
 前端目录运行 `npm run dev`，访问 `http://127.0.0.1:5173`。先注册新账号即可登录，不需要内置演示账号。前端 API 默认为 `/api/v1`，Vite 代理到后端8080端口。已有5173或8080服务需要先由你关闭或重启以加载新代码。
@@ -43,7 +43,7 @@ MySQL、dev、prod运行时必须设置 `APP_JWT_SECRET` 为至少32随机字节
 $jwtKeyBytes = New-Object byte[] 32
 [System.Security.Cryptography.RandomNumberGenerator]::Fill($jwtKeyBytes)
 $env:APP_JWT_SECRET = [Convert]::ToBase64String($jwtKeyBytes)
-./scripts/start-mysql.ps1
+./backend/scripts/start-mysql.ps1
 ```
 
 生成值请保存在你的秘密管理配置或IDE运行环境中；每次重新生成会使旧JWT失效。`.env.example`只是示例，Spring不会自动加载`.env`。local profile若不配置密钥会随机生成进程内密钥，后端重启后重新登录即可，已注册账号仍存于H2文件数据库。

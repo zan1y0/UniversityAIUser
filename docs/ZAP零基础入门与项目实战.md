@@ -149,14 +149,14 @@ ZAP 给每条警报标 **风险（High/Medium/Low/Informational）** 和 **置�
 
 ```powershell
 # 在项目根目录 D:\STUDY\UniversityAIUser
-./scripts/start-local.ps1
+./backend/scripts/start-local.ps1
 ```
 
 首次启动、数据库是空的时候，需要先给演示账号设密码（否则 seed 账号无法登录）：
 
 ```powershell
 $env:LOCAL_STUDENT_PASSWORD = "你自己定的测试密码"
-./scripts/start-local.ps1
+./backend/scripts/start-local.ps1
 ```
 
 脚本会 `mvn package -DskipTests` 然后运行 `target/kaoyan-ai-server-0.0.1-SNAPSHOT.jar`，profile 为 `local`，数据库是 `.local-data/kaoyan.mv.db`（H2 文件库）。
@@ -550,7 +550,7 @@ docs/security/2026-11-14-zap-report.html
 
 **② `${table.name}` 表名拼接（必须确认）**
 
-`src/main/resources/mapper/AggregateMapper.xml:15` 用了 `${table.name}`。`${}` 是**直接字符串拼接**（`#{}` 才是参数化）。如果 `table` 来自用户输入 → SQL 注入；如果来自代码里的常量枚举 → 安全。
+`backend/src/main/resources/mapper/AggregateMapper.xml:15` 用了 `${table.name}`。`${}` 是**直接字符串拼接**（`#{}` 才是参数化）。如果 `table` 来自用户输入 → SQL 注入；如果来自代码里的常量枚举 → 安全。
 
 - 怎么查：
 
@@ -774,7 +774,7 @@ ZAP 版本间菜单名会变。用关键词找：代理=Local Proxy、替换器=
 ## 17. 一页速查卡
 
 ```
-启动：./scripts/start-local.ps1（后端 8080） + cd frontend; npm run dev（前端 5173）
+启动：./backend/scripts/start-local.ps1（后端 8080） + cd frontend; npm run dev（前端 5173）
 备份：Copy-Item .local-data\kaoyan.mv.db .local-data\kaoyan.mv.db.bak
 ZAP ：代理 127.0.0.1:8090 或 8081（只要不是 8080！）→ 新建会话 → 标准模式
 录制：快速开始 → 手动探索 → 127.0.0.1:5173/login → 登录 → 逛全部路由

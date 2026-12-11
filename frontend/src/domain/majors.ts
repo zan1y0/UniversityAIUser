@@ -1,6 +1,6 @@
 /**
  * 专业课支持的学科门类。
- * 演示数据用中文键（src/data/demo.ts 的 professionalCourses），
+ * 专业课目录用中文键（见 src/data/professional-catalog.ts），
  * 真实接口要用小驼峰枚举（op031 的 discipline）。
  */
 export interface MajorOption {

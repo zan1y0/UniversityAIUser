@@ -39,7 +39,7 @@
 
 ## 3. 数据文件与字段
 
-- 数据：`db/import/doc-questions.json`（`documents` + `questions`）
+- 数据：`database/import/doc-questions.json`（`documents` + `questions`）
 - 脚本：`tools/import_doc_questions.py`
 - 目标表：MySQL `kaoyan_ai.questions`
 
@@ -112,7 +112,7 @@ mysql --host=127.0.0.1 --port=3306 --user=root --password=你的密码 `
 ## 5. MySQL 迁移
 
 MySQL 已有 `V24`（教学通知附件），不能再使用同版本号。实时推荐相关表由
-`src/main/resources/db/migration/mysql/V25__learning_recommendation.sql` 创建：
+`backend/src/main/resources/db/migration/mysql/V25__learning_recommendation.sql` 创建：
 
 - `recommendation_state`：Flink 按“学生 + 科目 + 叶子 + 题型”输出的最新推荐依据。
 - `recommendation_batches`：每次推荐投放及曝光/点击/作答追踪。

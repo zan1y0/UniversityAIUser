@@ -1,3 +1,6 @@
 # 文件说明：Git 文件属性配置，统一文本文件换行和仓库存储行为。
 /mvnw text eol=lf
 *.cmd text eol=crlf
+
+# 前端文本统一 LF，图片等二进制自动识别。
+frontend/** text=auto eol=lf

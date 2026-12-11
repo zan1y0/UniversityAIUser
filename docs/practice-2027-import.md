@@ -1,6 +1,6 @@
 # 2027 练习题集导入与推荐验证
 
-本文记录把 `db/import/practice-2027/questions.json` 的 621 道题写入 MySQL `kaoyan_ai.questions`，并验证这些题可以进入 Flink 实时推荐链路的实际步骤与结果。
+本文记录把 `database/import/practice-2027/questions.json` 的 621 道题写入 MySQL `kaoyan_ai.questions`，并验证这些题可以进入 Flink 实时推荐链路的实际步骤与结果。
 
 ## 1. 数据来源与题量
 

@@ -14,10 +14,10 @@ from pathlib import Path
 
 import pymysql
 
-ROOT = Path(r"D:\STUDY\UniversityAIUser")
-SRC = ROOT / "db" / "import" / "practice-2027" / "src"
-OUT = ROOT / "db" / "import" / "practice-2027" / "questions.json"
-PROPS = ROOT / ".local-data" / "mysql-local.properties"
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "database" / "import" / "practice-2027" / "src"
+OUT = ROOT / "database" / "import" / "practice-2027" / "questions.json"
+PROPS = ROOT / "backend" / ".local-data" / "mysql-local.properties"
 
 KID_PREFIX = "40000000-0000-4000-8000-000000000"
 SUBJECTS = OrderedDict([

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {track,vImpression} from '../composables/learning';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { execute } from '../api/contract';
 import type { Operations, Program, ProgramPage } from '../api/generated';
@@ -9,6 +10,7 @@ const props = defineProps<{ initialYear: number }>();
 type Query = Operations['op019']['input']['query'];
 const catalog = useCatalogStore();
 const year = ref(props.initialYear);
+const keyword = ref('');
 const major = ref('');
 const region = ref('');
 const score = ref<number | ''>('');
@@ -40,8 +42,10 @@ async function query(filters: Query) {
   }
 }
 function submit() {
+  track('query',{source:'school_search',itemType:'list',itemId:'programs'});
   void query({
     year: year.value,
+    ...(keyword.value.trim() ? { keyword: keyword.value.trim() } : {}),
     ...(major.value.trim() ? { major: major.value.trim() } : {}),
     ...(region.value.trim() ? { region: region.value.trim() } : {}),
     ...(typeof score.value === 'number' ? { score: score.value } : {}),
@@ -64,6 +68,12 @@ onBeforeUnmount(() => lifetime.abort());
   <section class="card section-gap" aria-label="院校专业筛选">
     <div class="card-heading"><h2>查询院校专业</h2></div>
     <form class="program-filters" @submit.prevent="submit">
+      <label class="field"
+        >关键词<input
+          v-model="keyword"
+          maxlength="100"
+          placeholder="学校 / 专业 / 院系 / 方向"
+      /></label>
       <label class="field"
         >招生年份<input v-model.number="year" type="number" min="2000" max="2100" required
       /></label>
@@ -104,7 +114,7 @@ onBeforeUnmount(() => lifetime.abort());
       <button class="btn" :disabled="busy">{{ busy ? '查询中…' : '查询' }}</button>
     </form>
     <p class="muted small">
-      参考总分仅比较已有复试线，缺线记录仍会保留；系统梯度不是高校发布的指标。
+      关键词按学校、专业、院系和研究方向检索；清空关键词后仍按原有结构化条件查询。参考总分仅比较已有复试线，缺线记录仍会保留；系统梯度不是高校发布的指标。
     </p>
     <p v-if="error" class="inline-error space-top" role="alert">{{ error }}</p>
   </section>
@@ -128,7 +138,7 @@ onBeforeUnmount(() => lifetime.abort());
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in page.items" :key="item.id">
+          <tr v-for="item in page.items" :key="item.id" v-impression="{source:'school_search',itemType:'program',itemId:item.id}">
             <th scope="row">
               {{ item.schoolName }}<small>{{ item.programName }}</small>
             </th>
@@ -160,7 +170,7 @@ onBeforeUnmount(() => lifetime.abort());
 <style scoped>
 .program-filters {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) auto;
   gap: 12px;
   align-items: end;
   margin-bottom: 12px;

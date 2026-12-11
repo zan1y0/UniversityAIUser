@@ -1,6 +1,6 @@
 # 认证续期与 HTTPS 部署
 
-Nginx 配置统一、Docker 编排和 CDN 准备工作的最新说明见 [Nginx部署与CDN接入](Nginx部署与CDN接入.md)，真实验证范围见 [验收记录](Nginx部署验收记录.md)。本文件保留认证设计说明。
+Nginx 配置统一、Docker 编排和 CDN 准备工作的最新说明见 [Nginx部署与CDN接入](Nginx部署与CDN接入.md)，真实验证范围见 [验收记录](architecture.md)。本文件保留认证设计说明。
 
 本次补齐 PPT 第 11、12、18、22 页对应的刷新令牌、空闲失效和 HTTPS 配置。开发环境仍可使用 localhost HTTP，生产环境必须经 HTTPS 访问。
 
@@ -60,7 +60,7 @@ prod 配置启用 Secure Cookie、强制 HTTPS 和 Tomcat 原生代理头处理�
 
 ## Windows Nginx
 
-桌面前端的 `deploy/nginx.windows.conf` 已从统一模板重新生成，默认入口为 `https://localhost`，静态目录指向桌面项目实际的 dist。证书放在 Nginx 安装目录下的 `conf/tls/fullchain.pem`、`conf/tls/privkey.pem`。推荐使用仓库 `scripts/configure-nginx.ps1` 按实际安装目录、端口和证书路径生成配置。localhost 使用本机已信任且含 localhost SAN 的证书；公网使用实际域名对应的可信证书。
+桌面前端的 `deploy/nginx.windows.conf` 已从统一模板重新生成，默认入口为 `https://localhost`，静态目录指向桌面项目实际的 dist。证书放在 Nginx 安装目录下的 `conf/tls/fullchain.pem`、`conf/tls/privkey.pem`。推荐使用仓库 `deploy/scripts/configure-nginx.ps1` 按实际安装目录、端口和证书路径生成配置。localhost 使用本机已信任且含 localhost SAN 的证书；公网使用实际域名对应的可信证书。
 
 先构建前端，再使用目标 Nginx 执行语法检查：
 
