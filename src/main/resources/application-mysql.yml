@@ -17,5 +17,16 @@ spring:
   # 扫描当前数据库的 SQL 与共用 Java 迁移，统一按版本执行；已有脚本不应随意改写。
   flyway:
     locations: classpath:db/migration/mysql,classpath:com/kaoyan/ai/persistence/migration
+  # 学习行为消费者与生产者在同一 Kafka 集群上工作，避免默认 localhost:9092 指向另一套容器。
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:19092}
 app:
   seed-local: false
+  learning:
+    kafka:
+      enabled: ${APP_LEARNING_KAFKA_ENABLED:false}
+      bootstrap-servers: ${APP_LEARNING_KAFKA_BOOTSTRAP:127.0.0.1:19092}
+      topic: learning-behavior
+      state-topic: learning-recommendation-state
+      group-id: kaoyan-learning-api
+      relay-interval-ms: 1000

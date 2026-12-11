@@ -85,6 +85,22 @@ AI_AUDIO_MODEL=<支持 /audio/transcriptions 的模型>
 
 mysql 配置不会注入 H2 本地种子账号或样例资料，目前新库的 `app_users` 为空，`student` 演示账号不能直接用于 MySQL 登录。账号和课程初始化属于后续业务配置，不自动迁移 H2 数据。
 
+## 2027 练习题集入库（621 题）
+
+用户提供的 `db/import/practice-2027/questions.json` 已写入 MySQL `kaoyan_ai.questions`，共 621 题：数学一 156、英语一 156（143 单选 + 13 主观）、政治 153、408 共 156；题型为 608 道单选 + 13 道主观，覆盖 46 个叶子知识点。题目与 `C:\Users\jack\Desktop\2027考研练习题集（含答案解析）.docx` 逐题比对，题干、答案、难度一致。
+
+```powershell
+# 只校验，不写库
+python -X utf8 tools\import_practice_2027.py --dry-run
+
+# 正式写入；重复执行不会新增题目
+python -X utf8 tools\import_practice_2027.py
+```
+
+导入器会校验题型、选项、答案、叶子知识点和科目一致性；任一题失败则整批不写。详细字段、验证 SQL、推荐分组验证和回滚方式见 [2027 练习题集导入与推荐验证](docs/practice-2027-import.md)。
+
+原有 194 题（160 条旧平台题 + 34 条 2024 真题）保留；新 621 题与旧题库有 20 条题干重复，推荐服务按题干去重，不会在同一组重复展示。全库现为 815 题。
+
 持久化按聚合使用独立表，公共目录快照与用户资源通过 owner 隔离；聚合的子项保存在受契约约束的 JSON 文本中。版本列执行乐观锁，写业务通过事务和用户行锁串行化；幂等响应与业务修改在同一事务保存。保留既有聚合 JSON 存储格式，持久化改由 MyBatis Mapper 接口和 XML 执行；无需重建数据库或迁移已有数据。Mapper 实体位于 `entity`，SQL 位于 `src/main/resources/mapper/`。Redis 只承担公共目录读缓存与启动预热，属于可选组件；OSS 尚未接入。
 
 ## Redis 缓存预热（可选）

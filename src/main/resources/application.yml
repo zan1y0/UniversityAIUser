@@ -11,7 +11,7 @@ spring:
     # 本机邮件账号：已被 .gitignore 忽略，授权码不进仓库，也不进 IDEA 运行配置。
     # 文件缺失或留空时只是不注册 JavaMailSender，业务仍可启动。
     # 本机模型账号：密钥只放本地文件，不进仓库；缺失时 AI 生成类功能会提示未配置。
-    import: optional:file:./.local-data/mail-local.properties,optional:file:./.local-data/redis-local.properties,optional:file:./.local-data/cache-local.properties,optional:file:./.local-data/mq-local.properties,optional:file:./.local-data/ai-local.properties
+    import: optional:file:./.local-data/mail-local.properties,optional:file:./.local-data/redis-local.properties,optional:file:./.local-data/cache-local.properties,optional:file:./.local-data/mq-local.properties,optional:file:./.local-data/ai-local.properties,optional:file:./.local-data/es-local.properties
   # 账号邮件 SMTP 连接参数，由 SmtpAccountMail 用于验证码和邀请投递。
   mail:
     host: ${APP_SMTP_HOST:}
@@ -111,6 +111,21 @@ app:
       engine: ${APP_ANALYTICS_FEATURE_ENGINE:local}
       interval-ms: ${APP_ANALYTICS_FEATURE_INTERVAL_MS:60000}
       initial-delay-ms: ${APP_ANALYTICS_FEATURE_INITIAL_DELAY_MS:30000}
+  # 系统固定定时任务：每日学习统计（每天按配置 Cron 统计前一天）。
+  task:
+    learning-statistics:
+      enabled: ${APP_TASK_LEARNING_STATISTICS_ENABLED:true}
+      # 6 段 Spring Cron：秒 分 时 日 月 周，默认每天 02:00:00。
+      cron: "${APP_TASK_LEARNING_STATISTICS_CRON:0 0 2 * * ?}"
+      # 统计日界和 Cron 共用的时区，不依赖服务器默认时区。
+      zone: ${APP_TASK_LEARNING_STATISTICS_ZONE:Asia/Shanghai}
+      # 候选用户 keyset 分页每批条数。
+      batch-size: ${APP_TASK_LEARNING_STATISTICS_BATCH_SIZE:200}
+      # 单用户写入失败后的额外重试次数与基础退避毫秒数。
+      retry-attempts: ${APP_TASK_LEARNING_STATISTICS_RETRY_ATTEMPTS:2}
+      retry-backoff-millis: ${APP_TASK_LEARNING_STATISTICS_RETRY_BACKOFF_MILLIS:200}
+      # RUNNING 超过该分钟数视为僵死，允许另一次执行接管。
+      stale-run-minutes: ${APP_TASK_LEARNING_STATISTICS_STALE_RUN_MINUTES:60}
   # 查询缓存策略，关联 CatalogCache、QueryCacheInterceptor 和 CatalogWarmup。
   cache:
     # 与同一 Redis 实例上的其他应用隔离；键最终形如 kaoyan-ai:<name>。
@@ -156,6 +171,28 @@ app:
   files-directory: ${APP_FILES_DIRECTORY:.local-data/private-files}
   seed-local: false
   ffprobe-executable: ${APP_FFPROBE_EXECUTABLE:}
+  # 院校专业全文检索：默认关闭，未装 Elasticsearch 的机器不受影响，关键词检索继续走数据库。
+  # 凭据只来自 .local-data/es-local.properties 或环境变量，不写入仓库。
+  elasticsearch:
+    enabled: ${APP_ELASTICSEARCH_ENABLED:false}
+    url: ${ES_URL:https://127.0.0.1:9200}
+    username: ${ES_USERNAME:elastic}
+    password: ${ES_PASSWORD:}
+    ca-cert: ${ES_CA_CERT:}
+    index-alias: ${APP_ELASTICSEARCH_INDEX_ALIAS:program-search}
+    index-prefix: ${APP_ELASTICSEARCH_INDEX_PREFIX:program-search-v}
+    connect-timeout-ms: ${APP_ELASTICSEARCH_CONNECT_TIMEOUT_MS:2000}
+    request-timeout-ms: ${APP_ELASTICSEARCH_REQUEST_TIMEOUT_MS:3000}
+    bulk-timeout-ms: ${APP_ELASTICSEARCH_BULK_TIMEOUT_MS:60000}
+    bulk-batch-size: ${APP_ELASTICSEARCH_BULK_BATCH_SIZE:500}
+    max-result-window: ${APP_ELASTICSEARCH_MAX_RESULT_WINDOW:10000}
+    sync:
+      enabled: ${APP_ELASTICSEARCH_SYNC_ENABLED:false}
+      interval-ms: ${APP_ELASTICSEARCH_SYNC_INTERVAL_MS:1000}
+      batch-size: ${APP_ELASTICSEARCH_SYNC_BATCH_SIZE:200}
+    # 仅运维显式触发：启动时重建索引，完成后可退出进程。
+    rebuild-on-startup: ${APP_ELASTICSEARCH_REBUILD_ON_STARTUP:false}
+    rebuild-exit: ${APP_ELASTICSEARCH_REBUILD_EXIT:false}
 ai:
   # 知识追踪 HTTP 服务开关、地址、超时和模型版本，失败由预测器降级。
   kt:

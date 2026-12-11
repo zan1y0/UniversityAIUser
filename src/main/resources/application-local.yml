@@ -13,9 +13,22 @@ spring:
   # 扫描当前数据库的 SQL 与共用 Java 迁移，统一按版本执行；已有脚本不应随意改写。
   flyway:
     locations: classpath:db/migration/h2,classpath:com/kaoyan/ai/persistence/migration
+  # 让 @KafkaListener 使用本地 Compose 暴露的 19092，而不是 Boot 默认的 localhost:9092。
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:19092}
 app:
   seed-local: true
   local-student-password: ${LOCAL_STUDENT_PASSWORD:}
+  seed-learning-recommendation: ${APP_SEED_LEARNING_RECOMMENDATION:true}
+  # 学习推荐的行为流：本地 Compose 暴露 19092，不可用时按代码内降级逻辑处理
+  learning:
+    kafka:
+      enabled: ${APP_LEARNING_KAFKA_ENABLED:true}
+      bootstrap-servers: ${APP_LEARNING_KAFKA_BOOTSTRAP:127.0.0.1:19092}
+      topic: learning-behavior
+      state-topic: learning-recommendation-state
+      group-id: kaoyan-learning-api
+      relay-interval-ms: 1000
 ai:
   kt:
     # 本地联调默认开启：模型服务没起或版本不符时 HttpMasteryPredictor 会自动降级，

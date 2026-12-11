@@ -62,7 +62,42 @@ public final class BehaviorEventCatalog {
         "withKnowledge", Spec.bool(), "questionCount", Spec.number(1, 100));
     event("answer_submit", "correct", Spec.bool(), "elapsedMs", Spec.number(0, 3600000),
         "changedCount", Spec.number(0, 10), "attemptNo", Spec.number(1, 100),
-        "kind", Spec.text(24));
+        "kind", Spec.text(24), "attemptId", Spec.text(36), "questionId", Spec.text(36),
+        "recommendationId", Spec.text(36), "subjectId", Spec.text(36),
+        "knowledgeId", Spec.text(36), "difficulty", Spec.text(16),
+        "viewedExplanation", Spec.bool(), "independent", Spec.bool(), "origin", Spec.text(24),
+        "level", Spec.number(1, 3));
+    event("card_exposure", "itemId", Spec.text(36), "itemType", Spec.text(24),
+        "source", Spec.text(32), "recommendationId", Spec.text(36),
+        "subjectId", Spec.text(36), "knowledgeId", Spec.text(36), "kind", Spec.text(24),
+        "difficulty", Spec.text(16), "position", Spec.number(0, 100));
+    event("item_click", "itemId", Spec.text(36), "itemType", Spec.text(24),
+        "source", Spec.text(32), "recommendationId", Spec.text(36),
+        "subjectId", Spec.text(36), "knowledgeId", Spec.text(36), "kind", Spec.text(24),
+        "difficulty", Spec.text(16), "position", Spec.number(0, 100));
+    event("detail_view", "itemId", Spec.text(36), "itemType", Spec.text(24),
+        "source", Spec.text(32), "dwellMs", Spec.number(0, 86400000));
+    event("search_submit", "queryLength", Spec.number(0, 200), "filterCount", Spec.number(0, 20),
+        "resultCount", Spec.number(0, 10000), "durationMs", Spec.number(0, 120000));
+    event("dwell", "dwellMs", Spec.number(0, 86400000), "visibleMs", Spec.number(0, 86400000),
+        "activeMs", Spec.number(0, 86400000), "idleMs", Spec.number(0, 86400000),
+        "pausedCount", Spec.number(0, 1000), "itemId", Spec.text(36),
+        "itemType", Spec.text(24), "source", Spec.text(32));
+    event("explanation_view", "dwellMs", Spec.number(0, 3600000), "itemId", Spec.text(36),
+        "attemptId", Spec.text(36));
+    event("like_toggle", "action", Spec.text(8), "targetType", Spec.text(24),
+        "itemId", Spec.text(36), "source", Spec.text(32));
+    event("favorite_toggle", "action", Spec.text(8), "targetType", Spec.text(24),
+        "itemId", Spec.text(36), "source", Spec.text(32));
+    event("share", "channel", Spec.text(16), "targetType", Spec.text(24),
+        "itemId", Spec.text(36), "source", Spec.text(32));
+    event("recommendation_exposure", "recommendationId", Spec.text(36),
+        "attemptId", Spec.text(36), "itemCount", Spec.number(0, 20),
+        "source", Spec.text(32));
+    event("recommendation_click", "recommendationId", Spec.text(36),
+        "attemptId", Spec.text(36), "itemId", Spec.text(36), "source", Spec.text(32));
+    event("recommendation_dismiss", "recommendationId", Spec.text(36),
+        "attemptId", Spec.text(36), "source", Spec.text(32));
     event("qa_ask", "inputChars", Spec.number(1, 10000), "hasImage", Spec.bool(),
         "usedRecognition", Spec.bool(), "waitedMs", Spec.number(0, 600000),
         "cancelled", Spec.bool(), "result", Spec.text(16));

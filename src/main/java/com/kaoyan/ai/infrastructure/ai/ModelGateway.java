@@ -156,7 +156,7 @@ public class ModelGateway {
    * @param raw 模型返回并被解析成 JSON 的对象
    * @return 只包含契约声明字段的对象
    */
-  private JsonNode normalize(String schemaName, JsonNode raw) {
+  JsonNode normalize(String schemaName, JsonNode raw) {
     JsonNode schema = contract.schema(schemaName);
     JsonNode props = schema.path("properties");
     if (!raw.isObject() || !props.isObject()) return raw;
@@ -236,10 +236,23 @@ public class ModelGateway {
     JsonNode props = schema.path("properties");
     if (!raw.isObject() || !props.isObject()) return raw;
     ObjectNode out = obj();
+    Set<String> required = new HashSet<>();
+    schema.path("required").forEach(field -> required.add(field.asText()));
     for (Iterator<String> it = props.fieldNames(); it.hasNext(); ) {
       String key = it.next();
       JsonNode value = raw.get(key);
-      if (value == null || value.isNull()) continue;
+      if (value == null || value.isNull()) {
+        // 必填且允许 null 的字段即使没有值，也必须出现在契约对象中。
+        if (value != null || required.contains(key)) {
+          for (JsonNode variant : props.get(key).path("anyOf")) {
+            if ("null".equals(variant.path("type").asText())) {
+              out.putNull(key);
+              break;
+            }
+          }
+        }
+        continue;
+      }
       out.set(key, normalizeValue(props.get(key), value));
     }
     if (out.has("sources")) out.set("sources", sanitizeSources(out.get("sources")));
