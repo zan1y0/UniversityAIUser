@@ -42,10 +42,10 @@ public final class BehaviorEventCatalog {
   private static final Map<String, Map<String, Spec>> EVENTS = new HashMap<>();
 
   private static void event(String name, Object... pairs) {
-    Map<String, Spec> props = new LinkedHashMap<>();
+    // 合并写入：同名事件在多个分支里各自补充过属性，覆盖会让先注册的属性白名单整体丢失。
+    Map<String, Spec> props = EVENTS.computeIfAbsent(name, k -> new LinkedHashMap<>());
     for (int i = 0; i < pairs.length; i += 2)
       props.put(pairs[i].toString(), (Spec) pairs[i + 1]);
-    EVENTS.put(name, props);
   }
 
   static {
@@ -79,10 +79,6 @@ public final class BehaviorEventCatalog {
         "source", Spec.text(32), "dwellMs", Spec.number(0, 86400000));
     event("search_submit", "queryLength", Spec.number(0, 200), "filterCount", Spec.number(0, 20),
         "resultCount", Spec.number(0, 10000), "durationMs", Spec.number(0, 120000));
-    event("dwell", "dwellMs", Spec.number(0, 86400000), "visibleMs", Spec.number(0, 86400000),
-        "activeMs", Spec.number(0, 86400000), "idleMs", Spec.number(0, 86400000),
-        "pausedCount", Spec.number(0, 1000), "itemId", Spec.text(36),
-        "itemType", Spec.text(24), "source", Spec.text(32));
     event("explanation_view", "dwellMs", Spec.number(0, 3600000), "itemId", Spec.text(36),
         "attemptId", Spec.text(36));
     event("like_toggle", "action", Spec.text(8), "targetType", Spec.text(24),

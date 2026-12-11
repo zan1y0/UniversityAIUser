@@ -32579,6 +32579,104 @@
           }
         }
       }
+    },
+    "/api/v1/practice/questions/{id}/preferences": {
+      "get": {
+        "operationId": "op148",
+        "tags": [
+          "M06 刷题错题本专项训练"
+        ],
+        "summary": "读取题目点赞与收藏偏好",
+        "description": "返回当前登录学生对指定题目版本的点赞、收藏状态。题目互动控制器直连实现。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "题目版本 UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "偏好读取成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "op149",
+        "tags": [
+          "M06 刷题错题本专项训练"
+        ],
+        "summary": "变更题目点赞或收藏",
+        "description": "action 取 liked 或 favorite，value 为布尔值；成功变更与行为事件同事务提交。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "题目版本 UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "偏好变更成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

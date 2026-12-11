@@ -12,6 +12,7 @@ import com.kaoyan.ai.persistence.repository.RecordRepository;
 import com.kaoyan.ai.service.catalog.CatalogService;
 import com.kaoyan.ai.service.dispatch.DomainContext;
 import com.kaoyan.ai.service.practice.AttemptMetadata;
+import com.kaoyan.ai.service.practice.PartialScoringException;
 import com.kaoyan.ai.service.practice.PracticeService;
 import java.time.*;
 import java.util.*;
@@ -295,15 +296,19 @@ public class ExamService {
     ObjectNode session = session(c.user(), c.path("id"));
     ObjectNode result = db.get("exam_results", c.path("id"), c.user());
     double objective = 0;
+    double subjective = 0;
     ArrayNode dimensions = arr(), weak = arr();
     boolean pending = false;
+    boolean usedModel = false;
+    ApiException failure = null;
     for (JsonNode q : session.path("questions")) {
       JsonNode answer = null;
       for (JsonNode a : session.path("answers"))
         if (a.path("questionId").asText().equals(q.path("id").asText()) && a.hasNonNull("answer"))
           answer = a.get("answer");
       if (q.path("kind").asText().equals("text")) {
-        // 主观题不预先估分：给出参考作答，等学生交卷后自己判正误并填分。
+        // 主观题优先交给模型估分；模型未接入时退回“学生自评”，保证离线演示也能交卷。
+        JsonNode stored = catalog.questionVersion(q.path("versionId").asText());
         ObjectNode item =
             obj(
                 "name",
@@ -314,16 +319,56 @@ public class ExamService {
                 q.get("maxScore"),
                 "feedback",
                 "待自评");
-        JsonNode stored = catalog.questionVersion(q.path("versionId").asText());
-        item.set("correctAnswer", stored.get("correctAnswer"));
-        item.set("explanation", stored.get("explanation"));
         item.set("correct", null);
         if (answer == null) {
           item.put("score", 0);
           item.put("feedback", "未作答");
         } else {
-          item.putNull("score");
-          pending = true;
+          try {
+            JsonNode dimension =
+                model.withSchema(
+                    "ScoreDimension",
+                    "按参考答案和评分标准评估本题。name=主观题，maxScore="
+                        + q.path("maxScore").asDouble()
+                        + "；题目："
+                        + q
+                        + "；学生作答："
+                        + answer
+                        + "；参考："
+                        + stored.path("correctAnswer"));
+            double points = dimension.path("score").asDouble();
+            require(
+                points >= 0
+                    && points <= q.path("maxScore").asDouble()
+                    && dimension.path("maxScore").asDouble() == q.path("maxScore").asDouble(),
+                "模型评分超出本题范围");
+            item.put("score", points);
+            item.set(
+                "feedback",
+                dimension.hasNonNull("feedback")
+                    ? dimension.get("feedback")
+                    : MAPPER.valueToTree("模型估分"));
+            boolean ok = points >= q.path("maxScore").asDouble() * 0.6;
+            item.set("correct", MAPPER.valueToTree(ok));
+            subjective += points;
+            usedModel = true;
+          } catch (ApiException e) {
+            if (e.status() == 503
+                && "DEPENDENCY_UNAVAILABLE".equals(e.code())
+                && String.valueOf(e.getMessage()).contains("尚未配置模型服务")) {
+              item.putNull("score");
+              item.putNull("correct");
+              item.put("feedback", "待自评");
+              // 自评模式才需要把参考答案和解析带回前端，供学生对照判分。
+              item.set("correctAnswer", stored.get("correctAnswer"));
+              item.set("explanation", stored.get("explanation"));
+              pending = true;
+            } else {
+              // 已接入但调用失败：本题不计入明细，只保留客观题成绩，整场按可重试失败处理。
+              failure = e;
+              continue;
+            }
+          }
         }
         item.set("questionId", q.get("id"));
         item.set("questionVersionId", q.get("versionId"));
@@ -356,8 +401,16 @@ public class ExamService {
     result.put("objectiveScore", objective);
     result.set("dimensions", dimensions);
     result.set("weakSubjectIds", weak);
-    result.set("modelVersion", null);
-    result.put("rubricVersion", "student-self-assessment-v1");
+    result.set("modelVersion", MAPPER.valueToTree(usedModel ? model.version() : null));
+    result.put("rubricVersion", usedModel ? "model-score-v1" : "student-self-assessment-v1");
+    if (failure != null) {
+      // 模型已接入但评分失败：保留客观题成绩，任务按可重试失败处理。
+      result.put("scoringStatus", "failed_retryable");
+      result.putNull("subjectiveEstimate");
+      result.putNull("totalScore");
+      result.putNull("scoreSnapshotId");
+      throw new PartialScoringException(result, failure);
+    }
     if (pending) {
       // 主观题待自评：契约要求 totalScore/subjectiveEstimate 为 null
       result.putNull("subjectiveEstimate");
@@ -365,9 +418,9 @@ public class ExamService {
       result.put("scoringStatus", "pending_self_assessment");
       result.putNull("scoreSnapshotId");
     } else {
-      // 全部题目已判分：契约在 completed 状态下要求 totalScore 必须是数值
-      result.put("subjectiveEstimate", 0);
-      result.put("totalScore", objective);
+      // 全部题目已判分（模型估分或全部客观题）：契约要求 totalScore 必须是数值
+      result.put("subjectiveEstimate", subjective);
+      result.put("totalScore", objective + subjective);
       result.put("scoringStatus", "completed");
       result.put("scoreSnapshotId", id());
     }

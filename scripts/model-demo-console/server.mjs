@@ -14,8 +14,9 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.DEMO_PORT || 5180);
-const API_TARGET = { host: '127.0.0.1', port: 8081 };
-const MODEL_TARGET = { host: '127.0.0.1', port: 8000 };
+const API_TARGET = { host: '127.0.0.1', port: Number(process.env.API_PORT || 8081) };
+// 本机 8000 可能被其他项目占用，模型服务端口可通过 MODEL_PORT 覆盖。
+const MODEL_TARGET = { host: '127.0.0.1', port: Number(process.env.MODEL_PORT || 8000) };
 const HOP_BY_HOP = new Set([
   'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
   'te', 'trailer', 'transfer-encoding', 'upgrade', 'host',

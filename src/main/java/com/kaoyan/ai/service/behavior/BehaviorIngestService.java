@@ -123,10 +123,6 @@ public class BehaviorIngestService {
         rejected.add(reject(eventId, "INVALID_PROPS"));
         continue;
       }
-      if ("answer_submit".equals(name)) {
-        rejected.add(reject(eventId, "SERVER_EVENT_ONLY"));
-        continue;
-      }
       if (!BehaviorEventCatalog.known(name)) {
         rejected.add(reject(eventId, "UNKNOWN_EVENT"));
         continue;
