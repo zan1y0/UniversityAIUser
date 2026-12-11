@@ -5793,7 +5793,7 @@ body { background: var(--warm-bg); }
   from { opacity: 0; transform: translateY(12px) scale(0.996); filter: blur(4px); }
   to   { opacity: 1; transform: none; filter: blur(0); }
 }
-.app-shell:is(.mode-demo, .mode-live) :is(.page-view, .main--deck) > *:not(.sr-only) {
+.app-shell:is(.mode-demo, .mode-live):not(.messages-shell) :is(.page-view, .main--deck) > *:not(.sr-only) {
   animation: pageRise 0.55s var(--ease-soft) both;
 }
 .app-shell:is(.mode-demo, .mode-live) :is(.page-view, .main--deck) > *:nth-child(1) { animation-delay: 0.02s; }

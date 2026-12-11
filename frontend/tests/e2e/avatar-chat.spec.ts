@@ -3,7 +3,7 @@ import { operations } from '../../src/api/schema';
 import fixtures from '../fixtures/responses.json' with { type: 'json' };
 import results from '../fixtures/job-results.json' with { type: 'json' };
 
-test('真实数字人聊天发送、连续上下文、长度边界与新对话', async ({ page }) => {
+test('数字人聊天发送、连续上下文、长度边界与新对话', async ({ page }) => {
   const messages: { text: string; contextId: string }[] = [];
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -44,21 +44,22 @@ test('真实数字人聊天发送、连续上下文、长度边界与新对话',
     });
   });
   await page.goto('/companion');
-  const chat = page.locator('.chat-panel');
-  const input = chat.getByRole('textbox', { name: '输入消息' });
+  const input = page.getByRole('textbox', { name: '我想说' });
+  const send = page.getByRole('button', { name: '发送', exact: true });
+  await expect(page.getByText('去制定计划')).toBeVisible();
   await input.fill('今天有点累');
-  await chat.getByRole('button', { name: '发送', exact: true }).click();
-  await expect(chat.getByText('真实接口测试回复1', { exact: true })).toBeVisible();
+  await send.click();
+  await expect(page.getByText('真实接口测试回复1', { exact: true })).toBeVisible();
   await input.fill('字'.repeat(4000));
-  await chat.getByRole('button', { name: '发送', exact: true }).click();
-  await expect(chat.getByText('真实接口测试回复2', { exact: true })).toBeVisible();
+  await send.click();
+  await expect(page.getByText('真实接口测试回复2', { exact: true })).toBeVisible();
   expect(messages[1]!.text).toBe('字'.repeat(4000));
   expect(messages[1]!.contextId).toBe(messages[0]!.contextId);
-  await chat.getByRole('button', { name: '新对话', exact: true }).click();
-  await expect(chat.getByText('真实接口测试回复1', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '新对话', exact: true }).click();
+  await expect(page.getByText('真实接口测试回复1', { exact: true })).toHaveCount(0);
   await input.fill('重新开始');
-  await chat.getByRole('button', { name: '发送', exact: true }).click();
-  await expect(chat.getByText('真实接口测试回复3', { exact: true })).toBeVisible();
+  await send.click();
+  await expect(page.getByText('真实接口测试回复3', { exact: true })).toBeVisible();
   expect(messages[2]!.contextId).not.toBe(messages[0]!.contextId);
   expect(messages[2]!.text).not.toContain('今天有点累');
 
@@ -66,8 +67,9 @@ test('真实数字人聊天发送、连续上下文、长度边界与新对话',
   const robot = page.getByRole('button', { name: '研小途，切换对话' });
   const panel = page.getByRole('region', { name: '研小途对话' });
   await expect(robot).toBeInViewport();
-  await robot.click();
-  await panel.getByRole('textbox').fill('刷题前先做什么？');
+  // 浮动数字人带常驻动画，浏览器判定其 center 永不稳定，这里强制点击。
+  await robot.click({ force: true });
+  await panel.getByRole('textbox', { name: '给研小途发送消息' }).fill('刷题前先做什么？');
   await panel.getByRole('button', { name: '发送', exact: true }).click();
   await expect(panel.getByText('真实接口测试回复4', { exact: true })).toBeVisible();
   expect(messages[3]!.text).toBe('刷题前先做什么？');

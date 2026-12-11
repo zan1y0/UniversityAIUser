@@ -169,6 +169,8 @@ app:
     refresh-ttl-seconds: ${APP_JWT_REFRESH_TTL_SECONDS:604800}
     idle-timeout-seconds: ${APP_JWT_IDLE_TIMEOUT_SECONDS:1800}
   files-directory: ${APP_FILES_DIRECTORY:.local-data/private-files}
+  # 服务对外可访问的基地址，用于拼装头像静态资源等绝对 URL（契约要求 uri 为绝对地址）。
+  public-base-url: ${APP_PUBLIC_BASE_URL:http://127.0.0.1:${server.port:8080}}
   seed-local: false
   ffprobe-executable: ${APP_FFPROBE_EXECUTABLE:}
   # 院校专业全文检索：默认关闭，未装 Elasticsearch 的机器不受影响，关键词检索继续走数据库。

@@ -1,6 +1,6 @@
 # 实时练习推荐开发与验收
 
-2026-12-08 更新。后端目录为 `D:\STUDY\UniversityAIUser`，本机前端目录为 `C:\Users\jack\Desktop\UniversityAIUserPage`。仓库已有未提交改动，本次沿用这些实现并补齐页面、状态隔离、去重和恢复逻辑。
+2026-12-08 更新（历史记录，2026-12-11 复核时前端已并入仓库 `frontend/`，下文桌面目录与命令仅保留当时的验收过程）。原始开发环境：后端目录为 `D:\STUDY\UniversityAIUser`，当时本机前端目录为 `C:\Users\jack\Desktop\UniversityAIUserPage`。仓库已有未提交改动，本次沿用这些实现并补齐页面、状态隔离、去重和恢复逻辑。
 
 ## 真实入口与数据
 
@@ -85,7 +85,7 @@ mvn spring-boot:run '-Dspring-boot.run.profiles=local' `
 前端另开 PowerShell。
 
 ```powershell
-Set-Location C:\Users\jack\Desktop\UniversityAIUserPage
+Set-Location D:\STUDY\UniversityAIUser\frontend
 npm ci
 npm run dev -- --port 5173 --strictPort
 ```

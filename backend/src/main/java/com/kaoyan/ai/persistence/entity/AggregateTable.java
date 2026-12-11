@@ -16,6 +16,7 @@ public record AggregateTable(String name) {
   public static final Set<String> NAMES = Set.of(
           "profiles",
           "avatar_preferences",
+          "avatar_interactions",
           "reminder_preferences",
           "study_supervision",
           "checkins",

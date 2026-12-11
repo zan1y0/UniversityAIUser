@@ -20,6 +20,9 @@ const form = reactive({
 const status = ref<'idle' | 'loading' | 'ready' | 'error'>('idle');
 const errorText = ref('');
 const items = ref<Program[]>([]);
+const page = ref(1);
+const total = ref(0);
+const loadingMore = ref(false);
 const selected = ref<Program[]>([]);
 const comparison = ref<ProgramComparison | null>(null);
 const compareError = ref('');
@@ -93,24 +96,38 @@ function missingText(fact: ProgramFacts): string {
 
 let searchSequence = 0;
 async function search() {
+  await loadPage(1);
+}
+
+async function loadMore() {
+  if (loadingMore.value || items.value.length >= total.value) return;
+  await loadPage(page.value + 1);
+}
+
+async function loadPage(target: number) {
   const sequence = ++searchSequence;
-  status.value = 'loading';
+  loadingMore.value = target > 1;
+  status.value = target > 1 ? 'ready' : 'loading';
   errorText.value = '';
   try {
-    const query: ProgramQuery = { year: year.value, page: 1, pageSize: 20 };
+    const query: ProgramQuery = { year: year.value, page: target, pageSize: 20 };
     if (form.major.trim()) query.major = form.major.trim();
     if (form.region !== '全部地区') query.region = form.region;
     if (form.score) query.score = Number(form.score);
     if (form.difficulty !== 'all') query.difficulty = form.difficulty as 'easy' | 'medium' | 'hard';
     const data = await execute('op019', { query });
     if (sequence !== searchSequence) return;
-    items.value = data.items;
+    items.value = target === 1 ? data.items : items.value.concat(data.items);
+    page.value = target;
+    total.value = data.total;
     comparison.value = null;
     status.value = 'ready';
   } catch (error) {
     if (sequence !== searchSequence) return;
     errorText.value = error instanceof ApiError ? error.message : '查询失败，请稍后重试';
     status.value = 'error';
+  } finally {
+    if (sequence === searchSequence) loadingMore.value = false;
   }
 }
 
@@ -195,7 +212,7 @@ onBeforeUnmount(() => {
         <section class="card dash-main">
           <div class="card-heading">
             <h2>院校推荐</h2>
-            <span class="muted small">{{ items.length }} 条 · 按梯队分组</span>
+            <span class="muted small">{{ items.length }} / {{ total }} 条 · 按梯队分组</span>
           </div>
 
           <div v-if="status === 'error'" class="dash-empty">
@@ -249,6 +266,11 @@ onBeforeUnmount(() => {
                   </button>
                 </div>
               </div>
+            </div>
+            <div v-if="items.length < total" class="school-more">
+              <button class="btn secondary" :disabled="loadingMore" @click="loadMore">
+                {{ loadingMore ? '加载中…' : `加载更多（还有 ${total - items.length} 条）` }}
+              </button>
             </div>
           </template>
         </section>
@@ -370,6 +392,11 @@ onBeforeUnmount(() => {
 }
 .school-group + .school-group {
   margin-top: 6px;
+}
+.school-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
 }
 .group-head {
   display: flex;

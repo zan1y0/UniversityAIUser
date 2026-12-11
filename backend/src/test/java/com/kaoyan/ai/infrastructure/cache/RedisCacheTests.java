@@ -36,9 +36,11 @@ class RedisCacheTests {
     CatalogCache catalog = new CatalogCache(redis, true, 60);
     String key = "test:lease:" + java.util.UUID.randomUUID();
     try {
-      String token = catalog.tryLock(key, Duration.ofSeconds(1));
+      // 租约 TTL 取 10 秒而不是 1 秒：断言链在慢机器/并发测试下可能超过 1 秒导致锁自然过期，
+      // 那是调度抖动而非锁语义错误，测试应验证“非持有者不能续期/解锁”，不验证毫秒级精度。
+      String token = catalog.tryLock(key, Duration.ofSeconds(10));
       org.junit.jupiter.api.Assertions.assertNotNull(token);
-      org.junit.jupiter.api.Assertions.assertNull(catalog.tryLock(key, Duration.ofSeconds(1)));
+      org.junit.jupiter.api.Assertions.assertNull(catalog.tryLock(key, Duration.ofSeconds(10)));
       org.junit.jupiter.api.Assertions.assertFalse(catalog.renewLock(key, "other-owner", Duration.ofSeconds(5)));
       catalog.unlock(key, "other-owner");
       assertEquals(token, redis.opsForValue().get(key));

@@ -481,6 +481,7 @@ public class DomainDispatcher {
         yield obj("kind", "qa", "message", m);
       }
       case "op014" -> {
+        String contextId = c.b("contextId");
         String text = c.b("text");
         String transcript = null;
         if (c.body().has("fileId")) {
@@ -492,17 +493,44 @@ public class DomainDispatcher {
                   "audio.wav");
           transcript = text;
         }
+        StringBuilder history = new StringBuilder();
+        int turns = 0;
+        for (ObjectNode t : db.list("avatar_interactions", c.user())) {
+          if (!t.path("contextId").asText().equals(contextId)) continue;
+          if (turns++ >= 6) break;
+          history
+              .append("用户：")
+              .append(abbreviate(t.path("text").asText(), 200))
+              .append("；助手：")
+              .append(abbreviate(t.path("reply").asText(), 200))
+              .append("；");
+        }
         JsonNode response =
             model.withSchema(
                 "AvatarInteraction",
                 "数字人陪伴督学，参考用户模式："
                     + avatar.execute("op012", c)
+                    + "；同一会话历史："
+                    + (history.isEmpty() ? "无" : history)
                     + "；用户说："
                     + text
                     + "；audioFileId 返回 null；不要虚构生成音频。");
         ObjectNode result = (ObjectNode) response;
         result.set("transcript", MAPPER.valueToTree(transcript));
         result.putNull("audioFileId");
+        db.create(
+            "avatar_interactions",
+            id(),
+            c.user(),
+            obj(
+                "contextId",
+                contextId,
+                "text",
+                text,
+                "reply",
+                result.path("text").asText(),
+                "createdAt",
+                now()));
         yield result;
       }
       case "op066" -> {
@@ -558,6 +586,10 @@ public class DomainDispatcher {
               "IntroductionReview", "批改自我介绍，original 及 language 必须与输入一致，不编造经历：" + c.body());
       default -> throw new IllegalArgumentException(op);
     };
+  }
+
+  private static String abbreviate(String text, int max) {
+    return text.length() <= max ? text : text.substring(0, max) + "…";
   }
 
   /**

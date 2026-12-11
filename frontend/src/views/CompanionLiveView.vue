@@ -14,6 +14,8 @@ const input = ref('');
 const busy = ref(false);
 const errorText = ref('');
 const notice = ref('');
+// 契约要求 contextId 由客户端生成并在当前登录会话内复用，而不是每条消息随机。
+const contextId = ref(crypto.randomUUID());
 
 function msg(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
@@ -71,10 +73,10 @@ async function talk() {
   try {
     const accepted = await execute(
       'op014',
-      { body: { text, contextId: crypto.randomUUID() } },
+      { body: { text, contextId: contextId.value } },
       { key: crypto.randomUUID() },
     );
-    let answer = '研小途正在想，稍后可以在消息里看到回复。';
+    let answer = '研小途还在思考，15 秒内没有返回结果，可以稍后重新发送这句话。';
     for (let i = 0; i < 15; i += 1) {
       const job = await execute('op009', { path: { id: accepted.jobId } });
       if (job.status === 'completed') {
@@ -93,6 +95,13 @@ async function talk() {
   } finally {
     busy.value = false;
   }
+}
+
+function resetConversation() {
+  reply.value = '';
+  input.value = '';
+  errorText.value = '';
+  contextId.value = crypto.randomUUID();
 }
 
 onMounted(load);
@@ -146,9 +155,11 @@ onMounted(load);
             <textarea
               v-model="input"
               rows="3"
+              maxlength="4000"
               placeholder="例如：今天有点累，只能学半小时"
             ></textarea>
           </label>
+          <button class="btn secondary" :disabled="busy" @click="resetConversation">新对话</button>
           <button class="btn" :disabled="busy || !input.trim()" @click="talk">发送</button>
           <p v-if="reply" class="companion-reply">{{ reply }}</p>
           <p v-if="errorText" class="dash-error">{{ errorText }}</p>
@@ -170,7 +181,7 @@ onMounted(load);
           <ul v-else class="rail-notes">
             <li v-for="timer in state.timers" :key="timer.id">
               <b>{{ timer.focusStart ? timer.focusStart.slice(11, 16) : '—' }} 开始</b>
-              <span class="muted">{{ timer.focusEnd ? '已结束' : '计时中' }}</span>
+              <span class="muted">{{ timer.focusStart ? '计时中' : '已结束' }}</span>
             </li>
           </ul>
           <RouterLink to="/practice" class="btn secondary block">去做一组题</RouterLink>

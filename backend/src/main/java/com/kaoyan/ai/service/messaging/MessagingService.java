@@ -279,7 +279,8 @@ public class MessagingService {
    */
   @Transactional
   public JsonNode readNotice(String user, long id) {
-    if (db.readNotice(user, id) == 0) throw ApiException.missing();
+    if (db.ownsNotice(user, id) == 0) throw ApiException.missing();
+    db.readNotice(user, id);
     return obj("id", id);
   }
   /**

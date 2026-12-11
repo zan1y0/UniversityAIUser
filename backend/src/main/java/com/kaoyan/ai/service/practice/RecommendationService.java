@@ -218,7 +218,9 @@ public class RecommendationService {
             "id", sessionId,
             "type", "special",
             "subjectId", batch.path("subjectId").asText(""),
-            "knowledgeId", batch.path("knowledgeId").asText(""),
+            // 推荐批次可能没有明确知识点（例如入门推荐），空串会违反 PracticeSession.knowledgeId 的 UUID 契约。
+            "knowledgeId",
+            batch.path("knowledgeId").asText("").isBlank() ? null : batch.path("knowledgeId").asText(),
             "difficulty", batch.path("targetDifficulty").asText("easy"),
             "recommendationId", batchId,
             "questions", questions,

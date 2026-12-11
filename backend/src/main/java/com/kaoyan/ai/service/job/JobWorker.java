@@ -38,8 +38,7 @@ public class JobWorker {
   private final EventService events;
   private final ContractRegistry contract;
   private final TransactionTemplate tx;
-  private final boolean mqEnabled;
-  private final long safetyScanMillis;
+  private final MqProperties mq;
   private volatile long lastScanAt;
   private final Semaphore slots = new Semaphore(2);
   private final Set<String> active = ConcurrentHashMap.newKeySet();
@@ -74,8 +73,7 @@ public class JobWorker {
     this.events = events;
     this.contract = contract;
     this.tx = new TransactionTemplate(manager);
-    this.mqEnabled = mq.isEnabled();
-    this.safetyScanMillis = mq.getSafetyScanMillis();
+    this.mq = mq;
   }
 
   /**
@@ -85,8 +83,9 @@ public class JobWorker {
   @Scheduled(fixedDelay = 500)
   public void poll() {
     long now = System.currentTimeMillis();
-    // MQ 开启后任务由消费者立即触发，轮询降级为兜底（默认 30 秒扫一次），避免空转扫表。
-    if (mqEnabled && now - lastScanAt < safetyScanMillis) return;
+    // MQ 消费者已连上 broker 后任务由消费者立即触发，轮询降级为兜底（默认 30 秒扫一次）；
+    // broker 不可用或消费者未启动时保持 500ms 高频扫描，不能让任务停在 queued。
+    if (mq.isEnabled() && mq.isConsumerActive() && now - lastScanAt < mq.getSafetyScanMillis()) return;
     lastScanAt = now;
     if (active.size() >= 2) return;
     var rows =
@@ -249,7 +248,9 @@ public class JobWorker {
             db.lockOwner(user);
             ObjectNode job = db.get("jobs", jid, user);
             if (job.path("status").asText().equals("cancelled")) return;
-            boolean retry = e instanceof ApiException a && (a.status() == 503 || a.status() == 504);
+            boolean retry =
+                e instanceof PartialScoringException
+                    || e instanceof ApiException a && (a.status() == 503 || a.status() == 504);
             String code =
                 e instanceof ApiException a
                         && Set.of("DEPENDENCY_UNAVAILABLE", "PROVIDER_TIMEOUT").contains(a.code())

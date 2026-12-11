@@ -134,6 +134,31 @@ class RecommendationServiceTest {
   }
 
   @Test
+  void startingEntryBatchWithoutKnowledgeLeavesKnowledgeNull() {
+    ObjectNode batch =
+        obj(
+            "id", "batch-blank",
+            "subjectId", "sub-test",
+            "knowledgeId", "",
+            "kind", "singleChoice",
+            "targetDifficulty", "easy",
+            "reason", "入门练习",
+            "items", arr(
+                obj("id", "i-q-e1", "versionId", "v-e1", "subjectId", "sub-test",
+                    "knowledgeId", "leaf-test", "knowledgeVersion", 1, "kind", "singleChoice",
+                    "stem", "题干 e1", "options", arr(obj("id", "A", "text", "选项 A")),
+                    "difficulty", "easy", "maxScore", 2, "sources", arr()),
+                obj("id", "i-q-e2", "versionId", "v-e2", "subjectId", "sub-test",
+                    "knowledgeId", "leaf-test", "knowledgeVersion", 1, "kind", "singleChoice",
+                    "stem", "题干 e2", "options", arr(obj("id", "A", "text", "选项 A")),
+                    "difficulty", "easy", "maxScore", 2, "sources", arr())));
+    db.create("recommendation_batches", "batch-blank", user, batch);
+    ObjectNode session = service.start(user, "batch-blank");
+    assertTrue(session.path("knowledgeId").isNull(), session.toString());
+    assertEquals(2, session.path("questions").size());
+  }
+
+  @Test
   void replayedOrOlderSnapshotCannotOverwriteRevision() {
     var consumer = new com.kaoyan.ai.infrastructure.learning.RecommendationStateConsumer(db);
     ObjectNode newer = state("2", "medium", "a2", "升级");

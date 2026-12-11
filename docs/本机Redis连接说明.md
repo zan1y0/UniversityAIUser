@@ -78,7 +78,7 @@ D:\Redis\redis-cli.exe -a <密码> ping
 
 ## 前端防抖与提交保护
 
-实际前端为 `C:/Users/jack/Desktop/UniversityAIUserPage`。
+实际前端已并入仓库 `frontend/`（历史记录中的桌面前端 `C:/Users/jack/Desktop/UniversityAIUserPage` 不再使用）。
 
 - `v-debounce` 在卸载与等待时间改变时取消已排队回调。
 - 院校筛选和好友搜索在停止输入 400ms 后执行；旧搜索响应不能覆盖最新条件的结果，院校查询按钮实际使用 `v-debounce`。

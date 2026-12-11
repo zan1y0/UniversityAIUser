@@ -1,31 +1,32 @@
 {
   "date": "2026-12-11",
+  "note": "本文件在闭环复核（第二轮）与业务真实链路验证后更新：后端 181 项 0 失败，浏览器全量 46 项双视口通过；业务真实 HTTP 验证见 docs/business-verification-2026-12-11.md。",
   "frontend": {
     "unitPassed": 58,
     "build": "passed",
+    "buildNote": "Windows 本机需将 TEMP/TMP 指向 frontend/.work/build-temp，否则 esbuild 清理临时文件被 ACL 拒绝；CI（Linux）不受影响。",
     "authE2ePassed": 6,
     "authE2eFailed": 0,
-    "authDevPassed": 6,
-    "authProductionPassed": 6
+    "fullE2ePassed": 46,
+    "fullE2eFailed": 0,
+    "fullE2eProjects": ["desktop", "mobile"],
+    "e2eServer": "npm run preview（生产构建）+ 用例内 mock API"
   },
   "backend": {
     "compilePackage": "passed",
     "verifyPassed": true,
-    "tests": 179,
+    "tests": 181,
     "failures": 0,
-    "skipped": 34,
-    "newFailureNames": [],
-    "mysqlPersistencePassed": 2,
     "errors": 0,
-    "passed": 145,
+    "skipped": 39,
+    "passed": 142,
+    "verifyEnv": "CI 同款：APP_LEARNING_KAFKA_ENABLED=false、APP_MQ_ENABLED=false、APP_ANALYTICS_RABBIT_ENABLED=false、APP_REDIS_CACHE_ENABLED=false，Redis 端口指向不可达地址以跳过真实 Redis 用例",
+    "mysqlPersistencePassed": 2,
     "migrationBaselineUnchangedSourceFiles": 285
   },
   "httpSmoke": [
     {
-      "viewport": {
-        "width": 1440,
-        "height": 900
-      },
+      "viewport": { "width": 1440, "height": 900 },
       "loginUrl": "http://127.0.0.1:15173/login?redirect=/dashboard",
       "csrf": 200,
       "unauthenticated": 401,
@@ -33,10 +34,7 @@
       "errors": []
     },
     {
-      "viewport": {
-        "width": 390,
-        "height": 844
-      },
+      "viewport": { "width": 390, "height": 844 },
       "loginUrl": "http://127.0.0.1:15173/login?redirect=/dashboard",
       "csrf": 200,
       "unauthenticated": 401,
@@ -45,10 +43,12 @@
     }
   ],
   "dockerEngineAvailable": false,
+  "externalServicesLocallyUnavailable": ["MySQL profile", "RabbitMQ/Kafka/Flink", "Elasticsearch", "真实 Redis 响应过慢（本机实例平均延迟约 77ms，CI 中跳过真实 Redis 用例）"],
   "contract": {
     "version": "1.10.0-unified-contract",
     "operations": 173,
     "examplesValidated": 1603,
-    "copiesAndGeneratedMetadata": "passed"
+    "copiesAndGeneratedMetadata": "passed",
+    "checkCommand": "python scripts/sync-contract.py --check"
   }
 }

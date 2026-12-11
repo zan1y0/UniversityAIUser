@@ -200,7 +200,11 @@ public class ExamService {
           previous = score;
           if (owner.equals(uid)) myRank = rank;
           String sid = row.path("result").path("sessionId").asText();
-          String date = db.get("exam_sessions", sid, owner).path("startedAt").asText();
+          JsonNode session = db.get("exam_sessions", sid, owner);
+          String date =
+              session.path("submittedAt").isTextual()
+                  ? session.path("submittedAt").asText()
+                  : session.path("startedAt").asText();
           entries.add(
               obj(
                   "rank",

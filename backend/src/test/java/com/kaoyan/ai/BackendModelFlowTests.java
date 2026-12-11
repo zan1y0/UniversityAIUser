@@ -68,6 +68,7 @@ class BackendModelFlowTests {
   static class TestProvider extends ModelGateway {
     volatile boolean failScore = false;
     volatile CountDownLatch gate = new CountDownLatch(0), started = new CountDownLatch(0);
+    volatile String lastAvatarPrompt;
 
     /**
      * 构造测试专用对象并注入当前用例所需的模拟依赖或客户端状态。
@@ -100,6 +101,24 @@ class BackendModelFlowTests {
       if (schema.equals("ScoreDimension")) {
         if (failScore) throw new ApiException(503, "DEPENDENCY_UNAVAILABLE", "测试评分服务不可用");
         return obj("name", "主观题", "score", 8, "maxScore", 10, "feedback", "概念清晰，补充条件分析。");
+      }
+      if (schema.equals("AvatarInteraction")) {
+        lastAvatarPrompt = prompt;
+        return obj(
+            "kind",
+            "avatarInteraction",
+            "text",
+            "我在，先深呼吸，再学十分钟。",
+            "transcript",
+            null,
+            "audioFileId",
+            null,
+            "actionCode",
+            "encourage",
+            "sources",
+            arr(),
+            "modelVersion",
+            "test-provider");
       }
       if (schema.equals("QaGuidance")) {
         started.countDown();
@@ -345,6 +364,7 @@ class BackendModelFlowTests {
             null,
             200);
     assertEquals(5, r.path("objectiveScore").asDouble());
+    assertEquals("failed_retryable", r.path("scoringStatus").asText());
     assertTrue(r.path("totalScore").isNull());
     assertTrue(r.path("scoreSnapshotId").isNull());
     assertEquals(1, r.path("dimensions").size());
@@ -390,5 +410,34 @@ class BackendModelFlowTests {
             obj("subjectId", MATH, "text", "继续讲解", "requestId", id(), "contextVersion", 2),
             202);
     assertEquals("completed", terminal(next.path("jobId").asText()).path("status").asText());
+  }
+
+  /**
+   * 验证数字人对话按 contextId 复用历史，并在新会话中隔离旧历史。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
+  @Test
+  @Order(4)
+  void avatarConversationKeepsHistoryPerContext() throws Exception {
+    String context = id();
+    provider.lastAvatarPrompt = null;
+    JsonNode first =
+        post("/avatar/interactions", obj("text", "第一句话", "contextId", context), 202);
+    assertEquals("completed", terminal(first.path("jobId").asText()).path("status").asText());
+    assertTrue(provider.lastAvatarPrompt.contains("第一句话"));
+    assertTrue(provider.lastAvatarPrompt.contains("同一会话历史：无"));
+
+    JsonNode second =
+        post("/avatar/interactions", obj("text", "第二句话", "contextId", context), 202);
+    assertEquals("completed", terminal(second.path("jobId").asText()).path("status").asText());
+    assertTrue(provider.lastAvatarPrompt.contains("用户：第一句话"));
+    assertTrue(provider.lastAvatarPrompt.contains("用户说：第二句话"));
+
+    JsonNode other =
+        post("/avatar/interactions", obj("text", "换个话题", "contextId", id()), 202);
+    assertEquals("completed", terminal(other.path("jobId").asText()).path("status").asText());
+    assertTrue(provider.lastAvatarPrompt.contains("同一会话历史：无"));
+    assertFalse(provider.lastAvatarPrompt.contains("第一句话"));
   }
 }

@@ -70,6 +70,11 @@ public class MqProperties {
   private long safetyScanMillis = 30_000L;
 
   /**
+   * 消费者是否已经连上 broker 并启动；broker 不可用时保持 false，任务退回高频数据库轮询。
+   */
+  private volatile boolean consumerActive = false;
+
+  /**
    * 读取消息队列启用开关，决定是否连接代理和参与消息发布消费。
    *
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
@@ -247,5 +252,21 @@ public class MqProperties {
    */
   public void setSafetyScanMillis(long safetyScanMillis) {
     this.safetyScanMillis = safetyScanMillis;
+  }
+
+  /**
+   * 读取消费者是否已连接并启动；false 时数据库兜底轮询保持高频。
+   *
+   * @return 消费者是否可用
+   */
+  public boolean isConsumerActive() {
+    return consumerActive;
+  }
+
+  /**
+   * 标记消费者已成功连接并启动，供兜底轮询降频。
+   */
+  public void markConsumerActive() {
+    this.consumerActive = true;
   }
 }

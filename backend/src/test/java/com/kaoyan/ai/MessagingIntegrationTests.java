@@ -265,6 +265,10 @@ class MessagingIntegrationTests {
     data(s,"POST","/messages/notices/read-all",null,200);
     assertEquals(0,data(s,"GET","/messages/overview",null,200).path("unreadNotices").asInt());
     assertTrue(data(s,"GET","/messages/notices",null,200).path("items").get(0).path("read").asBoolean());
+    long readId=data(s,"GET","/messages/notices",null,200).path("items").get(0).path("id").asLong();
+    data(s,"POST","/messages/notices/"+readId+"/read",null,200);
+    data(s,"POST","/messages/notices/"+readId+"/read",null,200);
+    assertEquals(0,data(s,"GET","/messages/overview",null,200).path("unreadNotices").asInt());
     assertEquals(0,data(s,"GET","/messages/friends",null,200).path("items").size());
   }
   /**

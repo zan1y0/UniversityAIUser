@@ -32,6 +32,7 @@ public class MqStartupProbe {
 
   private final ConnectionFactory connectionFactory;
   private final RabbitListenerEndpointRegistry registry;
+  private final MqProperties properties;
   private final long retryMillis;
   private volatile boolean started;
 
@@ -40,14 +41,17 @@ public class MqStartupProbe {
    *
    * @param connectionFactory RabbitMQ 连接工厂
    * @param registry 监听容器注册表或动态配置注册器
+   * @param properties 消息队列配置，用于标记消费者已启动
    * @param retryMillis 消息代理重连检查间隔，单位毫秒
    */
   public MqStartupProbe(
       ConnectionFactory connectionFactory,
       RabbitListenerEndpointRegistry registry,
+      MqProperties properties,
       @Value("${app.mq.probe-interval-millis:60000}") long retryMillis) {
     this.connectionFactory = connectionFactory;
     this.registry = registry;
+    this.properties = properties;
     this.retryMillis = retryMillis;
   }
 
@@ -85,6 +89,7 @@ public class MqStartupProbe {
     if (started) return null;
     try (Connection ignored = connectionFactory.createConnection()) {
       registry.start();
+      properties.markConsumerActive();
       started = true;
       log.info("RabbitMQ 已连接，任务投递与事件广播消费者已启动");
       return null;

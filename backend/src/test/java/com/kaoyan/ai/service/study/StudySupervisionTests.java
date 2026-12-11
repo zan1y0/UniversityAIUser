@@ -343,7 +343,8 @@ class StudySupervisionTests {
 
     assertEquals("pending", db.get("plans", planId, user).path("tasks").get(0).path("status").asText());
     study.act(user, taskId, obj("action", "STOP"));
-    assertTrue(state().path("timers").get(0).path("focusEnd").isNull());
+    assertTrue(state().path("timers").get(0).path("focusStart").isNull());
+    assertFalse(state().path("timers").get(0).path("focusEnd").isNull());
     assertEquals(5.0, db.list("study_events", user).get(0).path("effectiveMinutes").asDouble());
     study.act(user, taskId, obj("action", "CONTINUE"));
     study.act(user, taskId, obj("action", "COMPLETE"));

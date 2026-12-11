@@ -27,7 +27,9 @@ export default defineConfig({
   webServer: process.env.PLAYWRIGHT_EXTERNAL_SERVER
     ? undefined
     : {
-        command: 'npm run dev',
+        // 用生产构建产物而非 dev server：CI 已先执行 npm run build，预览服务器无需按需编译，
+        // 46 个用例连续执行时更稳定，避免 dev 编译抖动造成的点击超时。
+        command: 'npm run preview -- --port 5173 --strictPort',
         url: 'http://127.0.0.1:5173',
         reuseExistingServer: !process.env.CI,
       },

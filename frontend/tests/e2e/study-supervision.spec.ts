@@ -37,7 +37,8 @@ test('旧后端没有督学任务接口时，仍能用数字人设置切换模�
   });
   await page.goto('/dashboard');
   async function openSettings() {
-    await page.getByRole('button', { name: '研小途，切换对话' }).click();
+    // 浮动数字人带常驻动画，浏览器判定其 center 永不稳定，这里强制点击。
+    await page.getByRole('button', { name: '研小途，切换对话' }).click({ force: true });
     await page.getByRole('button', { name: '设置', exact: true }).click();
   }
   await openSettings();
@@ -131,7 +132,8 @@ test('正式卡片改期、启动正确任务并在切换模式时保留计时',
   });
   await page.goto('/dashboard');
   const open = async () => {
-    await page.getByRole('button', { name: '研小途，切换对话' }).click();
+    // 浮动数字人带常驻动画，浏览器判定其 center 永不稳定，这里强制点击。
+    await page.getByRole('button', { name: '研小途，切换对话' }).click({ force: true });
     await page.getByRole('button', { name: '设置', exact: true }).click();
   };
   await open();

@@ -72,6 +72,8 @@ public class StudyFocusService {
           "eventId", info.get("focusId"), "type", "reading", "startAt", start.toString(),
           "endAt", end.toString(), "taskId", taskId, "focusSelfReport", null)));
     }
-    info.remove(List.of("focusStart", "focusEnd", "focusId"));
+    info.remove(List.of("focusStart", "focusId"));
+    // 保留结算时间：结束时把 focusEnd 记为实际停止时刻，前端据此展示「已结束」而不是永久「计时中」。
+    info.put("focusEnd", now.toString());
   }
 }

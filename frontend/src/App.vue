@@ -4,7 +4,7 @@ import { computed, defineAsyncComponent, ref, watch, watchEffect, onUnmounted } 
 import { useMessagesStore } from './stores/messages';
 import type { Component } from 'vue';
 import { roleHome } from './domain/auth';
-import { backend } from './api/backend';const ContractWorkspace = defineAsyncComponent(() => import('./components/ContractWorkspace.vue'));
+import { backend } from './api/backend';
 const TeachingLiveView = defineAsyncComponent(() => import('./views/TeachingLiveView.vue'));
 const liveViews: Record<string, Component> = {
   M01: defineAsyncComponent(() => import('./views/CompanionLiveView.vue')),
@@ -29,7 +29,8 @@ import { useStudyStore } from './stores/study';
 import AppIcon from './components/AppIcon.vue';
 import HomeNav from './components/HomeNav.vue';
 import HomeDeck from './views/HomeDeck.vue';
-import type { DeckSection, HubGroup } from './views/home-views';import NotificationBell from './components/NotificationBell.vue';
+import type { DeckSection, HubGroup } from './views/home-views';
+import NotificationBell from './components/NotificationBell.vue';
 import FloatingCompanion from './components/FloatingCompanion.vue';
 import StudyTimer from './components/StudyTimer.vue';
 const app = useAppStore();
@@ -289,10 +290,8 @@ async function logout() {
             :is="liveView"
             v-if="liveView"
             :key="`live-${current?.module}-${route.path}`"
-          /><ContractWorkspace
-            v-else-if="current?.module.startsWith('M')"
-            :key="route.path"
-          /><RouterView v-else :key="route.fullPath" />
+          />
+          <RouterView v-else :key="route.fullPath" />
           <footer v-if="route.path !== '/messages'" class="page-footer">
             <span>研途 AI · 把每一次努力，变成看得见的进步</span>
           </footer>

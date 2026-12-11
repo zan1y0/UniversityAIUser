@@ -62,11 +62,11 @@ docker compose --env-file .env.production -f compose.production.yml exec fronten
 
 ## Windows 本机部署
 
-先准备 Nginx 和证书。以下命令从统一模板生成配置，自动解析真实 `dist` 绝对路径，不再依赖旧的 `D:/UniversityAIUserPage/...` 路径。
+先准备 Nginx 和证书。以下命令从统一模板生成配置，自动解析真实 `dist` 绝对路径，不依赖桌面副本或旧目录：
 
 ```powershell
 pwsh -File deploy/scripts/configure-nginx.ps1 -NginxHome D:/tools/nginx `
-  -FrontendRoot C:/Users/jack/Desktop/UniversityAIUserPage `
+  -FrontendRoot D:/STUDY/UniversityAIUser/frontend `
   -Backend 127.0.0.1:8080 -Domain localhost `
   -Certificate D:/certs/fullchain.pem -PrivateKey D:/certs/privkey.pem `
   -Build -Start
@@ -78,11 +78,11 @@ pwsh -File deploy/scripts/configure-nginx.ps1 -NginxHome D:/tools/nginx `
 nginx.exe -p D:/tools/nginx/ -c conf/university-ai.conf -s quit
 ```
 
-同步桌面副本：
+同步配置（默认读取仓库内 `frontend/`；如部署在别处再显式传 -FrontendRoot）：
 
 ```powershell
 pwsh -File deploy/scripts/sync-nginx.ps1
-pwsh -File deploy/scripts/sync-nginx.ps1 -FrontendRoot C:/Users/jack/Desktop/UniversityAIUserPage
+pwsh -File deploy/scripts/sync-nginx.ps1 -FrontendRoot D:/STUDY/UniversityAIUser/frontend
 ```
 
 ## 接入 CDN 时的规则

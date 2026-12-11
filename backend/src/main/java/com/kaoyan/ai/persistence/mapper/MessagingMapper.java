@@ -288,6 +288,14 @@ public interface MessagingMapper {
    */
   @Update("UPDATE message_teaching_notices SET is_read=TRUE WHERE owner_id=#{user} AND id=#{id}") int readNotice(String user, long id);
   /**
+   * 判断指定教学通知是否归属于当前用户，用于「标记已读」重复调用仍返回成功。
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param id 教学通知标识
+   * @return 匹配记录数；0 表示通知不存在或不属于该用户
+   */
+  @Select("SELECT COUNT(*) FROM message_teaching_notices WHERE owner_id=#{user} AND id=#{id}") long ownsNotice(String user, long id);
+  /**
    * 更新message_teaching_notices记录。SQL 绑定条件或写入字段包含 user。
    *
    * @param user 当前用户或记录所属用户的 ID

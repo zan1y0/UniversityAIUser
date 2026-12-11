@@ -12,6 +12,7 @@ import com.kaoyan.ai.persistence.repository.RecordRepository;
 import com.kaoyan.ai.service.dispatch.DomainContext;
 import java.time.*;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -23,14 +24,19 @@ import org.springframework.stereotype.Service;
 public class AvatarService {
   public static final String SHAPE = "11000000-0000-4000-8000-000000000001";
   private final RecordRepository db;
+  private final String publicBaseUrl;
 
   /**
    * 创建AvatarService实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
    *
    * @param db 业务持久化访问组件
+   * @param publicBaseUrl 服务对外基地址，用于拼装头像静态资源的绝对 URL
    */
-  public AvatarService(RecordRepository db) {
+  public AvatarService(
+      RecordRepository db,
+      @Value("${app.public-base-url:http://127.0.0.1:8080}") String publicBaseUrl) {
     this.db = db;
+    this.publicBaseUrl = publicBaseUrl.endsWith("/") ? publicBaseUrl.substring(0, publicBaseUrl.length() - 1) : publicBaseUrl;
   }
 
   /**
@@ -119,9 +125,9 @@ public class AvatarService {
                           "name",
                           "研途助教",
                           "previewUrl",
-                          "http://127.0.0.1:8080/assets/avatar.svg",
+                          publicBaseUrl + "/assets/avatar.svg",
                           "assetUrl",
-                          "http://127.0.0.1:8080/assets/avatar.svg",
+                          publicBaseUrl + "/assets/avatar.svg",
                           "actionCodes",
                           arr("idle", "speak", "encourage", "remind", "celebrate"),
                           "voices",
