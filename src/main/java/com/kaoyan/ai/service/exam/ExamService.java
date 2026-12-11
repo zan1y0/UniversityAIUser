@@ -358,10 +358,19 @@ public class ExamService {
     result.set("weakSubjectIds", weak);
     result.set("modelVersion", null);
     result.put("rubricVersion", "student-self-assessment-v1");
-    result.putNull("subjectiveEstimate");
-    result.putNull("totalScore");
-    result.put("scoringStatus", pending ? "pending_self_assessment" : "completed");
-    result.put("scoreSnapshotId", pending ? null : id());
+    if (pending) {
+      // 主观题待自评：契约要求 totalScore/subjectiveEstimate 为 null
+      result.putNull("subjectiveEstimate");
+      result.putNull("totalScore");
+      result.put("scoringStatus", "pending_self_assessment");
+      result.putNull("scoreSnapshotId");
+    } else {
+      // 全部题目已判分：契约在 completed 状态下要求 totalScore 必须是数值
+      result.put("subjectiveEstimate", 0);
+      result.put("totalScore", objective);
+      result.put("scoringStatus", "completed");
+      result.put("scoreSnapshotId", id());
+    }
     return result;
   }
 

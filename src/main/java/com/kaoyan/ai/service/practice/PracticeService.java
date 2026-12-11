@@ -198,8 +198,6 @@ public class PracticeService {
                 session.get("id"),
                 "questionVersionId",
                 c.b("questionVersionId"),
-                "recommendationId",
-                session.path("recommendationId").asText(null),
                 "answer",
                 b.get("answer"),
                 "correct",
@@ -220,6 +218,11 @@ public class PracticeService {
           attempt.putNull("correct");
           attempt.putNull("score");
         }
+        // 推荐来源只在真正来自推荐组时才写入：契约里的作答响应没有这个字段，
+        // 无条件的 null 会被响应校验判为“未定义属性”并导致 500。
+        String recommendationId = session.path("recommendationId").asText(null);
+        if (recommendationId != null && !recommendationId.isBlank())
+          attempt.put("recommendationId", recommendationId);
         metadata.copyQuestionMetadata(attempt, selected);
         attempt.put("questionId", selected.path("id").asText());
         attempt.put("questionKind", selected.path("kind").asText());

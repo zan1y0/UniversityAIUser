@@ -13,6 +13,7 @@ import com.kaoyan.ai.persistence.repository.RecordRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -41,6 +42,7 @@ public class BehaviorIngestService {
    * @param limiter 单用户上报限流
    * @param collectEnabled 采集总开关，关闭时上报接口返回 503
    */
+  @Autowired
   public BehaviorIngestService(
       RecordRepository db,
       BehaviorEventPublisher publisher,
@@ -52,6 +54,22 @@ public class BehaviorIngestService {
     this.outbox = outbox;
     this.limiter = limiter;
     this.collectEnabled = collectEnabled;
+  }
+
+  /**
+   * 不接学习推荐旁路的构造方式：行为流只走原有多下游投递，发件箱留空。
+   *
+   * @param db 聚合表仓储，用于幂等去重
+   * @param publisher 下游发布器，队列不可用时自动降级直写
+   * @param limiter 单用户上报限流
+   * @param collectEnabled 采集总开关
+   */
+  public BehaviorIngestService(
+      RecordRepository db,
+      BehaviorEventPublisher publisher,
+      BehaviorRateLimiter limiter,
+      boolean collectEnabled) {
+    this(db, publisher, null, limiter, collectEnabled);
   }
 
   /**
@@ -127,7 +145,7 @@ public class BehaviorIngestService {
         continue;
       }
       if (db.find("behavior_events", eventId, user).isPresent() || !eventIds.add(eventId)
-          || outbox.payload(eventId) != null) {
+          || (outbox != null && outbox.payload(eventId) != null)) {
         duplicate++;
         continue;
       }
@@ -161,7 +179,9 @@ public class BehaviorIngestService {
     }
 
     publisher.publish(user, batch);
-    for (ObjectNode event : batch) outbox.enqueue(user, event.path("eventType").asText(), event);
+    if (outbox != null) {
+      for (ObjectNode event : batch) outbox.enqueue(user, event.path("eventType").asText(), event);
+    }
 
     ObjectNode receipt = obj();
     receipt.put("accepted", accepted);
