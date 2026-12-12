@@ -19326,7 +19326,7 @@ paths:
       tags:
       - M10 学习数据仪表盘
       summary: 知识点掌握度估计
-      description: 返回本人学习数据的推理或降级结果。
+      description: 返回本人学习数据的推理或降级结果；教师携带 studentId 时按有效指导关系代查该学生。
       security:
       - JwtCookie: []
       - BearerJwt: []
@@ -19336,6 +19336,13 @@ paths:
         in: query
         required: true
         description: 科目 ID
+        schema:
+          type: string
+          format: uuid
+      - name: studentId
+        in: query
+        required: false
+        description: 学生 ID；教师按授权指导关系代查该学生的掌握度
         schema:
           type: string
           format: uuid

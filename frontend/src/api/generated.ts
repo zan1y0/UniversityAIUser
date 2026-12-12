@@ -535,7 +535,7 @@ export interface Operations {
   op136: { input: { query?: { "page"?: number } }; output: {  } };
   op137: { input: {  }; output: {  } };
   op138: { input: { body: Request138 }; output: {  } };
-  op139: { input: { query: { "subjectId": string } }; output: MasteryEstimates };
+  op139: { input: { query: { "subjectId": string; "studentId"?: string } }; output: MasteryEstimates };
   op140: { input: { query: { "subjectId": string } }; output: KnowledgeRecommendations };
   op141: { input: { query?: { "subjectId"?: string; "page"?: number; "pageSize"?: number; "asOf"?: string } }; output: TrainingSequencePage };
   msg001: { input: {  }; output: MsgOverview };

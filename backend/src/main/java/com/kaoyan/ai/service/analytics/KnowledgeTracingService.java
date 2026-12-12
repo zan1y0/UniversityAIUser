@@ -7,8 +7,10 @@ import static com.kaoyan.ai.common.Jsons.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.kaoyan.ai.common.ApiException;
 import com.kaoyan.ai.infrastructure.ai.MasteryPredictor;
 import com.kaoyan.ai.infrastructure.ai.RuleMasteryPredictor;
+import com.kaoyan.ai.persistence.mapper.TeachingMapper;
 import com.kaoyan.ai.persistence.repository.PredictionResultRepository;
 import com.kaoyan.ai.service.catalog.CatalogService;
 import com.kaoyan.ai.service.dispatch.DomainContext;
@@ -37,6 +39,7 @@ public class KnowledgeTracingService {
   private final MasteryPredictor predictor;
   private final RuleMasteryPredictor rules;
   private final PredictionResultRepository results;
+  private final TeachingMapper teaching;
   private final Map<CacheKey, Result> cache = new LinkedHashMap<>(16, 0.75f, true);
 
   /**
@@ -47,14 +50,17 @@ public class KnowledgeTracingService {
    * @param predictor 统一掌握度预测接口
    * @param rules 规则掌握度预测器
    * @param results 预测结果审计仓储
+   * @param teaching 师生指导关系查询，用于教师代查学生掌握度时校验授权
    */
   public KnowledgeTracingService(CatalogService catalog, TrainingSequenceService training,
-      MasteryPredictor predictor, RuleMasteryPredictor rules, PredictionResultRepository results) {
+      MasteryPredictor predictor, RuleMasteryPredictor rules, PredictionResultRepository results,
+      TeachingMapper teaching) {
     this.catalog = catalog;
     this.training = training;
     this.predictor = predictor;
     this.rules = rules;
     this.results = results;
+    this.teaching = teaching;
   }
 
   /**
@@ -74,26 +80,46 @@ public class KnowledgeTracingService {
       return batch;
     }
     String subject = context.q("subjectId");
-    Input input = input(context.user(), subject, null, null);
-    CacheKey key = key(context.user(), subject, input);
+    String actor = context.user();
+    // 默认按本人身份估算；教师携带 studentId 时先校验指导关系，再以学生归属读取证据。
+    String owner = owner(actor, context.q("studentId"));
+    Input input = input(owner, subject, null, null);
+    CacheKey key = key(owner, subject, input);
     Result result = cached(key);
     boolean hit = result != null;
     if (!hit) {
-      result = calculate(context.user(), subject, input);
+      result = calculate(owner, subject, input);
       remember(key, result);
     }
     boolean recommendations = "op140".equals(op);
-    LOG.info("knowledgeTracing operation={} latencyMs={} source={} fallbackReason={} modelVersion={} predictorVersion={} cacheHit={}",
+    LOG.info(
+        "knowledgeTracing operation={} latencyMs={} source={} fallbackReason={} modelVersion={} predictorVersion={} cacheHit={} teacherView={}",
         op, (System.nanoTime() - start) / 1_000_000,
         recommendations ? result.recommendationSource() : result.masterySource(),
         recommendations ? result.recommendationFallback() : result.masteryFallback(),
-        recommendations ? result.recommendationVersion() : result.masteryVersion(), predictor.version(), hit);
+        recommendations ? result.recommendationVersion() : result.masteryVersion(), predictor.version(), hit,
+        !owner.equals(actor));
     ObjectNode response = obj("subjectId", subject, "asOf", result.asOf().toString(), "items",
         recommendations ? result.recommendations() : result.mastery(), "algorithmVersion",
         recommendations ? result.recommendationVersion() : result.masteryVersion());
-    results.save(context.user(), subject, op, response.path("algorithmVersion").asText(),
+    results.save(actor, subject, op, response.path("algorithmVersion").asText(),
         (System.nanoTime() - start) / 1_000_000, hit, response);
     return response;
+  }
+
+  /**
+   * 解析本次估算归属的学生 ID：未携带 studentId 时即本人；携带时必须存在有效指导关系，避免教师读取任意学生数据。
+   * <p>业务拒绝：FORBIDDEN：该学生尚未授权你作为指导老师。</p>
+   *
+   * @param actor 当前登录用户 ID，作为代查行为的操作者
+   * @param requested 查询参数中的目标学生 ID，可为空
+   * @return 本次掌握度估算实际归属的学生 ID
+   */
+  private String owner(String actor, String requested) {
+    if (requested == null || requested.isBlank() || requested.equals(actor)) return actor;
+    if (teaching.related(actor, requested) != 1)
+      throw new ApiException(403, "FORBIDDEN", "该学生尚未授权你作为指导老师");
+    return requested;
   }
 
   /**
@@ -224,7 +250,6 @@ public class KnowledgeTracingService {
     for (JsonNode question : questions)
       questionIds.put(question.path("versionId").asText(), question.path("id").asText());
     var recentSequence = sequence.subList(Math.max(0, sequence.size() - MODEL_HISTORY), sequence.size());
-    var recentEvidence = rules.summarize(recentSequence);
     var history = recentSequence.stream()
         .map(row -> obj("questionId", questionIds.getOrDefault(row.path("questionVersionId").asText(),
                 row.path("questionVersionId").asText()),
@@ -248,12 +273,10 @@ public class KnowledgeTracingService {
       var observed = evidence.getOrDefault(id, new RuleMasteryPredictor.Evidence());
       // 没有作答过的知识点必须为 null，不能用模型的冷启动数值冒充已有证据。
       JsonNode item = observed.count() == 0 ? null : modelItems.get(id);
+      // 样本数取该知识点累计作答证据条数，不用模型侧「最近 100 条窗口内计数」：
+      // 历史满 100 条后窗口会滑动，新作答进一条、最老一条被挤出，窗口计数就原地不动，
+      // 演示时看不到「答一题样本 +1」。
       int sampleCount = observed.count();
-      if (item != null) {
-        JsonNode count = item.path("sampleCount");
-        sampleCount = count.isIntegralNumber() && count.canConvertToInt() && count.asInt() >= 0
-            ? count.asInt() : recentEvidence.getOrDefault(id, new RuleMasteryPredictor.Evidence()).count();
-      }
       ObjectNode estimate = obj("knowledgeId", id, "sampleCount", sampleCount,
           "mastery", item == null ? observed.mastery() : unit(item.path("mastery")),
           "confidence", item == null ? null : unit(item.path("confidence")),
@@ -261,6 +284,10 @@ public class KnowledgeTracingService {
           "weight", item == null ? null : unit(item.path("weight")),
           "source", item == null ? "rule" : item.path("source").asText(),
           "modelVersion", item == null ? RuleMasteryPredictor.VERSION : predictor.version());
+      // 知识点名称取自知识树节点，前端据此展示真实名称而不是 UUID 尾号。
+      String nodeName = node.path("name").asText("");
+      if (!nodeName.isBlank())
+        estimate.put("knowledgeName", nodeName.length() > 256 ? nodeName.substring(0, 256) : nodeName);
       mastery.add(estimate);
       byKnowledge.put(id, estimate);
     }

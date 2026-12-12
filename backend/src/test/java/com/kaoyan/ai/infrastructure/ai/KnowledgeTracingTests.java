@@ -11,6 +11,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.kaoyan.ai.persistence.mapper.TeachingMapper;
 import com.kaoyan.ai.persistence.repository.PredictionResultRepository;
 import com.kaoyan.ai.service.analytics.KnowledgeTracingService;
 import com.kaoyan.ai.service.analytics.TrainingSequenceService;
@@ -70,7 +71,7 @@ class KnowledgeTracingTests {
         .thenReturn(List.of(obj("correct", false, "knowledgeId", knowledge)));
     var audit = mock(PredictionResultRepository.class);
     var service = new KnowledgeTracingService(catalog, sequence, new FallbackMasteryPredictor(predictor, new RuleMasteryPredictor()),
-        new RuleMasteryPredictor(), audit);
+        new RuleMasteryPredictor(), audit, mock(TeachingMapper.class));
     var query = obj("subjectId", subject);
     var user = new DomainContext("test-user", Map.of(), query, obj());
     JsonNode estimate = service.execute("op139", user).path("items").path(0);

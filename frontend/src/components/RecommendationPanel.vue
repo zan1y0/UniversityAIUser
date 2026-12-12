@@ -60,8 +60,14 @@ function reasonOf(item: Item): string {
   return item.reason || '掌握度较低的考点，建议先练';
 }
 
-async function load() {
-  if (!props.subjectId) return;
+/** 后端返回的 asOf 是 UTC 时间，直接截字符串会显示成凌晨，这里按本地时区格式化。 */
+function asOfText(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 16).replace('T', ' ');
+  return date.toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
+}
+
+async function load() {  if (!props.subjectId) return;
   loading.value = true;
   note.value = '';
   group.value = null;
@@ -187,7 +193,7 @@ onMounted(() => void load());
       <span class="muted small">掌握度会随新的作答结果更新</span>
     </div>
     <p v-if="group?.asOf" class="muted small rec-actions">
-      数据截止 {{ group.asOf.slice(0, 16).replace('T', ' ') }}
+      数据截止 {{ asOfText(group.asOf) }}
     </p>
   </section>
 </template>

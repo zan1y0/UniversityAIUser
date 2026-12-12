@@ -80,13 +80,20 @@ public class MessagingEvents {
    * @param ignored 仅用于触发刷新或回调的事件，无需读取其正文
    */
   @org.springframework.context.event.EventListener
-  public void onChanged(com.kaoyan.ai.infrastructure.cache.BusinessDataChanged ignored) { deliver(); }
+  public void onChanged(com.kaoyan.ai.infrastructure.cache.BusinessDataChanged ignored) {
+    // 订阅推送失败不能影响触发它的业务请求（作答提交等），否则响应会被 SSE 异常污染成 500
+    try { deliver(); } catch (RuntimeException ignoredError) { }
+  }
   /**
    * 定期检查现有订阅并推送消息变化，持续验证令牌和当前角色权限。
    * <p>调度触发：{@code fixedDelay = 2000}。</p>
    */
   @Scheduled(fixedDelay = 2000)
-  public void deliver() { for (var client : clients) push(client); }
+  public void deliver() {
+    for (var client : clients) {
+      try { push(client); } catch (RuntimeException error) { remove(client); }
+    }
+  }
   /**
    * 向单个已认证订阅发送最新消息概览，处理发送失败或身份失效时的连接清理。
    *
@@ -111,6 +118,11 @@ public class MessagingEvents {
         c.emitter.send(SseEmitter.event().name("changed").data("{}"));
         revisions.put(c, revision);
       } else c.emitter.send(SseEmitter.event().comment("heartbeat"));
-    } catch (Exception error) { remove(c); c.emitter.complete(); }
+    } catch (Exception error) {
+      remove(c);
+      // complete() 在非容器线程调用可能抛 IllegalStateException，这里必须吞掉，
+      // 否则异常会顺着事件监听冒泡到业务请求，导致作答接口 500
+      try { c.emitter.complete(); } catch (RuntimeException ignoredError) { }
+    }
   }
 }

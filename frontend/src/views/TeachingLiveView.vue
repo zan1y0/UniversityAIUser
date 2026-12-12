@@ -5,9 +5,12 @@ import WorkspacePanels from '../components/WorkspacePanels.vue';
 import TeachingComposer from '../components/TeachingComposer.vue';
 import TeachingTaskItem from '../components/TeachingTaskItem.vue';
 import TeachingTaskCard from '../components/TeachingTaskCard.vue';
+import MasteryPanel from '../components/MasteryPanel.vue';
 import { teaching } from '../api/teaching';
+import { analytics } from '../api/analytics';
 import { useAppStore } from '../stores/app';
 import type {
+  MasteryEstimate,
   TeacherStudent,
   TeacherStudentSummary,
   TeachingClass,
@@ -40,6 +43,13 @@ const selectedStudent = ref('');
 const summary = ref<TeacherStudentSummary | null>(null);
 const summaryLoading = ref(false);
 const summaryError = ref('');
+
+// 学生模型掌握度：与学生端同一接口，教师携带 studentId 由后端校验指导关系后代查。
+const masteryItems = ref<MasteryEstimate[] | null>(null);
+const masteryLoading = ref(false);
+const masteryError = ref('');
+const masteryVersion = ref('');
+let mathSubjectId = '';
 
 const rosters = ref<Record<string, TeacherStudent[]>>({});
 const rosterLoading = ref('');
@@ -234,18 +244,49 @@ async function showSummary(student: TeacherStudent) {
   if (selectedStudent.value === student.id) {
     selectedStudent.value = '';
     summary.value = null;
+    masteryItems.value = null;
+    masteryVersion.value = '';
     return;
   }
   selectedStudent.value = student.id;
   summary.value = null;
+  summaryError.value = '';
+  masteryItems.value = null;
+  masteryError.value = '';
+  masteryVersion.value = '';
+  summaryLoading.value = true;
+  masteryLoading.value = true;
+  await Promise.all([loadSummary(student.id), loadMastery(student.id)]);
+}
+
+/** 读取学习统计摘要；与学生端的统计窗口保持一致（近七天）。 */
+async function loadSummary(studentId: string): Promise<void> {
   summaryLoading.value = true;
   summaryError.value = '';
   try {
-    summary.value = await teaching.summary(student.id);
+    summary.value = await teaching.summary(studentId);
   } catch (failure) {
     summaryError.value = failure instanceof Error ? failure.message : '学习概况读取失败';
   } finally {
     summaryLoading.value = false;
+  }
+}
+
+/** 读取该学生的知识点掌握度；保留来源、样本数与融合权重，老师能看出这是模型结果还是规则降级。 */
+async function loadMastery(studentId: string): Promise<void> {
+  if (!studentId) return;
+  masteryLoading.value = true;
+  masteryError.value = '';
+  try {
+    if (!mathSubjectId) mathSubjectId = await analytics.mathSubjectId(new Date().getFullYear() + 1);
+    const data = await analytics.mastery(mathSubjectId, studentId);
+    masteryItems.value = data.items;
+    masteryVersion.value = data.algorithmVersion || '';
+  } catch (failure) {
+    masteryItems.value = null;
+    masteryError.value = failure instanceof Error ? failure.message : '掌握度读取失败';
+  } finally {
+    masteryLoading.value = false;
   }
 }
 
@@ -649,7 +690,17 @@ onMounted(async () => {
                     </strong>
                   </p>
                 </div>
-                <p class="muted small">仅展示学习统计摘要，不包含私人对话与附件。</p>
+                <MasteryPanel
+                  class="summary-mastery"
+                  :items="masteryItems"
+                  :loading="masteryLoading"
+                  :error="masteryError"
+                  :algorithm-version="masteryVersion"
+                  @retry="loadMastery(selectedStudent)"
+                />
+                <p class="muted small">
+                  仅展示学习统计与模型掌握度摘要，不包含私人对话与附件。
+                </p>
               </div>
             </div>
           </div>
@@ -839,6 +890,14 @@ onMounted(async () => {
 }
 .summary-box {
   flex-basis: 100%;
+}
+/* 掌握度面板嵌在概况里：去掉外层卡片阴影与内边距，避免出现卡片套卡片。 */
+.summary-mastery {
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
 }
 .summary-grid {
   display: grid;

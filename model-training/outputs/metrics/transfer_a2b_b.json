@@ -1,0 +1,312 @@
+{
+  "source": "a",
+  "target": "b",
+  "target_ratio": 0.2,
+  "seed": 42,
+  "configs": {
+    "source_only": {
+      "test_auc": 0.7562,
+      "acc": 0.5497,
+      "f1": 0.6916,
+      "best_val_auc": 0.7597,
+      "by_sample_count": {
+        "n<5": {
+          "n": 176008,
+          "positive_rate": 0.575,
+          "auc": 0.7758,
+          "acc": 0.6689,
+          "f1": 0.7626,
+          "logloss": 0.6049
+        },
+        "5<=n<20": {
+          "n": 208767,
+          "positive_rate": 0.5263,
+          "auc": 0.826,
+          "acc": 0.5364,
+          "f1": 0.6939,
+          "logloss": 0.6637
+        },
+        "n>=20": {
+          "n": 204462,
+          "positive_rate": 0.4608,
+          "auc": 0.6647,
+          "acc": 0.4608,
+          "f1": 0.6309,
+          "logloss": 0.7399
+        }
+      },
+      "history": [
+        {
+          "epoch": 1,
+          "loss": 0.649,
+          "val_auc": 0.7597
+        },
+        {
+          "epoch": 2,
+          "loss": 0.5936,
+          "val_auc": 0.7365
+        },
+        {
+          "epoch": 3,
+          "loss": 0.5804,
+          "val_auc": 0.7371
+        },
+        {
+          "epoch": 4,
+          "loss": 0.5635,
+          "val_auc": 0.7214
+        },
+        {
+          "epoch": 5,
+          "loss": 0.5476,
+          "val_auc": 0.6961
+        },
+        {
+          "epoch": 6,
+          "loss": 0.5429,
+          "val_auc": 0.6908
+        },
+        {
+          "epoch": 7,
+          "loss": 0.5405,
+          "val_auc": 0.6968
+        },
+        {
+          "epoch": 8,
+          "loss": 0.5393,
+          "val_auc": 0.7026
+        },
+        {
+          "epoch": 9,
+          "loss": 0.5381,
+          "val_auc": 0.7117
+        }
+      ]
+    },
+    "mixed": {
+      "test_auc": 0.8975,
+      "acc": 0.8283,
+      "f1": 0.8341,
+      "best_val_auc": 0.9005,
+      "by_sample_count": {
+        "n<5": {
+          "n": 176008,
+          "positive_rate": 0.575,
+          "auc": 0.8906,
+          "acc": 0.8283,
+          "f1": 0.8559,
+          "logloss": 0.407
+        },
+        "5<=n<20": {
+          "n": 208767,
+          "positive_rate": 0.5263,
+          "auc": 0.9071,
+          "acc": 0.8403,
+          "f1": 0.8468,
+          "logloss": 0.3847
+        },
+        "n>=20": {
+          "n": 204462,
+          "positive_rate": 0.4608,
+          "auc": 0.8866,
+          "acc": 0.816,
+          "f1": 0.794,
+          "logloss": 0.4244
+        }
+      },
+      "history": [
+        {
+          "epoch": 1,
+          "loss": 0.5733,
+          "val_auc": 0.8564
+        },
+        {
+          "epoch": 2,
+          "loss": 0.5089,
+          "val_auc": 0.8767
+        },
+        {
+          "epoch": 3,
+          "loss": 0.4883,
+          "val_auc": 0.8845
+        },
+        {
+          "epoch": 4,
+          "loss": 0.4823,
+          "val_auc": 0.8866
+        },
+        {
+          "epoch": 5,
+          "loss": 0.475,
+          "val_auc": 0.8919
+        },
+        {
+          "epoch": 6,
+          "loss": 0.4679,
+          "val_auc": 0.8941
+        },
+        {
+          "epoch": 7,
+          "loss": 0.4648,
+          "val_auc": 0.8919
+        },
+        {
+          "epoch": 8,
+          "loss": 0.4639,
+          "val_auc": 0.8967
+        },
+        {
+          "epoch": 9,
+          "loss": 0.4597,
+          "val_auc": 0.8948
+        },
+        {
+          "epoch": 10,
+          "loss": 0.458,
+          "val_auc": 0.8986
+        },
+        {
+          "epoch": 11,
+          "loss": 0.4568,
+          "val_auc": 0.8986
+        },
+        {
+          "epoch": 12,
+          "loss": 0.4556,
+          "val_auc": 0.8993
+        },
+        {
+          "epoch": 13,
+          "loss": 0.4535,
+          "val_auc": 0.8954
+        },
+        {
+          "epoch": 14,
+          "loss": 0.4529,
+          "val_auc": 0.899
+        },
+        {
+          "epoch": 15,
+          "loss": 0.4515,
+          "val_auc": 0.9005
+        }
+      ]
+    },
+    "mixed_dann": {
+      "test_auc": 0.8789,
+      "acc": 0.8058,
+      "f1": 0.8186,
+      "best_val_auc": 0.8839,
+      "by_sample_count": {
+        "n<5": {
+          "n": 176008,
+          "positive_rate": 0.575,
+          "auc": 0.8711,
+          "acc": 0.806,
+          "f1": 0.8408,
+          "logloss": 0.446
+        },
+        "5<=n<20": {
+          "n": 208767,
+          "positive_rate": 0.5263,
+          "auc": 0.8941,
+          "acc": 0.8218,
+          "f1": 0.8323,
+          "logloss": 0.4172
+        },
+        "n>=20": {
+          "n": 204462,
+          "positive_rate": 0.4608,
+          "auc": 0.8677,
+          "acc": 0.7892,
+          "f1": 0.7785,
+          "logloss": 0.4718
+        }
+      },
+      "history": [
+        {
+          "epoch": 1,
+          "loss": 0.5857,
+          "val_auc": 0.8468
+        },
+        {
+          "epoch": 2,
+          "loss": 0.5451,
+          "val_auc": 0.8556
+        },
+        {
+          "epoch": 3,
+          "loss": 0.5423,
+          "val_auc": 0.8676
+        },
+        {
+          "epoch": 4,
+          "loss": 0.5263,
+          "val_auc": 0.8742
+        },
+        {
+          "epoch": 5,
+          "loss": 0.5283,
+          "val_auc": 0.8707
+        },
+        {
+          "epoch": 6,
+          "loss": 0.5205,
+          "val_auc": 0.8773
+        },
+        {
+          "epoch": 7,
+          "loss": 0.5116,
+          "val_auc": 0.8798
+        },
+        {
+          "epoch": 8,
+          "loss": 0.503,
+          "val_auc": 0.8803
+        },
+        {
+          "epoch": 9,
+          "loss": 0.5029,
+          "val_auc": 0.8809
+        },
+        {
+          "epoch": 10,
+          "loss": 0.5009,
+          "val_auc": 0.8809
+        },
+        {
+          "epoch": 11,
+          "loss": 0.5104,
+          "val_auc": 0.8798
+        },
+        {
+          "epoch": 12,
+          "loss": 0.4994,
+          "val_auc": 0.8799
+        },
+        {
+          "epoch": 13,
+          "loss": 0.5039,
+          "val_auc": 0.8811
+        },
+        {
+          "epoch": 14,
+          "loss": 0.5021,
+          "val_auc": 0.8839
+        },
+        {
+          "epoch": 15,
+          "loss": 0.4978,
+          "val_auc": 0.8822
+        }
+      ]
+    }
+  },
+  "comparison": {
+    "source_only_auc": 0.7562,
+    "mixed_auc": 0.8975,
+    "mixed_dann_auc": 0.8789,
+    "dann_gain_vs_mixed": -0.0186,
+    "mixed_gain_vs_source_only": 0.1413
+  }
+}

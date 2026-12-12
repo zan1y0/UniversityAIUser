@@ -1,0 +1,83 @@
+{
+  "model": "B0-rule",
+  "track": "b",
+  "note": "该知识点历史正确率，首次作答用全局先验率",
+  "val": {
+    "model": "B0-rule",
+    "track": "b",
+    "split": "val",
+    "overall": {
+      "n": 603070,
+      "positive_rate": 0.5152,
+      "auc": 0.8512,
+      "acc": 0.7648,
+      "f1": 0.7629,
+      "logloss": 0.8129
+    },
+    "by_sample_count": {
+      "n<5": {
+        "n": 183074,
+        "positive_rate": 0.5693,
+        "auc": 0.8368,
+        "acc": 0.7845,
+        "f1": 0.8277,
+        "logloss": 1.1868
+      },
+      "5<=n<20": {
+        "n": 215638,
+        "positive_rate": 0.5188,
+        "auc": 0.8601,
+        "acc": 0.7766,
+        "f1": 0.7733,
+        "logloss": 0.7502
+      },
+      "n>=20": {
+        "n": 204358,
+        "positive_rate": 0.463,
+        "auc": 0.8442,
+        "acc": 0.7348,
+        "f1": 0.6543,
+        "logloss": 0.544
+      }
+    }
+  },
+  "test": {
+    "model": "B0-rule",
+    "track": "b",
+    "split": "test",
+    "overall": {
+      "n": 590501,
+      "positive_rate": 0.519,
+      "auc": 0.8474,
+      "acc": 0.7611,
+      "f1": 0.7603,
+      "logloss": 0.8121
+    },
+    "by_sample_count": {
+      "n<5": {
+        "n": 177249,
+        "positive_rate": 0.5776,
+        "auc": 0.8354,
+        "acc": 0.7861,
+        "f1": 0.831,
+        "logloss": 1.1881
+      },
+      "5<=n<20": {
+        "n": 208777,
+        "positive_rate": 0.5263,
+        "auc": 0.8585,
+        "acc": 0.7748,
+        "f1": 0.7758,
+        "logloss": 0.7463
+      },
+      "n>=20": {
+        "n": 204475,
+        "positive_rate": 0.4608,
+        "auc": 0.8326,
+        "acc": 0.7254,
+        "f1": 0.6367,
+        "logloss": 0.5533
+      }
+    }
+  }
+}

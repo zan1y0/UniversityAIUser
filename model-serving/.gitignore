@@ -1,0 +1,20 @@
+# ===== Python 虚拟环境（本机专属，不入库；依赖清单见 requirements.txt）=====
+.venv/
+venv/
+env/
+
+# ===== 运行产物与临时目录 =====
+.tmp/
+*.tmp
+outputs/*.log
+
+# ===== Python 缓存 =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# ===== 本机模型权重（按方案：单文件 <100MB 的产物由训练侧入库，本服务目录不缓存副本）=====
+outputs/*.pt
+outputs/*.onnx
+!outputs/.gitkeep

@@ -1,0 +1,38 @@
+# 知识追踪训练 + 推理服务依赖
+# 环境：Windows x64 / Python 3.10 / conda env: dl-env
+
+# ---------- 安装方式 ----------
+# 1) 先装 CUDA 版 torch（PyPI 默认 wheel 是 CPU 版，会覆盖掉 CUDA 版）：
+#    pip install torch==2.14.0+cu126 --index-url https://download.pytorch.org/whl/cu126
+# 2) 再装其余依赖（不要用清华源，部分 whl 返回 403）：
+#    pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
+
+# ---------- 数据处理 ----------
+numpy==2.2.5
+pandas==2.3.3
+scipy==1.15.3
+
+# ---------- 建模与评估 ----------
+scikit-learn==1.7.2
+networkx==3.4.2
+matplotlib==3.10.9
+PyYAML==6.0.3
+
+# ---------- 训练运行时 ----------
+# torch 单独安装，见上方第 1 步；此处注释掉，避免 pip install -r 误装 CPU 版
+# torch==2.14.0+cu126
+
+# ---------- 进度与测试 ----------
+tqdm==4.70.1
+pytest==9.2.0
+
+# ---------- 推理服务 ----------
+fastapi==0.115.6
+uvicorn==0.34.0
+pydantic==2.10.4
+httpx==0.28.1
+
+# ---------- 可选（本次不启用，工时紧可跳过） ----------
+# onnx
+# onnxruntime
+# mlflow

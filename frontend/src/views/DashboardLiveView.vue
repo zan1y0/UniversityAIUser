@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useAppStore } from '../stores/app';
 import { useCatalogStore } from '../stores/catalog';
 import { execute, type OperationId } from '../api/contract';
+import { analytics } from '../api/analytics';
 import { localDate } from '../domain/logic';
 import ChartPanel from '../components/ChartPanel.vue';
 import AppIcon from '../components/AppIcon.vue';
@@ -391,13 +392,28 @@ async function saveEvent(): Promise<void> {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   form.value.startAt = localTime(-60);
   form.value.endAt = localTime(-30);
   subjectId.value = (subjectOptions.value[0]?.value as string) || '';
+  if (!subjectId.value) {
+    // 首次进入还没有加载过学科时，用数学知识树兜底并登记到学科下拉，
+    // 否则掌握度与推荐会一直停在「还没有加载知识点」的空态。
+    try {
+      const id = await analytics.mathSubjectId(new Date().getFullYear() + 1);
+      catalog.add('subjectId', id, '数学', { id, subjectId: id, name: '数学', discipline: 'math' });
+      subjectId.value = id;
+    } catch {
+      // 兜底失败保持空态，由面板提示先去公共课学习加载学科。
+    }
+  }
   void loadDashboard();
   void loadWeekly();
   void loadRadar();
+  if (subjectId.value) {
+    void loadMastery();
+    void loadRecommendations();
+  }
 });
 </script>
 

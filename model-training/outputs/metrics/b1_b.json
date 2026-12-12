@@ -1,0 +1,92 @@
+{
+  "model": "B1-logreg",
+  "track": "b",
+  "features": [
+    "skill_cnt",
+    "skill_acc",
+    "skill_recent3",
+    "skill_gap_log",
+    "retry_no",
+    "global_acc",
+    "difficulty",
+    "position"
+  ],
+  "val": {
+    "model": "B1-logreg",
+    "track": "b",
+    "split": "val",
+    "overall": {
+      "n": 603070,
+      "positive_rate": 0.5152,
+      "auc": 0.88,
+      "acc": 0.8024,
+      "f1": 0.81,
+      "logloss": 0.4384
+    },
+    "by_sample_count": {
+      "n<5": {
+        "n": 183074,
+        "positive_rate": 0.5693,
+        "auc": 0.8669,
+        "acc": 0.7921,
+        "f1": 0.8325,
+        "logloss": 0.4587
+      },
+      "5<=n<20": {
+        "n": 215638,
+        "positive_rate": 0.5188,
+        "auc": 0.8904,
+        "acc": 0.8103,
+        "f1": 0.8138,
+        "logloss": 0.421
+      },
+      "n>=20": {
+        "n": 204358,
+        "positive_rate": 0.463,
+        "auc": 0.8788,
+        "acc": 0.8032,
+        "f1": 0.7768,
+        "logloss": 0.4386
+      }
+    }
+  },
+  "test": {
+    "model": "B1-logreg",
+    "track": "b",
+    "split": "test",
+    "overall": {
+      "n": 590501,
+      "positive_rate": 0.519,
+      "auc": 0.8765,
+      "acc": 0.7982,
+      "f1": 0.8076,
+      "logloss": 0.4441
+    },
+    "by_sample_count": {
+      "n<5": {
+        "n": 177249,
+        "positive_rate": 0.5776,
+        "auc": 0.8654,
+        "acc": 0.7928,
+        "f1": 0.8351,
+        "logloss": 0.4583
+      },
+      "5<=n<20": {
+        "n": 208777,
+        "positive_rate": 0.5263,
+        "auc": 0.8888,
+        "acc": 0.8084,
+        "f1": 0.8153,
+        "logloss": 0.4235
+      },
+      "n>=20": {
+        "n": 204475,
+        "positive_rate": 0.4608,
+        "auc": 0.8691,
+        "acc": 0.7925,
+        "f1": 0.7642,
+        "logloss": 0.453
+      }
+    }
+  }
+}
