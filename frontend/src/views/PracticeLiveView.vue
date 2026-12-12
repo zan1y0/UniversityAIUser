@@ -676,7 +676,7 @@ onMounted(() => {
 }
 .q-option:hover:not(:disabled) {
   border-color: var(--c-accent-ring);
-  background: var(--c-surface-soft);
+  background: #faf6f0;
 }
 .q-option:disabled {
   cursor: default;
@@ -695,8 +695,8 @@ onMounted(() => {
 }
 .q-badge.is-bad {
   color: #b42318;
-  background: #fef2f2;
-  border-color: #fecaca;
+  background: #fdf1ed;
+  border-color: #f2d3c7;
 }
 .q-option.picked {
   border-color: var(--c-accent-ring);
@@ -707,8 +707,8 @@ onMounted(() => {
   background: var(--c-accent-soft);
 }
 .q-option.wrong {
-  border-color: #fecaca;
-  background: #fef2f2;
+  border-color: #f2d3c7;
+  background: #fdf1ed;
 }
 .dash-notice.is-right {
   border-color: var(--c-accent-border);
@@ -716,8 +716,8 @@ onMounted(() => {
   color: var(--c-accent-text-strong);
 }
 .dash-notice.is-wrong {
-  border-color: #fecaca;
-  background: #fef2f2;
+  border-color: #f2d3c7;
+  background: #fdf1ed;
   color: #b91c1c;
 }
 .question-actions {
@@ -725,13 +725,14 @@ onMounted(() => {
   gap: 10px;
   margin-top: 14px;
 }
-/* 作答后的掌握度反馈：与页面卡片同底色同边框，只靠标题与数字强调 */
+/* 作答后的掌握度反馈：底色、圆角、阴影、边框全部对齐主题卡片 */
 .mastery-feedback {
   margin-top: 12px;
   padding: 12px 14px;
-  border: 1px solid var(--c-line);
-  border-radius: 12px;
-  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: #fffdf9;
+  box-shadow: 0 6px 24px rgb(70 64 55 / 3%);
 }
 .mf-head {
   display: flex;
@@ -747,10 +748,10 @@ onMounted(() => {
 .mf-ver {
   font-size: 10.5px;
   color: var(--c-muted);
-  border: 1px solid var(--c-line-soft);
+  border: 1px solid var(--border);
   border-radius: 999px;
   padding: 1px 8px;
-  background: #fff;
+  background: transparent;
 }
 .mf-line {
   display: flex;
@@ -782,18 +783,18 @@ onMounted(() => {
 .mf-delta {
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
-  color: var(--primary);
+  color: var(--c-accent-text);
   background: var(--c-accent-soft);
   border-radius: 999px;
   padding: 2px 9px;
 }
 .mf-delta.down {
   color: #b42318;
-  background: #fef2f2;
+  background: #fdf1ed;
 }
 .mf-delta.flat {
   color: var(--c-muted);
-  background: #f4f5f7;
+  background: #f7f1ea;
 }
 .mf-meta {
   display: flex;
@@ -814,8 +815,8 @@ onMounted(() => {
 .mf-caveat {
   margin: 6px 0 0;
   padding: 6px 9px;
-  border-radius: 8px;
-  background: var(--c-surface-soft);
+  border-radius: 10px;
+  background: #faf5ef;
   color: var(--c-muted);
   font-size: 10.5px;
   line-height: 1.6;
