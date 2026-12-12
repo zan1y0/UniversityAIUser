@@ -1,6 +1,6 @@
-// 为练习页提供「推荐练习」：来源是后端已实现的 op140（GET /api/v1/analytics/recommendations）。
-// 该接口按知识追踪掌握度与规则兜底给出推荐的knowledge点与依据，不依赖外部大模型；
-// 点击推荐项时用 op043 按知识点创建一次专项练习。
+// 为练习页提供「推荐练习」：来源是后端已实现的 op140（GET /api/v1/analytics/recommendations）。 //
+该接口按知识追踪掌握度与规则兜底给出推荐的knowledge点与依据，不依赖外部大模型； // 点击推荐项时用
+op043 按知识点创建一次专项练习。
 <script setup lang="ts">
 import { nextTick, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';
@@ -67,7 +67,8 @@ function asOfText(value: string): string {
   return date.toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
 }
 
-async function load() {  if (!props.subjectId) return;
+async function load() {
+  if (!props.subjectId) return;
   loading.value = true;
   note.value = '';
   group.value = null;
@@ -110,9 +111,7 @@ async function load() {  if (!props.subjectId) return;
     }
   } catch (error) {
     note.value =
-      error instanceof ApiError && error.message
-        ? error.message
-        : '加载推荐失败，请稍后重试';
+      error instanceof ApiError && error.message ? error.message : '加载推荐失败，请稍后重试';
   } finally {
     loading.value = false;
   }
@@ -131,16 +130,27 @@ async function start(item: Item) {
   try {
     const session = (await execute(
       'op043',
-      { body: { type: 'special', subjectId: props.subjectId, knowledgeId: knowledge, difficulty: 'medium' } },
+      {
+        body: {
+          type: 'special',
+          subjectId: props.subjectId,
+          knowledgeId: knowledge,
+          difficulty: 'medium',
+        },
+      },
       { key: crypto.randomUUID() },
     )) as unknown as PracticeSession;
-    track('recommendation_click', { itemCount: group.value?.items.length ?? 0 }, {
-      source: props.source || 'recommendation',
-      attemptId: props.attemptId,
-      subjectId: props.subjectId,
-      knowledgeId: knowledge,
-      itemType: 'knowledge',
-    });
+    track(
+      'recommendation_click',
+      { itemCount: group.value?.items.length ?? 0 },
+      {
+        source: props.source || 'recommendation',
+        attemptId: props.attemptId,
+        subjectId: props.subjectId,
+        knowledgeId: knowledge,
+        itemType: 'knowledge',
+      },
+    );
     emit('start', session);
   } catch (error) {
     note.value =
@@ -163,7 +173,9 @@ onMounted(() => void load());
     <div class="rec-head">
       <div>
         <h3>{{ title || '为你推荐' }}</h3>
-        <p class="rec-sub">依据最近作答与知识追踪掌握度给出建议，最多 10 条；点击即可开始专项练习。</p>
+        <p class="rec-sub">
+          依据最近作答与知识追踪掌握度给出建议，最多 10 条；点击即可开始专项练习。
+        </p>
       </div>
       <span v-if="group?.algorithmVersion" class="rec-level">{{ group.algorithmVersion }}</span>
     </div>
@@ -192,9 +204,7 @@ onMounted(() => void load());
     <div v-if="group && group.items.length" class="rec-actions">
       <span class="muted small">掌握度会随新的作答结果更新</span>
     </div>
-    <p v-if="group?.asOf" class="muted small rec-actions">
-      数据截止 {{ asOfText(group.asOf) }}
-    </p>
+    <p v-if="group?.asOf" class="muted small rec-actions">数据截止 {{ asOfText(group.asOf) }}</p>
   </section>
 </template>
 
@@ -202,9 +212,9 @@ onMounted(() => void load());
 .rec-card {
   margin-top: 14px;
   padding: 14px 16px;
-  border: 1px solid #f8eae2;
+  border: 1px solid var(--border);
   border-radius: 14px;
-  background: linear-gradient(135deg, #f8faff 0%, #fff 60%);
+  background: #fffdf9;
 }
 .rec-head {
   display: flex;
@@ -225,9 +235,9 @@ onMounted(() => void load());
 .rec-level {
   flex: 0 0 auto;
   font-size: 10.5px;
-  color: #c46731;
-  background: #eef2ff;
-  border: 1px solid #f4ded1;
+  color: var(--c-accent-text);
+  background: var(--c-accent-soft);
+  border: 1px solid var(--c-accent-border);
   border-radius: 999px;
   padding: 2px 9px;
 }
@@ -275,15 +285,15 @@ onMounted(() => void load());
   gap: 10px;
   width: 100%;
   padding: 9px 10px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
+  background: #fffdf9;
   text-align: left;
   cursor: pointer;
 }
 .rec-item:hover {
-  border-color: #ecc9b5;
-  background: #f8faff;
+  border-color: var(--c-accent-ring);
+  background: #faf6f0;
 }
 .rec-item:disabled {
   cursor: progress;
@@ -293,8 +303,8 @@ onMounted(() => void load());
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #eef2ff;
-  color: #c46731;
+  background: var(--c-accent-soft);
+  color: var(--c-accent-text);
   font-size: 11px;
   display: grid;
   place-items: center;

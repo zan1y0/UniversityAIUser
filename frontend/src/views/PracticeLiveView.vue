@@ -725,14 +725,13 @@ onMounted(() => {
   gap: 10px;
   margin-top: 14px;
 }
-/* 作答后的掌握度反馈：与「为你推荐」卡同款底色、边框与圆角，两卡上下相邻视觉一致 */
+/* 作答后的掌握度反馈：与「为你推荐」卡同底同边框同圆角，全页只用一套暖白 */
 .mastery-feedback {
   margin-top: 12px;
   padding: 12px 16px;
-  border: 1px solid #f8eae2;
+  border: 1px solid var(--border);
   border-radius: 14px;
-  background: linear-gradient(135deg, #f8faff 0%, #fff 60%);
-  box-shadow: 0 6px 24px rgb(70 64 55 / 3%);
+  background: #fffdf9;
 }
 .mf-head {
   display: flex;
@@ -743,15 +742,15 @@ onMounted(() => {
 .mf-title {
   font-size: 12.5px;
   font-weight: 600;
-  color: #824826;
+  color: var(--c-accent-text-strong);
 }
 .mf-ver {
   font-size: 10.5px;
-  color: #c46731;
-  border: 1px solid #f4ded1;
+  color: var(--c-accent-text);
+  border: 1px solid var(--c-accent-border);
   border-radius: 999px;
   padding: 2px 9px;
-  background: #eef2ff;
+  background: var(--c-accent-soft);
 }
 .mf-line {
   display: flex;
@@ -774,7 +773,7 @@ onMounted(() => {
   font-size: 22px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: #c46731;
+  color: var(--c-accent-text);
   font-weight: 700;
 }
 .mf-to.down {
@@ -783,8 +782,8 @@ onMounted(() => {
 .mf-delta {
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
-  color: #c46731;
-  background: #f4f0fb;
+  color: var(--c-accent-text);
+  background: var(--c-accent-soft);
   border-radius: 999px;
   padding: 2px 9px;
 }
@@ -794,7 +793,7 @@ onMounted(() => {
 }
 .mf-delta.flat {
   color: var(--c-muted);
-  background: #f4f0fb;
+  background: #f4ece7;
 }
 .mf-meta {
   display: flex;
