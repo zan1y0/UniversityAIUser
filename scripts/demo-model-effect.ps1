@@ -5,7 +5,7 @@
 .DESCRIPTION
     面向答辩现场。分四段输出，任意一段失败都不会中断后续段落（除登录失败会跳过第 3 段）。
 
-    第 1 段 环境自检：模型 8000 / 后端 8081 / 前端 5174 是否在线
+    第 1 段 环境自检：模型 8100 / 后端 8081 / 前端 5174 是否在线
     第 2 段 模型元信息：版本号、设备、词表大小、丢弃 ID 比例
     第 3 段 真实链路：登录 → 读掌握度 → 答一题 → 再读掌握度（证明实时更新）
     第 4 段 离线指标：各模型测试集 AUC、校准误差、融合比例
@@ -68,7 +68,7 @@ $apiUp = Test-Endpoint '后端服务' "$ApiBase/api/v1/session/csrf"
 $webUp = Test-Endpoint '前端页面' "$WebBase/"
 if (-not ($modelUp -and $apiUp)) {
     Write-Host ''
-    Write-Bad '模型或后端未启动，后续段落跳过。请先按《模型效果演示步骤》第 0 步启动三个服务。'
+    Write-Bad '模型或后端未启动，后续段落跳过。请先按《模型演示主脚本》第 0 步拉起四个服务。'
     exit 1
 }
 
@@ -117,7 +117,9 @@ if ($session) {
             $before.sampleCount, $before.mastery, $before.weight, $before.source)
 
         $sessionIdem = [guid]::NewGuid().ToString()
-        $sessBody = @{ type = 'daily'; subjectId = $SubjectId; knowledgeId = $null; difficulty = 'medium' } | ConvertTo-Json
+        # 必须建「专题」会话并锁定知识点：每日一练会随机抽到别的知识点，
+        # 那样作答加的是另一个知识点的样本，这里读的样本数就不会 +1。
+        $sessBody = @{ type = 'special'; subjectId = $SubjectId; knowledgeId = $KnowledgeId; difficulty = 'medium' } | ConvertTo-Json
         $practiceSession = Invoke-RestMethod -Uri "$ApiBase/api/v1/practice/sessions" -Method Post `
             -Body $sessBody -ContentType 'application/json' `
             -Headers ($csrfHeaders + @{ 'Idempotency-Key' = $sessionIdem }) `
@@ -145,7 +147,7 @@ if ($session) {
         $delta = [double]$after.mastery - [double]$before.mastery
         Write-Host ("  掌握度变化：{0:+0.0000;-0.0000}" -f $delta) -ForegroundColor Yellow
         Write-Note '样本数必须 +1，来源应为 model，说明这次作答已经进入模型推理输入。'
-        Write-Note '掌握度方向不保证与单题对错同向：它是整段序列的概率聚合，单题影响会被历史稀释。'
+        Write-Note '掌握度是「答完这题之后，再答一题能对的概率」：答对上升、答错下降，方向与本题一致；样本越多单题移动越小。'
     } catch {
         Write-Bad ("实时链路演示失败: " + $_.Exception.Message)
     }

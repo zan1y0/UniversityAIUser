@@ -527,7 +527,7 @@ onMounted(async () => {
         <section class="card">
           <div class="card-heading">
             <h2>薄弱知识点排行</h2>
-            <span class="muted small">掌握度 = 1 - 错误率</span>
+            <span class="muted small">按知识追踪模型估算的掌握度从低到高排</span>
           </div>
           <div class="dl-field">
             <label for="radar-subject">学科</label>
