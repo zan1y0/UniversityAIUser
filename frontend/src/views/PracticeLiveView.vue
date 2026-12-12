@@ -676,7 +676,7 @@ onMounted(() => {
 }
 .q-option:hover:not(:disabled) {
   border-color: var(--c-accent-ring);
-  background: #f8faff;
+  background: var(--c-surface-soft);
 }
 .q-option:disabled {
   cursor: default;
@@ -687,14 +687,14 @@ onMounted(() => {
 .q-badge {
   flex: 0 0 auto;
   font-size: 10.5px;
-  color: #48702b;
-  background: #f0fdf4;
-  border: 1px solid #dfd9d3;
+  color: var(--c-accent-text);
+  background: var(--c-accent-soft);
+  border: 1px solid var(--c-accent-border);
   border-radius: 999px;
   padding: 1px 8px;
 }
 .q-badge.is-bad {
-  color: #b91c1c;
+  color: #b42318;
   background: #fef2f2;
   border-color: #fecaca;
 }
@@ -703,17 +703,17 @@ onMounted(() => {
   background: var(--c-accent-soft);
 }
 .q-option.right {
-  border-color: #dfd9d3;
-  background: #f0fdf4;
+  border-color: var(--c-accent-border);
+  background: var(--c-accent-soft);
 }
 .q-option.wrong {
   border-color: #fecaca;
   background: #fef2f2;
 }
 .dash-notice.is-right {
-  border-color: #dfd9d3;
-  background: #f0fdf4;
-  color: #48702b;
+  border-color: var(--c-accent-border);
+  background: var(--c-accent-soft);
+  color: var(--c-accent-text-strong);
 }
 .dash-notice.is-wrong {
   border-color: #fecaca;
@@ -725,14 +725,13 @@ onMounted(() => {
   gap: 10px;
   margin-top: 14px;
 }
-/* 作答后的掌握度反馈：一眼看到“这题把知识点掌握度推动了多少” */
+/* 作答后的掌握度反馈：与页面卡片同底色同边框，只靠标题与数字强调 */
 .mastery-feedback {
   margin-top: 12px;
   padding: 12px 14px;
-  border: 1px solid var(--c-line-soft);
-  border-left: 3px solid var(--primary);
-  border-radius: 10px;
-  background: #fbfcff;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: #fff;
 }
 .mf-head {
   display: flex;
@@ -816,8 +815,8 @@ onMounted(() => {
   margin: 6px 0 0;
   padding: 6px 9px;
   border-radius: 8px;
-  background: #f7f8fb;
-  color: #5a6372;
+  background: var(--c-surface-soft);
+  color: var(--c-muted);
   font-size: 10.5px;
   line-height: 1.6;
 }
