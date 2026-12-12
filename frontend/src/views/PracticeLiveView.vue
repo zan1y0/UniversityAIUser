@@ -10,6 +10,7 @@ import { useCatalogStore } from '../stores/catalog';
 import { PUBLIC_SUBJECTS, resolveSubjectTree } from '../domain/live-subjects';
 import type {
   Answer,
+  MasteryEstimate,
   PracticeAttempt,
   PracticeSession,
   Question,
@@ -41,6 +42,25 @@ const detailsOpen = ref(false);
 const answerStartedAt = ref(Date.now());
 usePageDwell('practice');
 
+/** 单次掌握度快照，只保留反馈卡要显示的字段。 */
+type MasterySnapshot = {
+  percent: number;
+  samples: number;
+  weight: number | null;
+  source: string;
+  modelVersion: string;
+};
+
+/** 一题作答前后的掌握度对照，按题目 id 存，切回该题仍能看到。 */
+type MasteryFeedback = {
+  knowledgeId: string;
+  name: string;
+  before: MasterySnapshot | null;
+  after: MasterySnapshot | null;
+};
+
+const masteryFeedback = ref<Record<string, MasteryFeedback>>({});
+
 const subjects = computed(() => catalog.options('subjectId'));
 const knowledgePoints = computed(() => {
   // 只列叶子知识点：章节级节点在题库里没有题，选中后必然创建练习失败。
@@ -53,6 +73,41 @@ const attempt = computed(() => (question.value ? attempts.value[question.value.i
 const answered = computed(() => Object.keys(attempts.value).length);
 const total = computed(() => session.value?.questions.length ?? 0);
 const correctCount = computed(() => Object.values(attempts.value).filter((a) => a.correct).length);
+const feedback = computed(() =>
+  question.value ? masteryFeedback.value[question.value.id] : undefined,
+);
+/** 答题造成的掌握度变化，单位是百分点；缺前值或后值时为 null。 */
+const feedbackDelta = computed<number | null>(() => {
+  const item = feedback.value;
+  if (!item?.before || !item.after) return null;
+  return item.after.percent - item.before.percent;
+});
+
+/** 把接口条目压成反馈卡需要的字段；掌握度为 null 的条目视为无证据。 */
+function snapshot(item: MasteryEstimate | null): MasterySnapshot | null {
+  if (!item || item.mastery === null || item.mastery === undefined) return null;
+  return {
+    percent: Math.round(Number(item.mastery) * 100),
+    samples: item.sampleCount,
+    weight: item.weight ?? null,
+    source: item.source,
+    modelVersion: item.modelVersion,
+  };
+}
+
+/** 读取某知识点的当前掌握度；失败时返回 null，反馈卡自动降级而不是报错。 */
+async function readMastery(
+  knowledgeId: string,
+): Promise<{ item: MasteryEstimate | null; name: string }> {
+  try {
+    const data = await execute('op139', { query: { subjectId: subjectId.value } });
+    const items = (data.items || []) as MasteryEstimate[];
+    const hit = items.find((x) => x.knowledgeId === knowledgeId) ?? null;
+    return { item: hit, name: hit?.knowledgeName || '' };
+  } catch {
+    return { item: null, name: '' };
+  }
+}
 
 const difficultyText = { easy: '简单', medium: '中等', hard: '较难' } as const;
 
@@ -86,7 +141,12 @@ async function loadSubjects() {
     PUBLIC_SUBJECTS.map(async (item) => {
       try {
         const tree = await resolveSubjectTree(item.key);
-        catalog.add('subjectId', tree.subjectId, item.label, tree as unknown as Record<string, unknown>);
+        catalog.add(
+          'subjectId',
+          tree.subjectId,
+          item.label,
+          tree as unknown as Record<string, unknown>,
+        );
         trees.value[tree.subjectId] = tree.nodes.map((n) => ({
           id: n.id,
           name: n.name,
@@ -175,6 +235,8 @@ async function submit() {
     const requestId = (attemptIds.value[q.id] ??= uid());
     const durationMs = Math.min(86400000, Math.max(0, Date.now() - answerStartedAt.value));
     const viewedExplanation = !!viewedQuestionIds.value[q.versionId];
+    // 提交前先取一份掌握度，提交后再取一份，界面才能给出“这题让掌握度变了多少”。
+    const beforeRead = await readMastery(q.knowledgeId);
     const result = await execute(
       'op045',
       {
@@ -194,6 +256,16 @@ async function submit() {
       { key: requestId },
     );
     attempts.value = { ...attempts.value, [q.id]: result };
+    const afterRead = await readMastery(q.knowledgeId);
+    masteryFeedback.value = {
+      ...masteryFeedback.value,
+      [q.id]: {
+        knowledgeId: q.knowledgeId,
+        name: afterRead.name || beforeRead.name || '本题知识点',
+        before: snapshot(beforeRead.item),
+        after: snapshot(afterRead.item),
+      },
+    };
     if (!result.correct) void loadWrongItems();
   } catch (error) {
     errorText.value = error instanceof ApiError ? error.message : '提交失败，请稍后重试';
@@ -222,15 +294,19 @@ function viewExplanation() {
   const q = question.value;
   if (!q) return;
   viewedQuestionIds.value = { ...viewedQuestionIds.value, [q.versionId]: true };
-  track('explanation_view', { from: 'practice' }, {
-    source: 'practice',
-    itemId: q.id,
-    itemType: 'question',
-    subjectId: q.subjectId,
-    knowledgeId: q.knowledgeId,
-    kind: q.kind,
-    difficulty: q.difficulty,
-  });
+  track(
+    'explanation_view',
+    { from: 'practice' },
+    {
+      source: 'practice',
+      itemId: q.id,
+      itemType: 'question',
+      subjectId: q.subjectId,
+      knowledgeId: q.knowledgeId,
+      kind: q.kind,
+      difficulty: q.difficulty,
+    },
+  );
 }
 
 function startRecommended(nextSession: PracticeSession) {
@@ -400,6 +476,83 @@ onMounted(() => {
               </ul>
             </div>
 
+            <div
+              v-if="attempt && feedback && (feedback.before || feedback.after)"
+              class="mastery-feedback"
+              data-testid="practice-mastery-feedback"
+            >
+              <div class="mf-head">
+                <span class="mf-title">本题知识点 · {{ feedback.name }}</span>
+                <span v-if="feedback.after || feedback.before" class="mf-ver">
+                  {{ (feedback.after || feedback.before)?.modelVersion }}
+                </span>
+              </div>
+              <div class="mf-line">
+                <template v-if="feedback.before && feedback.after">
+                  <b class="mf-from">{{ feedback.before.percent }}%</b>
+                  <span class="mf-arrow">→</span>
+                  <b
+                    class="mf-to"
+                    :class="{ down: feedback.after.percent < feedback.before.percent }"
+                  >
+                    {{ feedback.after.percent }}%
+                  </b>
+                  <span
+                    class="mf-delta"
+                    :class="{ down: (feedbackDelta ?? 0) < 0, flat: feedbackDelta === 0 }"
+                  >
+                    {{
+                      feedbackDelta === null
+                        ? ''
+                        : feedbackDelta === 0
+                          ? '基本持平'
+                          : `${feedbackDelta > 0 ? '+' : ''}${feedbackDelta} 个百分点`
+                    }}
+                  </span>
+                </template>
+                <template v-else-if="feedback.after">
+                  <b class="mf-to">{{ feedback.after.percent }}%</b>
+                  <span class="mf-delta flat">首次估算</span>
+                </template>
+                <template v-else>
+                  <b class="mf-to flat">暂无可对照的掌握度</b>
+                </template>
+              </div>
+              <div class="mf-meta">
+                <span>{{
+                  (feedback.after || feedback.before)?.source === 'model' ? '模型估算' : '融合估计'
+                }}</span>
+                <span v-if="feedback.after">
+                  样本
+                  {{ feedback.before ? feedback.before.samples : '—' }} →
+                  {{ feedback.after.samples }}
+                </span>
+                <span
+                  v-if="
+                    feedback.after &&
+                    feedback.after.weight !== null &&
+                    feedback.after.weight !== undefined
+                  "
+                >
+                  融合权重 {{ Math.round(feedback.after.weight * 100) }}%
+                </span>
+              </div>
+              <p class="mf-note">
+                掌握度按“答完这题之后，下一题答对的概率”估算，答对上升、答错下降。
+              </p>
+              <p
+                v-if="
+                  feedback.after &&
+                  feedback.after.samples < 50 &&
+                  Math.abs(feedbackDelta ?? 0) >= 15
+                "
+                class="mf-caveat"
+              >
+                该知识点目前只有
+                {{ feedback.after.samples }} 条作答证据，单次作答影响偏大；证据累积后波动会收窄。
+              </p>
+            </div>
+
             <div class="question-actions">
               <button class="btn secondary" :disabled="index === 0" @click="prev">上一题</button>
               <button
@@ -425,8 +578,7 @@ onMounted(() => {
           :attempt-id="attempt?.id"
           source="practice"
           @start="startRecommended"
-        />
-      </div></template
+        /></div></template
     ><template #secondary
       ><div class="panel-content panel-grid">
         <section class="card rail-card">
@@ -572,5 +724,101 @@ onMounted(() => {
   display: flex;
   gap: 10px;
   margin-top: 14px;
+}
+/* 作答后的掌握度反馈：一眼看到“这题把知识点掌握度推动了多少” */
+.mastery-feedback {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--c-line-soft);
+  border-left: 3px solid var(--primary);
+  border-radius: 10px;
+  background: #fbfcff;
+}
+.mf-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.mf-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text-3);
+}
+.mf-ver {
+  font-size: 10.5px;
+  color: var(--c-muted);
+  border: 1px solid var(--c-line-soft);
+  border-radius: 999px;
+  padding: 1px 8px;
+  background: #fff;
+}
+.mf-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.mf-from {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-muted);
+  font-weight: 600;
+}
+.mf-arrow {
+  color: var(--c-muted);
+  font-size: 12px;
+}
+.mf-to {
+  font-size: 22px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+  font-weight: 700;
+}
+.mf-to.down {
+  color: #b42318;
+}
+.mf-delta {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+  background: var(--c-accent-soft);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+.mf-delta.down {
+  color: #b42318;
+  background: #fef2f2;
+}
+.mf-delta.flat {
+  color: var(--c-muted);
+  background: #f4f5f7;
+}
+.mf-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 10.5px;
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+}
+.mf-note {
+  margin: 6px 0 0;
+  font-size: 10.5px;
+  color: var(--c-muted);
+  line-height: 1.6;
+}
+/* 小样本时单题影响偏大，主动说明，别让观众误读成模型不稳 */
+.mf-caveat {
+  margin: 6px 0 0;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #f7f8fb;
+  color: #5a6372;
+  font-size: 10.5px;
+  line-height: 1.6;
 }
 </style>
