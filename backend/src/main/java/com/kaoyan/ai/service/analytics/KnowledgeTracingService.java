@@ -306,6 +306,11 @@ public class KnowledgeTracingService {
       var estimate = byKnowledge.getOrDefault(id, obj());
       JsonNode remote = remoteRecommendations.get(question.path("id").asText());
       boolean modelRecommendation = "model".equals(ranking.source()) && remote != null;
+      // 契约要求带知识点名与题干摘要；只给 ID 的话前端只能显示「知识点」三个字，老师看不出推的是什么。
+      String nodeName = nodeIndex.getOrDefault(id, obj()).path("name").asText("");
+      if (nodeName.isBlank()) nodeName = estimate.path("knowledgeName").asText("");
+      if (nodeName.isBlank()) nodeName = id;
+      String stem = question.path("stem").asText("");
       ObjectNode explanation = modelRecommendation && remote.path("reason").isTextual()
           && !remote.path("reason").asText().isBlank()
           && remote.path("reason").asText().length() <= 512
@@ -313,6 +318,7 @@ public class KnowledgeTracingService {
           : reason(id, nodeIndex.getOrDefault(id, obj()), evidence, byKnowledge, ranking.source());
       recommendations.add(obj("questionVersionId", question.get("versionId"), "knowledgeId", id,
           "questionId", question.get("id"), "rank", recommendations.size() + 1,
+          "knowledgeName", truncate(nodeName, 256), "questionStem", truncate(stem, 2000),
           "ucbScore", modelRecommendation ? finite(remote.path("ucbScore")) : null,
           "confidence", modelRecommendation ? unit(remote.path("confidence")) : estimate.get("confidence"), "stddev", estimate.get("stddev"),
           "weight", estimate.get("weight"), "source",
@@ -401,6 +407,18 @@ public class KnowledgeTracingService {
     if (observed != null)
       return obj("code", "REVIEW", "message", "复习已练习的知识点", "sampleCount", observed.count());
     return obj("code", "COLD_START", "message", "该知识点暂无有效作答，推荐练习以建立基线");
+  }
+
+  /**
+   * 截断超长文本，保证响应字段不超过契约约定的 maxLength。
+   *
+   * @param value 原始文本，可为 null
+   * @param max 允许的最大长度
+   * @return 未超长时原样返回，超长时截断到 max
+   */
+  private static String truncate(String value, int max) {
+    if (value == null) return "";
+    return value.length() > max ? value.substring(0, max) : value;
   }
 
   /**
