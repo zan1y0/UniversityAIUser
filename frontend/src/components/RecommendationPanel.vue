@@ -77,7 +77,7 @@ async function load() {  if (!props.subjectId) return;
     })) as unknown as KnowledgeRecommendations;
     const items: Item[] = (result.items ?? []).map((item) => ({
       knowledgeId: item.knowledgeId,
-      knowledgeName: item.knowledgeName || item.questionStem || '知识点',
+      knowledgeName: item.knowledgeName || item.questionStem || item.knowledgeId || '知识点',
       questionStem: item.questionStem || '',
       reason: item.reason?.message || '',
       confidence: item.confidence ?? null,
@@ -163,7 +163,7 @@ onMounted(() => void load());
     <div class="rec-head">
       <div>
         <h3>{{ title || '为你推荐' }}</h3>
-        <p class="rec-sub">依据最近作答与知识追踪掌握度给出建议，最多 3 条；点击即可开始专项练习。</p>
+        <p class="rec-sub">依据最近作答与知识追踪掌握度给出建议，最多 10 条；点击即可开始专项练习。</p>
       </div>
       <span v-if="group?.algorithmVersion" class="rec-level">{{ group.algorithmVersion }}</span>
     </div>

@@ -23,7 +23,9 @@ const type = ref<'daily' | 'weekly' | 'special'>('daily');
 const difficulty = ref<'easy' | 'medium' | 'hard'>('medium');
 const subjectId = ref('');
 const knowledgeId = ref('');
-const trees = ref<Record<string, Array<{ id: string; name: string; depth: number }>>>({});
+const trees = ref<
+  Record<string, Array<{ id: string; name: string; depth: number; parentId: string | null }>>
+>({});
 const session = ref<PracticeSession | null>(null);
 const index = ref(0);
 const picked = ref<string[]>([]);
@@ -40,9 +42,12 @@ const answerStartedAt = ref(Date.now());
 usePageDwell('practice');
 
 const subjects = computed(() => catalog.options('subjectId'));
-const knowledgePoints = computed(() =>
-  (trees.value[subjectId.value] || []).filter((n) => n.depth > 0),
-);
+const knowledgePoints = computed(() => {
+  // 只列叶子知识点：章节级节点在题库里没有题，选中后必然创建练习失败。
+  const list = trees.value[subjectId.value] || [];
+  const parents = new Set(list.map((n) => n.parentId).filter((id): id is string => Boolean(id)));
+  return list.filter((n) => n.depth > 0 && !parents.has(n.id));
+});
 const question = computed<Question | null>(() => session.value?.questions[index.value] ?? null);
 const attempt = computed(() => (question.value ? attempts.value[question.value.id] : undefined));
 const answered = computed(() => Object.keys(attempts.value).length);
@@ -86,6 +91,7 @@ async function loadSubjects() {
           id: n.id,
           name: n.name,
           depth: n.depth,
+          parentId: n.parentId ?? null,
         }));
       } catch {
         // 单科加载失败不影响其它科目

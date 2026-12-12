@@ -73,6 +73,12 @@ const active = computed<Question | null>(
 const subjectLabel = computed(
   () => subjects.find((s) => s.value === subject.value)?.label ?? subject.value,
 );
+const emptyHint = computed(() => {
+  if (examType.value !== PAPER_TYPES[0])
+    return `题库当前只有「${PAPER_TYPES[0]}」，把试卷类型切回「${PAPER_TYPES[0]}」即可查到试卷。`;
+  if (yearText.value) return `年份 ${yearText.value} 没有试卷，清空年份后再试。`;
+  return '该科目暂无试卷，换一个科目再试。';
+});
 
 function uid(): string {
   return crypto.randomUUID();
@@ -328,14 +334,14 @@ onBeforeUnmount(() => {
               </label>
               <label class="field field-narrow">
                 <span>年份（可选）</span>
-                <input v-model="yearText" inputmode="numeric" placeholder="2026" />
+                <input v-model="yearText" inputmode="numeric" placeholder="留空不限" />
               </label>
               <button class="btn" :disabled="busy" @click="search">查询试卷</button>
             </div>
             <p v-if="errorText" class="dash-error">{{ errorText }}</p>
             <div v-if="!papers.length" class="dash-empty">
               <h3>没有匹配的试卷</h3>
-              <p>换一个科目或试卷类型再试；试卷由服务端按版本发布。</p>
+              <p>{{ emptyHint }}</p>
             </div>
             <div v-else class="dash-list">
               <div v-for="paper in papers" :key="paper.id" class="dash-row">
