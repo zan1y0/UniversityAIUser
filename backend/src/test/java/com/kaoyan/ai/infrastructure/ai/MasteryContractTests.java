@@ -12,6 +12,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.kaoyan.ai.persistence.mapper.TeachingMapper;
 import com.kaoyan.ai.persistence.repository.PredictionResultRepository;
 import com.kaoyan.ai.service.analytics.KnowledgeTracingService;
 import com.kaoyan.ai.service.analytics.TrainingSequenceService;
@@ -101,7 +102,7 @@ class MasteryContractTests {
     when(predictor.predict(any())).thenReturn(Optional.of(output()));
     when(sequence.sequence(anyString(), eq(subject), any(Instant.class))).thenReturn(List.of(row(false)));
     return new KnowledgeTracingService(catalog, sequence, predictor, new RuleMasteryPredictor(),
-        mock(PredictionResultRepository.class));
+        mock(PredictionResultRepository.class), mock(TeachingMapper.class));
   }
 
   /**
@@ -126,7 +127,9 @@ class MasteryContractTests {
     when(sequence.sequence(anyString(), eq(subject), any(Instant.class))).thenReturn(rows);
     var result = execute(service, "op139");
     assertTrue(result.path("items").path(1).path("mastery").isNull());
-    assertEquals(100, result.path("items").path(0).path("sampleCount").asInt());
+    // 送模型的 history 只取最近 100 步，但对外 sampleCount 报的是该知识点累计作答证据数，
+    // 否则历史满 100 后窗口滑动会让样本数原地不动，看不到新作答带来的增长。
+    assertEquals(110, result.path("items").path(0).path("sampleCount").asInt());
     execute(service, "op140");
     verify(predictor).predict(argThat(request -> request.path("history").size() == 100
         && request.path("history").path(0).path("attemptNo").asInt() == 11

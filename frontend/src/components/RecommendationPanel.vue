@@ -60,8 +60,14 @@ function reasonOf(item: Item): string {
   return item.reason || '掌握度较低的考点，建议先练';
 }
 
-async function load() {
-  if (!props.subjectId) return;
+/** 后端返回的 asOf 是 UTC 时间，直接截字符串会显示成凌晨，这里按本地时区格式化。 */
+function asOfText(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 16).replace('T', ' ');
+  return date.toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
+}
+
+async function load() {  if (!props.subjectId) return;
   loading.value = true;
   note.value = '';
   group.value = null;
@@ -71,7 +77,7 @@ async function load() {
     })) as unknown as KnowledgeRecommendations;
     const items: Item[] = (result.items ?? []).map((item) => ({
       knowledgeId: item.knowledgeId,
-      knowledgeName: item.knowledgeName || item.questionStem || '知识点',
+      knowledgeName: item.knowledgeName || item.questionStem || item.knowledgeId || '知识点',
       questionStem: item.questionStem || '',
       reason: item.reason?.message || '',
       confidence: item.confidence ?? null,
@@ -157,7 +163,7 @@ onMounted(() => void load());
     <div class="rec-head">
       <div>
         <h3>{{ title || '为你推荐' }}</h3>
-        <p class="rec-sub">依据最近作答与知识追踪掌握度给出建议，最多 3 条；点击即可开始专项练习。</p>
+        <p class="rec-sub">依据最近作答与知识追踪掌握度给出建议，最多 10 条；点击即可开始专项练习。</p>
       </div>
       <span v-if="group?.algorithmVersion" class="rec-level">{{ group.algorithmVersion }}</span>
     </div>
@@ -187,7 +193,7 @@ onMounted(() => void load());
       <span class="muted small">掌握度会随新的作答结果更新</span>
     </div>
     <p v-if="group?.asOf" class="muted small rec-actions">
-      数据截止 {{ group.asOf.slice(0, 16).replace('T', ' ') }}
+      数据截止 {{ asOfText(group.asOf) }}
     </p>
   </section>
 </template>

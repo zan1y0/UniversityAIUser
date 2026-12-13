@@ -1,0 +1,166 @@
+{
+ "userId": "u_te1",
+ "subjectId": "math",
+ "mode": "practice",
+ "history": [
+  {
+   "knowledgeId": "k101",
+   "questionId": "s101",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k255",
+   "questionId": "s255",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k820",
+   "questionId": "s820",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k820",
+   "questionId": "s820",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k94",
+   "questionId": "s94",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k640",
+   "questionId": "s640",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k640",
+   "questionId": "s640",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k101",
+   "questionId": "s101",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k820",
+   "questionId": "s820",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k255",
+   "questionId": "s255",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k820",
+   "questionId": "s820",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k94",
+   "questionId": "s94",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k94",
+   "questionId": "s94",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k640",
+   "questionId": "s640",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k101",
+   "questionId": "s101",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k171",
+   "questionId": "s171",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k171",
+   "questionId": "s171",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k255",
+   "questionId": "s255",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k820",
+   "questionId": "s820",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k820",
+   "questionId": "s820",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k94",
+   "questionId": "s94",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k640",
+   "questionId": "s640",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k171",
+   "questionId": "s171",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k255",
+   "questionId": "s255",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k101",
+   "questionId": "s101",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k255",
+   "questionId": "s255",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k101",
+   "questionId": "s101",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k640",
+   "questionId": "s640",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k255",
+   "questionId": "s255",
+   "correct": 1
+  },
+  {
+   "knowledgeId": "k171",
+   "questionId": "s171",
+   "correct": 1
+  }
+ ],
+ "candidates": [
+  "k101",
+  "k255",
+  "k820",
+  "k94",
+  "k640",
+  "k171"
+ ],
+ "topK": 5
+}

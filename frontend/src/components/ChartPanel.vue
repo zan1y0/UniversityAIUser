@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { init, use, type EChartsType, type EChartsCoreOption } from 'echarts/core';
 import { LineChart, RadarChart, BarChart } from 'echarts/charts';
 import {
@@ -19,7 +19,9 @@ use([
   LegendComponent,
   CanvasRenderer,
 ]);
-const props = defineProps<{ option: EChartsCoreOption; summary: string }>();
+const props = defineProps<{ option: EChartsCoreOption; summary: string; chartHeight?: string }>();
+// 排行榜类图表条数多，需要比默认 210px 更高的容器；不传则沿用 .chart 的默认高度。
+const style = computed(() => (props.chartHeight ? { height: props.chartHeight } : undefined));
 const el = ref<HTMLDivElement>();
 let chart: EChartsType | undefined;
 let observer: ResizeObserver | undefined;
@@ -42,6 +44,6 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <div ref="el" class="chart" role="img" :aria-label="summary"></div>
+  <div ref="el" class="chart" :style="style" role="img" :aria-label="summary"></div>
   <p class="chart-summary">{{ summary }}</p>
 </template>

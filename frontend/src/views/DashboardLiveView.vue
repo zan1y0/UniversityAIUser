@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useAppStore } from '../stores/app';
 import { useCatalogStore } from '../stores/catalog';
 import { execute, type OperationId } from '../api/contract';
+import { analytics } from '../api/analytics';
 import { localDate } from '../domain/logic';
 import ChartPanel from '../components/ChartPanel.vue';
 import AppIcon from '../components/AppIcon.vue';
@@ -163,33 +164,69 @@ const trendOption = computed(() => {
   };
 });
 
-const radarOption = computed(() => {
+// 薄弱点榜单只取最差的若干条：知识点动辄 50 个以上，逐条做雷达轴在固定高度里无法阅读。
+const WEAK_RANK_LIMIT = 15;
+
+const weakRankRows = computed(() => {
   const items = radar.value?.items || [];
+  return items
+    .map((item) => ({
+      name: item.name,
+      percent: item.mastery === null ? 0 : Math.round(item.mastery * 100),
+    }))
+    .sort((a, b) => a.percent - b.percent)
+    .slice(0, WEAK_RANK_LIMIT)
+    .reverse();
+});
+
+const radarOption = computed(() => {
+  const rows = weakRankRows.value;
   return {
-    color: ['#a57051'],
-    radar: {
-      indicator: items.map((i) => ({ name: i.name, max: 100 })),
-      axisName: { color: '#80786b', fontSize: 11 },
-      splitNumber: 3,
+    grid: { left: 8, right: 46, top: 6, bottom: 6, containLabel: true },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    xAxis: {
+      type: 'value',
+      min: 0,
+      max: 100,
+      axisLabel: { color: '#9A9184', fontSize: 11, formatter: '{value}%' },
+      axisLine: { show: false },
+      axisTick: { show: false },
       splitLine: { lineStyle: { color: '#F3F4F6' } },
-      splitArea: { areaStyle: { color: ['#FFFFFF', '#FBFBFE'] } },
-      radius: '65%',
+    },
+    yAxis: {
+      type: 'category',
+      data: rows.map((row) => row.name),
+      axisLabel: { color: '#5C5448', fontSize: 12, width: 88, overflow: 'truncate' },
+      axisLine: { show: false },
+      axisTick: { show: false },
     },
     series: [
       {
-        type: 'radar',
-        symbolSize: 4,
-        lineStyle: { width: 2 },
-        data: [
-          {
-            value: items.map((i) => (i.mastery === null ? 0 : Math.round(i.mastery * 100))),
-            areaStyle: { color: 'rgba(213, 133, 86, 0.14)' },
+        type: 'bar',
+        name: '掌握度',
+        barWidth: 11,
+        data: rows.map((row) => ({
+          value: row.percent,
+          itemStyle: {
+            color: row.percent < 30 ? '#C4674E' : row.percent < 55 ? '#D58556' : '#A57051',
+            borderRadius: [0, 6, 6, 0],
           },
-        ],
+        })),
+        label: {
+          show: true,
+          position: 'right',
+          distance: 6,
+          color: '#80786B',
+          fontSize: 11,
+          formatter: '{c}%',
+        },
       },
     ],
   };
 });
+
+// 容器高度跟条数走，避免固定高度把多条标签压在一起。
+const radarChartHeight = computed(() => `${Math.max(200, weakRankRows.value.length * 24 + 44)}px`);
 
 const weeklySummary = computed(() => weekly.value?.summary || '本周还没有生成学习周报。');
 const weeklySuggestions = computed(() => weekly.value?.suggestions || []);
@@ -355,13 +392,28 @@ async function saveEvent(): Promise<void> {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   form.value.startAt = localTime(-60);
   form.value.endAt = localTime(-30);
   subjectId.value = (subjectOptions.value[0]?.value as string) || '';
+  if (!subjectId.value) {
+    // 首次进入还没有加载过学科时，用数学知识树兜底并登记到学科下拉，
+    // 否则掌握度与推荐会一直停在「还没有加载知识点」的空态。
+    try {
+      const id = await analytics.mathSubjectId(new Date().getFullYear() + 1);
+      catalog.add('subjectId', id, '数学', { id, subjectId: id, name: '数学', discipline: 'math' });
+      subjectId.value = id;
+    } catch {
+      // 兜底失败保持空态，由面板提示先去公共课学习加载学科。
+    }
+  }
   void loadDashboard();
   void loadWeekly();
   void loadRadar();
+  if (subjectId.value) {
+    void loadMastery();
+    void loadRecommendations();
+  }
 });
 </script>
 
@@ -474,12 +526,17 @@ onMounted(() => {
       ><div class="panel-content">
         <section class="card">
           <div class="card-heading">
-            <h2>薄弱知识点雷达</h2>
-            <span class="muted small">掌握度 = 1 - 错误率</span>
+            <h2>薄弱知识点排行</h2>
+            <span class="muted small">按知识追踪模型估算的掌握度从低到高排</span>
           </div>
           <div class="dl-field">
             <label for="radar-subject">学科</label>
-            <select id="radar-subject" v-model="subjectId" class="dl-input" @change="refreshAnalysis">
+            <select
+              id="radar-subject"
+              v-model="subjectId"
+              class="dl-input"
+              @change="refreshAnalysis"
+            >
               <option value="">请选择学科</option>
               <option v-for="item in subjectOptions" :key="String(item.value)" :value="item.value">
                 {{ item.text }}
@@ -491,7 +548,8 @@ onMounted(() => {
           <template v-else-if="radar && radar.items.length">
             <ChartPanel
               :option="radarOption"
-              :summary="`${radar.items.length}个知识点的掌握度雷达，样本不足的知识点按0处理。`"
+              :chart-height="radarChartHeight"
+              :summary="`共${radar.items.length}个知识点，按掌握度从低到高展示最薄弱的${weakRankRows.length}个，样本不足的知识点按0处理。`"
             />
           </template>
           <div v-else class="dash-empty">

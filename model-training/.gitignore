@@ -1,0 +1,30 @@
+# ===== Python 虚拟环境（本机专属，不入库；依赖清单见 requirements.txt）=====
+.venv/
+venv/
+env/
+
+# ===== 数据集与预处理样本（可重新下载 / 脚本再生，不入库）=====
+data/raw/
+data/processed/
+
+# ===== 训练运行产物 =====
+# MLflow 实验运行日志（指标表与图单独保留在 outputs/metrics、outputs/figs）
+outputs/mlruns/
+# pip / 构建临时目录
+.tmp/
+*.tmp
+# 训练过程中的临时输出日志（内容已汇总进 outputs/metrics）
+.tmp_log_*
+
+# ===== Python 缓存 =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# ===== 保留小体积产物目录结构（空目录用 .gitkeep 占位）=====
+!outputs/checkpoints/
+!outputs/metrics/
+!outputs/figs/
+!outputs/samples/
+!outputs/splits/

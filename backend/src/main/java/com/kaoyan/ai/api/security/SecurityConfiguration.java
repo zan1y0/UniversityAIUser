@@ -90,6 +90,12 @@ public class SecurityConfiguration {
         .requestMatchers("/api/v1/auth/me","/api/v1/auth/logout","/api/v1/auth/workspace",
           "/api/v1/auth/email/change","/api/v1/auth/email/change-code","/api/v1/session/logout").authenticated()
         .requestMatchers("/api/v1/profile").hasRole("STUDENT")
+        // 教师端展示指导学生掌握度：只放行这一条读接口，其余 analytics 读写仍限学生本人。
+        .requestMatchers(HttpMethod.GET,"/api/v1/analytics/mastery-estimates")
+          .hasAnyAuthority("student:analytics:read","teacher:analytics:read")
+        // 教师端需要科目 ID 才能请求掌握度，知识树本身是对师生公开的教学资料，只放行这一条读接口。
+        .requestMatchers(HttpMethod.GET,"/api/v1/public-courses/knowledge")
+          .hasAnyRole("STUDENT","TEACHER")
         .requestMatchers("/api/v1/analytics/behavior-events",
           "/api/v1/analytics/behavior/**").hasAnyRole("STUDENT", "TEACHER", "ADMIN")
         .requestMatchers("/api/v1/messages/**").hasAnyRole("STUDENT", "TEACHER")
