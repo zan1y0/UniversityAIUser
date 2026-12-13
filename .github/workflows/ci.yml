@@ -38,15 +38,30 @@ jobs:
         run: python ../scripts/sync-contract.py --check
       - name: 编译、测试与打包
         run: mvn -B -ntp verify
+      - name: 保存浏览器回归使用的后端包
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-e2e-jar
+          path: backend/target/kaoyan-ai-server-0.0.1-SNAPSHOT.jar
+          retention-days: 1
 
   frontend:
     name: 前端（npm）
+    needs: backend
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@v4
+        with:
+          name: backend-e2e-jar
+          path: backend/target
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -60,6 +75,29 @@ jobs:
         run: npm run build
       - name: 安装浏览器
         run: npx playwright install --with-deps chromium
+      - name: 启动浏览器回归使用的独立后端
+        env:
+          APP_LEARNING_KAFKA_ENABLED: "false"
+          APP_MQ_ENABLED: "false"
+          APP_ANALYTICS_RABBIT_ENABLED: "false"
+          APP_REDIS_CACHE_ENABLED: "false"
+          APP_TASK_LEARNING_STATISTICS_ENABLED: "false"
+          LOCAL_STUDENT_PASSWORD: "Local-Password-123456"
+        run: |
+          mkdir -p ../.local-data/ci
+          java -jar ../backend/target/kaoyan-ai-server-0.0.1-SNAPSHOT.jar \
+            --server.port=8080 \
+            --spring.profiles.active=local \
+            '--spring.datasource.url=jdbc:h2:mem:ci_browser;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1' \
+            > ../.local-data/ci/backend.log 2>&1 &
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:8080/api/v1/session/csrf > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat ../.local-data/ci/backend.log
+          exit 1
       - name: 桌面和手机端到端回归
         env:
           PLAYWRIGHT_CHANNEL: chromium
