@@ -68,13 +68,15 @@ public class RedisConnectivityCheck implements ApplicationRunner {
    */
   private String probe() {
     String token = Long.toString(System.nanoTime());
-    cache.put(PROBE_KEY, token, PROBE_TTL);
+    // 每次探测使用独立键：多实例同时启动时共用固定键会互相覆盖，导致“写入后读取不一致”的误报。
+    String key = PROBE_KEY + ":" + token;
+    cache.put(key, token, PROBE_TTL);
     try {
-      String stored = cache.get(PROBE_KEY).orElse("");
+      String stored = cache.get(key).orElse("");
       if (!token.equals(stored)) throw new IllegalStateException("写入后读取的值不一致");
       return cache.ping();
     } finally {
-      cache.delete(PROBE_KEY);
+      cache.delete(key);
     }
   }
 

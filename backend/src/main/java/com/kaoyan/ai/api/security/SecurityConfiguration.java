@@ -93,6 +93,8 @@ public class SecurityConfiguration {
         .requestMatchers("/api/v1/analytics/behavior-events",
           "/api/v1/analytics/behavior/**").hasAnyRole("STUDENT", "TEACHER", "ADMIN")
         .requestMatchers("/api/v1/messages/**").hasAnyRole("STUDENT", "TEACHER")
+        // WebSocket 握手先过这里的鉴权，CONNECT 阶段再复核一次令牌并把 Principal 写进 STOMP 会话
+        .requestMatchers("/api/v1/ws").hasAnyRole("STUDENT", "TEACHER")
         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
         .requestMatchers("/api/v1/teacher/**").hasRole("TEACHER")
         .requestMatchers("/api/v1/teaching/**").hasRole("STUDENT")

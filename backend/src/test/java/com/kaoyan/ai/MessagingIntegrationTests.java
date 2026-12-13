@@ -14,7 +14,6 @@ import com.kaoyan.ai.service.exam.ExamDeadlineService;
 import com.kaoyan.ai.service.job.JobRecovery;
 import com.kaoyan.ai.service.job.JobWorker;
 import com.kaoyan.ai.service.job.PolicyImportService;
-import com.kaoyan.ai.service.messaging.MessagingEvents;
 import com.kaoyan.ai.service.study.ReminderService;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
@@ -52,7 +51,6 @@ class MessagingIntegrationTests {
   @Autowired IdentityMapper identities;
   @Autowired RbacMapper roles;
   @Autowired MessagingMapper messages;
-  @Autowired MessagingEvents events;
   String student, peer, teacher, outsider;
   Client s, p, t, o;
   static final String PASSWORD="MessageTest2026!";
@@ -303,19 +301,5 @@ class MessagingIntegrationTests {
     var noCsrf=new Client();noCsrf.cookie=s.cookie;
     request(noCsrf,"POST","/messages/requests",obj("userId",peer),403);
     roles.revoke(teacher,"TEACHER");request(t,"GET","/messages/overview",null,403);
-  }
-  /**
-   * 验证消息 SSE 只推送已提交状态，当前角色撤销后关闭订阅。
-   *
-   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
-   */
-  @Test void sseEmitsCommittedStateSignalsAndClosesWhenRoleIsRevoked() throws Exception {
-    var stream=request(t,"GET","/messages/events",null,200);
-    assertTrue(stream.getRequest().isAsyncStarted());
-    assertTrue(stream.getResponse().getContentAsString().contains("event:changed"));
-    assertEquals("no", stream.getResponse().getHeader("X-Accel-Buffering"));
-    roles.revoke(teacher,"TEACHER");
-    events.deliver();
-    assertNull(stream.getAsyncResult(2000));
   }
 }

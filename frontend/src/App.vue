@@ -175,6 +175,9 @@ async function switchWorkspace(workspace: string) {
 async function logout() {
   try {
     await backend.logout();
+    // 主动退出：清空本账号持久化的待发队列与内存状态，重新登录后不会自动补发旧消息；
+    // 刷新页面不经过这里，未确认的待发消息仍会恢复为可重试状态。
+    messages.logout();
     app.clearSession();
     router.push('/login');
   } catch (error) {

@@ -552,7 +552,6 @@ export interface Operations {
   msg012: { input: { query?: { "before"?: number; "limit"?: number } }; output: MsgNoticePage };
   msg013: { input: { path: { "id": string } }; output: { "id": number } };
   msg014: { input: {  }; output: { "read": boolean } };
-  msg015: { input: {  }; output: EventPayload };
   authRefresh: { input: {  }; output: undefined };
   schoolOptions: { input: { query?: { "year"?: number } }; output: SchoolOptions };
   op142: { input: { path: { "id": string } }; output: WrongItem };

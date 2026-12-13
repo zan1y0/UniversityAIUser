@@ -9,7 +9,6 @@ import static org.mockito.Mockito.*;
 
 import com.kaoyan.ai.service.event.EventService;
 import com.kaoyan.ai.service.job.JobWorker;
-import com.kaoyan.ai.service.messaging.MessagingEvents;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.*;
@@ -27,7 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * 可选的真实 broker 验证，使用专用测试容器和端口，不接触开发队列。
  * 真实 RabbitMQ 消费、重试死信、广播及事务提交后发布的测试，验证正常流程、关键边界及回归行为。
  * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
- * <p>主要协作依赖：{@code RabbitTemplate rabbit}；{@code AmqpAdmin admin}；{@code MqProperties properties}；{@code MqPublisher publisher}；{@code PlatformTransactionManager transactions}；{@code JobWorker worker}；{@code EventService events}；{@code MessagingEvents messages}。</p>
+ * <p>主要协作依赖：{@code RabbitTemplate rabbit}；{@code AmqpAdmin admin}；{@code MqProperties properties}；{@code MqPublisher publisher}；{@code PlatformTransactionManager transactions}；{@code JobWorker worker}；{@code EventService events}。</p>
  */
 @EnabledIfEnvironmentVariable(named = "RUN_RABBITMQ_TESTS", matches = "true")
 @SpringBootTest(properties = {
@@ -44,7 +43,6 @@ class RabbitDeliveryIntegrationTests {
   @Autowired PlatformTransactionManager transactions;
   @MockBean JobWorker worker;
   @MockBean EventService events;
-  @MockBean MessagingEvents messages;
 
   /**
    * 清理真实消息队列测试创建的队列、连接或消息状态。
@@ -85,7 +83,7 @@ class RabbitDeliveryIntegrationTests {
       assertEquals(new EventBroadcast("broadcast-user", "event-1"), rabbit.receiveAndConvert(second.getName(), 5000));
       verify(events, timeout(5000)).deliverToUser("broadcast-user");
       publisher.onBusinessChanged(new com.kaoyan.ai.infrastructure.cache.BusinessDataChanged());
-      verify(messages, timeout(5000).atLeastOnce()).deliver();
+      verify(events, timeout(5000).atLeastOnce()).deliver();
     } finally { admin.deleteQueue(second.getName()); }
   }
 

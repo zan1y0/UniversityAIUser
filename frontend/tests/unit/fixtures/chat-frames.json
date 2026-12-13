@@ -1,0 +1,72 @@
+{
+  "message": {
+    "type": "message",
+    "message": {
+      "id": 41,
+      "senderId": "u-sender",
+      "recipientId": "u-receiver",
+      "clientId": "client-1",
+      "content": "收到请回复",
+      "createdAt": "2026-12-11T21:40:00+08:00"
+    },
+    "person": { "id": "u-sender", "displayName": "林同学" }
+  },
+  "message-sender-view": {
+    "type": "message",
+    "message": {
+      "id": 41,
+      "senderId": "u-sender",
+      "recipientId": "u-receiver",
+      "clientId": "client-1",
+      "content": "收到请回复",
+      "createdAt": "2026-12-11T21:40:00+08:00"
+    },
+    "person": { "id": "u-receiver", "displayName": "陈同学" }
+  },
+  "message-bad-person": {
+    "type": "message",
+    "message": {
+      "id": 41,
+      "senderId": "u-sender",
+      "recipientId": "u-receiver",
+      "clientId": "client-1",
+      "content": "收到请回复",
+      "createdAt": "2026-12-11T21:40:00+08:00"
+    },
+    "person": { "id": "u-stranger", "displayName": "陌生人" }
+  },
+  "ack": {
+    "type": "ack",
+    "clientId": "client-1",
+    "messageId": 41,
+    "message": {
+      "id": 41,
+      "senderId": "u-sender",
+      "recipientId": "u-receiver",
+      "clientId": "client-1",
+      "content": "收到请回复",
+      "createdAt": "2026-12-11T21:40:00+08:00"
+    }
+  },
+  "nak": {
+    "type": "nak",
+    "clientId": "client-1",
+    "code": "NOT_FRIENDS",
+    "message": "你们还不是好友，无法发送消息",
+    "retryable": false
+  },
+  "read": {
+    "type": "read",
+    "peerId": "u-sender",
+    "lastReadId": 41,
+    "readerId": "u-receiver"
+  },
+  "bare": {
+    "id": 41,
+    "senderId": "u-sender",
+    "recipientId": "u-receiver",
+    "clientId": "client-1",
+    "content": "收到请回复",
+    "createdAt": "2026-12-11T21:40:00+08:00"
+  }
+}

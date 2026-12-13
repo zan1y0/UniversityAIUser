@@ -262,9 +262,17 @@ public class EventService {
         c.emitter.send(SseEmitter.event().comment("heartbeat"));
         c.ping = System.currentTimeMillis();
       }
-    } catch (Exception e) {
+    } catch (ApiException e) {
+      // 主动终止（登录失效/权限撤销）：连接本身还可写，正常完成以通知客户端。
       clients.remove(c);
-      c.emitter.complete();
+      try {
+        c.emitter.complete();
+      } catch (Exception ignored) {
+        // 连接已随容器关闭，忽略重复完成。
+      }
+    } catch (Exception e) {
+      // 写失败说明对端连接已断：容器会自行回收，此处再 complete 会触发一次注定失败的错误派发。
+      clients.remove(c);
     }
   }
 }

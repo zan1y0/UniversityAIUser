@@ -10,6 +10,7 @@ import com.kaoyan.ai.common.ApiException;
 import com.kaoyan.ai.persistence.entity.MessagingModels.*;
 import com.kaoyan.ai.persistence.mapper.MessagingMapper;
 import java.util.*;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,12 +22,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MessagingService {
   private final MessagingMapper db;
+  private final ApplicationEventPublisher events;
   /**
    * 创建MessagingService实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
    *
    * @param db 业务持久化访问组件
+   * @param events 领域信号发布器；实时通道只在事务提交后消费，回滚不会推送成功事件
    */
-  public MessagingService(MessagingMapper db) { this.db = db; }
+  public MessagingService(MessagingMapper db, ApplicationEventPublisher events) {
+    this.db = db;
+    this.events = events;
+  }
   /**
    * 生成消息业务输入错误，供字段校验及非法操作统一返回。
    *
@@ -138,6 +144,8 @@ public class MessagingService {
     String request = id();
     if (previous == null) db.insertRequest(request, pair[0], pair[1], user, peer, greeting, now());
     else db.renewRequest(request, pair[0], pair[1], user, peer, greeting, now());
+    events.publishEvent(new MessagingSignals.Friend(user, peer, "request"));
+    events.publishEvent(new MessagingSignals.Friend(peer, user, "request"));
     return obj("id", request);
   }
   /**
@@ -160,6 +168,9 @@ public class MessagingService {
     boolean accept = body.path("accept").asBoolean();
     if (accept && !friends(user, request.senderId())) db.addFriend(pair[0], pair[1], now());
     db.respond(id, accept ? "accepted" : "rejected", now());
+    String action = accept ? "accepted" : "rejected";
+    events.publishEvent(new MessagingSignals.Friend(user, request.senderId(), action));
+    events.publishEvent(new MessagingSignals.Friend(request.senderId(), user, action));
     return obj("id", id);
   }
   /**
@@ -174,6 +185,8 @@ public class MessagingService {
   public JsonNode removeFriend(String user, String peer) {
     var pair = lockPair(user, peer, false);
     db.removeFriend(pair[0], pair[1]);
+    events.publishEvent(new MessagingSignals.Friend(user, peer, "removed"));
+    events.publishEvent(new MessagingSignals.Friend(peer, user, "removed"));
     return obj("id", peer);
   }
   /**
@@ -216,6 +229,22 @@ public class MessagingService {
    */
   @Transactional
   public JsonNode send(String user, String peer, JsonNode body) {
+    return sendOutcome(user, peer, body).message();
+  }
+  /**
+   * 校验好友关系及消息内容，以客户端消息标识保证发送幂等后持久化聊天记录。
+   * <p>REST 与 WebSocket 共用这一条写入路径：同一个 clientId 重试返回原消息，正文或接收者不同则报冲突。
+   * 事务内只发布 {@link MessagingSignals.MessageSent}，实时推送由提交后监听器执行；回滚不会产生成功事件。</p>
+   * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
+   * <p>业务拒绝：IDEMPOTENCY_CONFLICT：同一个发送编号不能用于不同消息；NOT_FRIENDS：请先添加好友，通过验证后才能聊天。</p>
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param peer 聊天对方用户 ID
+   * @param body 请求正文或待写入的业务 JSON
+   * @return 消息正文及其是否首次写入；幂等重试时 created 为 false
+   */
+  @Transactional
+  public SendOutcome sendOutcome(String user, String peer, JsonNode body) {
     String content = text(body, "content", 2000, true), client = text(body, "clientId", 36, true);
     invalid(client.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"), "clientId 必须为 UUID");
     lockPair(user, peer, true);
@@ -223,11 +252,13 @@ public class MessagingService {
     if (previous != null) {
       if (!previous.recipientId().equals(peer) || !previous.content().equals(content))
         throw new ApiException(409, "IDEMPOTENCY_CONFLICT", "同一个发送编号不能用于不同消息");
-      return MAPPER.valueToTree(previous);
+      return new SendOutcome(MAPPER.valueToTree(previous), false);
     }
     if (!friends(user, peer)) throw new ApiException(403, "NOT_FRIENDS", "请先添加好友，通过验证后才能聊天");
     db.send(user, peer, client, content, now());
-    return MAPPER.valueToTree(db.byClient(user, client));
+    var saved = db.byClient(user, client);
+    events.publishEvent(new MessagingSignals.MessageSent(saved));
+    return new SendOutcome(MAPPER.valueToTree(saved), true);
   }
   /**
    * 检查客户端展示过的消息游标属于当前会话，再单调推进已读位置。
@@ -247,7 +278,9 @@ public class MessagingService {
     Long previous = db.readPosition(user, peer);
     if (previous == null) db.insertRead(user, peer, id);
     else db.updateRead(user, peer, id);
-    return obj("lastReadId", Math.max(id, previous == null ? 0 : previous));
+    long effective = Math.max(id, previous == null ? 0 : previous);
+    if (previous == null || effective > previous) events.publishEvent(new MessagingSignals.Read(user, peer, effective));
+    return obj("lastReadId", effective);
   }
   /**
    * 按当前用户及游标读取教学通知，并受分页上限约束。
@@ -281,6 +314,7 @@ public class MessagingService {
   public JsonNode readNotice(String user, long id) {
     if (db.ownsNotice(user, id) == 0) throw ApiException.missing();
     db.readNotice(user, id);
+    events.publishEvent(new MessagingSignals.Notice(user, id, "read"));
     return obj("id", id);
   }
   /**
@@ -291,10 +325,16 @@ public class MessagingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @Transactional
-  public JsonNode readAllNotices(String user) { db.readAllNotices(user); return obj("read", true); }
+  public JsonNode readAllNotices(String user) {
+    db.readAllNotices(user);
+    events.publishEvent(new MessagingSignals.Notice(user, 0L, "readAll"));
+    return obj("read", true);
+  }
   /**
-   * 调用方与任务写入共用同一事务；SSE 只在提交后读取到变化。
    * 在教学写入事务中创建任务相关通知，使用事件标识防止重复通知。
+   * <p>写入后立即在<b>原事务内</b>发布通知事件：{@link com.kaoyan.ai.infrastructure.realtime.ChatRealtimeGateway}
+   * 以 AFTER_COMMIT 消费，提交成功才推送给所属用户，事务回滚则不推送。RabbitMQ 关闭时，
+   * 单实例内的新增教学通知仍通过该事件实时到达。</p>
    * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
    *
    * @param owner 资源所属用户或 public 公开归属
@@ -307,5 +347,7 @@ public class MessagingService {
   @Transactional
   public void notifyTask(String owner, String actor, String task, String kind, String title, String content) {
     db.notifyTask(owner, actor, task, kind, title, content.length() > 2000 ? content.substring(0, 2000) : content, now());
+    // 通知 ID 由数据库生成但 Mapper 不返回；前端收到事件只需刷新未读，因此这里用 0 表示“有新通知”。
+    events.publishEvent(new MessagingSignals.Notice(owner, 0L, kind));
   }
 }

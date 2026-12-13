@@ -1,0 +1,238 @@
+package com.kaoyan.ai.infrastructure.realtime;
+
+import static com.kaoyan.ai.common.Jsons.obj;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.kaoyan.ai.persistence.entity.MessagingModels.Chat;
+import com.kaoyan.ai.persistence.entity.MessagingModels.Person;
+import com.kaoyan.ai.persistence.mapper.MessagingMapper;
+import com.kaoyan.ai.service.messaging.MessagingSignals;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+/**
+ * 站内消息实时网关：把“事务已提交”的业务结果按接收人推送到个人队列。
+ * <p>推送内容直接包含消息正文，客户端不再需要“收到变更 → 再查一遍”；ACK 只代表业务层已受理并提交，
+ * 与“接收端已收到”是两个概念。业务事件全部以 {@link TransactionPhase#AFTER_COMMIT} 消费，回滚时不会推送成功事件。</p>
+ * <p>目的地约定：正文 /user/queue/messages，业务确认 /user/queue/acks，其他状态 /user/queue/events，
+ * 在线状态 /user/queue/presence。这些目的地只对本人可见，由入站拦截器限制订阅。</p>
+ */
+@Component
+public class ChatRealtimeGateway {
+  private static final Logger log = LoggerFactory.getLogger(ChatRealtimeGateway.class);
+
+  /** 消息正文队列。 */
+  public static final String MESSAGES = "/queue/messages";
+  /** 业务确认队列；ACK 丢失时客户端用原 clientId 重试。 */
+  public static final String ACKS = "/queue/acks";
+  /** 已读、好友、通知、同步等状态事件队列。 */
+  public static final String EVENTS = "/queue/events";
+  /** 好友在线状态队列；与当前用户自身连接状态分开发送。 */
+  public static final String PRESENCE = "/queue/presence";
+
+  /** 业务拒绝类错误码：前端保留失败消息但不再自动重试。 */
+  private static final java.util.Set<String> NON_RETRYABLE = java.util.Set.of(
+      "VALIDATION_FAILED", "IDEMPOTENCY_CONFLICT", "NOT_FRIENDS", "PEER_NOT_FOUND", "FORBIDDEN",
+      "ROLE_NOT_ASSIGNED", "UNAUTHENTICATED");
+
+  private final SimpMessagingTemplate ws;
+  private final MessagingMapper db;
+  private final ChatPresence presence;
+  private final ChatSessions sessions;
+
+  /**
+   * @param ws STOMP 消息模板
+   * @param db 用于读取好友列表的持久化访问组件
+   * @param presence 在线状态
+   * @param sessions 本地连接注册表，用于广播同步与快照
+   */
+  public ChatRealtimeGateway(SimpMessagingTemplate ws, MessagingMapper db, ChatPresence presence,
+      ChatSessions sessions) {
+    this.ws = ws;
+    this.db = db;
+    this.presence = presence;
+    this.sessions = sessions;
+    // 连接真正移除时统一清理在线状态，避免拦截器与传输层各自清理导致重复事件。
+    this.sessions.onDetach(connection -> presence.leave(connection.userId(), connection.connectionId()));
+  }
+
+  /**
+   * 消息提交成功后推送给接收方与发送方的其它连接；同一用户的所有设备都会收到同一份正文。
+   *
+   * @param signal 已提交的消息
+   */
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+  public void onMessageSent(MessagingSignals.MessageSent signal) {
+    Chat message = signal.message();
+    // 正文帧里的 person 是“该帧接收方视角的对方资料”：接收方看到发送者，发送方看到接收者。
+    // 发送方首次建会话需要对方展示名；接收方第一次收到该发送者时也要能直接补会话摘要。
+    var senderPerson = person(message.senderId());
+    var recipientPerson = person(message.recipientId());
+    send(message.recipientId(), MESSAGES, obj("type", "message", "message", message, "person", senderPerson));
+    send(message.senderId(), MESSAGES, obj("type", "message", "message", message, "person", recipientPerson));
+  }
+
+  /**
+   * 已读位置推进后通知对端；双方各自看到“对方读到哪一条”。
+   * <p>帧里显式带 readerId：接收方据此区分“我（本人）在其它设备读到这里”与“对方已读到这里”，
+   * 不再靠 peerId 的方向猜测。</p>
+   *
+   * @param signal 已读信号
+   */
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+  public void onRead(MessagingSignals.Read signal) {
+    send(signal.peerId(), EVENTS,
+        obj("type", "read", "readerId", signal.readerId(), "peerId", signal.readerId(), "lastReadId", signal.lastReadId()));
+    send(signal.readerId(), EVENTS,
+        obj("type", "read", "readerId", signal.readerId(), "peerId", signal.peerId(), "lastReadId", signal.lastReadId()));
+  }
+
+  /**
+   * 好友关系变化后通知双方刷新列表与聊天入口。
+   *
+   * @param signal 好友信号
+   */
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+  public void onFriend(MessagingSignals.Friend signal) {
+    send(signal.userId(), EVENTS, obj("type", "friend", "peerId", signal.peerId(), "action", signal.action()));
+  }
+
+  /**
+   * 教学通知变化后通知所属用户刷新未读数。
+   *
+   * @param signal 通知信号
+   */
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+  public void onNotice(MessagingSignals.Notice signal) {
+    send(signal.ownerId(), EVENTS, obj("type", "notice", "id", signal.id(), "kind", signal.kind()));
+  }
+
+  /**
+   * 在线状态翻转后只通知好友，非好友无法得知任何状态。
+   *
+   * @param signal 在线状态信号
+   */
+  @EventListener
+  public void onPresence(ChatSignals.PresenceChanged signal) {
+    for (Person friend : safeFriends(signal.userId())) {
+      if (sessions.count(friend.id()) == 0) continue;
+      send(friend.id(), PRESENCE, obj("type", "presence", "userId", signal.userId(), "online", signal.online()));
+    }
+  }
+
+  /**
+   * 在客户端完成订阅后下发好友在线快照与本人连接数，并触发一次补拉信号。
+   * <p>“本人连接状态”与“好友在线状态”分成两条消息，客户端分别维护；快照必须等订阅建立之后再发，
+   * 否则消息会因为没有订阅者而丢失。</p>
+   *
+   * @param userId 用户 ID
+   */
+  public void snapshot(String userId) {
+    var items = new ArrayList<JsonNode>();
+    for (Person friend : safeFriends(userId)) items.add(obj("userId", friend.id(), "online", presence.online(friend.id())));
+    send(userId, PRESENCE, obj("type", "presence-snapshot", "items", items));
+    send(userId, PRESENCE, obj("type", "connection", "connections", sessions.count(userId)));
+    send(userId, EVENTS, obj("type", "sync"));
+  }
+
+  /**
+   * 跨实例广播：本实例所有连接收到“需要同步”的轻量信号，由客户端按需补拉。
+   */
+  public void broadcastSync() {
+    var seen = new java.util.HashSet<String>();
+    for (var connection : sessions.all())
+      if (seen.add(connection.userId())) send(connection.userId(), EVENTS, obj("type", "sync"));
+  }
+
+  /**
+   * MQ 恢复后向本实例所有已连接的聊天用户补发一次同步信号。
+   *
+   * <p>与普通 sync 的区别只在 {@code reason} 字段：客户端据此知道断线期间可能漏了消息，
+   * 需要完整补拉（会话摘要、未读、打开会话的历史），而普通 sync 只做常规合并。
+   * 是否发送由调用方按“本实例消费者已恢复”判定，且每次断线只发一次。
+   */
+  public void broadcastRecovery() {
+    var seen = new java.util.HashSet<String>();
+    for (var connection : sessions.all())
+      if (seen.add(connection.userId())) send(connection.userId(), EVENTS, obj("type", "sync", "reason", "mq-recovered"));
+  }
+
+  /**
+   * 指定用户的所有本实例连接收到同步信号。
+   *
+   * @param userId 用户 ID
+   */
+  public void deliverToUser(String userId) { send(userId, EVENTS, obj("type", "sync")); }
+
+  /**
+   * 推送业务成功确认。只代表“服务端已提交数据库”，不代表接收端已收到；
+   * 帧里同时带数据库消息 ID（{@code messageId}）与完整正文，客户端据此落库、去重和重试。
+   */
+  public void ack(String userId, String clientId, JsonNode message) {
+    send(userId, ACKS, obj("type", "ack", "clientId", clientId,
+        "messageId", message == null ? null : message.path("id"), "message", message));
+  }
+
+  /**
+   * 推送业务失败确认（{@code type=nak}），携带稳定错误码、说明与是否可重试。
+   * <p>可重试错误（网络、锁冲突、内部错误）前端保留待发消息并用原 clientId 重试；
+   * 业务拒绝（校验失败、幂等冲突、非好友、权限变化）保留消息但标记为不可重试，避免无意义重发。</p>
+   */
+  public void nak(String userId, String clientId, String code, String message) {
+    send(userId, ACKS, obj("type", "nak", "clientId", clientId, "code", code, "message", message,
+        "retryable", retryable(code)));
+  }
+
+  /** 当前结论下可重试的错误码；其余一律视为业务拒绝。 */
+  public static boolean retryable(String code) {
+    return !NON_RETRYABLE.contains(code);
+  }
+
+  /** 发送者展示信息；查询失败时退回只带 ID，接收方仍能建立会话。 */
+  private JsonNode person(String userId) {
+    try {
+      Person person = db.person(userId);
+      return person == null ? obj("id", userId, "displayName", null) : obj("id", person.id(), "displayName", person.displayName());
+    } catch (RuntimeException error) {
+      log.warn("发送者展示信息读取失败：{}", error.getMessage());
+      return obj("id", userId, "displayName", null);
+    }
+  }
+
+  /** 好友 ID 列表；查询失败时返回空列表，实时通道不应因好友查询失败而抛错。 */
+  private List<Person> safeFriends(String userId) {
+    try {
+      var friends = db.friendsOf(userId);
+      return friends == null ? List.of() : friends;
+    } catch (RuntimeException error) {
+      log.warn("好友列表读取失败，跳过本次状态推送：{}", error.getMessage());
+      return List.of();
+    }
+  }
+
+  private void send(String userId, String destination, JsonNode payload) {
+    if (userId == null || userId.isBlank()) return;
+    try {
+      ws.convertAndSendToUser(userId, destination, payload);
+    } catch (RuntimeException error) {
+      // 推送失败不影响业务提交：客户端重连后按数据库补拉。
+      log.warn("实时推送失败({})：{}", destination, error.getMessage());
+    }
+  }
+
+  /** 供调试与健康检查使用：用户在线好友的快照。 */
+  public Map<String, Boolean> friends(String userId) {
+    var result = new LinkedHashMap<String, Boolean>();
+    for (Person friend : safeFriends(userId)) result.put(friend.id(), presence.online(friend.id()));
+    return result;
+  }
+}

@@ -1,5 +1,5 @@
 /**
- * 文件说明：站内消息 HTTP 接口入口，提供好友、会话、聊天、通知及消息 SSE 订阅功能。
+ * 文件说明：站内消息 HTTP 接口入口，提供好友、会话、聊天和通知查询功能；实时正文推送由 WebSocket 通道负责。
  */
 package com.kaoyan.ai.api.controller;
 
@@ -8,37 +8,34 @@ import static com.kaoyan.ai.common.Jsons.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.kaoyan.ai.api.contract.ContractRegistry;
 import com.kaoyan.ai.service.auth.SessionService;
-import com.kaoyan.ai.service.messaging.MessagingEvents;
 import com.kaoyan.ai.service.messaging.MessagingService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
- * 站内消息 HTTP 接口入口，提供好友、会话、聊天、通知及消息 SSE 订阅功能。
- * <p>职责边界：接收和绑定 HTTP 参数，读取当前请求身份并调用业务服务；数据持久化和核心业务规则由下层服务处理。</p>
- * <p>接口范围：{@code GET /api/v1/messages/overview}；{@code GET /api/v1/messages/users}；{@code GET /api/v1/messages/friends}；{@code DELETE /api/v1/messages/friends/{id}}；{@code GET /api/v1/messages/requests}；{@code POST /api/v1/messages/requests}；{@code POST /api/v1/messages/requests/{id}/respond}；{@code GET /api/v1/messages/conversations}；{@code GET /api/v1/messages/chats/{id}}；{@code POST /api/v1/messages/chats/{id}}；{@code POST /api/v1/messages/chats/{id}/read}；{@code GET /api/v1/messages/notices}；{@code POST /api/v1/messages/notices/{id}/read}；{@code POST /api/v1/messages/notices/read-all}；{@code GET /api/v1/messages/events}。</p>
- * <p>主要协作依赖：{@code MessagingService messages}；{@code MessagingEvents events}；{@code SessionService sessions}；{@code ContractRegistry contract}。</p>
+ * 站内消息 HTTP 接口入口，提供好友、会话、聊天和通知查询功能。
+ * <p>职责边界：接收和绑定 HTTP 参数，读取当前请求身份并调用业务服务；数据持久化和核心业务规则由下层服务处理。
+ * 站内消息正文改由 {@code /api/v1/ws} 的 STOMP 通道推送，本入口不再提供 {@code GET /api/v1/messages/events}。</p>
+ * <p>接口范围：{@code GET /api/v1/messages/overview}；{@code GET /api/v1/messages/users}；{@code GET /api/v1/messages/friends}；{@code DELETE /api/v1/messages/friends/{id}}；{@code GET /api/v1/messages/requests}；{@code POST /api/v1/messages/requests}；{@code POST /api/v1/messages/requests/{id}/respond}；{@code GET /api/v1/messages/conversations}；{@code GET /api/v1/messages/chats/{id}}；{@code POST /api/v1/messages/chats/{id}}；{@code POST /api/v1/messages/chats/{id}/read}；{@code GET /api/v1/messages/notices}；{@code POST /api/v1/messages/notices/{id}/read}；{@code POST /api/v1/messages/notices/read-all}。</p>
+ * <p>主要协作依赖：{@code MessagingService messages}；{@code SessionService sessions}；{@code ContractRegistry contract}。</p>
  */
 @RestController
 @RequestMapping("/api/v1/messages")
 public class MessagingController {
   private final MessagingService messages;
-  private final MessagingEvents events;
   private final SessionService sessions;
   private final ContractRegistry contract;
   /**
    * 创建MessagingController实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
    *
    * @param messages 站内消息业务服务
-   * @param events 持久化事件发布和 SSE 推送服务
    * @param sessions 请求身份和会话辅助服务
    * @param contract OpenAPI 契约注册及校验组件
    */
-  public MessagingController(MessagingService messages, MessagingEvents events, SessionService sessions, ContractRegistry contract) {
-    this.messages = messages; this.events = events; this.sessions = sessions; this.contract = contract;
+  public MessagingController(MessagingService messages, SessionService sessions, ContractRegistry contract) {
+    this.messages = messages; this.sessions = sessions; this.contract = contract;
   }
   /**
    * 读取当前已认证用户标识，作为好友、会话和通知的访问归属。
@@ -240,18 +237,4 @@ public class MessagingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/notices/read-all") public ResponseEntity<?> readAll(HttpServletRequest r) { return ok(r, messages.readAllNotices(user(r, "msg014", null, Map.of()))); }
-  /**
-   * 建立当前用户站内消息 SSE 订阅，由消息事件服务负责身份复核及连接生命周期。
-   * <p>HTTP 接口：{@code GET /api/v1/messages/events}；操作标识：{@code msg015}。</p>
-   * <p>契约说明：订阅消息状态变更 SSE。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。</p>
-   * <p>响应约定：200 changed 事件仅提示状态变化；重连后重新读取数据库记录，不携带消息正文。。</p>
-   *
-   * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
-   * @return 包含 HTTP 状态、响应头及约定正文的接口响应
-   */
-  @GetMapping(value="/events", produces=MediaType.TEXT_EVENT_STREAM_VALUE)
-  public ResponseEntity<SseEmitter> events(HttpServletRequest r) {
-    user(r, "msg015", null, Map.of());
-    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("X-Accel-Buffering", "no").body(events.subscribe(r));
-  }
 }

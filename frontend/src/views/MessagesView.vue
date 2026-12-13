@@ -25,6 +25,7 @@ import {
 } from '../api/messages';
 import { useAppStore } from '../stores/app';
 import { useMessagesStore } from '../stores/messages';
+import { insertChatMessage, laterCursor, mergeChatHistory, unconfirmedQueued } from '../realtime/chat-state';
 
 const app = useAppStore(),
   inbox = useMessagesStore(),
@@ -32,8 +33,8 @@ const app = useAppStore(),
 const tab = ref<'chats' | 'contacts'>('chats');
 const panel = ref<'empty' | 'chat' | 'requests' | 'notices'>('empty');
 const friends = ref<Person[]>([]),
-  requests = ref<FriendRequest[]>([]),
-  conversations = ref<Conversation[]>([]);
+  requests = ref<FriendRequest[]>([]);
+const conversations = computed<Conversation[]>(() => inbox.conversations);
 const notices = ref<TeachingNotice[]>([]),
   history = ref<ChatMessage[]>([]);
 const selected = ref<Person | null>(null),
@@ -57,9 +58,6 @@ const query = ref(''),
   searched = ref(false);
 const searchBusy = ref(false),
   searchingError = ref('');
-const pending = ref<
-  { clientId: string; peer: string; content: string; state: 'sending' | 'failed' }[]
->([]);
 const emoji = ['😀', '😊', '👍', '❤️', '🎉', '🙏', '💪', '📚', '✅', '🌹', '🤔', '加油！'];
 const shownFriends = computed(() =>
   friends.value.filter((p) => p.displayName.toLowerCase().includes(filter.value.toLowerCase())),
@@ -70,9 +68,7 @@ const shownChats = computed(() =>
   ),
 );
 const visiblePending = computed(() =>
-  pending.value.filter(
-    (m) => m.peer === selected.value?.id && !history.value.some((h) => h.clientId === m.clientId),
-  ),
+  unconfirmedQueued(inbox.queued, history.value, selected.value?.id, app.user?.id || ''),
 );
 const requestStatus = { pending: '等待验证', accepted: '已添加', rejected: '已拒绝' };
 let disposed = false,
@@ -102,14 +98,13 @@ async function bottom() {
   stream.value?.scrollTo({ top: stream.value.scrollHeight });
 }
 async function readDisplayed() {
+  // 等视图把新消息渲染进 DOM、自动滚动完成后再判断“已展示到可读范围”。
+  await nextTick();
   const peer = selected.value?.id,
     last = history.value.at(-1)?.id;
-  if (document.hidden || panel.value !== 'chat' || !peer || !last || !nearBottom()) return;
-  const conversation = conversations.value.find((c) => c.id === peer);
-  if (!conversation?.unread) return;
-  await messagesApi.readChat(peer, last);
-  if (selected.value?.id === peer) conversation.unread = 0;
-  await inbox.refresh();
+  if (disposed || document.hidden || panel.value !== 'chat' || !peer || !last || !nearBottom()) return;
+  // 不以“未读数是否大于 0”决定是否提交：抵边即为已展示，游标由 Store 单调推进并合并并发请求。
+  await inbox.markRead(peer, last);
 }
 async function loadChat(older = false, scroll = false) {
   const peer = selected.value?.id,
@@ -133,13 +128,13 @@ async function loadChat(older = false, scroll = false) {
       more = page.hasMore;
     }
   }
-  const merged = new Map<number, ChatMessage>();
-  for (const item of [...history.value, ...result.items]) merged.set(item.id, item);
-  history.value = [...merged.values()].sort((a, b) => a.id - b.id);
+  // 按数据库 ID 去重、按 ID 升序合并；原地合并保留查询期间实时到达的正文。
+  mergeChatHistory(history.value, result.items);
   if (older || firstLoad) historyMore.value = result.hasMore;
   // 刷新末页时保留已加载的历史；旧页按钮的状态由首次/向前加载决定。
   isFriend.value = result.friend;
-  peerReadId.value = result.peerReadId;
+  // 历史查询可能晚于实时“已读”事件返回：对方已读游标只能前进，不能被较旧的历史值覆盖。
+  peerReadId.value = laterCursor(peerReadId.value, result.peerReadId);
   await nextTick();
   if (older && stream.value)
     stream.value.scrollTop = oldTop + stream.value.scrollHeight - oldHeight;
@@ -153,15 +148,11 @@ async function refresh() {
   }
   refreshing = true;
   try {
-    const [f, r, c] = await Promise.all([
-      messagesApi.friends(),
-      messagesApi.requests(),
-      messagesApi.conversations(),
-    ]);
+    const [f, r] = await Promise.all([messagesApi.friends(), messagesApi.requests()]);
+    await inbox.refreshConversations();
     if (disposed) return;
     friends.value = f.items;
     requests.value = r.items;
-    conversations.value = c.items;
     if (panel.value === 'chat') await loadChat(false, nearBottom());
     if (panel.value === 'notices') {
       const page = await messagesApi.notices();
@@ -186,6 +177,7 @@ async function openChat(person: Person) {
   selection++;
   selected.value = person;
   panel.value = 'chat';
+  inbox.activePeer = person.id;
   showMenu.value = false;
   history.value = [];
   historyMore.value = false;
@@ -206,11 +198,13 @@ function back() {
   selection++;
   panel.value = 'empty';
   selected.value = null;
+  inbox.activePeer = null;
 }
 async function openNotices() {
   selection++;
   panel.value = 'notices';
   selected.value = null;
+  inbox.activePeer = null;
   notices.value = [];
   loading.value = true;
   try {
@@ -259,36 +253,14 @@ async function moreNotices() {
     noticesMore.value = page.hasMore;
   });
 }
-async function transmit(message: (typeof pending.value)[number]) {
-  message.state = 'sending';
-  try {
-    const sent = await messagesApi.send(message.peer, message.clientId, message.content);
-    pending.value = pending.value.filter((m) => m.clientId !== message.clientId);
-    if (!disposed && selected.value?.id === message.peer) {
-      if (!history.value.some((m) => m.id === sent.id)) history.value.push(sent);
-      await bottom();
-    }
-    await inbox.refresh();
-    await refresh();
-  } catch (failure) {
-    message.state = 'failed';
-    error.value = describe(failure);
-  }
-}
 async function send() {
   if (!draft.value.trim() || !selected.value || !isFriend.value || draft.value.length > 2000)
     return;
-  const message = {
-    clientId: crypto.randomUUID(),
-    peer: selected.value.id,
-    content: draft.value.trim(),
-    state: 'sending' as const,
-  };
-  pending.value.push(message);
+  // 入队与投递都由 store 负责：页面切走、刷新或断线都不会丢，重试沿用同一 clientId。
+  inbox.send(selected.value.id, draft.value);
   draft.value = '';
   showEmoji.value = false;
   await bottom();
-  await transmit(message);
 }
 function keydown(event: KeyboardEvent) {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -381,6 +353,29 @@ watch(
     if (!document.hidden) void refresh();
   },
 );
+const stopMessageHook = inbox.onMessage((message) => {
+  // 会话展示名由 Store 首次建立会话时补齐；这里只处理当前打开的窗口。
+  const peer = selected.value?.id;
+  if (disposed || !peer) return;
+  if (message.senderId !== peer && message.recipientId !== peer) return;
+  // 正文去重按数据库 ID，clientId 只在同一发送者内生效：不同发送者可以复用同一 clientId。
+  const stick = nearBottom();
+  if (!insertChatMessage(history.value, message)) return;
+  void nextTick().then(async () => {
+    if (stick) await bottom();
+    // 只有真正贴底展示后才推进已读；向上翻阅时不误读。
+    void readDisplayed().catch(() => undefined);
+  });
+});
+const stopReadHook = inbox.onRead((peerId, lastReadId, readerId) => {
+  // readerId 是本人的事件表示“我在其它设备读过该会话”，未读清零由 Store 处理；
+  // 这里只接收对方的阅读回执，避免把自己的阅读当成对方已读。
+  if (readerId === app.user?.id) return;
+  if (selected.value?.id === peerId) peerReadId.value = Math.max(peerReadId.value, lastReadId);
+});
+const stopSyncHook = inbox.onSync(() => {
+  if (!disposed) void refresh();
+});
 onMounted(async () => {
   await refresh();
   document.addEventListener('visibilitychange', visible);
@@ -390,6 +385,10 @@ onUnmounted(() => {
   searchSequence++;
   disposed = true;
   selection++;
+  inbox.activePeer = null;
+  stopMessageHook();
+  stopReadHook();
+  stopSyncHook();
   document.removeEventListener('visibilitychange', visible);
 });
 </script>
@@ -420,7 +419,11 @@ onUnmounted(() => {
       </button>
       <span
         class="rail-bottom"
-        :title="inbox.connected ? '消息实时更新中' : '连接恢复中，定时刷新已开启'"
+        :title="
+          inbox.connected
+            ? `消息实时更新中 · 本机连接 ${inbox.connections}`
+            : '连接恢复中，消息会自动重发'
+        "
         ><i :class="{ online: inbox.connected }"></i
       ></span>
     </aside>
@@ -512,6 +515,16 @@ onUnmounted(() => {
         {{ error }} <button @click="refresh">重试</button
         ><button aria-label="关闭提示" @click="error = ''"><X :size="15" /></button>
       </div>
+      <div v-if="inbox.roleRevoked" class="message-error" role="alert">
+        当前角色暂不可使用站内消息，切换角色后会自动恢复实时连接。
+      </div>
+      <p
+        v-if="panel === 'chat' && !inbox.connected && !inbox.roleRevoked"
+        class="loading-text"
+        role="status"
+      >
+        实时连接恢复中，失败消息会自动重试。
+      </p>
       <template v-if="panel !== 'empty'">
         <header class="panel-header">
           <button class="back-button" aria-label="返回消息列表" @click="back">
@@ -528,7 +541,10 @@ onUnmounted(() => {
               }}
             </h2>
             <small>{{
-              panel === 'chat' ? (isFriend ? '好友 · 私聊' : '对方还不是你的好友') : ''
+              panel === 'chat'
+                ? (isFriend ? '好友 · 私聊' : '对方还不是你的好友') +
+                  (inbox.online[selected?.id || ''] ? ' · 在线' : '')
+                : ''
             }}</small>
           </div>
           <div class="panel-header-actions">
@@ -603,9 +619,17 @@ onUnmounted(() => {
                 <div class="bubble-content">
                   <p class="bubble">{{ message.content }}</p>
                   <small v-if="message.state === 'sending'" class="receipt">发送中…</small
-                  ><button v-else class="retry-button" @click="transmit(message)">
-                    发送失败 · 点击重试
-                  </button>
+                  ><template v-else
+                    ><small class="receipt">{{ message.error || '发送失败' }}</small
+                    ><button
+                      v-if="message.retryable !== false"
+                      class="retry-button"
+                      @click="inbox.retry(message.clientId)"
+                    >
+                      点击重试
+                    </button>
+                    <small v-else class="receipt">该消息无法重试</small></template
+                  >
                 </div>
               </div>
             </article>

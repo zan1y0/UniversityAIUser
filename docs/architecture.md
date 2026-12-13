@@ -11,6 +11,7 @@ Vue 前端通过 Vite 代理或生产 Nginx 访问 Spring Boot 的 `/api/v1`。V
 | `service/<业务域>` | 认证、练习、教学、消息与推荐等业务 |
 | `persistence/mapper`、`entity`、`repository`、`mybatis` | 数据映射、实体、仓储及 MyBatis 配置 |
 | `persistence/migration` | Java 数据迁移 |
+| `infrastructure/realtime` | WebSocket/STOMP 站内消息通道：握手认证、订阅授权、提交后推送与在线状态 |
 | `infrastructure/*` | 模型、缓存、消息、搜索及存储适配 |
 | `common`、`task` | 公共类型和任务调度 |
 

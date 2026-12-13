@@ -10,10 +10,16 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       watch: {
         // 编辑器/工具的临时目录偶尔被 Windows 锁住，会让 watcher 抛 EBUSY 并退出
-        ignored: ['**/*.tmpdir/**', '**/*.tmp'],
+        // Playwright 会把截图/追踪写进 test-results，若被 watcher 捕获会触发整页 HMR 刷新从而打断 e2e
+        ignored: ['**/*.tmpdir/**', '**/*.tmp', '**/test-results/**', '**/playwright-report/**'],
       },
       proxy: {
-        '/api/v1': { target: env.API_PROXY_TARGET || 'http://127.0.0.1:8080', changeOrigin: true },
+        // ws: true 让 /api/v1/ws 的 Upgrade 请求也转发，开发环境与生产走同一条路径。
+        '/api/v1': {
+          target: env.API_PROXY_TARGET || 'http://127.0.0.1:8080',
+          changeOrigin: true,
+          ws: true,
+        },
       },
     },
     build: {

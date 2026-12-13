@@ -205,7 +205,7 @@ test('我的消息支持好友验证、分页历史、失败重试、教学通�
   await expect(page.locator('.bubble').filter({ hasText: '复习消息 1' })).toBeVisible();
   await page.getByRole('textbox', { name: '消息内容' }).fill('老师收到了，继续加油！😊');
   await page.getByRole('button', { name: '发送', exact: true }).click();
-  await page.getByRole('button', { name: '发送失败 · 点击重试' }).click();
+  await page.getByRole('button', { name: '点击重试', exact: true }).click();
   await expect(page.locator('.bubble').filter({ hasText: '老师收到了，继续加油！😊' })).toHaveCount(
     1,
   );

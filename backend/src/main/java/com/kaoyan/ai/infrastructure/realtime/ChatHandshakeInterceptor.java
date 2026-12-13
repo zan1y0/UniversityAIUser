@@ -1,0 +1,135 @@
+package com.kaoyan.ai.infrastructure.realtime;
+
+import com.kaoyan.ai.common.ApiException;
+import com.kaoyan.ai.service.auth.JwtService;
+import com.kaoyan.ai.service.auth.PermissionService;
+import jakarta.servlet.http.HttpSession;
+import java.util.Map;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.server.ServerHttpRequest;
+import org.springframework.http.server.ServerHttpResponse;
+import org.springframework.http.server.ServletServerHttpRequest;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.WebSocketHandler;
+import org.springframework.web.socket.server.HandshakeInterceptor;
+
+/**
+ * 握手阶段的身份核对。
+ * <p>浏览器只持有 HttpOnly 的 AUTH_TOKEN Cookie，因此这里沿用 {@link JwtService#token} 的同一套读取规则：
+ * 先 Bearer 头，再 Cookie，最后退回兼容 HttpSession。任意一种方式都要重新验签、核对数据库令牌会话、
+ * 账号状态、activeRole 与 authVersion；任一步失败直接拒绝升级，不建立“半认证”连接。</p>
+ * <p>握手通过后把身份快照放在 WebSocket 会话属性里，{@link ChatInboundInterceptor} 在 CONNECT 阶段还会再核对一次，
+ * 防止握手与 CONNECT 之间发生的撤销或过期。</p>
+ */
+@Component
+public class ChatHandshakeInterceptor implements HandshakeInterceptor {
+  private static final Logger log = LoggerFactory.getLogger(ChatHandshakeInterceptor.class);
+
+  /** 会话属性：用户 ID。 */
+  public static final String USER = "chat.userId";
+  /** 会话属性：activeRole。 */
+  public static final String ROLE = "chat.role";
+  /** 会话属性：authVersion。 */
+  public static final String VERSION = "chat.authVersion";
+  /** 会话属性：原始访问凭证，CONNECT 与持续推送期间复用校验。 */
+  public static final String TOKEN = "chat.token";
+  /** 会话属性：CSRF 令牌，供 CONNECT 帧比对。 */
+  public static final String CSRF = "chat.csrf";
+  /** 会话属性：HttpSession ID，兼容会话连接失效判断。 */
+  public static final String HTTP_SESSION = "chat.httpSessionId";
+  /** 会话属性：HttpSession 引用；受保护操作前据此确认原会话仍然有效。 */
+  public static final String SESSION = "chat.httpSession";
+  /** 会话属性：连接 ID，用于多设备在线状态。 */
+  public static final String CONNECTION = "chat.connectionId";
+  /** 会话属性：握手认证来源：bearer 表示 Authorization 头，session 表示浏览器 Cookie 会话。 */
+  public static final String AUTH_MODE = "chat.authMode";
+
+  private final JwtService jwt;
+  private final PermissionService permissions;
+
+  /**
+   * @param jwt 现有的 JWT 与令牌会话管理服务
+   * @param permissions 角色权限服务，负责账号状态、认证版本与角色归属复核
+   */
+  public ChatHandshakeInterceptor(JwtService jwt, PermissionService permissions) {
+    this.jwt = jwt;
+    this.permissions = permissions;
+  }
+
+  @Override
+  public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
+      WebSocketHandler handler, Map<String, Object> attributes) {
+    if (!(request instanceof ServletServerHttpRequest servlet)) {
+      response.setStatusCode(HttpStatus.BAD_REQUEST);
+      return false;
+    }
+    var http = servlet.getServletRequest();
+    HttpSession session = http.getSession(false);
+    String user = null;
+    String role = null;
+    Object version = null;
+    String token = null;
+    try {
+      token = jwt.token(http).orElse(null);
+      if (token != null) {
+        var verified = jwt.verify(token);
+        user = verified.getSubject();
+        role = verified.getClaimAsString("activeRole");
+        version = verified.getClaims().get("authVersion");
+      } else if (session != null) {
+        user = (String) session.getAttribute("userId");
+        if (session.getAttribute("activeRole") instanceof String selected) role = selected;
+        version = session.getAttribute("authVersion");
+      }
+      if (user == null) throw new ApiException(401, "UNAUTHENTICATED", "请先登录");
+      if (!"STUDENT".equals(role) && !"TEACHER".equals(role))
+        throw new ApiException(403, "FORBIDDEN", "当前角色不能使用站内消息");
+      permissions.validate(user, role, version);
+    } catch (ApiException error) {
+      log.debug("聊天握手被拒绝：{} {}", error.code(), error.getMessage());
+      response.setStatusCode(HttpStatus.valueOf(error.status()));
+      return false;
+    } catch (RuntimeException error) {
+      log.warn("聊天握手失败：{}", error.getMessage());
+      response.setStatusCode(HttpStatus.UNAUTHORIZED);
+      return false;
+    }
+    attributes.put(USER, user);
+    attributes.put(ROLE, role);
+    attributes.put(VERSION, version);
+    attributes.put(TOKEN, token);
+    attributes.put(CSRF, csrfToken(session));
+    attributes.put(HTTP_SESSION, session == null ? null : session.getId());
+    attributes.put(SESSION, session);
+    attributes.put(CONNECTION, UUID.randomUUID().toString());
+    String authorization = http.getHeader("Authorization");
+    boolean bearer = authorization != null && authorization.regionMatches(true, 0, "Bearer ", 0, 7);
+    attributes.put(AUTH_MODE, bearer ? "bearer" : "session");
+    return true;
+  }
+
+  /**
+   * 读取当前 HTTP 会话里的 CSRF 令牌字符串。
+   * <p>SessionCsrfTokenRepository 把 {@link CsrfToken} 对象存在会话属性 {@code csrf} 下，
+   * 这里只取其中的令牌值，CONNECT 帧再与客户端提供的 X-CSRF-Token 比对。
+   *
+   * @param session 当前 HTTP 会话，可能为 null
+   * @return 令牌字符串；没有会话或尚未生成令牌时为 null
+   */
+  static String csrfToken(HttpSession session) {
+    if (session == null) return null;
+    Object value = session.getAttribute("csrf");
+    if (value instanceof CsrfToken token) return token.getToken();
+    return value instanceof String text ? text : null;
+  }
+
+  @Override
+  public void afterHandshake(ServerHttpRequest request, ServerHttpResponse response,
+      WebSocketHandler handler, Exception exception) {
+    // 无需额外处理：失败时已在 beforeHandshake 写入状态码。
+  }
+}

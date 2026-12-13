@@ -30,7 +30,7 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-访问 `http://127.0.0.1:5173`。`frontend/.env.local` 的 `API_PROXY_TARGET` 默认为 `http://127.0.0.1:8080`，须与后端端口一致。浏览器使用 `/api/v1` 相对路径。`VITE_` 变量会公开到浏览器，禁止存放密钥。
+访问 `http://127.0.0.1:5173`。`frontend/.env.local` 的 `API_PROXY_TARGET` 默认为 `http://127.0.0.1:8080`，须与后端端口一致。浏览器使用 `/api/v1` 相对路径；Vite 代理同时转发 `/api/v1/ws` 的 WebSocket 升级。`VITE_` 变量会公开到浏览器，禁止存放密钥。
 
 执行 `npm test` 验证单元测试，`npm run build` 执行类型检查和生产构建，产物为 `frontend/dist/`。`npm run preview` 预览产物。`npm run test:e2e` 需要 Playwright 所需浏览器；请求桩测试不能代替真实数据库联调。
 
@@ -55,7 +55,7 @@ mvn package
 java -jar target/kaoyan-ai-server-0.0.1-SNAPSHOT.jar --spring.profiles.active=mysql
 ```
 
-接口入口为 `/api/v1`，CSRF 获取接口为 `GET /api/v1/session/csrf`。回归结果及外部服务验证边界见迁移记录。
+接口入口为 `/api/v1`，CSRF 获取接口为 `GET /api/v1/session/csrf`。站内消息实时通道为 `ws(s)://<host>/api/v1/ws`（STOMP），握手复用浏览器 Cookie；协议、部署与回退见 [实时聊天WebSocket重构](docs/实时聊天WebSocket重构.md)。回归结果及外部服务验证边界见迁移记录。
 
 ## 部署
 

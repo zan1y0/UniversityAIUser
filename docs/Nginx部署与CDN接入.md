@@ -96,6 +96,7 @@ pwsh -File deploy/scripts/sync-nginx.ps1 -FrontendRoot D:/STUDY/UniversityAIUser
 | HTML，包括 SPA 回退 | `no-cache` | 初期直接绕过 CDN 缓存；浏览器重新验证 |
 | `/api/*`，含文件下载、认证 | `no-store` | 强制绕过缓存，透传 Cookie、Authorization、Origin、CSRF 和幂等头 |
 | `/api/v1/events` | 关闭缓冲、代理缓存和 Gzip，30 分钟代理超时 | 开启流式透传；若服务商不支持 SSE 则该路径旁路 CDN |
+| `/api/v1/ws` | 转发 `Upgrade`/`Connection`，1 小时读写超时，关闭缓冲 | WebSocket 站内消息通道；不支持 WebSocket 的 CDN 需该路径旁路 |
 | 其他非哈希文件 | `no-store` | 默认不缓存，逐项确认后再开放 |
 
 CDN 到源站使用 HTTPS 并验证证书；Host 和 TLS SNI 使用实际源站域名。不要采用 CDN 到源站为 HTTP 的模式，否则本配置会产生 HTTPS 跳转问题。只发布哈希静态资源缓存规则，不启用全站强制缓存。带 `Set-Cookie` 的业务响应不能进入共享缓存。
@@ -114,7 +115,7 @@ pwsh -File deploy/scripts/test-nginx.ps1 -BaseUrl https://你的域名 -HttpUrl 
 
 默认严格验证证书。只有本机自签测试时才传 `-AllowUntrustedCertificate`，这不会写入系统信任库。默认报告写到忽略提交的 `.local-data/nginx-verification.json`。
 
-需要验证登录、文件上传下载、SSE 首帧与心跳、刷新凭证及测试文件清理时，使用专门测试账号：
+需要验证登录、文件上传下载、SSE 首帧与心跳、WebSocket 握手与心跳、刷新凭证及测试文件清理时，使用专门测试账号：
 
 ```powershell
 pwsh -File deploy/scripts/test-nginx.ps1 -BaseUrl https://你的域名 -HttpUrl http://你的域名 `
