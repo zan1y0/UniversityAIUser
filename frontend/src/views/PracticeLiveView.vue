@@ -111,6 +111,16 @@ async function readMastery(
 
 const difficultyText = { easy: '简单', medium: '中等', hard: '较难' } as const;
 
+/**
+ * 练习页默认学科：优先「数学」。
+ * 知识树是政治/英语/数学的顺序注册的，直接用第一个会让「刷新页面后」掉回政治，
+ * 推荐区跟着换成政治题，演示动线（无穷级数）就断了。政治/英语仍可在下拉里选。
+ */
+function defaultSubjectId(): string {
+  const options = subjects.value;
+  const math = options.find((option) => option.text === '数学');
+  return String((math ?? options[0])?.value ?? '');
+}
 function defaultKnowledge(): string {
   const list = knowledgePoints.value;
   if (!list.length) return '';
@@ -133,7 +143,7 @@ async function loadWrongItems() {
 
 async function loadSubjects() {
   if (subjects.value.length) {
-    if (!subjectId.value) subjectId.value = String(subjects.value[0]?.value ?? '');
+    if (!subjectId.value) subjectId.value = defaultSubjectId();
     return;
   }
   loadingSubjects.value = true;
@@ -159,7 +169,7 @@ async function loadSubjects() {
     }),
   );
   loadingSubjects.value = false;
-  if (!subjectId.value) subjectId.value = String(subjects.value[0]?.value ?? '');
+  if (!subjectId.value) subjectId.value = defaultSubjectId();
   if (!knowledgeId.value) knowledgeId.value = defaultKnowledge();
 }
 
@@ -538,7 +548,7 @@ onMounted(() => {
                 </span>
               </div>
               <p class="mf-note">
-                掌握度按“答完这题之后，下一题答对的概率”估算，答对上升、答错下降。
+                掌握度按“答完这题之后，下一题答对的概率”估算；模型每答一题都按整段作答序列重算，本次作答也会轻微带动相邻知识点的数值。
               </p>
               <p
                 v-if="
@@ -725,13 +735,15 @@ onMounted(() => {
   gap: 10px;
   margin-top: 14px;
 }
-/* 作答后的掌握度反馈：与「为你推荐」卡同底同边框同圆角，全页只用一套暖白 */
+/* 作答后的掌握度反馈：与「为你推荐」面板 .rec-card 逐项对齐（实测值）
+   .rec-card = background #fffdf9 / border var(--border)=#f2ece9 / radius 14px
+   这三个值是页面上同层级内嵌卡片的唯一一套，别再各写一份 */
 .mastery-feedback {
   margin-top: 12px;
   padding: 12px 16px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: #fffdf9;
+  background: var(--c-card, #fffdf9);
 }
 .mf-head {
   display: flex;

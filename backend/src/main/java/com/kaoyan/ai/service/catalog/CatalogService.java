@@ -148,10 +148,17 @@ public class CatalogService {
   public ObjectNode subject(String id) {
     ObjectNode merged = null;
     ArrayNode nodes = arr();
+    // 同一学科存在多棵知识树（math:math1:2027 / math:考研大纲:2026 / math:考研大纲:2027），
+    // 直接拼接会让每个知识点重复三份（17 节点变 51 条），按节点 id 去重并保持首次出现的顺序。
+    Set<String> seen = new LinkedHashSet<>();
     for (ObjectNode t : records("knowledge_trees")) {
       if (!t.path("subjectId").asText().equals(id)) continue;
       if (merged == null) merged = t.deepCopy();
-      for (JsonNode n : t.path("nodes")) nodes.add(n.deepCopy());
+      for (JsonNode n : t.path("nodes")) {
+        String nodeId = n.path("id").asText();
+        if (!nodeId.isEmpty() && !seen.add(nodeId)) continue;
+        nodes.add(n.deepCopy());
+      }
     }
     if (merged == null) throw ApiException.missing();
     merged.set("nodes", nodes);

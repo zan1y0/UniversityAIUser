@@ -136,7 +136,10 @@ class MasteryContractTests {
         && question.equals(request.path("history").path(0).path("questionId").asText())));
     rows.add(row(true));
     execute(service, "op139");
-    verify(predictor, times(2)).predict(any());
+    // 每次未命中缓存的计算会调用模型两次：一次用全量序列，一次用去掉最新一条的序列，
+    // 后者用于掌握度的方向夹逼（答对不低于上一步、答错不高于上一步）。
+    // op139 两次未命中 + op140 与首次 op139 输入相同命中缓存，共 4 次。
+    verify(predictor, times(4)).predict(any());
   }
 
   /**

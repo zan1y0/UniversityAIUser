@@ -22,6 +22,10 @@ const HOP_BY_HOP = new Set([
   'te', 'trailer', 'transfer-encoding', 'upgrade', 'host',
 ]);
 
+// H2 和真实 MySQL 的知识点 ID 不同，页面里的常量由这里注入，换库只改环境变量。
+const CONSOLE_SUBJECT_ID = process.env.CONSOLE_SUBJECT_ID || '30000000-0000-4000-8000-000000000001';
+const CONSOLE_KNOWLEDGE_ID = process.env.CONSOLE_KNOWLEDGE_ID || '40000000-0000-4000-8000-000000000001';
+
 function pickTarget(url) {
   if (url.startsWith('/api/')) return API_TARGET;
   if (url.startsWith('/v1/') || url === '/health') return MODEL_TARGET;
@@ -33,11 +37,8 @@ function proxy(req, res, target) {
   for (const [k, v] of Object.entries(req.headers)) {
     if (!HOP_BY_HOP.has(k.toLowerCase())) headers[k] = v;
   }
-  // 后端按白名单校验 Origin，只放行 5174；控制台跑在 5180，这里改写成白名单内的来源。
-  if (target === API_TARGET) {
-    headers.origin = 'http://127.0.0.1:5174';
-    headers.referer = 'http://127.0.0.1:5174/';
-  }
+  // Origin/Referer 直接透传，不改写：后端白名单由 start-demo.ps1 注入，
+  // 同时放行前端端口和本控制台端口；写死成 5174 会在跑 MySQL 档（5176）时被判 403。
   const upstream = http.request(
     { host: target.host, port: target.port, method: req.method, path: req.url, headers },
     (up) => {
@@ -74,7 +75,19 @@ const server = http.createServer((req, res) => {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('not found');
       return;
     }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+    const type = MIME[path.extname(file)] || 'application/octet-stream';
+    if (path.extname(file) === '.html') {
+      const html = buf
+        .toString('utf8')
+        .replaceAll('__CONSOLE_SUBJECT_ID__', CONSOLE_SUBJECT_ID)
+        .replaceAll('__CONSOLE_KNOWLEDGE_ID__', CONSOLE_KNOWLEDGE_ID)
+        .replaceAll('__CONSOLE_API_PORT__', String(API_TARGET.port))
+        .replaceAll('__CONSOLE_MODEL_PORT__', String(MODEL_TARGET.port));
+      res.writeHead(200, { 'Content-Type': type });
+      res.end(html);
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': type });
     res.end(buf);
   });
 });

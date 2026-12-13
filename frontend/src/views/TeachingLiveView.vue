@@ -7,6 +7,7 @@ import TeachingTaskItem from '../components/TeachingTaskItem.vue';
 import TeachingTaskCard from '../components/TeachingTaskCard.vue';
 import MasteryPanel from '../components/MasteryPanel.vue';
 import { teaching } from '../api/teaching';
+import { studentSubLabel } from '../domain/student-label';
 import { analytics } from '../api/analytics';
 import { useAppStore } from '../stores/app';
 import type {
@@ -628,7 +629,7 @@ onMounted(async () => {
               </p>
               <ul v-else-if="rosters[classroom.id]" class="roster">
                 <li v-for="student in rosters[classroom.id]" :key="student.id">
-                  {{ student.displayName }}<span class="muted small">{{ student.loginName }}</span>
+                  {{ student.displayName }}<span v-if="studentSubLabel(student.loginName)" class="muted small">{{ studentSubLabel(student.loginName) }}</span>
                 </li>
               </ul>
             </article>
@@ -647,7 +648,7 @@ onMounted(async () => {
             <div v-for="student in students" :key="student.id" class="student-row">
               <div class="student-main">
                 <b>{{ student.displayName }}</b>
-                <span class="muted small">{{ student.loginName }}</span>
+                <span v-if="studentSubLabel(student.loginName)" class="muted small">{{ studentSubLabel(student.loginName) }}</span>
               </div>
               <button class="btn secondary" type="button" @click="showSummary(student)">
                 {{ selectedStudent === student.id ? '收起概况' : '学习概况' }}

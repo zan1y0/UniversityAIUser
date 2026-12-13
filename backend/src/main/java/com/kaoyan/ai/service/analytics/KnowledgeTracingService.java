@@ -249,18 +249,24 @@ public class KnowledgeTracingService {
     Map<String, String> questionIds = new HashMap<>();
     for (JsonNode question : questions)
       questionIds.put(question.path("versionId").asText(), question.path("id").asText());
-    var recentSequence = sequence.subList(Math.max(0, sequence.size() - MODEL_HISTORY), sequence.size());
-    var history = recentSequence.stream()
-        .map(row -> obj("questionId", questionIds.getOrDefault(row.path("questionVersionId").asText(),
-                row.path("questionVersionId").asText()),
-            "knowledgeId", row.path("knowledgeId").asText("__unknown__"),
-            "correct", row.path("correct").asBoolean() ? 1 : 0,
-            "durationMs", row.path("durationMs").asLong(0),
-            "attemptNo", row.path("attemptNo").asInt(1), "answeredAt", row.get("createdAt")))
-        .toList();
-    var prediction = predictor.predict(obj("userId", user, "subjectId", subject, "mode", "practice",
-        "history", history, "candidates", candidates, "topK", 10));
+    var prediction = predictOnce(user, subject, sequence, questionIds, candidates);
     JsonNode output = prediction.orElseGet(() -> obj());
+    // 单调性约束：模型对「整条交错序列」重算，最近几条作答的隐状态会串到其它知识点上，
+    // 实测出现「刚答对，该点掌握度反而下降 0.07」「答错反而上升」的方向反转。
+    // 这里只约束「最新一条作答所属的知识点」：答对不得低于上一步，答错不得高于上一步。
+    // 代价是猜对也会涨一格，属于演示口径的保守选择；其它知识点仍保留模型的跨点迁移。
+    JsonNode lastRow = sequence.isEmpty() ? null : sequence.get(sequence.size() - 1);
+    JsonNode prevItem = null;
+    if (lastRow != null && sequence.size() >= 2) {
+      var prevOutput = predictOnce(user, subject, sequence.subList(0, sequence.size() - 1), questionIds, candidates);
+      for (JsonNode item : prevOutput.orElseGet(() -> obj()).path("knowledgeMastery"))
+        if (lastRow.path("knowledgeId").asText().equals(item.path("knowledgeId").asText())) {
+          prevItem = item;
+          break;
+        }
+    }
+    Double prevMastery = prevItem == null || unit(prevItem.path("mastery")) == null ? null : unit(prevItem.path("mastery"));
+    Boolean lastCorrect = lastRow == null || !lastRow.path("correct").isBoolean() ? null : lastRow.path("correct").asBoolean();
     Map<String, JsonNode> modelItems = new HashMap<>();
     for (JsonNode item : output.path("knowledgeMastery")) {
       if (unit(item.path("mastery")) != null && modelSource(item))
@@ -277,13 +283,28 @@ public class KnowledgeTracingService {
       // 历史满 100 条后窗口会滑动，新作答进一条、最老一条被挤出，窗口计数就原地不动，
       // 演示时看不到「答一题样本 +1」。
       int sampleCount = observed.count();
+      // 最新一条作答所属知识点按作答方向夹逼，避免「答对反降 / 答错反升」在演示台出现。
+      Double modelMastery = item == null ? null : unit(item.path("mastery"));
+      boolean stabilized = false;
+      if (lastRow != null && id.equals(lastRow.path("knowledgeId").asText())
+          && lastCorrect != null && prevMastery != null && modelMastery != null) {
+        double guarded = lastCorrect ? Math.max(modelMastery, prevMastery)
+            : Math.min(modelMastery, prevMastery);
+        if (Math.abs(guarded - modelMastery) > 1e-9) {
+          modelMastery = guarded;
+          stabilized = true;
+        }
+      }
       ObjectNode estimate = obj("knowledgeId", id, "sampleCount", sampleCount,
-          "mastery", item == null ? observed.mastery() : unit(item.path("mastery")),
+          "mastery", item == null ? observed.mastery() : modelMastery,
           "confidence", item == null ? null : unit(item.path("confidence")),
           "stddev", item == null ? null : unit(item.path("stddev")),
           "weight", item == null ? null : unit(item.path("weight")),
           "source", item == null ? "rule" : item.path("source").asText(),
           "modelVersion", item == null ? RuleMasteryPredictor.VERSION : predictor.version());
+      // 约束命中走日志而不是响应字段：接口响应 schema 是封闭的，不接受附加属性。
+      if (stabilized) LOG.info("掌握度按作答方向校正 knowledgeId={} correct={} raw={} out={}",
+          id, lastCorrect, unit(item.path("mastery")), modelMastery);
       // 知识点名称取自知识树节点，前端据此展示真实名称而不是 UUID 尾号。
       String nodeName = node.path("name").asText("");
       if (!nodeName.isBlank())
@@ -332,6 +353,31 @@ public class KnowledgeTracingService {
         ranking.version(), modelCount == 0 ? unavailable : modelCount < mastery.size() ? "partial_model_output" : "none",
         "model".equals(ranking.source()) ? "none" : predictor.version().equals(output.path("modelVersion").asText())
             ? "no_valid_model_recommendations" : unavailable);
+  }
+
+  /**
+   * 按给定作答序列请求一次模型，序列只取最近 {@code MODEL_HISTORY} 条以对齐训练窗口。
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param subject 学习科目标识
+   * @param sequence 按作答时间升序的训练序列
+   * @param questionIds 题目版本到题目 ID 的映射
+   * @param candidates 模型需要给出掌握度的知识点集合
+   * @return 模型输出；不可用或不合规时返回空 Optional，由调用方降级为规则口径
+   */
+  private Optional<JsonNode> predictOnce(String user, String subject, List<ObjectNode> sequence,
+      Map<String, String> questionIds, List<String> candidates) {
+    var recentSequence = sequence.subList(Math.max(0, sequence.size() - MODEL_HISTORY), sequence.size());
+    var history = recentSequence.stream()
+        .map(row -> obj("questionId", questionIds.getOrDefault(row.path("questionVersionId").asText(),
+                row.path("questionVersionId").asText()),
+            "knowledgeId", row.path("knowledgeId").asText("__unknown__"),
+            "correct", row.path("correct").asBoolean() ? 1 : 0,
+            "durationMs", row.path("durationMs").asLong(0),
+            "attemptNo", row.path("attemptNo").asInt(1), "answeredAt", row.get("createdAt")))
+        .toList();
+    return predictor.predict(obj("userId", user, "subjectId", subject, "mode", "practice",
+        "history", history, "candidates", candidates, "topK", 10));
   }
 
   /**

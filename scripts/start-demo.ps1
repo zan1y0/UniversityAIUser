@@ -13,24 +13,49 @@
 .PARAMETER Restart
     先停掉本项目四个端口上的进程，再全量重启。
 
+.PARAMETER Profile
+    后端数据源：local = 本地 H2（默认，:8081 / 前端 :5174）；
+    mysql = 真实 MySQL 生产库（自动改用 :8082 / 前端 :5176）。
+
 .PARAMETER SkipFrontend
     跳过前端（只演示模型与后端链路时用，省内存）。
 
 .EXAMPLE
     pwsh -File scripts/start-demo.ps1
     pwsh -File scripts/start-demo.ps1 -Restart
+    pwsh -File scripts/start-demo.ps1 -Profile mysql
     pwsh -File scripts/start-demo.ps1 -Restart -SkipFrontend
 #>
 [CmdletBinding()]
 param(
     [switch]$Restart,
     [switch]$SkipFrontend,
+    [ValidateSet('local', 'mysql')]
+    [string]$Profile = 'local',
     [string]$PythonExe = 'D:\AI Programming Practice\envs\dl-env\python.exe',
     [string]$ModelPort = 8100,
     [string]$ApiPort = 8081,
     [string]$WebPort = 5174,
-    [string]$ConsolePort = 5180
+    [string]$ConsolePort = 5180,
+    [string]$MySqlHost = '127.0.0.1',
+    [string]$MySqlPort = '3306',
+    [string]$MySqlDb = 'kaoyan_ai',
+    [string]$MySqlUser = 'root',
+    [string]$MySqlPassword = '',
+    # mysql 档下演示台观测的知识点（真实库 0115 = 无穷级数：19 条作答证据 + 17 道中等题，单题波动小）
+    [string]$ConsoleKnowledgeId = '40000000-0000-4000-8000-000000000115',
+    # 演示专用固定密钥（32 字节 Base64）。生产环境必须换成自己的随机值。
+    [string]$JwtSecret = 'ZSzyXEx7R3FfxHAzchwTkno6jCxBlTEv++JH1FVmmt4=',
+    # 后端调模型的读超时。默认 800ms 太短：真实库上单次推理实测 838~1799ms，
+    # 会被判超时并静默降级成规则口径，前端全显示「规则兜底」。演示统一放大到 3000ms。
+    [string]$KtTimeoutMs = '3000'
 )
+
+# mysql 档默认换端口：8082 后端 / 5176 前端，与 H2 那套并存互不冲突
+if ($Profile -eq 'mysql') {
+    if (-not $PSBoundParameters.ContainsKey('ApiPort')) { $ApiPort = '8082' }
+    if (-not $PSBoundParameters.ContainsKey('WebPort')) { $WebPort = '5176' }
+}
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
@@ -129,12 +154,27 @@ if ($apiReady -and -not $Restart) {
     Write-Ok '后端已在运行'
 } else {
     $env:SERVER_PORT = "$ApiPort"
-    $env:SPRING_PROFILES_ACTIVE = 'local'
+    $env:SPRING_PROFILES_ACTIVE = $Profile
     $env:AI_KT_ENABLED = 'true'
     $env:AI_KT_BASE_URL = $modelUrl
     $env:AI_KT_MODEL_VERSION = 'kt-dkt-noid-v1'
+    $env:AI_KT_TIMEOUT_MS = $KtTimeoutMs
     $env:LOCAL_STUDENT_PASSWORD = 'Passw0rd!'
-    $env:APP_ALLOWED_ORIGINS = "http://127.0.0.1:$WebPort"
+    # 演示台 5180 会直接用浏览器会话调后端（登录是 POST），Origin 必须在白名单里，
+    # 只放前端端口会让演示台初始化拿到 403 CSRF_REJECTED。
+    $env:APP_ALLOWED_ORIGINS = "http://127.0.0.1:$WebPort,http://127.0.0.1:$ConsolePort"
+    if ($Profile -eq 'mysql') {
+        # 生产档：连真实库，JWT 密钥必填（Base64、至少 32 字节），缺了后端直接拒绝启动
+        $env:MYSQL_HOST = $MySqlHost
+        $env:MYSQL_PORT = $MySqlPort
+        $env:MYSQL_DB = $MySqlDb
+        $env:MYSQL_USER = $MySqlUser
+        $env:MYSQL_PASSWORD = $MySqlPassword
+        $env:APP_JWT_SECRET = $JwtSecret
+        Write-Host "  数据源：MySQL $MySqlUser@$MySqlHost`:$MySqlPort/$MySqlDb（Flyway 只校验版本，不改表结构）" -ForegroundColor DarkGray
+    } else {
+        Write-Host '  数据源：本地 H2（演示种子数据）' -ForegroundColor DarkGray
+    }
     $mvn = 'D:\apache-maven-3.9.16\bin\mvn.cmd'
     Start-Process -FilePath $mvn -ArgumentList '-f', 'backend\pom.xml', 'spring-boot:run', '-q' `
         -WorkingDirectory $root `
@@ -179,6 +219,12 @@ if ($consoleReady -and -not $Restart) {
 } else {
     $env:MODEL_PORT = "$ModelPort"
     $env:API_PORT = "$ApiPort"
+    if ($Profile -eq 'mysql') {
+        # 真实库里 40000000-…-0115 是「无穷级数」，有真题也有作答证据
+        $env:CONSOLE_KNOWLEDGE_ID = $ConsoleKnowledgeId
+    } else {
+        $env:CONSOLE_KNOWLEDGE_ID = $null
+    }
     Start-Process -FilePath 'node.exe' -ArgumentList 'scripts/model-demo-console/server.mjs' `
         -WorkingDirectory $root `
         -RedirectStandardOutput (Join-Path $logDir "console-$ConsolePort.log") `
@@ -195,4 +241,9 @@ Write-Host "  后端 API  $apiUrl/api/v1" -ForegroundColor White
 Write-Host "  模型服务  $modelUrl/health  $modelUrl/docs" -ForegroundColor White
 Write-Host "  学生账号  student@example.test / Passw0rd!" -ForegroundColor White
 Write-Host "  老师账号  teacher@example.test / Passw0rd!" -ForegroundColor White
-Write-Host "`n  下一步：pwsh -File scripts/demo-model-effect.ps1 -Mode fast -ModelBase $modelUrl" -ForegroundColor DarkGray
+if ($Profile -eq 'mysql') {
+    Write-Host "`n  下一步：pwsh -File scripts/demo-model-effect.ps1 -Mode fast -ApiBase $apiUrl -WebBase $webUrl" -ForegroundColor DarkGray
+    Write-Host "  （真实库的知识点 ID 与 H2 不同，第 3 段要加 -KnowledgeId 40000000-0000-4000-8000-000000000112）" -ForegroundColor DarkGray
+} else {
+    Write-Host "`n  下一步：pwsh -File scripts/demo-model-effect.ps1 -Mode fast -ModelBase $modelUrl" -ForegroundColor DarkGray
+}

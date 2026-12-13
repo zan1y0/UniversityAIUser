@@ -170,9 +170,12 @@ const WEAK_RANK_LIMIT = 15;
 const weakRankRows = computed(() => {
   const items = radar.value?.items || [];
   return items
+    // 没有作答证据的知识点（mastery=null）不画柱：真实库里这类有 8 个父/叶子节点，
+    // 一律按 0 处理会让十几根 0 长度柱子挤在最左侧，看起来像"图坏了"。
+    .filter((item) => item.mastery !== null)
     .map((item) => ({
       name: item.name,
-      percent: item.mastery === null ? 0 : Math.round(item.mastery * 100),
+      percent: Math.round((item.mastery as number) * 100),
     }))
     .sort((a, b) => a.percent - b.percent)
     .slice(0, WEAK_RANK_LIMIT)
@@ -545,11 +548,11 @@ onMounted(async () => {
           </div>
           <div v-if="radarLoading" class="dash-empty-compact">正在读取薄弱点…</div>
           <div v-else-if="radarError" class="notice">{{ radarError }}</div>
-          <template v-else-if="radar && radar.items.length">
+          <template v-else-if="radar && weakRankRows.length">
             <ChartPanel
               :option="radarOption"
               :chart-height="radarChartHeight"
-              :summary="`共${radar.items.length}个知识点，按掌握度从低到高展示最薄弱的${weakRankRows.length}个，样本不足的知识点按0处理。`"
+              :summary="`共${radar.items.length}个知识点，其中${weakRankRows.length}个有作答证据，按掌握度从低到高排；没有作答证据的知识点不会按0计入。`"
             />
           </template>
           <div v-else class="dash-empty">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { teaching } from '../api/teaching';
+import { studentSubLabel } from '../domain/student-label';
 import type {
   TeachingBatchInput,
   TeachingClass,
@@ -209,7 +210,7 @@ async function publish() {
             @change="toggle(student.id, ($event.target as HTMLInputElement).checked)"
           />
           <span
-            >{{ student.displayName }}<small>{{ student.loginName }}</small></span
+            >{{ student.displayName }}<small v-if="studentSubLabel(student.loginName)">{{ studentSubLabel(student.loginName) }}</small></span
           >
         </label>
       </div>

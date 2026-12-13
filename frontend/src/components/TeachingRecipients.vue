@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { teaching } from '../api/teaching';
+import { studentSubLabel } from '../domain/student-label';
 import type { TeachingClass, TeacherStudent, TeachingPublishClassTarget } from '../api/generated';
 
 const props = defineProps<{ classes: TeachingClass[]; disabled: boolean }>();
@@ -68,7 +69,7 @@ async function toggleRoster(classId: string) {
           <input type="checkbox" :disabled="props.disabled"
             :checked="Boolean(targetFor(classroom.id) && (targetFor(classroom.id)?.studentIds?.includes(student.id) ?? true))"
             @change="toggleStudent(classroom.id, student.id, ($event.target as HTMLInputElement).checked)" />
-          {{ student.displayName }}（{{ student.loginName }}）
+          {{ student.displayName }}<template v-if="studentSubLabel(student.loginName)">（{{ studentSubLabel(student.loginName) }}）</template>
         </label>
       </div>
     </div>

@@ -70,8 +70,8 @@
       <small>知识追踪（DKT）在线推理 · 数据全部来自本机服务</small>
     </h1>
     <div class="status" id="status">
-      <span class="pill"><i class="dot" id="dotModel"></i>模型 8100</span>
-      <span class="pill"><i class="dot" id="dotApi"></i>后端 8081</span>
+      <span class="pill"><i class="dot" id="dotModel"></i>模型 __CONSOLE_MODEL_PORT__</span>
+      <span class="pill"><i class="dot" id="dotApi"></i>后端 __CONSOLE_API_PORT__</span>
       <span class="pill" id="pillVersion">模型版本 —</span>
     </div>
   </header>
@@ -94,8 +94,8 @@
       </div>
 
       <div class="btns">
-        <button class="good" id="btnRight">答对一题</button>
-        <button class="bad" id="btnWrong">答错一题</button>
+        <button class="good" id="btnRight">作答一次（选 B）</button>
+        <button class="bad" id="btnWrong">作答一次（选 A）</button>
         <button id="btnRefresh">刷新掌握度</button>
       </div>
       <p class="hint">每次作答都会落库，并立即成为下一轮推理的输入，所以样本数会 +1。掌握度表示「答完这一题之后，再答一题能对的概率」，答对上升、答错下降；样本越多，单题引起的移动越小。</p>
@@ -134,8 +134,8 @@
 </div>
 
 <script>
-const SUBJECT_ID = '30000000-0000-4000-8000-000000000001';
-const KNOWLEDGE_ID = '40000000-0000-4000-8000-000000000001';
+const SUBJECT_ID = '__CONSOLE_SUBJECT_ID__';
+const KNOWLEDGE_ID = '__CONSOLE_KNOWLEDGE_ID__';
 const USER_ID = '10000000-0000-4000-8000-000000000001';
 const EMAIL = 'student@example.test';
 const PASSWORD = 'Passw0rd!';
