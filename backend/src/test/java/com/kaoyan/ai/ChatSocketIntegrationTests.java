@@ -194,7 +194,28 @@ class ChatSocketIntegrationTests {
     link.acks = subscribe(link.session, "/user/queue/acks");
     link.events = subscribe(link.session, "/user/queue/events");
     link.presence = subscribe(link.session, "/user/queue/presence");
+    awaitReady(link);
     return link;
+  }
+
+  /** 等到快照与同步帧实际到达，确认状态队列订阅已生效后再触发测试业务。 */
+  void awaitReady(Link link) throws InterruptedException { // 等待服务端就绪响应，避免订阅尚未生效时漏接在线状态或教学通知。
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    long nextProbe = 0;
+    boolean snapshot = false;
+    boolean sync = false;
+    while ((!snapshot || !sync) && System.nanoTime() < deadline) {
+      long now = System.nanoTime();
+      if (now >= nextProbe) {
+        link.session.send("/app/chat.ready", "");
+        nextProbe = now + TimeUnit.SECONDS.toNanos(1);
+      }
+      var presence = link.presence.items.poll(100, TimeUnit.MILLISECONDS);
+      if (presence != null && "presence-snapshot".equals(presence.path("type").asText())) snapshot = true;
+      var event = link.events.items.poll(100, TimeUnit.MILLISECONDS);
+      if (event != null && "sync".equals(event.path("type").asText())) sync = true;
+    }
+    assertTrue(snapshot && sync, "个人状态队列订阅尚未就绪");
   }
 
   Inbox subscribe(StompSession session, String destination) { // 建立测试用户的 STOMP 消息订阅。
