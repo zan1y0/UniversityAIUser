@@ -17,12 +17,12 @@ public interface BehaviorEventPublisher {
    * @param user 事件归属用户
    * @param events 事件负载
    */
-  void publish(String user, List<ObjectNode> events);
+  void publish(String user, List<ObjectNode> events); // 发布一批事件。
 
   /**
    * 返回当前投递目标标识，用于接口回执。
    *
    * @return 目标标识
    */
-  String topic();
+  String topic(); // 返回当前投递目标标识，用于接口回执。
 }

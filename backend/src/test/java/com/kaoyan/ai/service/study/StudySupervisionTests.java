@@ -55,7 +55,7 @@ class StudySupervisionTests {
   /**
    * 准备当前测试所需的账号、模拟依赖和初始业务数据。
    */
-  @BeforeEach void setup() {
+  @BeforeEach void setup() { // 准备当前测试所需的账号、模拟依赖和初始业务数据。
     user = account();
     planId = id();
     taskId = id();
@@ -74,7 +74,7 @@ class StudySupervisionTests {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String account() {
+  private String account() { // 创建或查找单个测试账号并设置所需角色或口令。
     String id = id();
     users.create(new UserAccount(id, "s_" + id.substring(0, 8), "督学验证",
         new BCryptPasswordEncoder(4).encode(PASSWORD)));
@@ -101,7 +101,7 @@ class StudySupervisionTests {
    * @return 处理得到的 {@code Client} 对象，供调用链后续步骤使用
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private Client login(String owner, String ip) throws Exception {
+  private Client login(String owner, String ip) throws Exception { // 执行测试登录并保存会话、Cookie 和 CSRF 等客户端状态。
     var token = mvc.perform(get("/api/v1/session/csrf").with(r -> { r.setRemoteAddr(ip); return r; }))
         .andReturn();
     var session = (MockHttpSession) token.getRequest().getSession(false);
@@ -123,7 +123,8 @@ class StudySupervisionTests {
    * @param raw 尚未规范化的原始输入
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private JsonNode data(String raw) { return parse(raw).path("data"); }
+  private JsonNode data(String raw) { // 解析统一响应中的业务数据节点，供测试断言使用。
+     return parse(raw).path("data"); }
 
   /**
    * 读取测试用户当前学习模式响应。
@@ -132,7 +133,7 @@ class StudySupervisionTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private JsonNode getMode(Client c) throws Exception {
+  private JsonNode getMode(Client c) throws Exception { // 读取测试用户当前学习模式响应。
     var response = mvc.perform(get("/api/v1/study-mode").session(c.session()).cookie(c.cookie())).andReturn().getResponse();
     assertEquals(200, response.getStatus());
     return data(response.getContentAsString());
@@ -147,7 +148,7 @@ class StudySupervisionTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private JsonNode putMode(Client c, String mode, int status) throws Exception {
+  private JsonNode putMode(Client c, String mode, int status) throws Exception { // 为测试用户保存指定学习模式。
     var response = mvc.perform(put("/api/v1/study-mode").session(c.session()).cookie(c.cookie())
         .header("X-CSRF-Token", c.csrf()).contentType(MediaType.APPLICATION_JSON).content(obj("mode", mode).toString()))
         .andReturn().getResponse();
@@ -160,7 +161,7 @@ class StudySupervisionTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void settingsPersistAcrossLoginsAndAreOwned() throws Exception {
+  @Test void settingsPersistAcrossLoginsAndAreOwned() throws Exception { // 验证学习模式可跨登录持久化，且受用户归属约束。
     String other = account();
     var student = login(user, "198.18.1.1");
     assertEquals("GENTLE", getMode(student).path("mode").asText());
@@ -196,7 +197,7 @@ class StudySupervisionTests {
    *
    * @param when 测试或业务采用的指定时刻
    */
-  private void schedule(Instant when) {
+  private void schedule(Instant when) { // 为测试任务设置计划时间，控制提醒触发边界。
     study.act(user, taskId, obj("action", "SCHEDULE", "scheduledAt", when.toString()));
   }
 
@@ -205,7 +206,7 @@ class StudySupervisionTests {
    *
    * @param now 本次处理采用的当前时刻
    */
-  private void scan(Instant now) {
+  private void scan(Instant now) { // 按测试时间执行督促扫描，避免依赖真实时钟等待。
     db.lockOwner(user);
     study.scan(user, db.get("plans", planId, user), now);
   }
@@ -215,18 +216,20 @@ class StudySupervisionTests {
    *
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    */
-  private int sent() { return db.list("notifications", user).size(); }
+  private int sent() { // 读取测试期间生成的提醒或事件，供去重和文案断言使用。
+     return db.list("notifications", user).size(); }
   /**
    * 取得测试用户的督促状态，检查卡片、计时和任务动作结果。
    *
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private ObjectNode state() { return study.state(user, today()); }
+  private ObjectNode state() { // 取得测试用户的督促状态，检查卡片、计时和任务动作结果。
+     return study.state(user, today()); }
 
   /**
    * 验证定时提醒跳过仅日期及已取消任务，按真实优先级推荐。
    */
-  @Test void scheduledJobSkipsDateOnlyAndCancelledTasksAndRecommendsRealPriority() {
+  @Test void scheduledJobSkipsDateOnlyAndCancelledTasksAndRecommendsRealPriority() { // 验证定时提醒跳过仅日期及已取消任务，按真实优先级推荐。
     db.create("reminder_preferences", user, user, obj("enabled", true, "time", "00:00", "mode", "strict"));
     var plan = db.get("plans", planId, user);
     ((ObjectNode) plan.path("tasks").get(0)).put("priority", 1);
@@ -266,7 +269,7 @@ class StudySupervisionTests {
   /**
    * 验证调整时间或切换模式后，提醒阈值和去重规则仍正确。
    */
-  @Test void modeThresholdsAndDedupSurviveReschedulingAndModeChanges() {
+  @Test void modeThresholdsAndDedupSurviveReschedulingAndModeChanges() { // 验证调整时间或切换模式后，提醒阈值和去重规则仍正确。
     schedule(at);
     scan(at.plusSeconds(599));
     assertEquals(0, sent());
@@ -307,7 +310,7 @@ class StudySupervisionTests {
   /**
    * 验证严管模式开始后停止后续提醒，切换模式保留专注计时。
    */
-  @Test void strictStartStopsLaterRemindersAndModeChangesKeepTimer() {
+  @Test void strictStartStopsLaterRemindersAndModeChangesKeepTimer() { // 验证严管模式开始后停止后续提醒，切换模式保留专注计时。
     study.saveMode(user, "STRICT");
     schedule(at);
     scan(at);
@@ -327,7 +330,7 @@ class StudySupervisionTests {
   /**
    * 验证五分钟计时结束不会自动完成任务，显式完成与计划联动。
    */
-  @Test void fiveMinutesExpireWithoutCompletingAndCompletionUsesPlan() {
+  @Test void fiveMinutesExpireWithoutCompletingAndCompletionUsesPlan() { // 验证五分钟计时结束不会自动完成任务，显式完成与计划联动。
     schedule(at);
     scan(at.plusSeconds(600));
     study.act(user, taskId, obj("action", "START"));

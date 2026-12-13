@@ -1,3 +1,6 @@
+/**
+ * 文件说明：STOMP 消息入口。
+ */
 package com.kaoyan.ai.infrastructure.realtime;
 
 import static com.kaoyan.ai.common.Jsons.parse;
@@ -37,7 +40,7 @@ public class ChatMessagingController {
    * @param messages 站内消息业务服务
    * @param gateway 实时推送网关
    */
-  public ChatMessagingController(MessagingService messages, ChatRealtimeGateway gateway) {
+  public ChatMessagingController(MessagingService messages, ChatRealtimeGateway gateway) { // 初始化ChatMessagingController，保存依赖或初始数据。
     this.messages = messages;
     this.gateway = gateway;
   }
@@ -50,7 +53,7 @@ public class ChatMessagingController {
    * @param message 原始 STOMP 消息，正文按 JSON 解析
    */
   @MessageMapping("/chat.send")
-  public void send(Principal principal, Message<?> message) {
+  public void send(Principal principal, Message<?> message) { // 发送一条聊天消息。
     String user = principal == null ? null : principal.getName();
     String clientId = "";
     try {
@@ -76,7 +79,7 @@ public class ChatMessagingController {
    * @param principal 连接身份
    */
   @MessageMapping("/chat.ready")
-  public void ready(Principal principal) {
+  public void ready(Principal principal) { // 客户端完成订阅后调用：服务端下发好友在线快照与同步信号，用于重连补拉。
     if (principal == null) return;
     gateway.snapshot(principal.getName());
   }
@@ -86,7 +89,7 @@ public class ChatMessagingController {
    *
    * @param body 客户端载荷
    */
-  private void rejectUnknown(JsonNode body) {
+  private void rejectUnknown(JsonNode body) { // 只接受 peerId、clientId、content 三个字段。
     var names = body.fieldNames();
     while (names.hasNext()) {
       String name = names.next();
@@ -100,7 +103,7 @@ public class ChatMessagingController {
    * @param payload STOMP 帧正文
    * @return JSON 对象
    */
-  private JsonNode body(Object payload) {
+  private JsonNode body(Object payload) { // 把 STOMP 正文解析为 JSON。
     try {
       if (payload instanceof JsonNode node) {
         if (!node.isObject()) throw new ApiException(422, "VALIDATION_FAILED", "消息载荷必须是 JSON 对象");

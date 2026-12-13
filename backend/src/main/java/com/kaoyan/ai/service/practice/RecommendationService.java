@@ -28,7 +28,7 @@ public class RecommendationService {
   private final CatalogService catalog;
   private final LearningEventOutbox outbox;
 
-  public RecommendationService(RecordRepository db, CatalogService catalog, LearningEventOutbox outbox) {
+  public RecommendationService(RecordRepository db, CatalogService catalog, LearningEventOutbox outbox) { // 初始化RecommendationService，保存依赖或初始数据。
     this.db = db;
     this.catalog = catalog;
     this.outbox = outbox;
@@ -36,7 +36,7 @@ public class RecommendationService {
 
   /** op144：取推荐题组；带 attemptId 时先确认 Flink 已处理该作答。 */
   public ObjectNode recommendations(
-      String user, String subjectId, String knowledgeId, String kind, String attemptId, int requestedLimit) {
+      String user, String subjectId, String knowledgeId, String kind, String attemptId, int requestedLimit) { // op144：取推荐题组。
     if (isBlank(attemptId)) attemptId = null;
     int limit = Math.max(1, Math.min(MAX_LIMIT, requestedLimit <= 0 ? DEFAULT_LIMIT : requestedLimit));
     ObjectNode attempt = null;
@@ -186,7 +186,7 @@ public class RecommendationService {
   }
 
   /** op147：把一次推荐组变成可作答的练习会话，继续复用 op045 判题与错题入本。 */
-  public ObjectNode start(String user, String batchId) {
+  public ObjectNode start(String user, String batchId) { // op147：把一次推荐组变成可作答的练习会话，继续复用 op045 判题与错题入本。
     ObjectNode batch = db.get("recommendation_batches", batchId, user);
     JsonNode items = batch.path("items");
     require(items.isArray() && !items.isEmpty(), "推荐组没有可练习的题目");
@@ -235,7 +235,7 @@ public class RecommendationService {
   }
 
   /** op145：只查状态，不创建推荐组，供前端有界重试。 */
-  public ObjectNode status(String user, String subjectId, String knowledgeId, String kind, String attemptId) {
+  public ObjectNode status(String user, String subjectId, String knowledgeId, String kind, String attemptId) { // op145：只查状态，不创建推荐组，供前端有界重试。
     if (isBlank(attemptId)) attemptId = null;
     ObjectNode attempt = null;
     if (!isBlank(attemptId)) {
@@ -264,7 +264,7 @@ public class RecommendationService {
   }
 
   /** op146：记录推荐曝光/点击，带 recommendationId 与 attemptId 以便闭环追踪。 */
-  public ObjectNode track(String user, String batchId, JsonNode body) {
+  public ObjectNode track(String user, String batchId, JsonNode body) { // op146：记录推荐曝光/点击，带 recommendationId 与 attemptId 以便闭环追踪。
     ObjectNode batch = db.find("recommendation_batches", batchId, user).orElse(null);
     if (batch == null) throw ApiException.missing();
     String eventType = body.path("eventType").asText("exposure");
@@ -300,7 +300,7 @@ public class RecommendationService {
 
   private void pick(
       List<ObjectNode> picked, Set<String> used, Set<String> usedStems, List<ObjectNode> candidates, String kind,
-      String excludeVersion, Set<String> attempted, boolean related, int limit) {
+      String excludeVersion, Set<String> attempted, boolean related, int limit) { // 按题型和候选顺序选取题目，并限制数量及重复展示。
     List<ObjectNode> ordered =
         candidates.stream()
             .filter(q -> !q.path("versionId").asText("").equals(excludeVersion))
@@ -327,7 +327,7 @@ public class RecommendationService {
     }
   }
 
-  private ObjectNode findState(String user, String subjectId, String knowledgeId, String kind) {
+  private ObjectNode findState(String user, String subjectId, String knowledgeId, String kind) { // 按知识点和题型选择优先级最高且较新的推荐状态。
     ObjectNode best = null;
     for (ObjectNode s : db.list("recommendation_state", user)) {
       if (!isBlank(subjectId) && !s.path("subjectId").asText("").equals(subjectId)) continue;
@@ -340,12 +340,12 @@ public class RecommendationService {
     return best;
   }
 
-  private double priority(ObjectNode state) {
+  private double priority(ObjectNode state) { // 读取推荐状态的优先级，缺失时使用错误率。
     return state.path("stats").path("priority").asDouble(
         state.path("stats").path("errorRate").asDouble());
   }
 
-  private boolean processed(ObjectNode state, String attemptId) {
+  private boolean processed(ObjectNode state, String attemptId) { // 判断推荐状态是否已处理指定作答记录。
     if (state == null) return false;
     if (attemptId == null || attemptId.isBlank()) return true;
     if (attemptId.equals(state.path("lastAttemptId").asText(""))) return true;
@@ -353,13 +353,13 @@ public class RecommendationService {
     return false;
   }
 
-  private Set<String> attemptedVersions(String user) {
+  private Set<String> attemptedVersions(String user) { // 收集用户已经作答的题目版本。
     Set<String> result = new HashSet<>();
     for (ObjectNode a : db.list("attempts", user)) result.add(a.path("questionVersionId").asText(""));
     return result;
   }
 
-  private List<String> adjacentLeaves(String subjectId, String knowledgeId) {
+  private List<String> adjacentLeaves(String subjectId, String knowledgeId) { // 获取当前知识点同一父节点下的其他叶子知识点。
     if (isBlank(knowledgeId)) return List.of();
     try {
       JsonNode tree = catalog.subject(subjectId);
@@ -383,7 +383,7 @@ public class RecommendationService {
     }
   }
 
-  private String knowledgeName(String knowledgeId) {
+  private String knowledgeName(String knowledgeId) { // 查询知识点名称。
     if (isBlank(knowledgeId)) return "";
     try {
       return catalog.knowledge(knowledgeId).path("name").asText("");
@@ -392,14 +392,14 @@ public class RecommendationService {
     }
   }
 
-  private String latestSubject(String user) {
+  private String latestSubject(String user) { // 读取用户最近一次作答所属科目。
     ObjectNode latest = null;
     for (ObjectNode a : db.list("attempts", user))
       if (latest == null || a.path("createdAt").asText("").compareTo(latest.path("createdAt").asText("")) > 0) latest = a;
     return latest == null ? "" : latest.path("subjectId").asText("");
   }
 
-  private static boolean isBlank(String value) {
+  private static boolean isBlank(String value) { // 判断字符串是否为空或仅含空白字符。
     return value == null || value.isBlank();
   }
 }

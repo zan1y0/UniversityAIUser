@@ -48,7 +48,7 @@ public class FileService {
       com.kaoyan.ai.api.contract.ContractRegistry contract,
       AudioInspector audio,
       @Value("${app.files-directory}") String directory)
-      throws IOException {
+      throws IOException { // 初始化FileService，保存依赖或初始数据。
     this.db = db;
     this.sessions = sessions;
     this.contract = contract;
@@ -63,7 +63,7 @@ public class FileService {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return 处理得到的 {@code Path} 对象，供调用链后续步骤使用
    */
-  private Path location(String id) {
+  private Path location(String id) { // 根据文件标识和存储配置解析本地文件位置，供文件读写使用。
     try {
       UUID.fromString(id);
     } catch (Exception e) {
@@ -82,7 +82,7 @@ public class FileService {
    * @param purpose 文件或验证码的业务用途，防止跨用途复用
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode metadata(String id, String user, String purpose) {
+  public ObjectNode metadata(String id, String user, String purpose) { // 校验用户归属及文件用途后返回文件元信息。
     ObjectNode f = db.get("files", id, user);
     require(purpose == null || f.path("purpose").asText().equals(purpose), "文件用途不匹配");
     return f;
@@ -96,7 +96,7 @@ public class FileService {
    * @param purpose 文件或验证码的业务用途，防止跨用途复用
    * @return 处理得到的 {@code byte[]} 对象，供调用链后续步骤使用
    */
-  public byte[] bytes(String id, String user, String purpose) {
+  public byte[] bytes(String id, String user, String purpose) { // 检查文件归属与用途并读取实际二进制内容，供模型及下载处理使用。
     metadata(id, user, purpose);
     try {
       return Files.readAllBytes(location(id));
@@ -115,7 +115,7 @@ public class FileService {
    * @throws IOException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @Transactional
-  public ResponseEntity<?> uploadChatAttachment(MultipartFile file, HttpServletRequest r) throws IOException {
+  public ResponseEntity<?> uploadChatAttachment(MultipartFile file, HttpServletRequest r) throws IOException { // 处理聊天附件上传，复用文件大小、内容类型及用户归属校验。
     String user = sessions.user(r);
     require(file.getSize() > 0 && file.getSize() <= 10485760, "附件不能为空且不能超过10MiB");
     String fid = id();
@@ -148,7 +148,7 @@ public class FileService {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @Transactional
-  public ResponseEntity<?> upload(MultipartFile file, String purpose, HttpServletRequest r) {
+  public ResponseEntity<?> upload(MultipartFile file, String purpose, HttpServletRequest r) { // 按用途校验文件大小、真实内容和音频时长，保存文件及元信息并返回上传结果。
     String user = sessions.user(r);
     require(Set.of("qaImage", "avatarAudio", "interviewAudio").contains(purpose), "文件用途不合法");
     require(file.getSize() > 0 && file.getSize() <= 10485760, "文件不能为空且不能超过10MiB");
@@ -199,7 +199,7 @@ public class FileService {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  public ResponseEntity<?> download(String id, HttpServletRequest r) {
+  public ResponseEntity<?> download(String id, HttpServletRequest r) { // 核对请求用户拥有文件后构造下载响应，设置内容类型和文件相关响应头。
     contract.query("op007", r);
     contract.request(
         "op007", com.fasterxml.jackson.databind.node.NullNode.instance, Map.of("id", id), r);
@@ -218,7 +218,7 @@ public class FileService {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @param user 当前用户或记录所属用户的 ID
    */
-  public void delete(String id, String user) {
+  public void delete(String id, String user) { // 校验归属后删除文件及相关元信息，避免操作其他用户文件。
     metadata(id, user, null);
     for (ObjectNode c : db.list("job_commands", user))
       if (c.path("body").toString().contains(id)) {
@@ -240,7 +240,7 @@ public class FileService {
    * @param b 需要识别或上传的文件字节
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String detect(byte[] b) {
+  private String detect(byte[] b) { // 根据实际文件内容识别允许的媒体类型，避免仅信任客户端扩展名或 MIME。
     if (b.length < 12) return null;
     if ((b[0] & 255) == 0xff && (b[1] & 255) == 0xd8 && (b[2] & 255) == 0xff) return "image/jpeg";
     if (Arrays.equals(Arrays.copyOf(b, 8), new byte[] {(byte) 137, 80, 78, 71, 13, 10, 26, 10}))

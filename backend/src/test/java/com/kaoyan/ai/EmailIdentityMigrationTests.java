@@ -19,7 +19,7 @@ class EmailIdentityMigrationTests {
   /**
    * 验证旧版本账号迁移不会改写用户关系或私有学习记录。
    */
-  @Test void migratesExistingV12AccountsWithoutChangingRelationshipsOrPrivateData() {
+  @Test void migratesExistingV12AccountsWithoutChangingRelationshipsOrPrivateData() { // 验证旧版本账号迁移不会改写用户关系或私有学习记录。
     String url = "jdbc:h2:mem:identity-migration;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
     var ds = new DriverManagerDataSource(url,"sa","");
     Flyway.configure().dataSource(ds).locations("classpath:db/migration/h2", "classpath:com/kaoyan/ai/persistence/migration").target("12").load().migrate();

@@ -59,7 +59,7 @@ public class EventService {
      * @param s 待解析或摘要计算的字符串
      * @param token 访问凭证、随机邀请或锁持有者令牌，按流程使用
      */
-    Client(String u, SseEmitter e, long c, jakarta.servlet.http.HttpSession s, String token) {
+    Client(String u, SseEmitter e, long c, jakarta.servlet.http.HttpSession s, String token) { // 初始化Client，保存依赖或初始数据。
       user = u;
       emitter = e;
       cursor = c;
@@ -87,7 +87,7 @@ public class EventService {
       RecordRepository db,
       SessionService sessions,
       ContractRegistry contract,
-      EventOutboxRepository outbox, JwtService jwt, PermissionService permissions, MqPublisher mq) {
+      EventOutboxRepository outbox, JwtService jwt, PermissionService permissions, MqPublisher mq) { // 初始化EventService，保存依赖或初始数据。
     this.db = db;
     this.sessions = sessions;
     this.contract = contract;
@@ -109,7 +109,7 @@ public class EventService {
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
   @Transactional
-  public String publish(String user, String type, String resource, int version, JsonNode data) {
+  public String publish(String user, String type, String resource, int version, JsonNode data) { // 将用户事件写入数据库 outbox，形成可按游标补发的事件，再通知推送及跨实例广播。
     String eventId = Long.toString(outbox.reserve(user, type));
     ObjectNode n =
         obj(
@@ -144,7 +144,7 @@ public class EventService {
    * @param eventId 数据库事件序号
    */
   public void notify(
-      String user, String type, String resource, String title, String text, String eventId) {
+      String user, String type, String resource, String title, String text, String eventId) { // 唤醒事件推送流程，避免等待下一次安全轮询。
     ObjectNode n =
         obj(
             "id",
@@ -177,7 +177,7 @@ public class EventService {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 已登记的 SSE 长连接，后续由事件服务持续推送或结束
    */
-  public SseEmitter subscribe(HttpServletRequest r) {
+  public SseEmitter subscribe(HttpServletRequest r) { // 校验身份并建立 SSE 订阅，读取客户端 Last-Event-ID 游标以支持断线后的事件补发。
     String user = sessions.user(r);
     if (clients.stream().filter(x -> x.user.equals(user)).count() >= 5)
       throw new ApiException(429, "RATE_LIMITED", "事件连接过多");
@@ -214,7 +214,7 @@ public class EventService {
    * <p>调度触发：{@code fixedDelay = 1000}。</p>
    */
   @Scheduled(fixedDelay = 1000)
-  public void deliver() {
+  public void deliver() { // 定时遍历订阅连接，重新验证身份权限并从 outbox 补推事件。
     for (Client c : clients) push(c);
   }
 
@@ -224,7 +224,7 @@ public class EventService {
    *
    * @param user 当前用户或记录所属用户的 ID
    */
-  public void deliverToUser(String user) {
+  public void deliverToUser(String user) { // 收到 MQ 广播后调用：只推送该用户的连接，让事件不必等下一次 1 秒轮询。
     for (Client c : clients) if (c.user.equals(user)) push(c);
   }
 
@@ -234,7 +234,7 @@ public class EventService {
    *
    * @param c 领域请求上下文，包含用户及请求参数
    */
-  private void push(Client c) {
+  private void push(Client c) { // 向单个订阅按游标发送持久化事件，并处理断线、失效身份和发送异常。
     try {
       var rows = outbox.after(c.user, c.cursor);
       boolean heartbeat = System.currentTimeMillis() - c.ping > 15000;

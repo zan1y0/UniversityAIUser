@@ -28,7 +28,7 @@ public class ApiAdvice {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @ExceptionHandler(ApiException.class)
-  public ResponseEntity<?> business(ApiException e, HttpServletRequest r) {
+  public ResponseEntity<?> business(ApiException e, HttpServletRequest r) { // 将 ApiException 的状态码和业务错误码转换为统一响应，必要时附带重试相关响应头。
     return ResponseEntity.status(e.status())
         .headers(e.status() == 429 ? retryHeaders() : new HttpHeaders())
         .body(
@@ -50,7 +50,7 @@ public class ApiAdvice {
    *
    * @return 处理得到的 {@code HttpHeaders} 对象，供调用链后续步骤使用
    */
-  private HttpHeaders retryHeaders() {
+  private HttpHeaders retryHeaders() { // 创建限流等可重试错误使用的响应头，向客户端说明重试间隔。
     HttpHeaders h = new HttpHeaders();
     h.set("Retry-After", "60");
     return h;
@@ -66,7 +66,7 @@ public class ApiAdvice {
   @ExceptionHandler({HttpMessageNotReadableException.class, MaxUploadSizeExceededException.class,
       org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
       org.springframework.web.bind.MissingServletRequestParameterException.class})
-  public ResponseEntity<?> invalid(Exception e, HttpServletRequest r) {
+  public ResponseEntity<?> invalid(Exception e, HttpServletRequest r) { // 将请求解析、字段约束或参数类型错误转换为客户端可理解的输入错误响应。
     return business(new ApiException(400, "INVALID_REQUEST", "请求内容或文件大小不符合契约"), r);
   }
 
@@ -78,7 +78,7 @@ public class ApiAdvice {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
-  public ResponseEntity<?> forbidden(Exception e, HttpServletRequest r) {
+  public ResponseEntity<?> forbidden(Exception e, HttpServletRequest r) { // 将 Spring Security 权限拒绝转换为统一的 403 响应。
     return business(new ApiException(403,"FORBIDDEN","当前角色没有此操作权限"),r);
   }
 
@@ -96,7 +96,7 @@ public class ApiAdvice {
     org.springframework.web.servlet.resource.NoResourceFoundException.class,
     org.springframework.web.servlet.NoHandlerFoundException.class
   })
-  public ResponseEntity<?> missing(Exception e, HttpServletRequest r) {
+  public ResponseEntity<?> missing(Exception e, HttpServletRequest r) { // 路径没有对应处理器时 Spring 会抛 NoResourceFoundException。
     return business(
         new ApiException(404, "NOT_FOUND", "请求的接口不存在：" + r.getMethod() + " " + r.getRequestURI()),
         r);
@@ -110,7 +110,7 @@ public class ApiAdvice {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
-  public ResponseEntity<?> methodNotAllowed(Exception e, HttpServletRequest r) {
+  public ResponseEntity<?> methodNotAllowed(Exception e, HttpServletRequest r) { // 处理 HTTP 方法不匹配，返回方法不允许错误而非服务器内部错误。
     return business(
         new ApiException(405, "METHOD_NOT_ALLOWED", "该接口不支持 " + r.getMethod() + " 方法"), r);
   }
@@ -123,7 +123,7 @@ public class ApiAdvice {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @ExceptionHandler(Exception.class)
-  public ResponseEntity<?> unexpected(Exception e, HttpServletRequest r) {
+  public ResponseEntity<?> unexpected(Exception e, HttpServletRequest r) { // 记录未预期异常及请求追踪信息，对外返回统一服务器错误，避免暴露内部堆栈。
     LOG.error("请求失败 traceId={}", r.getAttribute("traceId"), e);
     return business(new ApiException(500, "INTERNAL_ERROR", "服务发生异常，请通过 traceId 查询日志"), r);
   }

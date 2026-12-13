@@ -48,7 +48,7 @@ public class MqPublisher {
    * @param props 消息队列运行配置
    * @param template 可选 RabbitMQ 消息发送模板
    */
-  public MqPublisher(MqProperties props, ObjectProvider<RabbitTemplate> template) {
+  public MqPublisher(MqProperties props, ObjectProvider<RabbitTemplate> template) { // 初始化MqPublisher，保存依赖或初始数据。
     this.props = props;
     this.template = template;
   }
@@ -61,7 +61,7 @@ public class MqPublisher {
    * @param message 对外或日志使用的错误说明
    */
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-  public void onJobQueued(JobQueued message) {
+  public void onJobQueued(JobQueued message) { // 任务创建事务提交后再投递，保证消费方一定能读到这条 jobs 记录。
     send(props.getJobExchange(), props.getJobRoutingKey(), message, "任务投递 " + message.jobId());
   }
 
@@ -72,7 +72,7 @@ public class MqPublisher {
    * @param user 当前用户或记录所属用户的 ID
    * @param eventId 数据库事件序号
    */
-  public void broadcastEvent(String user, String eventId) {
+  public void broadcastEvent(String user, String eventId) { // 事件写入 outbox 后广播给所有实例。
     Runnable publish = () -> send(props.getEventExchange(), props.getEventRoutingKey(),
         new EventBroadcast(user, eventId), "事件广播 " + eventId);
     if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -80,7 +80,8 @@ public class MqPublisher {
         /**
          * 将消息发送注册到事务提交之后，无事务时直接执行，避免回滚产生外部通知。
          */
-        @Override public void afterCommit() { publish.run(); }
+        @Override public void afterCommit() { // 将消息发送注册到事务提交之后，无事务时直接执行，避免回滚产生外部通知。
+           publish.run(); }
       });
     } else publish.run();
   }
@@ -91,7 +92,7 @@ public class MqPublisher {
    * @param ignored 仅用于触发刷新或回调的事件，无需读取其正文
    */
   @org.springframework.context.event.EventListener
-  public void onBusinessChanged(com.kaoyan.ai.infrastructure.cache.BusinessDataChanged ignored) {
+  public void onBusinessChanged(com.kaoyan.ai.infrastructure.cache.BusinessDataChanged ignored) { // 在业务数据已提交后广播刷新信号，使各实例更新站内消息订阅。
     // 此事件已经在数据库提交后发布，不能再登记一个已过期的事务同步。
     send(props.getEventExchange(), props.getEventRoutingKey(), new EventBroadcast("*", "changed"), "消息中心变更");
   }
@@ -104,7 +105,7 @@ public class MqPublisher {
    * @param payload 待保存或推送的 JSON 负载
    * @param what 日志中描述的消息或操作类型
    */
-  private void send(String exchange, String routingKey, Object payload, String what) {
+  private void send(String exchange, String routingKey, Object payload, String what) { // 检查 MQ 开关和模板可用性后发送消息，失败只记录告警，由数据库轮询兜底。
     if (!props.isEnabled()) return;
     RabbitTemplate rabbit = template.getIfAvailable();
     if (rabbit == null) return;

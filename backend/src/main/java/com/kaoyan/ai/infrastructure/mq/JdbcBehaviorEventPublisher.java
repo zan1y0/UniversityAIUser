@@ -19,18 +19,18 @@ import org.springframework.stereotype.Component;
 public class JdbcBehaviorEventPublisher implements BehaviorEventPublisher {
   private final RecordRepository db;
 
-  public JdbcBehaviorEventPublisher(RecordRepository db) {
+  public JdbcBehaviorEventPublisher(RecordRepository db) { // 初始化JdbcBehaviorEventPublisher，保存依赖或初始数据。
     this.db = db;
   }
 
   @Override
-  public void publish(String user, List<ObjectNode> events) {
+  public void publish(String user, List<ObjectNode> events) { // 通过数据库写入行为事件。
     for (ObjectNode event : events)
       db.create("behavior_events", event.path("eventId").asText(), user, event);
   }
 
   @Override
-  public String topic() {
+  public String topic() { // 返回行为事件发布使用的主题名称。
     return "jdbc.behavior_events";
   }
 }

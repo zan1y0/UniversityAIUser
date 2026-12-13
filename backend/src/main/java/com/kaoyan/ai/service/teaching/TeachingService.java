@@ -81,7 +81,7 @@ public class TeachingService {
    * @param messages 站内消息业务服务
    */
   public TeachingService(TeachingMapper mapper, RecordRepository records,
-      AnalyticsService analytics, PermissionService permissions, EventService events, MessagingService messages) {
+      AnalyticsService analytics, PermissionService permissions, EventService events, MessagingService messages) { // 初始化TeachingService，保存依赖或初始数据。
     this.mapper=mapper; this.records=records; this.analytics=analytics; this.permissions=permissions;
     this.events = events;
     this.messages = messages;
@@ -95,7 +95,7 @@ public class TeachingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('student:teacher:manage')")
-  public JsonNode teachers(String student) {
+  public JsonNode teachers(String student) { // 列出可选指导老师并标记当前学生已建立的指导关系。
     var connected=mapper.connectedTeachers(student);
     return obj("items",mapper.teachers().stream().map(t->obj("id",t.id(),"displayName",t.displayName(),
         "connected",connected.contains(t.id()))).toList());
@@ -113,7 +113,7 @@ public class TeachingService {
    */
   @Transactional
   @PreAuthorize("hasAuthority('student:teacher:manage')")
-  public JsonNode connect(String student,String teacher,boolean active) {
+  public JsonNode connect(String student,String teacher,boolean active) { // 禁止用户把自己设为指导老师，锁定学生并在目标具备教师角色时建立、恢复或取消指导关系。
     require(!student.equals(teacher),"不能将自己设为指导老师");
     records.lockOwner(student);
     if(active) {
@@ -132,7 +132,7 @@ public class TeachingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('teacher:student:list')")
-  public JsonNode students(String teacher) {
+  public JsonNode students(String teacher) { // 返回当前老师可管理的学生列表，访问范围由 Mapper 关联查询限制。
     return studentList(mapper.students(teacher));
   }
 
@@ -145,7 +145,7 @@ public class TeachingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('teacher:student:list')")
-  public JsonNode classRoster(String teacher, String classId) {
+  public JsonNode classRoster(String teacher, String classId) { // 先验证班级属于当前老师，再返回该班学生，避免越权读取其他班级。
     if (!mapper.ownsClass(classId, teacher)) throw ApiException.missing();
     return studentList(mapper.classStudents(classId));
   }
@@ -156,7 +156,7 @@ public class TeachingService {
    * @param students 接收教学任务的学生集合
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private JsonNode studentList(List<UserAccount> students) {
+  private JsonNode studentList(List<UserAccount> students) { // 将学生账号映射为最小展示字段，避免在教学列表中返回密码等账号私有信息。
     return obj("items", students.stream().map(s -> obj("id", s.id(), "displayName", s.displayName(),
         "loginName", s.loginName())).toList());
   }
@@ -169,7 +169,7 @@ public class TeachingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('teacher:class:manage')")
-  public JsonNode teacherClasses(String teacher) {
+  public JsonNode teacherClasses(String teacher) { // 读取当前老师创建的班级并组织班级展示响应。
     return classes(mapper.teacherClasses(teacher));
   }
 
@@ -181,7 +181,7 @@ public class TeachingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('student:class:manage')")
-  public JsonNode studentClasses(String student) {
+  public JsonNode studentClasses(String student) { // 读取当前学生加入的班级及相关展示信息。
     return classes(mapper.studentClasses(student));
   }
 
@@ -191,7 +191,7 @@ public class TeachingService {
    * @param classes 接收教学任务的班级集合
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private JsonNode classes(List<TeachingClass> classes) {
+  private JsonNode classes(List<TeachingClass> classes) { // 将班级行映射为班级标识、班级码、老师名称和人数等接口字段。
     return obj("items", classes.stream().map(c -> obj("id", c.id(), "name", c.name(),
         "code", c.code(), "teacherName", c.teacherName(), "memberCount", c.memberCount())).toList());
   }
@@ -208,7 +208,7 @@ public class TeachingService {
    */
   @Transactional
   @PreAuthorize("hasAuthority('teacher:class:manage')")
-  public JsonNode createClass(String teacher, JsonNode body) {
+  public JsonNode createClass(String teacher, JsonNode body) { // 校验班级名称并创建属于当前老师的班级，班级码冲突时返回明确业务错误。
     String name = body.path("name").asText().trim();
     require(!name.isEmpty(), "请输入班级名称");
     String code = body.path("code").asText().toUpperCase(Locale.ROOT);
@@ -232,7 +232,7 @@ public class TeachingService {
    */
   @Transactional(isolation = Isolation.READ_COMMITTED)
   @PreAuthorize("hasAuthority('student:class:manage')")
-  public JsonNode joinClass(String student, String code) {
+  public JsonNode joinClass(String student, String code) { // 按班级码锁定班级，禁止老师加入自己的班级，确认老师角色后创建必要关系和学生成员记录。
     var classroom = mapper.lockClassByCode(code.toUpperCase(Locale.ROOT));
     if (classroom == null) throw ApiException.missing();
     String teacher = classroom.teacherId();
@@ -255,7 +255,7 @@ public class TeachingService {
    */
   @Transactional
   @PreAuthorize("hasAuthority('student:class:manage')")
-  public JsonNode leaveClass(String student, String id) {
+  public JsonNode leaveClass(String student, String id) { // 锁定班级与学生归属后删除成员关系，不存在的成员关系按资源不存在处理。
     if (mapper.lockClassById(id) == null) throw ApiException.missing();
     records.lockOwner(student);
     if (mapper.leaveClass(id, student) == 0) throw ApiException.missing();
@@ -273,7 +273,7 @@ public class TeachingService {
    */
   @PreAuthorize("hasAuthority('teacher:analytics:read')")
   @Transactional(readOnly=true)
-  public JsonNode summary(String teacher,String student) {
+  public JsonNode summary(String teacher,String student) { // 核对师生指导或教学关系后，以目标学生归属读取学习统计，避免教师读取任意学生数据。
     related(teacher,student);
     var to=today(); var from=to.minusDays(6);
     JsonNode statistics=analytics.execute("op072",new DomainContext(student,Map.of(),
@@ -297,7 +297,7 @@ public class TeachingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('teacher:task:read')")
-  public JsonNode teacherTasks(String teacher) {
+  public JsonNode teacherTasks(String teacher) { // 读取当前老师发布的教学任务并转换为接口视图。
     var assets = new HashMap<String, ObjectNode>();
     return obj("items",mapper.teacherTasks(teacher).stream()
         .filter(t->mapper.related(t.teacherId(),t.studentId())==1).map(t->view(t,assets)).toList());
@@ -311,7 +311,7 @@ public class TeachingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('student:task:read')")
-  public JsonNode studentTasks(String student) {
+  public JsonNode studentTasks(String student) { // 读取当前学生收到且可访问的教学任务并转换为接口视图。
     var assets = new HashMap<String, ObjectNode>();
     return obj("items",mapper.studentTasks(student).stream()
         .filter(t->mapper.related(t.teacherId(),t.studentId())==1).map(t->view(t,assets)).toList());
@@ -328,7 +328,7 @@ public class TeachingService {
    */
   @Transactional
   @PreAuthorize("hasAuthority('teacher:task:create')")
-  public JsonNode create(String teacher,JsonNode body) {
+  public JsonNode create(String teacher,JsonNode body) { // 校验指导关系及任务输入，为老师指定的学生创建教学任务。
     String student=body.path("studentId").asText();
     records.lockOwner(student); related(teacher,student);
     return view(createTask(teacher, student, null, publish(teacher, body)));
@@ -346,7 +346,7 @@ public class TeachingService {
    */
   @Transactional(isolation = Isolation.READ_COMMITTED)
   @PreAuthorize("hasAuthority('teacher:task:create')")
-  public JsonNode publishToClass(String teacher, String id, JsonNode body) {
+  public JsonNode publishToClass(String teacher, String id, JsonNode body) { // 确认班级属于当前老师，向符合条件的班级成员发布同一教学任务。
     var classroom = ownedClass(teacher, id);
     var students = mapper.classStudents(id);
     if (students.isEmpty()) throw ApiException.state("班级暂无学生，无法发布任务");
@@ -367,7 +367,7 @@ public class TeachingService {
    */
   @Transactional(isolation = Isolation.READ_COMMITTED)
   @PreAuthorize("hasAuthority('teacher:task:create')")
-  public JsonNode publishBatch(String teacher, JsonNode body) {
+  public JsonNode publishBatch(String teacher, JsonNode body) { // 核对多个接收班级和学生范围，创建一次发布对应的任务集合并处理重复接收者。
     var classes = new TreeMap<String, JsonNode>();
     for (var target : body.path("classes")) {
       if (classes.put(target.path("classId").asText(), target) != null)
@@ -411,7 +411,7 @@ public class TeachingService {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return 处理得到的 {@code TeachingClass} 对象，供调用链后续步骤使用
    */
-  private TeachingClass ownedClass(String teacher, String id) {
+  private TeachingClass ownedClass(String teacher, String id) { // 锁定并核对班级所属老师，缺失或不属于当前老师时拒绝访问。
     var classroom = mapper.lockClassById(id);
     if (classroom == null || !classroom.teacherId().equals(teacher)) throw ApiException.missing();
     return classroom;
@@ -425,7 +425,7 @@ public class TeachingService {
    * @param body 请求正文或待写入的业务 JSON
    * @return 处理得到的 {@code Publication} 对象，供调用链后续步骤使用
    */
-  private Publication publish(String teacher, JsonNode body) {
+  private Publication publish(String teacher, JsonNode body) { // 创建教学发布记录，为接收学生生成任务并关联同一次发布。
     String title = body.path("title").asText().trim();
     require(!title.isBlank(), "请输入任务标题");
     Instant deadline;
@@ -451,7 +451,7 @@ public class TeachingService {
    * @param body 请求正文或待写入的业务 JSON
    * @return 已解码的附件列表，未携带附件时为空列表
    */
-  private List<TaskAttachmentInput> attachmentInputs(JsonNode body) {
+  private List<TaskAttachmentInput> attachmentInputs(JsonNode body) { // 解析发布请求里的作业附件，校验数量、文件名与大小，并把 Base64 内容解码为字节。
     var node = body.path("attachments");
     if (!node.isArray() || node.isEmpty()) return List.of();
     require(node.size() <= MAX_TASK_ATTACHMENTS, "作业附件最多 " + MAX_TASK_ATTACHMENTS + " 个");
@@ -480,7 +480,7 @@ public class TeachingService {
    * @param publication 本次批量任务共享的教学发布上下文
    * @return 处理得到的 {@code TeachingTask} 对象，供调用链后续步骤使用
    */
-  private TeachingTask createTask(String teacher, String student, TeachingClass classroom, Publication publication) {
+  private TeachingTask createTask(String teacher, String student, TeachingClass classroom, Publication publication) { // 创建单个学生的任务记录，补充版本、状态和时间，并生成相关教学通知。
     var task = new TeachingTask(id(), teacher, student, publication.title(), publication.description(),
         publication.deadline(), "pending", 1, publication.createdAt(), null, classroom == null ? null : classroom.id(),
         publication.requiresSubmission(), publication.id());
@@ -506,7 +506,7 @@ public class TeachingService {
    */
   @Transactional(isolation = Isolation.READ_COMMITTED)
   @PreAuthorize("hasAuthority('student:task:complete')")
-  public JsonNode complete(String student,String id,int version) {
+  public JsonNode complete(String student,String id,int version) { // 确认任务属于当前学生且状态允许后完成任务，更新状态并通知老师。
     var task=owned(id,student,false);
     if (task.requiresSubmission()) throw ApiException.state("请提交作业");
     transition(task, version, "pending", "completed", now());
@@ -526,7 +526,7 @@ public class TeachingService {
    */
   @Transactional(isolation = Isolation.READ_COMMITTED)
   @PreAuthorize("hasAuthority('teacher:task:cancel')")
-  public JsonNode cancel(String teacher,String id,int version) {
+  public JsonNode cancel(String teacher,String id,int version) { // 确认任务属于当前老师且状态允许后取消任务，并通知接收学生。
     var task=owned(id,teacher,true);
     transition(task, version, "pending", "cancelled", null);
     messages.notifyTask(task.studentId(), teacher, id, "task.cancelled", "任务已取消", "老师取消了任务：" + task.title());
@@ -545,7 +545,7 @@ public class TeachingService {
    */
   @Transactional(isolation = Isolation.READ_COMMITTED)
   @PreAuthorize("hasAuthority('student:task:submit')")
-  public JsonNode submit(String student, String id, JsonNode body) {
+  public JsonNode submit(String student, String id, JsonNode body) { // 校验学生任务归属和提交内容，在允许提交的状态下保存作业。
     var task = owned(id, student, false);
     String content = body.path("content").asText().trim();
     require(!content.isEmpty(), "请输入作业内容");
@@ -568,7 +568,7 @@ public class TeachingService {
    */
   @Transactional(isolation = Isolation.READ_COMMITTED)
   @PreAuthorize("hasAuthority('student:task:submit')")
-  public JsonNode submitAttachment(String student, String id, int version, String content, MultipartFile file) throws IOException {
+  public JsonNode submitAttachment(String student, String id, int version, String content, MultipartFile file) throws IOException { // 校验学生任务权限及附件约束，读取文件字节并保存带附件的作业提交。
     var task = owned(id, student, false);
     require(version > 0 && content.length() <= 5000, "作业版本或正文长度不正确");
     require(!file.isEmpty() && file.getSize() <= 10 * 1024 * 1024, "附件不能为空且不能超过 10 MiB");
@@ -588,7 +588,7 @@ public class TeachingService {
    * @param version 调用方期望的资源版本或当前认证版本，供并发或登录有效性检查
    * @param content 聊天、作业或通知的正文内容
    */
-  private void saveSubmission(TeachingTask task, int version, String content) {
+  private void saveSubmission(TeachingTask task, int version, String content) { // 统一保存或更新作业提交及附件，并关联任务状态和教学通知。
     if (!task.requiresSubmission()) throw ApiException.state("该任务无需提交作业");
     transition(task, version, "pending", "submitted", null);
     mapper.insertSubmission(new TeachingSubmission(task.id(), content, now(), null, null, null));
@@ -607,7 +607,7 @@ public class TeachingService {
    */
   @Transactional(readOnly = true)
   @PreAuthorize("hasAnyAuthority('teacher:task:read', 'student:task:read')")
-  public SubmissionFile downloadAttachment(String user, String id, boolean teacher) {
+  public SubmissionFile downloadAttachment(String user, String id, boolean teacher) { // 先核对任务及附件访问权限，再取得文件元信息和字节，供老师或学生下载。
     var task = taskForOwner(id, user, teacher);
     requireAccess(task);
     var metadata = mapper.attachment(id);
@@ -627,7 +627,7 @@ public class TeachingService {
    */
   @Transactional(isolation = Isolation.READ_COMMITTED)
   @PreAuthorize("hasAuthority('teacher:task:grade')")
-  public JsonNode grade(String teacher, String id, JsonNode body) {
+  public JsonNode grade(String teacher, String id, JsonNode body) { // 核对任务属于当前老师并具备有效教学关系后保存评分与反馈，并通知学生。
     var task = owned(id, teacher, true);
     String gradedAt = now();
     transition(task, body.path("version").asInt(), "submitted", "graded", gradedAt);
@@ -646,7 +646,7 @@ public class TeachingService {
    * @param teacher 老师用户 ID，参与教学归属和师生关系检查
    * @return 处理得到的 {@code TeachingTask} 对象，供调用链后续步骤使用
    */
-  private TeachingTask owned(String id,String user,boolean teacher) {
+  private TeachingTask owned(String id,String user,boolean teacher) { // 读取任务并确认当前用户是该任务的老师或学生，避免只按任务 ID 越权访问。
     var task = taskForOwner(id, user, teacher);
     records.lockOwner(task.studentId());
     requireAccess(task);
@@ -660,7 +660,7 @@ public class TeachingService {
    * @param teacher 老师用户 ID，参与教学归属和师生关系检查
    * @return 处理得到的 {@code TeachingTask} 对象，供调用链后续步骤使用
    */
-  private TeachingTask taskForOwner(String id, String user, boolean teacher) {
+  private TeachingTask taskForOwner(String id, String user, boolean teacher) { // 根据访问方身份读取所属任务，并复用任务存在性和归属检查。
     var task=mapper.task(id);
     if(task==null || !(teacher?task.teacherId():task.studentId()).equals(user))throw ApiException.missing();
     return task;
@@ -671,7 +671,7 @@ public class TeachingService {
    *
    * @param task 当前学习或教学任务
    */
-  private void requireAccess(TeachingTask task) {
+  private void requireAccess(TeachingTask task) { // 检查任务关联班级或指导关系仍有效，学生已退出等情形拒绝继续访问。
     related(task.teacherId(),task.studentId());
     if (task.classId() != null && !mapper.classMember(task.classId(), task.studentId()))
       throw new ApiException(403, "FORBIDDEN", "该学生已退出此任务所属班级");
@@ -686,7 +686,7 @@ public class TeachingService {
    * @param status HTTP 状态码或业务状态值，具体类型见签名
    * @param completedAt 业务完成时间
    */
-  private void transition(TeachingTask task, int version, String from, String status, String completedAt) {
+  private void transition(TeachingTask task, int version, String from, String status, String completedAt) { // 通过期望版本和状态执行教学任务迁移，避免并发请求覆盖任务状态。
     if(mapper.transition(task.id(),task.teacherId(),task.studentId(),version,from,status,completedAt)!=1)
       throw new ApiException(409,"VERSION_CONFLICT","任务状态或版本已变化，请刷新");
   }
@@ -697,7 +697,7 @@ public class TeachingService {
    * @param teacher 老师用户 ID，参与教学归属和师生关系检查
    * @param student 学生用户 ID，参与任务归属和教学关系检查
    */
-  private void related(String teacher,String student) {
+  private void related(String teacher,String student) { // 核对老师与学生存在有效指导或班级关系，无有效授权关系时返回 403。
     if(mapper.related(teacher,student)!=1)
       throw new ApiException(403,"FORBIDDEN","该学生尚未授权你作为指导老师");
   }
@@ -707,7 +707,7 @@ public class TeachingService {
    * @param t 参与处理的题目、任务或目录记录
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private ObjectNode view(TeachingTask t) {
+  private ObjectNode view(TeachingTask t) { // 将任务及作业状态组合为接口视图，按约定输出任务、提交和批改信息。
     return view(t, new HashMap<>());
   }
 
@@ -718,7 +718,7 @@ public class TeachingService {
    * @param assets 本次查询内按发布记录缓存的作业内容与附件
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private ObjectNode view(TeachingTask t, Map<String, ObjectNode> assets) {
+  private ObjectNode view(TeachingTask t, Map<String, ObjectNode> assets) { // 将任务及作业状态组合为接口视图，并按发布记录缓存共享的作业内容与附件。
     TeachingSubmission submission = Set.of("submitted", "graded").contains(t.status()) ? mapper.submission(t.id()) : null;
     JsonNode submissionView = submission == null ? null : MAPPER.valueToTree(submission);
     if (submissionView instanceof ObjectNode node) node.set("attachment", MAPPER.valueToTree(mapper.attachment(t.id())));
@@ -736,7 +736,7 @@ public class TeachingService {
    * @param publicationId 教学发布记录 ID，可为空
    * @return 包含 assignment 与 attachments 两个字段的节点
    */
-  private ObjectNode publicationAssets(String publicationId) {
+  private ObjectNode publicationAssets(String publicationId) { // 读取一次发布共享的作业内容与附件元信息。
     if (publicationId == null) return obj("assignment", (String) null, "attachments", arr());
     return obj("assignment", mapper.publicationAssignment(publicationId),
         "attachments", MAPPER.valueToTree(mapper.taskAttachments(publicationId)));
@@ -751,7 +751,7 @@ public class TeachingService {
    * @param attachmentId 附件 ID
    * @return 附件文件名、内容类型与字节内容
    */
-  public TaskAttachmentFile taskAttachment(String user, String taskId, String attachmentId) {
+  public TaskAttachmentFile taskAttachment(String user, String taskId, String attachmentId) { // 校验任务归属后读取老师随任务下发的附件内容。
     var task = mapper.task(taskId);
     if (task == null) throw ApiException.missing();
     boolean teacher = task.teacherId().equals(user);

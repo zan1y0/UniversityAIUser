@@ -35,14 +35,14 @@ public class RabbitBehaviorEventPublisher implements BehaviorEventPublisher {
    * @param db 聚合表仓储，用于 broker 不可用时降级写入
    */
   public RabbitBehaviorEventPublisher(
-      RabbitTemplate template, BehaviorRabbitProperties props, RecordRepository db) {
+      RabbitTemplate template, BehaviorRabbitProperties props, RecordRepository db) { // 初始化RabbitBehaviorEventPublisher，保存依赖或初始数据。
     this.template = template;
     this.props = props;
     this.db = db;
   }
 
   @Override
-  public void publish(String user, List<ObjectNode> events) {
+  public void publish(String user, List<ObjectNode> events) { // 通过 RabbitMQ 发布行为事件。
     boolean queueAvailable = true;
     for (ObjectNode event : events) {
       if (queueAvailable) {
@@ -59,7 +59,7 @@ public class RabbitBehaviorEventPublisher implements BehaviorEventPublisher {
   }
 
   @Override
-  public String topic() {
+  public String topic() { // 返回行为事件发布使用的主题名称。
     return "rabbit:" + props.getEventQueue();
   }
 }

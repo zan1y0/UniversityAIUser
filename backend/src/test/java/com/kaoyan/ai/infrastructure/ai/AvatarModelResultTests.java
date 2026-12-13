@@ -1,3 +1,6 @@
+/**
+ * 文件说明：虚拟形象模型结果测试，验证模型响应中音频等可选字段的契约校验行为。
+ */
 package com.kaoyan.ai.infrastructure.ai;
 
 import static com.kaoyan.ai.common.Jsons.obj;
@@ -11,7 +14,7 @@ import org.junit.jupiter.api.Test;
 
 class AvatarModelResultTests {
   @Test
-  void validatesAvatarRepliesWithMissingOrExplicitlyNullAudioFields() throws Exception {
+  void validatesAvatarRepliesWithMissingOrExplicitlyNullAudioFields() throws Exception { // 验证虚拟形象响应允许缺省或显式为空的音频字段。
     ContractRegistry contract = new ContractRegistry();
     ModelGateway gateway = new ModelGateway("", "", "test-model", "", "", 1, contract);
     ObjectNode reply = obj("text", "你好！", "actionCode", "speak");

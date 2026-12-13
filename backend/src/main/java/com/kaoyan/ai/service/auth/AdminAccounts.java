@@ -48,7 +48,7 @@ public class AdminAccounts {
    * @param roles 用户角色持久化或角色集合
    * @param lifecycle 账号生命周期服务
    */
-  AdminAccounts(IdentityMapper accounts, RbacMapper roles, AccountLifecycle lifecycle) {
+  AdminAccounts(IdentityMapper accounts, RbacMapper roles, AccountLifecycle lifecycle) { // 初始化AdminAccounts，保存依赖或初始数据。
     this.accounts = accounts;
     this.roles = roles;
     this.lifecycle = lifecycle;
@@ -61,7 +61,7 @@ public class AdminAccounts {
    * @param rawPassword 尚未校验或哈希的口令输入
    * @param displayName 对外展示名称
    */
-  public void bootstrap(String rawEmail, String rawPassword, String displayName) {
+  public void bootstrap(String rawEmail, String rawPassword, String displayName) { // 将管理员首次引导请求交给账号生命周期服务，复用邀请、验证和审计流程。
     lifecycle.bootstrap(rawEmail, rawPassword, displayName);
   }
 
@@ -75,7 +75,7 @@ public class AdminAccounts {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('user:list')")
-  public Object users(String email, String role, int page) {
+  public Object users(String email, String role, int page) { // 校验邮箱与角色筛选条件，分页读取用户并补充各用户的角色列表。
     String query = email.strip().toLowerCase(java.util.Locale.ROOT);
     require(query.length() <= 254 && (role.isEmpty() || ROLES.contains(role)), "筛选条件无效");
     List<Map<String,Object>> list = accounts.users(query, role, offset(page));
@@ -90,7 +90,7 @@ public class AdminAccounts {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('user:list')")
-  public Object user(String id) {
+  public Object user(String id) { // 读取指定账号、角色与邀请投递信息，账号不存在时返回资源不存在错误。
     EmailAccount account = accounts.byId(id);
     if (account == null) throw ApiException.missing();
     var invitation = accounts.invitationByUser(id);
@@ -106,7 +106,7 @@ public class AdminAccounts {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('user:update')")
-  public Object legacy() {
+  public Object legacy() { // 查询需要绑定邮箱的历史账号，并为列表结果补充已有角色信息。
     return obj("items", accounts.legacyUsers().stream().map(this::withRoles).toList());
   }
 
@@ -116,7 +116,7 @@ public class AdminAccounts {
    * @param row 从数据库或输入读取的记录
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private Object withRoles(Map<String,Object> row) {
+  private Object withRoles(Map<String,Object> row) { // 将数据库用户行转换为 JSON，并附上该用户的角色编码列表。
     var result = MAPPER.valueToTree(row);
     ((com.fasterxml.jackson.databind.node.ObjectNode) result).set("roles", MAPPER.valueToTree(roles.roles((String)row.get("id"))));
     return result;
@@ -131,7 +131,7 @@ public class AdminAccounts {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('teacher:create')")
-  public Object createTeacher(JsonNode body, Action action) {
+  public Object createTeacher(JsonNode body, Action action) { // 验证邮箱、显示名和操作原因，发起教师账号邀请，由生命周期服务维护账号状态。
     fields(body,"email","displayName","reason");
     String name = name(string(body,"displayName"));
     return lifecycle.issueInvitation(null,string(body,"email"),name,"TEACHER",
@@ -148,7 +148,7 @@ public class AdminAccounts {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('user:update')")
-  public Object bindLegacy(String user, JsonNode body, Action action) {
+  public Object bindLegacy(String user, JsonNode body, Action action) { // 为历史账号发起邮箱绑定邀请，保留原用户 ID 和关联业务数据。
     fields(body,"email","reason");
     return lifecycle.issueInvitation(user,string(body,"email"),null,"BIND",
         action.actor,reason(body),action.trace,action.source);
@@ -164,7 +164,7 @@ public class AdminAccounts {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('teacher:invite') and hasAuthority('user:update')")
-  public Object resend(String user, JsonNode body, Action action) {
+  public Object resend(String user, JsonNode body, Action action) { // 根据已有邀请重新执行投递，要求具备教师邀请及用户管理权限。
     fields(body,"reason");
     return lifecycle.issueInvitation(user,null,null,null,action.actor,reason(body),action.trace,action.source);
   }
@@ -180,7 +180,7 @@ public class AdminAccounts {
    */
   @PreAuthorize("hasAuthority('teacher:manage') and hasAuthority('user:update')")
   @Transactional
-  public void cancel(String user, JsonNode body, Action action) {
+  public void cancel(String user, JsonNode body, Action action) { // 锁定待激活账号并取消邀请。
     fields(body,"reason");
     var account = lock(user);
     var invitation = accounts.invitationByUser(user);
@@ -205,7 +205,7 @@ public class AdminAccounts {
    */
   @PreAuthorize("hasAuthority('user:update')")
   @Transactional
-  public void renameUser(String user, JsonNode body, Action action) {
+  public void renameUser(String user, JsonNode body, Action action) { // 锁定账号后更新显示名，记录变更前后值和管理员操作原因。
     fields(body,"displayName","reason");
     var account = lock(user);
     String name = name(string(body,"displayName"));
@@ -224,7 +224,7 @@ public class AdminAccounts {
    */
   @PreAuthorize("hasAuthority('user:disable')")
   @Transactional
-  public void disable(String user, JsonNode body, Action action) {
+  public void disable(String user, JsonNode body, Action action) { // 停用已启用账号并撤销令牌，检查仍有有效管理员后记录安全审计。
     fields(body,"reason");
     var account = lock(user);
     if (!account.enabled()) throw ApiException.state("仅可停用已启用账号");
@@ -245,7 +245,7 @@ public class AdminAccounts {
    */
   @PreAuthorize("hasAuthority('user:enable')")
   @Transactional
-  public void enable(String user, JsonNode body, Action action) {
+  public void enable(String user, JsonNode body, Action action) { // 仅恢复已验证且仍有角色的停用账号，撤销旧凭证并记录状态变更。
     fields(body,"reason");
     var account = lock(user);
     if (!"DISABLED".equals(account.status()) || account.verifiedAt() == null || roles.roles(user).isEmpty())
@@ -266,7 +266,7 @@ public class AdminAccounts {
    */
   @PreAuthorize("hasAuthority('role:assign')")
   @Transactional
-  public void assign(String user, JsonNode body, Action action) {
+  public void assign(String user, JsonNode body, Action action) { // 按提交的最终集合增删用户角色，阻止自增角色和超范围管理员授予，保留有效管理员并使目标用户旧登录失效。
     fields(body,"roles","reason");
     var account = lock(user);
     if (account.verifiedAt() == null) throw ApiException.state("请先完成账号验证");
@@ -294,7 +294,7 @@ public class AdminAccounts {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('role:list')")
-  public Object roles() {
+  public Object roles() { // 返回角色目录及每个角色当前绑定的权限编码，供管理端展示和编辑。
     return obj("items", accounts.roleCatalog().stream().map(role -> obj("code",role.get("code"),
         "name",role.get("name"),"permissions",roles.permissions((String) role.get("code")))).toList());
   }
@@ -306,7 +306,7 @@ public class AdminAccounts {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('permission:list')")
-  public Object permissions() {
+  public Object permissions() { // 返回权限目录，附带名称、分类和说明，供管理端选择角色权限。
     return obj("items", accounts.permissionCatalog().stream().map(permission -> {
       String code = (String) permission.get("code");
       return obj("code",code,"name",permission.get("name"),"category",code.split(":",2)[0],"description",permission.get("name"));
@@ -324,7 +324,7 @@ public class AdminAccounts {
    */
   @PreAuthorize("hasAuthority('role:update')")
   @Transactional
-  public void renameRole(String role, JsonNode body, Action action) {
+  public void renameRole(String role, JsonNode body, Action action) { // 在管理锁保护下修改角色显示名称，角色编码不变，并记录审计。
     fields(body,"name","reason");
     accounts.lock(1);
     var previous = accounts.roleCatalog().stream().filter(record -> role.equals(record.get("code")))
@@ -345,7 +345,7 @@ public class AdminAccounts {
    */
   @PreAuthorize("hasAuthority('permission:assign')")
   @Transactional
-  public void assignPermissions(String role, JsonNode body, Action action) {
+  public void assignPermissions(String role, JsonNode body, Action action) { // 校验最终权限集合及新增权限的可授予范围，在事务内替换角色权限，保留必要管理能力并记录审计。
     fields(body,"permissions","reason");
     accounts.lock(1);
     require(ROLES.contains(role),"角色无效");
@@ -372,7 +372,8 @@ public class AdminAccounts {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('system:log:read')")
-  public Object logs(int page) { return obj("items",accounts.auditList(offset(page)),"page",page); }
+  public Object logs(int page) { // 按分页偏移读取安全审计记录，要求具备系统日志读取权限。
+     return obj("items",accounts.auditList(offset(page)),"page",page); }
 
   /**
    * 读取平台公告，或校验并保存公告内容；写入分支加管理锁并记录变更原因和前后值。
@@ -381,7 +382,8 @@ public class AdminAccounts {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('system:config:manage')")
-  public Object settings() { return obj("announcement",accounts.setting(SETTING)); }
+  public Object settings() { // 读取平台公告，或校验并保存公告内容。
+     return obj("announcement",accounts.setting(SETTING)); }
 
   /**
    * 读取平台公告，或校验并保存公告内容；写入分支加管理锁并记录变更原因和前后值。
@@ -393,7 +395,7 @@ public class AdminAccounts {
    */
   @PreAuthorize("hasAuthority('system:config:manage')")
   @Transactional
-  public void settings(JsonNode body, Action action) {
+  public void settings(JsonNode body, Action action) { // 读取平台公告，或校验并保存公告内容。
     fields(body,"announcement","reason");
     String announcement = string(body,"announcement").strip();
     require(announcement.length() <= 500,"公告不能超过500个字符");
@@ -409,7 +411,7 @@ public class AdminAccounts {
    * @param user 当前用户或记录所属用户的 ID
    * @return 处理得到的 {@code EmailAccount} 对象，供调用链后续步骤使用
    */
-  private EmailAccount lock(String user) {
+  private EmailAccount lock(String user) { // 先获取管理互斥锁，再锁定指定账号行，统一管理操作的锁顺序。
     accounts.lock(1);
     var account = accounts.lockUser(user);
     if (account == null) throw ApiException.missing();
@@ -419,7 +421,7 @@ public class AdminAccounts {
   /**
    * 检查数据库中至少保留一名已启用、已验证且具备必要管理权限的管理员，否则拒绝当前变更。
    */
-  private void guardAdmin() {
+  private void guardAdmin() { // 检查数据库中至少保留一名已启用、已验证且具备必要管理权限的管理员，否则拒绝当前变更。
     if (accounts.effectiveAdmins() == 0) throw ApiException.state("必须保留至少一名有效管理员和必要的管理权限");
   }
 
@@ -428,7 +430,7 @@ public class AdminAccounts {
    *
    * @param permissions 角色权限服务或待处理权限集合
    */
-  private void requireDelegable(List<String> permissions) {
+  private void requireDelegable(List<String> permissions) { // 检查拟授予的权限均包含在操作者当前有效权限中，避免授予超出自身范围的管理员能力。
     var current = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
     var effective = current.getAuthorities().stream().map(authority -> authority.getAuthority()).toList();
     if (!effective.containsAll(permissions)) throw escalation();
@@ -441,7 +443,7 @@ public class AdminAccounts {
    * @param key 业务键、缓存键或字段名称，按当前方法用途解释
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  private Set<String> values(JsonNode body, String key) {
+  private Set<String> values(JsonNode body, String key) { // 校验 JSON 数组大小及元素格式，并转为保持提交顺序的去重字符串集合。
     require(body.path(key).isArray() && body.path(key).size() <= 128, "请求集合无效");
     Set<String> values = new LinkedHashSet<>();
     body.path(key).forEach(value -> {
@@ -457,7 +459,7 @@ public class AdminAccounts {
    * @param page 从接口读取的页码
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    */
-  private int offset(int page) {
+  private int offset(int page) { // 校验页码范围并按每页 50 条计算数据库偏移量。
     require(page >= 0 && page <= 10000,"页码无效");
     return page * 50;
   }
@@ -468,7 +470,7 @@ public class AdminAccounts {
    * @param body 请求正文或待写入的业务 JSON
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String reason(JsonNode body) {
+  private String reason(JsonNode body) { // 读取并校验 1 至 250 字符的操作原因，供安全审计使用。
     String reason = string(body,"reason").strip();
     require(!reason.isEmpty() && reason.length() <= 250,"填写1～250字符的操作原因");
     return reason;
@@ -479,7 +481,7 @@ public class AdminAccounts {
    *
    * @return 处理得到的 {@code ApiException} 对象，供调用链后续步骤使用
    */
-  private ApiException escalation() {
+  private ApiException escalation() { // 构造超范围授予角色或权限的 403 业务异常。
     return new ApiException(403,"FORBIDDEN","不能授予超出当前授权范围的角色或权限");
   }
 }

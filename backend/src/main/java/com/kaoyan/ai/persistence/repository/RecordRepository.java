@@ -32,7 +32,7 @@ public class RecordRepository {
    * @param users 用户标识集合
    */
   public RecordRepository(
-      AggregateMapper mapper, UserAccountMapper users) {
+      AggregateMapper mapper, UserAccountMapper users) { // 初始化RecordRepository，保存依赖或初始数据。
     this.mapper = mapper;
     this.users = users;
   }
@@ -45,7 +45,7 @@ public class RecordRepository {
    * @param owner 资源所属用户或 public 公开归属
    * @param payload 待保存或推送的 JSON 负载
    */
-  public void create(String table, String id, String owner, JsonNode payload) {
+  public void create(String table, String id, String owner, JsonNode payload) { // 在白名单聚合表中创建用户所属 JSON 资源，保存资源标识、版本和完整业务负载。
     mapper.insert(
         new AggregateTable(table),
         new AggregateRecord(id, owner, payload.path("version").asInt(1), payload.toString()));
@@ -59,7 +59,7 @@ public class RecordRepository {
    * @param owner 资源所属用户或 public 公开归属
    * @return 属于指定用户的资源 JSON；不存在或归属不符时抛出资源不存在错误
    */
-  public ObjectNode get(String table, String id, String owner) {
+  public ObjectNode get(String table, String id, String owner) { // 按资源 ID 和所属用户读取 JSON 记录，缺失或不属于该用户时返回资源不存在。
     String payload = mapper.findPayload(new AggregateTable(table), id, owner);
     if (payload == null) throw ApiException.missing();
     return (ObjectNode) parse(payload);
@@ -72,7 +72,7 @@ public class RecordRepository {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode publicGet(String table, String id) {
+  public ObjectNode publicGet(String table, String id) { // 以 public 归属读取公开目录资源，复用同一资源读取校验。
     return get(table, id, "public");
   }
 
@@ -84,7 +84,7 @@ public class RecordRepository {
    * @param owner 资源所属用户或 public 公开归属
    * @return 属于指定用户的可选资源；未匹配时为空 Optional
    */
-  public Optional<ObjectNode> find(String table, String id, String owner) {
+  public Optional<ObjectNode> find(String table, String id, String owner) { // 按表名、资源和归属查询可选 JSON 记录，不存在时返回空 Optional。
     String payload = mapper.findPayload(new AggregateTable(table), id, owner);
     return payload == null ? Optional.empty() : Optional.of((ObjectNode) parse(payload));
   }
@@ -96,7 +96,7 @@ public class RecordRepository {
    * @param owner 资源所属用户或 public 公开归属
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  public List<ObjectNode> list(String table, String owner) {
+  public List<ObjectNode> list(String table, String owner) { // 读取指定归属的资源列表，调用者须明确传入当前用户或公开归属。
     return mapper.findByOwner(new AggregateTable(table), owner).stream()
         .map(value -> (ObjectNode) parse(value))
         .toList();
@@ -107,7 +107,7 @@ public class RecordRepository {
    *
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  public Map<String, JsonNode> publicProgramOriginals() {
+  public Map<String, JsonNode> publicProgramOriginals() { // 批量取得公开院校专业的原始导入证据，供择校解释和目录追溯。
     Map<String, JsonNode> originals = new HashMap<>();
     for (String payload : mapper.findPublicProgramOriginals()) {
       JsonNode original = parse(payload);
@@ -124,7 +124,7 @@ public class RecordRepository {
    * @param owner 资源所属用户或 public 公开归属
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    */
-  public int version(String table, String id, String owner) {
+  public int version(String table, String id, String owner) { // 读取指定资源当前版本，供乐观锁及并发状态判断使用。
     Integer version = mapper.findVersion(new AggregateTable(table), id, owner);
     if (version == null) throw ApiException.missing();
     return version;
@@ -140,7 +140,7 @@ public class RecordRepository {
    * @param data 当前流程的业务数据
    * @param expected 用于判定的标准答案
    */
-  public void update(String table, String id, String owner, ObjectNode data, int expected) {
+  public void update(String table, String id, String owner, ObjectNode data, int expected) { // 按期望版本执行更新，版本不一致时拒绝覆盖，维护资源归属与乐观锁语义。
     int changed =
         mapper.update(
             new AggregateTable(table),
@@ -158,7 +158,7 @@ public class RecordRepository {
    * @param owner 资源所属用户或 public 公开归属
    * @param data 当前流程的业务数据
    */
-  public void replace(String table, String id, String owner, ObjectNode data) {
+  public void replace(String table, String id, String owner, ObjectNode data) { // 按业务提供的新 JSON 负载替换资源，并复用版本与归属约束。
     update(table, id, owner, data, version(table, id, owner));
   }
 
@@ -169,7 +169,7 @@ public class RecordRepository {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @param owner 资源所属用户或 public 公开归属
    */
-  public void delete(String table, String id, String owner) {
+  public void delete(String table, String id, String owner) { // 按资源及用户归属删除记录，避免删除其他用户的数据。
     if (mapper.delete(new AggregateTable(table), id, owner) != 1) throw ApiException.missing();
   }
 
@@ -178,7 +178,7 @@ public class RecordRepository {
    *
    * @param user 当前用户或记录所属用户的 ID
    */
-  public void lockOwner(String user) {
+  public void lockOwner(String user) { // 锁定用户对应行，在事务内串行化需要按用户协调的写操作。
     if (users.lockById(user) == null) throw ApiException.missing();
   }
 
@@ -191,7 +191,7 @@ public class RecordRepository {
    * @param payloadField 保存业务 JSON 的字段名
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  public List<ObjectNode> scan(String table, String ownerField, String payloadField) {
+  public List<ObjectNode> scan(String table, String ownerField, String payloadField) { // 仅供后台调度和匿名排名跨用户扫描。
     return mapper.scan(new AggregateTable(table)).stream()
         .map(row -> obj(ownerField, row.ownerId(), payloadField, parse(row.payload())))
         .toList();
@@ -202,7 +202,7 @@ public class RecordRepository {
    *
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  public List<ObjectNode> queuedJobs() {
+  public List<ObjectNode> queuedJobs() { // 取得待执行后台任务，供轮询执行器调度处理。
     return mapper.findQueuedJobs().stream()
         .map(row -> obj("owner", row.ownerId(), "job", parse(row.payload())))
         .toList();
@@ -213,7 +213,7 @@ public class RecordRepository {
    *
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  public List<String> userIds() {
+  public List<String> userIds() { // 取得用户标识集合，供需要逐用户执行的后台处理使用。
     return users.findAllIds();
   }
 
@@ -223,7 +223,7 @@ public class RecordRepository {
    * @param n 待规范化的 JSON 节点
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String fingerprint(JsonNode n) {
+  public String fingerprint(JsonNode n) { // 生成请求或业务负载的稳定摘要，用于幂等及数据一致性判断。
     try {
       return HexFormat.of()
           .formatHex(

@@ -5,11 +5,11 @@ package com.kaoyan.ai.infrastructure.search;
 
 /** Elasticsearch 不可用或索引尚未就绪。 */
 public class SearchUnavailableException extends RuntimeException {
-  public SearchUnavailableException(String message) {
+  public SearchUnavailableException(String message) { // 初始化SearchUnavailableException，保存依赖或初始数据。
     super(message);
   }
 
-  public SearchUnavailableException(String message, Throwable cause) {
+  public SearchUnavailableException(String message, Throwable cause) { // 初始化SearchUnavailableException，保存依赖或初始数据。
     super(message, cause);
   }
 }

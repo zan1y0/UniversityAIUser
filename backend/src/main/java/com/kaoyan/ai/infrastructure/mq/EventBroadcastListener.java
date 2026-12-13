@@ -34,7 +34,7 @@ public class EventBroadcastListener {
    * @param events 持久化事件发布和 SSE 推送服务
    * @param chat WebSocket 实时推送网关
    */
-  public EventBroadcastListener(EventService events, ChatRealtimeGateway chat) {
+  public EventBroadcastListener(EventService events, ChatRealtimeGateway chat) { // 初始化EventBroadcastListener，保存依赖或初始数据。
     this.events = events;
     this.chat = chat;
   }
@@ -45,7 +45,7 @@ public class EventBroadcastListener {
    * @param message 广播消息，userId 为 * 时通知全部在线用户
    */
   @RabbitListener(queues = "#{mqEventQueue.name}")
-  public void onEventBroadcast(EventBroadcast message) {
+  public void onEventBroadcast(EventBroadcast message) { // 收到跨实例事件广播后，触发本实例对应用户的事件刷新或站内消息同步信号。
     // 其他任务事件仍走 SSE：先让本实例的 SSE 连接按游标补推，再给站内消息连接发同步信号。
     if ("*".equals(message.userId())) events.deliver();
     else events.deliverToUser(message.userId());

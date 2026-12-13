@@ -10,10 +10,11 @@ import com.kaoyan.ai.common.Jsons;
  * 索引 mapping 的唯一来源。检索字段使用 cjk，筛选与排序字段使用 keyword/数值，原始 program 不参与索引。
  */
 public final class ProgramSearchMapping {
-  private ProgramSearchMapping() {}
+  private ProgramSearchMapping() { // 限制工具类实例化。
+  }
 
   /** 构建索引创建请求体。 */
-  public static ObjectNode build() {
+  public static ObjectNode build() { // 构建索引创建请求体。
     ObjectNode root = Jsons.MAPPER.createObjectNode();
     ObjectNode settings = root.putObject("settings");
     settings.put("number_of_shards", 1);
@@ -41,7 +42,7 @@ public final class ProgramSearchMapping {
     return root;
   }
 
-  private static ObjectNode textWithKeyword() {
+  private static ObjectNode textWithKeyword() { // 创建同时支持全文检索和精确匹配的文本字段映射。
     ObjectNode field = Jsons.MAPPER.createObjectNode();
     field.put("type", "text");
     field.put("analyzer", "cjk");
@@ -49,7 +50,7 @@ public final class ProgramSearchMapping {
     return field;
   }
 
-  private static ObjectNode keyword(int ignoreAbove) {
+  private static ObjectNode keyword(int ignoreAbove) { // 创建用于精确匹配的关键字字段映射。
     ObjectNode field = Jsons.MAPPER.createObjectNode();
     field.put("type", "keyword");
     field.put("ignore_above", ignoreAbove);

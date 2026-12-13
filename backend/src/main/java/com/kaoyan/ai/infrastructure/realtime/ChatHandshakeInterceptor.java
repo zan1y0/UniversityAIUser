@@ -1,3 +1,9 @@
+
+
+
+/**
+ * 文件说明：握手阶段的身份核对。
+ */
 package com.kaoyan.ai.infrastructure.realtime;
 
 import com.kaoyan.ai.common.ApiException;
@@ -27,6 +33,10 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
  */
 @Component
 public class ChatHandshakeInterceptor implements HandshakeInterceptor {
+
+
+
+  
   private static final Logger log = LoggerFactory.getLogger(ChatHandshakeInterceptor.class);
 
   /** 会话属性：用户 ID。 */
@@ -55,14 +65,14 @@ public class ChatHandshakeInterceptor implements HandshakeInterceptor {
    * @param jwt 现有的 JWT 与令牌会话管理服务
    * @param permissions 角色权限服务，负责账号状态、认证版本与角色归属复核
    */
-  public ChatHandshakeInterceptor(JwtService jwt, PermissionService permissions) {
+  public ChatHandshakeInterceptor(JwtService jwt, PermissionService permissions) { // 初始化ChatHandshakeInterceptor，保存依赖或初始数据。
     this.jwt = jwt;
     this.permissions = permissions;
   }
 
   @Override
   public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
-      WebSocketHandler handler, Map<String, Object> attributes) {
+      WebSocketHandler handler, Map<String, Object> attributes) { // 在 WebSocket 升级前校验登录身份、角色和认证版本，保存连接认证属性。
     if (!(request instanceof ServletServerHttpRequest servlet)) {
       response.setStatusCode(HttpStatus.BAD_REQUEST);
       return false;
@@ -120,7 +130,7 @@ public class ChatHandshakeInterceptor implements HandshakeInterceptor {
    * @param session 当前 HTTP 会话，可能为 null
    * @return 令牌字符串；没有会话或尚未生成令牌时为 null
    */
-  static String csrfToken(HttpSession session) {
+  static String csrfToken(HttpSession session) { // 读取当前 HTTP 会话里的 CSRF 令牌字符串。
     if (session == null) return null;
     Object value = session.getAttribute("csrf");
     if (value instanceof CsrfToken token) return token.getToken();
@@ -129,7 +139,7 @@ public class ChatHandshakeInterceptor implements HandshakeInterceptor {
 
   @Override
   public void afterHandshake(ServerHttpRequest request, ServerHttpResponse response,
-      WebSocketHandler handler, Exception exception) {
+      WebSocketHandler handler, Exception exception) { // 握手结束回调，无需额外处理；失败状态已在握手前校验中写入。
     // 无需额外处理：失败时已在 beforeHandshake 写入状态码。
   }
 }

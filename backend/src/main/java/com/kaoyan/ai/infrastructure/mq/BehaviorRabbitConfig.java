@@ -37,7 +37,7 @@ public class BehaviorRabbitConfig {
    *
    * @param props 行为事件队列配置
    */
-  public BehaviorRabbitConfig(BehaviorRabbitProperties props) {
+  public BehaviorRabbitConfig(BehaviorRabbitProperties props) { // 初始化BehaviorRabbitConfig，保存依赖或初始数据。
     this.props = props;
   }
 
@@ -47,7 +47,7 @@ public class BehaviorRabbitConfig {
    * @return 持久化的 topic 交换机
    */
   @Bean
-  public TopicExchange behaviorExchange() {
+  public TopicExchange behaviorExchange() { // 声明行为事件交换机。
     return new TopicExchange(props.getExchange(), true, false);
   }
 
@@ -57,7 +57,7 @@ public class BehaviorRabbitConfig {
    * @return 落库队列
    */
   @Bean
-  public Queue behaviorEventQueue() {
+  public Queue behaviorEventQueue() { // 声明应用侧落库队列，并挂上死信参数。
     return QueueBuilder.durable(props.getEventQueue())
         .deadLetterExchange(props.getDeadLetterExchange())
         .deadLetterRoutingKey(props.getDeadLetterRoutingKey())
@@ -70,7 +70,7 @@ public class BehaviorRabbitConfig {
    * @return 实时计算队列
    */
   @Bean
-  public Queue behaviorFlinkQueue() {
+  public Queue behaviorFlinkQueue() { // 声明实时计算队列，同样挂死信参数，避免 Flink 停机时消息无限堆积。
     return QueueBuilder.durable(props.getFlinkQueue())
         .deadLetterExchange(props.getDeadLetterExchange())
         .deadLetterRoutingKey(props.getDeadLetterRoutingKey())
@@ -85,7 +85,7 @@ public class BehaviorRabbitConfig {
    * @return 绑定关系
    */
   @Bean
-  public Binding behaviorEventBinding(Queue behaviorEventQueue, TopicExchange behaviorExchange) {
+  public Binding behaviorEventBinding(Queue behaviorEventQueue, TopicExchange behaviorExchange) { // 把落库队列绑定到行为事件交换机。
     return BindingBuilder.bind(behaviorEventQueue).to(behaviorExchange).with(props.getRoutingKey());
   }
 
@@ -97,7 +97,7 @@ public class BehaviorRabbitConfig {
    * @return 绑定关系
    */
   @Bean
-  public Binding behaviorFlinkBinding(Queue behaviorFlinkQueue, TopicExchange behaviorExchange) {
+  public Binding behaviorFlinkBinding(Queue behaviorFlinkQueue, TopicExchange behaviorExchange) { // 把实时计算队列绑定到行为事件交换机。
     return BindingBuilder.bind(behaviorFlinkQueue).to(behaviorExchange).with(props.getRoutingKey());
   }
 
@@ -107,7 +107,7 @@ public class BehaviorRabbitConfig {
    * @return 死信交换机
    */
   @Bean
-  public DirectExchange behaviorDeadLetterExchange() {
+  public DirectExchange behaviorDeadLetterExchange() { // 声明行为事件死信交换机。
     return new DirectExchange(props.getDeadLetterExchange(), true, false);
   }
 
@@ -117,7 +117,7 @@ public class BehaviorRabbitConfig {
    * @return 死信队列
    */
   @Bean
-  public Queue behaviorDeadLetterQueue() {
+  public Queue behaviorDeadLetterQueue() { // 声明行为事件死信队列。
     return QueueBuilder.durable(props.getDeadLetterQueue()).build();
   }
 
@@ -130,7 +130,7 @@ public class BehaviorRabbitConfig {
    */
   @Bean
   public Binding behaviorDeadLetterBinding(
-      Queue behaviorDeadLetterQueue, DirectExchange behaviorDeadLetterExchange) {
+      Queue behaviorDeadLetterQueue, DirectExchange behaviorDeadLetterExchange) { // 把死信队列绑定到死信交换机。
     return BindingBuilder.bind(behaviorDeadLetterQueue)
         .to(behaviorDeadLetterExchange)
         .with(props.getDeadLetterRoutingKey());
@@ -146,7 +146,7 @@ public class BehaviorRabbitConfig {
    * @return 发送模板
    */
   @Bean
-  public RabbitTemplate behaviorRabbitTemplate(ConnectionFactory connectionFactory) {
+  public RabbitTemplate behaviorRabbitTemplate(ConnectionFactory connectionFactory) { // 行为事件专用发送模板。
     RabbitTemplate template = new RabbitTemplate(connectionFactory);
     template.setMandatory(true);
     template.setReturnsCallback(returned -> org.slf4j.LoggerFactory

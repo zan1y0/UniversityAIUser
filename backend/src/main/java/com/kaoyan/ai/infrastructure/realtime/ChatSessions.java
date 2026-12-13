@@ -1,3 +1,6 @@
+/**
+ * 文件说明：已认证聊天连接的注册表。
+ */
 package com.kaoyan.ai.infrastructure.realtime;
 
 import java.time.Instant;
@@ -40,10 +43,12 @@ public class ChatSessions {
       jakarta.servlet.http.HttpSession httpSession) {
 
     /** 判断令牌是否已经过期。 */
-    public boolean expired(long now) { return expiresAt > 0 && expiresAt <= now; }
+    public boolean expired(long now) { // 判断令牌是否已经过期。
+       return expiresAt > 0 && expiresAt <= now; }
 
     /** 浏览器兼容会话是否仍然有效；纯 Bearer 连接没有会话，视为有效。 */
-    public boolean sessionAlive() { return httpSession == null || alive(httpSession); }
+    public boolean sessionAlive() { // 浏览器兼容会话是否仍然有效。
+       return httpSession == null || alive(httpSession); }
   }
 
   /**
@@ -55,7 +60,7 @@ public class ChatSessions {
    * @param session 浏览器会话
    * @return 会话对象仍可读写时为 true
    */
-  public static boolean alive(jakarta.servlet.http.HttpSession session) {
+  public static boolean alive(jakarta.servlet.http.HttpSession session) { // 判断 HTTP 会话是否仍然可用。
     if (session == null) return false;
     try {
       session.getAttribute("userId");
@@ -80,19 +85,20 @@ public class ChatSessions {
   /**
    * @param maxConnections 单用户最大有效连接数，来自 {@code app.realtime.max-connections}
    */
-  public ChatSessions(@Value("${app.realtime.max-connections:5}") int maxConnections) {
+  public ChatSessions(@Value("${app.realtime.max-connections:5}") int maxConnections) { // 初始化ChatSessions，保存依赖或初始数据。
     this.maxConnections = Math.max(1, maxConnections > 0 ? maxConnections : DEFAULT_MAX_CONNECTIONS);
   }
 
   /** 单用户最大有效连接数，供测试与诊断断言。 */
-  public int maxConnections() { return maxConnections; }
+  public int maxConnections() { // 单用户最大有效连接数，供测试与诊断断言。
+     return maxConnections; }
 
   /**
    * 登记一条已完成认证的连接，并在同一把用户锁内原子执行单实例连接上限。
    * <p>超出上限时按建立时间淘汰最旧连接：先关闭底层 WebSocket，再幂等清理注册表并触发清理回调，
    * 让在线集合只保留真实存活的连接。</p>
    */
-  public void add(Connection connection) {
+  public void add(Connection connection) { // 登记一条已完成认证的连接，并在同一把用户锁内原子执行单实例连接上限。
     synchronized (lockOf(connection.userId())) {
       connections.put(connection.sessionId(), connection);
       var owned = connections.values().stream()
@@ -112,49 +118,53 @@ public class ChatSessions {
     }
   }
 
-  private Object lockOf(String userId) {
+  private Object lockOf(String userId) { // 获取指定连接的同步锁，协调会话状态变更。
     return userLocks.computeIfAbsent(userId, key -> new Object());
   }
 
-  private void notifyDetach(Connection connection) {
+  private void notifyDetach(Connection connection) { // 通知连接已移除以更新在线状态。
     for (var hook : detachHooks) {
       try { hook.accept(connection); } catch (RuntimeException ignored) { }
     }
   }
 
   /** 读取连接身份；未知会话返回 null。 */
-  public Connection get(String sessionId) { return sessionId == null ? null : connections.get(sessionId); }
+  public Connection get(String sessionId) { // 读取连接身份。
+     return sessionId == null ? null : connections.get(sessionId); }
 
   /** 绑定底层 WebSocket 会话，供服务端主动关闭。 */
-  public void socket(String sessionId, WebSocketSession socket) {
+  public void socket(String sessionId, WebSocketSession socket) { // 绑定底层 WebSocket 会话，供服务端主动关闭。
     if (sessionId != null && socket != null) sockets.put(sessionId, socket);
   }
 
   /** 移除连接并返回其身份；重复移除返回 null，因此清理是幂等的。 */
-  public Connection remove(String sessionId) {
+  public Connection remove(String sessionId) { // 移除连接并返回其身份。
     if (sessionId == null) return null;
     sockets.remove(sessionId);
     return connections.remove(sessionId);
   }
 
   /** 当前全部连接。 */
-  public List<Connection> all() { return List.copyOf(connections.values()); }
+  public List<Connection> all() { // 当前全部连接。
+     return List.copyOf(connections.values()); }
 
   /** 指定用户当前的连接数量。 */
-  public long count(String userId) {
+  public long count(String userId) { // 指定用户当前的连接数量。
     return connections.values().stream().filter(c -> c.userId().equals(userId)).count();
   }
 
   /** 指定用户的全部连接。 */
-  public List<Connection> of(String userId) {
+  public List<Connection> of(String userId) { // 指定用户的全部连接。
     return connections.values().stream().filter(c -> c.userId().equals(userId)).toList();
   }
 
   /** 已登记连接数，供健康检查与日志使用。 */
-  public int size() { return connections.size(); }
+  public int size() { // 已登记连接数，供健康检查与日志使用。
+     return connections.size(); }
 
   /** 注册“连接真正移除”回调，用于清理在线状态而不引入依赖环。 */
-  public void onDetach(Consumer<Connection> hook) { detachHooks.add(hook); }
+  public void onDetach(Consumer<Connection> hook) { // 注册“连接真正移除”回调，用于清理在线状态而不引入依赖环。
+     detachHooks.add(hook); }
 
   /**
    * 关闭一条连接；连接已经不可用时忽略异常。
@@ -162,7 +172,7 @@ public class ChatSessions {
    * @param sessionId STOMP 会话 ID
    * @param status 关闭状态码，认证失效使用 4401，权限变化使用 4403，超出连接上限使用 4429
    */
-  public void close(String sessionId, CloseStatus status) {
+  public void close(String sessionId, CloseStatus status) { // 关闭一条连接。
     var socket = sockets.remove(sessionId);
     if (socket == null) return;
     try {
@@ -177,7 +187,7 @@ public class ChatSessions {
    *
    * @param sessionId STOMP 会话 ID
    */
-  public void detach(String sessionId) {
+  public void detach(String sessionId) { // 移除连接并执行清理回调。
     var connection = remove(sessionId);
     if (connection == null) return;
     notifyDetach(connection);

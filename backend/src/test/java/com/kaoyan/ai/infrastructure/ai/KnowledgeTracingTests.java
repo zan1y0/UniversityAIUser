@@ -37,7 +37,7 @@ class KnowledgeTracingTests {
    * 验证模型输出带版本并可复用缓存，模型调用失败时按规则降级。
    */
   @Test
-  void modelOutputIsVersionedCachedAndFallsBackWhenProviderFails() {
+  void modelOutputIsVersionedCachedAndFallsBackWhenProviderFails() { // 验证模型输出带版本并可复用缓存，模型调用失败时按规则降级。
     String subject = id(), knowledge = id(), question = id();
     String modelUrl = "http://model.test";
     var builder = RestClient.builder().baseUrl(modelUrl);

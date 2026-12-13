@@ -61,7 +61,7 @@ public class CatalogWarmup {
       QueryCacheInterceptor queries,
       org.springframework.beans.factory.ObjectProvider<org.apache.ibatis.session.SqlSessionFactory> sessions,
       @Value("${app.cache.warmup-tables:}") String warmupTables,
-      @Value("${app.cache.warmup-lock-millis:30000}") long leaseMillis) {
+      @Value("${app.cache.warmup-lock-millis:30000}") long leaseMillis) { // 初始化CatalogWarmup，保存依赖或初始数据。
     this.db = db;
     this.cache = cache;
     this.queries = queries;
@@ -75,7 +75,7 @@ public class CatalogWarmup {
    * 应用就绪后标记可以预热，并启动第一次预热检查，避免早于迁移及种子初始化。
    */
   @EventListener(ApplicationReadyEvent.class)
-  public void schedule() {
+  public void schedule() { // 应用就绪后标记可以预热，并启动第一次预热检查，避免早于迁移及种子初始化。
     ready = true;
     retry();
   }
@@ -85,7 +85,7 @@ public class CatalogWarmup {
    * <p>调度触发：{@code fixedDelayString = "${app.cache.warmup-retry-millis:60000}"}。</p>
    */
   @Scheduled(fixedDelayString = "${app.cache.warmup-retry-millis:60000}")
-  public void retry() {
+  public void retry() { // 定时检查预热条件和上次成功时间，防止本机重入，并在独立守护线程执行预热。
     if (!ready) return;
     if (System.currentTimeMillis() - lastSuccess < 900_000 || running.get()) return;
     if (!cache.enabled()) {
@@ -105,7 +105,7 @@ public class CatalogWarmup {
   /**
    * 探测 Redis、获取可续租的分布式锁，逐表预热；失锁时停止，完成或失败后取消续租并按持有者释放锁。
    */
-  void warm() {
+  void warm() { // 探测 Redis、获取可续租的分布式锁，逐表预热。
     if (!cache.reachable()) {
       log.warn("Redis 不可用，本次跳过预热；业务继续直查数据库，Redis 恢复后自动重试");
       return;
@@ -146,5 +146,6 @@ public class CatalogWarmup {
    * 应用关闭时停止预热锁续租线程池，释放后台线程资源。
    */
   @jakarta.annotation.PreDestroy
-  public void shutdown() { renewal.shutdownNow(); }
+  public void shutdown() { // 应用关闭时停止预热锁续租线程池，释放后台线程资源。
+     renewal.shutdownNow(); }
 }

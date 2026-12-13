@@ -21,7 +21,7 @@ public interface AuthTokenMapper {
    * @param now 本次处理采用的当前时刻
    * @return SQL 条件匹配的记录数量或计数结果
    */
-  default int countActive(String id, String user, java.sql.Timestamp now) {
+  default int countActive(String id, String user, java.sql.Timestamp now) { // 查询auth_tokens记录。
     return countActive(id, user, now, java.sql.Timestamp.from(now.toInstant().minusSeconds(1800)));
   }
 
@@ -35,7 +35,7 @@ public interface AuthTokenMapper {
    * @return SQL 条件匹配的记录数量或计数结果
    */
   int countActive(@Param("id") String id, @Param("user") String user, @Param("now") java.sql.Timestamp now,
-      @Param("cutoff") java.sql.Timestamp cutoff);
+      @Param("cutoff") java.sql.Timestamp cutoff); // 查询auth_tokens记录。
   /**
    * 更新auth_tokens记录。SQL 绑定条件或写入字段包含 now、id、user、cutoff。
    *
@@ -46,14 +46,14 @@ public interface AuthTokenMapper {
    * @return 数据库实际受影响的行数，调用方据此检查写入或并发条件是否成立
    */
   int touch(@Param("id") String id, @Param("user") String user, @Param("now") java.sql.Timestamp now,
-      @Param("cutoff") java.sql.Timestamp cutoff);
+      @Param("cutoff") java.sql.Timestamp cutoff); // 更新auth_tokens记录。
   /**
    * 删除auth_tokens记录。SQL 绑定条件或写入字段包含 now。
    *
    * @param now 本次处理采用的当前时刻
    * @return 数据库实际受影响的行数，调用方据此检查写入或并发条件是否成立
    */
-  int deleteExpired(@Param("now") java.sql.Timestamp now);
+  int deleteExpired(@Param("now") java.sql.Timestamp now); // 删除auth_tokens记录。
   /**
    * 写入auth_tokens记录。SQL 绑定条件或写入字段包含 id、user、expires。
    *
@@ -62,7 +62,7 @@ public interface AuthTokenMapper {
    * @param expires 令牌、邀请或记录的到期时刻
    * @return 数据库实际受影响的行数，调用方据此检查写入或并发条件是否成立
    */
-  int insert(@Param("id") String id, @Param("user") String user, @Param("expires") java.sql.Timestamp expires);
+  int insert(@Param("id") String id, @Param("user") String user, @Param("expires") java.sql.Timestamp expires); // 写入auth_tokens记录。
   /**
    * 删除auth_tokens记录。SQL 绑定条件或写入字段包含 id、user。
    *
@@ -70,7 +70,7 @@ public interface AuthTokenMapper {
    * @param user 当前用户或记录所属用户的 ID
    * @return 数据库实际受影响的行数，调用方据此检查写入或并发条件是否成立
    */
-  int delete(@Param("id") String id, @Param("user") String user);
+  int delete(@Param("id") String id, @Param("user") String user); // 删除auth_tokens记录。
   /**
    * 写入auth_tokens记录。SQL 绑定条件或写入字段包含 row.tokenId、row.userId、expires、row.familyId、row.refreshHash、row.refreshExpiresAt、row.lastSeenAt、row.activeRole、row.authVersion。
    *
@@ -78,21 +78,21 @@ public interface AuthTokenMapper {
    * @param expires 令牌、邀请或记录的到期时刻
    * @return 数据库实际受影响的行数，调用方据此检查写入或并发条件是否成立
    */
-  int insertSession(@Param("row") TokenSession row, @Param("expires") java.sql.Timestamp expires);
+  int insertSession(@Param("row") TokenSession row, @Param("expires") java.sql.Timestamp expires); // 写入auth_tokens记录。
   /**
    * 查询auth_tokens记录。SQL 绑定条件或写入字段包含 hash。
    *
    * @param hash 已计算的口令或令牌摘要
    * @return SQL 查询或写入的返回值（{@code TokenSession}）；未匹配时的空值由调用方按业务处理
    */
-  TokenSession byRefresh(@Param("hash") String hash);
+  TokenSession byRefresh(@Param("hash") String hash); // 查询auth_tokens记录。
   /**
    * 查询auth_tokens记录。使用 FOR UPDATE 锁定行，必须在需要串行化的事务中调用。SQL 绑定条件或写入字段包含 hash。
    *
    * @param hash 已计算的口令或令牌摘要
    * @return SQL 查询或写入的返回值（{@code TokenSession}）；未匹配时的空值由调用方按业务处理
    */
-  TokenSession lockRefresh(@Param("hash") String hash);
+  TokenSession lockRefresh(@Param("hash") String hash); // 查询auth_tokens记录。
   /**
    * 更新auth_tokens记录。SQL 绑定条件或写入字段包含 row.tokenId、expires、row.refreshHash、row.lastSeenAt、oldHash。
    *
@@ -102,7 +102,7 @@ public interface AuthTokenMapper {
    * @return 数据库实际受影响的行数，调用方据此检查写入或并发条件是否成立
    */
   int rotate(@Param("row") TokenSession row, @Param("oldHash") String oldHash,
-      @Param("expires") java.sql.Timestamp expires);
+      @Param("expires") java.sql.Timestamp expires); // 更新auth_tokens记录。
   /**
    * 写入auth_refresh_history记录。SQL 绑定条件或写入字段包含 hash、family、expires。
    *
@@ -112,26 +112,26 @@ public interface AuthTokenMapper {
    * @return 数据库实际受影响的行数，调用方据此检查写入或并发条件是否成立
    */
   int remember(@Param("hash") String hash, @Param("family") String family,
-      @Param("expires") java.sql.Timestamp expires);
+      @Param("expires") java.sql.Timestamp expires); // 写入auth_refresh_history记录。
   /**
    * 查询auth_refresh_history记录。使用 FOR UPDATE 锁定行，必须在需要串行化的事务中调用。SQL 绑定条件或写入字段包含 hash。
    *
    * @param hash 已计算的口令或令牌摘要
    * @return SQL 查询或写入的返回值（{@code String}）；未匹配时的空值由调用方按业务处理
    */
-  String usedFamily(@Param("hash") String hash);
+  String usedFamily(@Param("hash") String hash); // 查询auth_refresh_history记录。
   /**
    * 删除auth_tokens记录。SQL 绑定条件或写入字段包含 family。
    *
    * @param family 刷新会话族标识
    * @return 数据库实际受影响的行数，调用方据此检查写入或并发条件是否成立
    */
-  int revokeFamily(@Param("family") String family);
+  int revokeFamily(@Param("family") String family); // 删除auth_tokens记录。
   /**
    * 删除auth_refresh_history记录。SQL 绑定条件或写入字段包含 now。
    *
    * @param now 本次处理采用的当前时刻
    * @return 数据库实际受影响的行数，调用方据此检查写入或并发条件是否成立
    */
-  int deleteExpiredHistory(@Param("now") java.sql.Timestamp now);
+  int deleteExpiredHistory(@Param("now") java.sql.Timestamp now); // 删除auth_refresh_history记录。
 }

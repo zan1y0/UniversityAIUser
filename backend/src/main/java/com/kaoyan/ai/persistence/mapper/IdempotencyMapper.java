@@ -22,7 +22,7 @@ public interface IdempotencyMapper {
    * @param key 业务键、缓存键或字段名称，按当前方法用途解释
    * @return SQL 查询或写入的返回值（{@code IdempotencyEntry}）；未匹配时的空值由调用方按业务处理
    */
-  IdempotencyEntry find(@Param("user") String user, @Param("operation") String operation, @Param("key") String key);
+  IdempotencyEntry find(@Param("user") String user, @Param("operation") String operation, @Param("key") String key); // 查询idempotency_records记录。
   /**
    * 写入idempotency_records记录。SQL 绑定条件或写入字段包含 user、operation、key、fingerprint、status、response。
    *
@@ -35,7 +35,7 @@ public interface IdempotencyMapper {
    * @return 数据库实际受影响的行数，调用方据此检查写入或并发条件是否成立
    */
   int insert(@Param("user") String user, @Param("operation") String operation, @Param("key") String key,
-      @Param("fingerprint") String fingerprint, @Param("status") int status, @Param("response") String response);
+      @Param("fingerprint") String fingerprint, @Param("status") int status, @Param("response") String response); // 写入idempotency_records记录。
   /**
    * 删除idempotency_records记录。SQL 绑定条件或写入字段包含 user、operation、key。
    *
@@ -44,5 +44,5 @@ public interface IdempotencyMapper {
    * @param key 业务键、缓存键或字段名称，按当前方法用途解释
    * @return 数据库实际受影响的行数，调用方据此检查写入或并发条件是否成立
    */
-  int delete(@Param("user") String user, @Param("operation") String operation, @Param("key") String key);
+  int delete(@Param("user") String user, @Param("operation") String operation, @Param("key") String key); // 删除idempotency_records记录。
 }

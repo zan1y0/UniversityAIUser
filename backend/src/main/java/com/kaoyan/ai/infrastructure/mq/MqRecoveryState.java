@@ -24,12 +24,12 @@ final class MqRecoveryState {
   private boolean ready;
 
   /** 当前是否已经就绪。 */
-  synchronized boolean ready() {
+  synchronized boolean ready() { // 当前是否已经就绪。
     return ready;
   }
 
   /** 当前连接代数：每中断一次加一。 */
-  synchronized long epoch() {
+  synchronized long epoch() { // 当前连接代数：每中断一次加一。
     return epoch;
   }
 
@@ -38,7 +38,7 @@ final class MqRecoveryState {
    *
    * @return 中断后的新代数，恢复探测需要携带它回来
    */
-  synchronized long connectionLost() {
+  synchronized long connectionLost() { // 记录一次连接中断。
     ready = false;
     return ++epoch;
   }
@@ -49,7 +49,7 @@ final class MqRecoveryState {
    * @param observedEpoch 探测开始时读取的代数
    * @return true 表示状态刚刚从未就绪变为就绪，应当广播一次恢复同步；重复或陈旧回调返回 false
    */
-  synchronized boolean markReady(long observedEpoch) {
+  synchronized boolean markReady(long observedEpoch) { // 用某次探测观察到的代数尝试标记就绪。
     if (ready || observedEpoch != epoch) return false;
     ready = true;
     return true;

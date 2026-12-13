@@ -36,7 +36,7 @@ public class ExamDeadlineService {
    * @param manager Spring 事务管理器，用于以编程方式建立数据库事务边界
    */
   public ExamDeadlineService(
-      RecordRepository db, DomainDispatcher domain, PlatformTransactionManager manager) {
+      RecordRepository db, DomainDispatcher domain, PlatformTransactionManager manager) { // 初始化ExamDeadlineService，保存依赖或初始数据。
     this.db = db;
     this.domain = domain;
     this.tx = new TransactionTemplate(manager);
@@ -47,7 +47,7 @@ public class ExamDeadlineService {
    * <p>调度触发：{@code fixedDelay = 5000}。</p>
    */
   @Scheduled(fixedDelay = 5000)
-  public void closeExpired() {
+  public void closeExpired() { // 定时扫描已超过服务端截止时间的考试并关闭会话，阻止继续作答。
     var rows =
         db.scan("exam_sessions", "user", "session");
     for (var row : rows) {

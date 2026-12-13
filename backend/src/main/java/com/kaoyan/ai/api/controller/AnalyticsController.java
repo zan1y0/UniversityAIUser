@@ -31,7 +31,7 @@ public class AnalyticsController {
    * @param files 文件存储与内容校验服务
    * @param events 持久化事件发布和 SSE 推送服务
    */
-  public AnalyticsController(ApiExecutor api, FileService files, EventService events) {
+  public AnalyticsController(ApiExecutor api, FileService files, EventService events) { // 初始化AnalyticsController，保存依赖或初始数据。
     this.api = api;
     this.files = files;
     this.events = events;
@@ -54,7 +54,7 @@ public class AnalyticsController {
   public ResponseEntity<?> op071(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 记录学习事实。
     return api.execute("op071", paths, body, request);
   }
 
@@ -74,7 +74,7 @@ public class AnalyticsController {
   public ResponseEntity<?> op072(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 学习数据总览与曲线。
     return api.execute("op072", paths, body, request);
   }
 
@@ -94,7 +94,7 @@ public class AnalyticsController {
   public ResponseEntity<?> op073(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 薄弱知识点雷达。
     return api.execute("op073", paths, body, request);
   }
 
@@ -114,7 +114,7 @@ public class AnalyticsController {
   public ResponseEntity<?> op074(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 本人学习周报。
     return api.execute("op074", paths, body, request);
   }
 
@@ -129,7 +129,7 @@ public class AnalyticsController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/analytics/mastery-estimates")
-  public ResponseEntity<?> masteryEstimates(HttpServletRequest request) {
+  public ResponseEntity<?> masteryEstimates(HttpServletRequest request) { // 知识点掌握度估计。
     return api.execute("op139", Map.of(), null, request);
   }
 
@@ -144,7 +144,7 @@ public class AnalyticsController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/analytics/recommendations")
-  public ResponseEntity<?> recommendations(HttpServletRequest request) {
+  public ResponseEntity<?> recommendations(HttpServletRequest request) { // 推荐练习与依据。
     return api.execute("op140", Map.of(), null, request);
   }
 
@@ -159,7 +159,7 @@ public class AnalyticsController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/analytics/training-sequence")
-  public ResponseEntity<?> trainingSequence(HttpServletRequest request) {
+  public ResponseEntity<?> trainingSequence(HttpServletRequest request) { // 导出本人训练序列。
     return api.execute("op141", Map.of(), null, request);
   }
 }

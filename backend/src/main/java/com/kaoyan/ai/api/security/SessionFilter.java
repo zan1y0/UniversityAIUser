@@ -31,7 +31,7 @@ public class SessionFilter extends OncePerRequestFilter {
    * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public static String path(HttpServletRequest request) {
+  public static String path(HttpServletRequest request) { // 去掉应用上下文前缀，得到供公开接口判断和安全规则使用的请求路径。
     return request.getRequestURI().substring(request.getContextPath().length());
   }
   private final JwtService jwt;
@@ -42,7 +42,8 @@ public class SessionFilter extends OncePerRequestFilter {
    * @param jwt JWT 与刷新会话管理服务
    * @param permissions 角色权限服务或待处理权限集合
    */
-  public SessionFilter(JwtService jwt,PermissionService permissions) { this.jwt=jwt;this.permissions=permissions; }
+  public SessionFilter(JwtService jwt,PermissionService permissions) { // 初始化SessionFilter，保存依赖或初始数据。
+     this.jwt=jwt;this.permissions=permissions; }
   /**
    * 跳过公开接口和 OPTIONS；验证 JWT 或兼容会话，再查库核对账号、版本及角色，建立当前请求认证上下文。
    * <p>业务拒绝：UNAUTHENTICATED：请先登录。</p>
@@ -53,7 +54,7 @@ public class SessionFilter extends OncePerRequestFilter {
    * @throws ServletException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    * @throws IOException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  protected void doFilterInternal(HttpServletRequest r,HttpServletResponse w,FilterChain chain) throws ServletException,IOException {
+  protected void doFilterInternal(HttpServletRequest r,HttpServletResponse w,FilterChain chain) throws ServletException,IOException { // 跳过公开接口和 OPTIONS。
     r.setAttribute("traceId",id());
     boolean publicRoute = PUBLIC.contains(path(r));
     try {

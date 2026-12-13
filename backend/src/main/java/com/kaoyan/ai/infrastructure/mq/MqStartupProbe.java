@@ -48,7 +48,7 @@ public class MqStartupProbe {
       ConnectionFactory connectionFactory,
       RabbitListenerEndpointRegistry registry,
       MqProperties properties,
-      @Value("${app.mq.probe-interval-millis:60000}") long retryMillis) {
+      @Value("${app.mq.probe-interval-millis:60000}") long retryMillis) { // 初始化MqStartupProbe，保存依赖或初始数据。
     this.connectionFactory = connectionFactory;
     this.registry = registry;
     this.properties = properties;
@@ -59,7 +59,7 @@ public class MqStartupProbe {
    * 应用启动时探测消息代理并尝试启动监听容器。
    */
   @EventListener(ApplicationReadyEvent.class)
-  public void probeOnStartup() {
+  public void probeOnStartup() { // 应用启动时探测消息代理并尝试启动监听容器。
     String error = tryStart();
     if (error != null) {
       log.warn(
@@ -76,7 +76,7 @@ public class MqStartupProbe {
    * <p>调度触发：{@code fixedDelayString = "${app.mq.probe-interval-millis:60000}"}。</p>
    */
   @Scheduled(fixedDelayString = "${app.mq.probe-interval-millis:60000}")
-  public void retry() {
+  public void retry() { // broker 晚于应用启动时，靠这个定时器自动接上。
     if (!started) tryStart();
   }
 
@@ -85,7 +85,7 @@ public class MqStartupProbe {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String tryStart() {
+  private String tryStart() { // 建立探测连接并启动消费者，连接失败时控制告警并等待下次重试。
     if (started) return null;
     try (Connection ignored = connectionFactory.createConnection()) {
       registry.start();

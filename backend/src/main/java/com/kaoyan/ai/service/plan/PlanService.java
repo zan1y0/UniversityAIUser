@@ -37,7 +37,7 @@ public class PlanService {
    * @param catalog 公共目录查询服务
    * @param focus 专注计时服务
    */
-  public PlanService(RecordRepository db, ProfileService profiles, CatalogService catalog, StudyFocusService focus) {
+  public PlanService(RecordRepository db, ProfileService profiles, CatalogService catalog, StudyFocusService focus) { // 初始化PlanService，保存依赖或初始数据。
     this.db = db;
     this.profiles = profiles;
     this.catalog = catalog;
@@ -51,7 +51,7 @@ public class PlanService {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode get(String user, String id) {
+  public ObjectNode get(String user, String id) { // 按当前用户读取学习计划，保留资源归属约束。
     return db.get("plans", id, user);
   }
 
@@ -62,7 +62,7 @@ public class PlanService {
    * @param replaceId 需要替换的已有学习计划标识
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode generate(DomainContext c, String replaceId) {
+  public ObjectNode generate(DomainContext c, String replaceId) { // 结合个人资料、目标和目录生成计划或替换候选，并准备任务进度初始数据。
     JsonNode b = c.body();
     LocalDate target = LocalDate.parse(c.b("targetDate"));
     require(target.isAfter(today()) && target.isBefore(today().plusYears(3)), "目标日期必须晚于今天且在三年内");
@@ -191,7 +191,7 @@ public class PlanService {
    * @param range 进度或统计范围
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode progress(String user, ObjectNode plan, String range) {
+  public ObjectNode progress(String user, ObjectNode plan, String range) { // 按指定统计范围汇总计划任务完成情况，生成进度响应。
     int total = 0, complete = 0, count = 0, done = 0;
     LocalDate weekStart = today().with(java.time.DayOfWeek.MONDAY);
     LocalDate start =
@@ -240,7 +240,7 @@ public class PlanService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode execute(String op, DomainContext c) {
+  public JsonNode execute(String op, DomainContext c) { // 根据操作标识分派本领域请求，校验相应输入和资源状态后返回对应业务结果。
     String uid = c.user(), pid = c.path("id");
     ObjectNode p = get(uid, pid);
     int pv = p.path("version").asInt();
@@ -335,7 +335,7 @@ public class PlanService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode adjustment(DomainContext c) {
+  public JsonNode adjustment(DomainContext c) { // 根据当前计划和用户输入构造调整所需内容，供计划变更流程使用。
     ObjectNode p = get(c.user(), c.path("id"));
     require(p.path("status").asText().equals("active"), "只能调整生效计划");
     version(p, c.integer("progressVersion"));

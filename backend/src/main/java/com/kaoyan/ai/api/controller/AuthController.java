@@ -32,7 +32,7 @@ public class AuthController {
    * @param jwt JWT 与刷新会话管理服务
    * @param sessions 请求身份和会话辅助服务
    */
-  public AuthController(EmailAuthService auth, AccountLifecycle lifecycle, JwtService jwt, SessionService sessions) {
+  public AuthController(EmailAuthService auth, AccountLifecycle lifecycle, JwtService jwt, SessionService sessions) { // 初始化AuthController，保存依赖或初始数据。
     this.auth = auth; this.lifecycle = lifecycle; this.jwt = jwt; this.sessions = sessions;
   }
   /**
@@ -49,7 +49,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/register")
-  public ResponseEntity<?> register(@RequestBody JsonNode body, HttpServletRequest request, HttpServletResponse response) {
+  public ResponseEntity<?> register(@RequestBody JsonNode body, HttpServletRequest request, HttpServletResponse response) { // 注册并登录（JWT）。
     return result(201, auth.register(body, request, response), request);
   }
   /**
@@ -66,7 +66,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/login")
-  public ResponseEntity<?> login(@RequestBody JsonNode body, HttpServletRequest request, HttpServletResponse response) {
+  public ResponseEntity<?> login(@RequestBody JsonNode body, HttpServletRequest request, HttpServletResponse response) { // 登录（JWT）。
     return result(200, auth.login(body, request, response, false), request);
   }
   /**
@@ -82,7 +82,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/workspace")
-  public ResponseEntity<?> workspace(@RequestBody JsonNode body, HttpServletRequest request, HttpServletResponse response) {
+  public ResponseEntity<?> workspace(@RequestBody JsonNode body, HttpServletRequest request, HttpServletResponse response) { // 切换已获授工作空间。
     return result(200, auth.switchRole(body, request, response), request);
   }
   /**
@@ -97,7 +97,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/refresh")
-  public ResponseEntity<?> refresh(HttpServletRequest request, HttpServletResponse response) {
+  public ResponseEntity<?> refresh(HttpServletRequest request, HttpServletResponse response) { // 轮换刷新令牌并续期访问令牌。
     jwt.refresh(request, response);
     return ResponseEntity.noContent().build();
   }
@@ -113,7 +113,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/email/code")
-  public ResponseEntity<?> code(@RequestBody JsonNode body, HttpServletRequest request) {
+  public ResponseEntity<?> code(@RequestBody JsonNode body, HttpServletRequest request) { // 请求邮箱验证码。
     lifecycle.requestCode(body, request.getRemoteAddr());
     return result(202, obj("accepted", true), request);
   }
@@ -128,7 +128,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/password/reset")
-  public ResponseEntity<?> reset(@RequestBody JsonNode body) {
+  public ResponseEntity<?> reset(@RequestBody JsonNode body) { // 重置密码。
     lifecycle.reset(body);
     return ResponseEntity.noContent().build();
   }
@@ -144,7 +144,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/invitation/check")
-  public ResponseEntity<?> invitation(@RequestBody JsonNode body, HttpServletRequest request) {
+  public ResponseEntity<?> invitation(@RequestBody JsonNode body, HttpServletRequest request) { // 验证邀请。
     AccountInputs.fields(body, "token");
     return result(200, lifecycle.invitation(AccountInputs.string(body,"token")), request);
   }
@@ -159,7 +159,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/invitation/activate")
-  public ResponseEntity<?> activate(@RequestBody JsonNode body) {
+  public ResponseEntity<?> activate(@RequestBody JsonNode body) { // 激活或认领账号。
     lifecycle.activate(body);
     return ResponseEntity.noContent().build();
   }
@@ -175,7 +175,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/email/change-code")
-  public ResponseEntity<?> changeCode(@RequestBody JsonNode body, HttpServletRequest request) {
+  public ResponseEntity<?> changeCode(@RequestBody JsonNode body, HttpServletRequest request) { // 向新邮箱发送验证码。
     lifecycle.sendChange(sessions.user(request), body, request.getRemoteAddr());
     return result(202, obj("accepted", true), request);
   }
@@ -191,7 +191,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/email/change")
-  public ResponseEntity<?> change(@RequestBody JsonNode body, HttpServletRequest request) {
+  public ResponseEntity<?> change(@RequestBody JsonNode body, HttpServletRequest request) { // 确认更换邮箱。
     lifecycle.changeEmail(sessions.user(request), body, String.valueOf(request.getAttribute("traceId")));
     return ResponseEntity.noContent().build();
   }
@@ -205,7 +205,8 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/me")
-  public ResponseEntity<?> me(HttpServletRequest request) { return result(200, auth.current(request), request); }
+  public ResponseEntity<?> me(HttpServletRequest request) { // 获取当前登录用户。
+     return result(200, auth.current(request), request); }
   /**
    * 退出登录并撤销 JWT；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code POST /api/v1/auth/logout}；操作标识：{@code op085}。</p>
@@ -218,7 +219,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/logout")
-  public ResponseEntity<?> logout(HttpServletRequest request, HttpServletResponse response) {
+  public ResponseEntity<?> logout(HttpServletRequest request, HttpServletResponse response) { // 退出登录并撤销 JWT。
     jwt.revoke(request, response);
     sessions.logout(request);
     return ResponseEntity.noContent().build();
@@ -231,7 +232,7 @@ public class AuthController {
    * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  private ResponseEntity<?> result(int status, JsonNode data, HttpServletRequest request) {
+  private ResponseEntity<?> result(int status, JsonNode data, HttpServletRequest request) { // 按指定 HTTP 状态封装认证业务结果，补充统一响应字段和请求追踪标识。
     return ResponseEntity.status(status).body(obj("code", "OK", "message", "操作成功", "data", data, "traceId", request.getAttribute("traceId")));
   }
 }

@@ -18,7 +18,8 @@ public final class BackfillTeachingNotices {
   /**
    * 创建BackfillTeachingNotices实例，完成默认初始化；工具类的私有构造用于限制外部实例化。
    */
-  private BackfillTeachingNotices() {}
+  private BackfillTeachingNotices() { // 限制工具类实例化。
+  }
 
   /**
    * 在 Flyway 提供的数据库连接上执行当前版本的数据迁移，保持迁移中的关联关系。
@@ -26,7 +27,7 @@ public final class BackfillTeachingNotices {
    * @param connection 当前数据库连接
    * @throws SQLException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  public static void migrate(Connection connection) throws SQLException {
+  public static void migrate(Connection connection) throws SQLException { // 在 Flyway 提供的数据库连接上执行当前版本的数据迁移，保持迁移中的关联关系。
     String missingNotices = """
         SELECT t.id,t.student_id,t.title,t.deadline,t.created_at,c.class_name,c.class_code
         FROM teaching_tasks t LEFT JOIN teaching_classes c ON c.id=t.class_id

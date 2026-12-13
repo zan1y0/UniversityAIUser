@@ -40,7 +40,8 @@ public class EmailVerificationService {
     /**
      * 创建InvalidCode实例，完成默认初始化；工具类的私有构造用于限制外部实例化。
      */
-    InvalidCode() { super(422, "INVALID_CODE", "验证码无效、已过期或尝试次数过多"); }
+    InvalidCode() { // 初始化InvalidCode，保存依赖或初始数据。
+       super(422, "INVALID_CODE", "验证码无效、已过期或尝试次数过多"); }
   }
 
   private final IdentityMapper identities;
@@ -62,7 +63,7 @@ public class EmailVerificationService {
    */
   EmailVerificationService(IdentityMapper identities, EmailChallengeMapper challenges, AccountMail mail,
       PlatformTransactionManager manager, Environment environment,
-      @Value("${app.account-mail.code-secret:}") String configuredSecret) {
+      @Value("${app.account-mail.code-secret:}") String configuredSecret) { // 初始化EmailVerificationService，保存依赖或初始数据。
     this.identities = identities;
     this.challenges = challenges;
     this.mail = mail;
@@ -83,7 +84,7 @@ public class EmailVerificationService {
    * @param email 待查询、注册、验证或变更的邮箱
    * @param source 请求来源、数据来源或推理来源标识
    */
-  public void reserve(String email, String source) {
+  public void reserve(String email, String source) { // 按邮箱和来源预留发送配额，协调验证码发送限流的持久化计数。
     long now = Instant.now().getEpochSecond();
     transaction.executeWithoutResult(status -> {
       identities.lock(2);
@@ -111,7 +112,7 @@ public class EmailVerificationService {
    * @param limit 允许返回的最大条数
    * @param now 本次处理采用的当前时刻
    */
-  private void bucket(String key, int period, int limit, long now) {
+  private void bucket(String key, int period, int limit, long now) { // 按时间窗口和业务键构造限流桶标识，隔离邮箱与来源等不同限制范围。
     long start = now - now % period;
     Integer count = challenges.count(key, period, start);
     if (count != null && count >= limit) throw limited();
@@ -124,7 +125,7 @@ public class EmailVerificationService {
    *
    * @return 处理得到的 {@code ApiException} 对象，供调用链后续步骤使用
    */
-  private ApiException limited() {
+  private ApiException limited() { // 检查发送配额是否达到限制，超限时返回可重试的限流错误。
     return new ApiException(429, "EMAIL_RATE_LIMITED", "邮件请求过于频繁，请稍后再试");
   }
 
@@ -135,7 +136,7 @@ public class EmailVerificationService {
    * @param email 待查询、注册、验证或变更的邮箱
    * @param scope 验证挑战的作用域
    */
-  public void send(Purpose purpose, String email, String scope) {
+  public void send(Purpose purpose, String email, String scope) { // 生成验证码并保存摘要、用途和有效期，通过邮件接口发送。
     String code = String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000));
     transaction.executeWithoutResult(status -> {
       identities.lock(2);
@@ -164,7 +165,7 @@ public class EmailVerificationService {
    * @param email 待查询、注册、验证或变更的邮箱
    * @param scope 验证挑战的作用域
    */
-  public void reject(Purpose purpose, String email, String scope) {
+  public void reject(Purpose purpose, String email, String scope) { // Caller runs in the transaction that applies the verified operation. 记录指定验证用途、邮箱和作用域的失败尝试，限制暴力猜测验证码。
     identities.lock(2);
     var challenge = challenges.find(purpose.name(), email, scope);
     if (challenge != null && challenge.failures() < 5) challenges.fail(purpose.name(), email, scope);
@@ -179,7 +180,7 @@ public class EmailVerificationService {
    * @param scope 验证挑战的作用域
    * @param code 业务错误码或待验证编码
    */
-  public void consume(Purpose purpose, String email, String scope, String code) {
+  public void consume(Purpose purpose, String email, String scope, String code) { // 校验挑战用途、作用域、有效期及剩余尝试次数，成功后删除挑战以阻止重复使用。
     identities.lock(2);
     var challenge = challenges.find(purpose.name(), email, scope);
     if (challenge == null || challenge.failures() >= 5 || !challenge.expires().toInstant().isAfter(Instant.now()))
@@ -197,7 +198,7 @@ public class EmailVerificationService {
    * <p>调度触发：{@code fixedDelay = 3600000}。</p>
    */
   @Scheduled(fixedDelay = 3600000)
-  public void cleanup() {
+  public void cleanup() { // 定时清理过期挑战及发送配额记录，控制验证数据规模。
     Instant now = Instant.now();
     transaction.executeWithoutResult(status -> {
       identities.lock(2);
@@ -215,7 +216,7 @@ public class EmailVerificationService {
    * @param code 业务错误码或待验证编码
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String codeDigest(Purpose purpose, String email, String scope, String code) {
+  private String codeDigest(Purpose purpose, String email, String scope, String code) { // 将验证码与业务作用域组合后计算摘要，避免跨用途使用相同验证码。
     return digest(purpose.name() + "\n" + email + "\n" + scope + "\n" + code);
   }
 
@@ -225,7 +226,7 @@ public class EmailVerificationService {
    * @param value 待校验、转换或保存的值
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String digest(String value) {
+  private String digest(String value) { // 计算验证流程需要的加密摘要，用于挑战比对及作用域标识。
     try {
       Mac mac = Mac.getInstance("HmacSHA256");
       mac.init(new SecretKeySpec(secret, "HmacSHA256"));

@@ -33,7 +33,7 @@ public class QaService {
    * @param db 业务持久化访问组件
    * @param catalog 公共目录查询服务
    */
-  public QaService(RecordRepository db, CatalogService catalog) {
+  public QaService(RecordRepository db, CatalogService catalog) { // 初始化QaService，保存依赖或初始数据。
     this.db = db;
     this.catalog = catalog;
   }
@@ -45,7 +45,7 @@ public class QaService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode execute(String op, DomainContext c) {
+  public JsonNode execute(String op, DomainContext c) { // 根据操作标识分派本领域请求，校验相应输入和资源状态后返回对应业务结果。
     return switch (op) {
       case "op037" -> {
         // 答疑不要求先选院校专业：带 subjectId 时校验学科存在，不带时记为空学科（全零 UUID）。
@@ -107,7 +107,7 @@ public class QaService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode prepareMessage(DomainContext c) {
+  public ObjectNode prepareMessage(DomainContext c) { // 校验问答会话和输入内容，准备待模型处理的消息记录及上下文版本。
     for (ObjectNode m : db.list("qa_messages", c.user()))
       if (m.path("conversationId").asText().equals(c.path("id"))
           && Set.of("queued", "running").contains(m.path("status").asText()))
@@ -182,7 +182,7 @@ public class QaService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String context(DomainContext c) {
+  public String context(DomainContext c) { // 整理当前会话历史和引用信息，构造模型答疑所需上下文。
     StringBuilder text = new StringBuilder();
     for (ObjectNode m : db.list("qa_messages", c.user()))
       if (m.path("conversationId").asText().equals(c.path("id"))) {

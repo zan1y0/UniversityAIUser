@@ -30,7 +30,7 @@ public class AdminController {
    * @param admin 管理员账号业务服务
    * @param sessions 请求身份和会话辅助服务
    */
-  AdminController(AdminAccounts admin, SessionService sessions) {
+  AdminController(AdminAccounts admin, SessionService sessions) { // 初始化AdminController，保存依赖或初始数据。
     this.admin = admin;
     this.sessions = sessions;
   }
@@ -49,7 +49,7 @@ public class AdminController {
    */
   @GetMapping("/users")
   public Object users(@RequestParam(defaultValue="") String email, @RequestParam(defaultValue="") String role,
-      @RequestParam(defaultValue="0") int page, HttpServletRequest request) {
+      @RequestParam(defaultValue="0") int page, HttpServletRequest request) { // 查看账号列表。
     return wrap(admin.users(email,role,page),request);
   }
   /**
@@ -61,7 +61,8 @@ public class AdminController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @GetMapping("/users/legacy")
-  public Object legacy(HttpServletRequest request) { return wrap(admin.legacy(),request); }
+  public Object legacy(HttpServletRequest request) { // 查看待认领历史账号。
+     return wrap(admin.legacy(),request); }
   /**
    * 查看用户详情；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code GET /api/v1/admin/users/{id}}；操作标识：{@code op123}。</p>
@@ -73,7 +74,8 @@ public class AdminController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @GetMapping("/users/{id}")
-  public Object user(@PathVariable String id,HttpServletRequest request) { return wrap(admin.user(id),request); }
+  public Object user(@PathVariable String id,HttpServletRequest request) { // 查看用户详情。
+     return wrap(admin.user(id),request); }
   /**
    * 编辑用户姓名；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code PATCH /api/v1/admin/users/{id}}；操作标识：{@code op124}。</p>
@@ -87,7 +89,7 @@ public class AdminController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PatchMapping("/users/{id}")
-  public Object rename(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest request) {
+  public Object rename(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest request) { // 编辑用户姓名。
     admin.renameUser(id,body,action(request)); return wrap(obj("updated",true),request);
   }
   /**
@@ -103,7 +105,7 @@ public class AdminController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PutMapping("/users/{id}/roles")
-  public Object assign(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest request) {
+  public Object assign(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest request) { // 变更用户角色。
     admin.assign(id,body,action(request)); return wrap(obj("updated",true),request);
   }
   /**
@@ -119,7 +121,7 @@ public class AdminController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PostMapping("/users/{id}/disable")
-  public Object disable(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest request) {
+  public Object disable(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest request) { // 停用账号。
     admin.disable(id,body,action(request)); return wrap(obj("updated",true),request);
   }
   /**
@@ -135,7 +137,7 @@ public class AdminController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PostMapping("/users/{id}/enable")
-  public Object enable(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest request) {
+  public Object enable(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest request) { // 启用账号。
     admin.enable(id,body,action(request)); return wrap(obj("updated",true),request);
   }
   /**
@@ -150,7 +152,7 @@ public class AdminController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/teachers")
-  public ResponseEntity<?> create(@RequestBody JsonNode body,HttpServletRequest request) {
+  public ResponseEntity<?> create(@RequestBody JsonNode body,HttpServletRequest request) { // 发放老师账号。
     return delivery(admin.createTeacher(body,action(request)),request,201);
   }
   /**
@@ -166,7 +168,7 @@ public class AdminController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/users/{id}/legacy-binding")
-  public ResponseEntity<?> bind(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest request) {
+  public ResponseEntity<?> bind(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest request) { // 发起历史账号邮箱认领。
     return delivery(admin.bindLegacy(id,body,action(request)),request,202);
   }
   /**
@@ -182,7 +184,7 @@ public class AdminController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/users/{id}/invitation/resend")
-  public ResponseEntity<?> resend(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest request) {
+  public ResponseEntity<?> resend(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest request) { // 重发邀请。
     return delivery(admin.resend(id,body,action(request)),request,202);
   }
   /**
@@ -198,7 +200,7 @@ public class AdminController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PostMapping("/users/{id}/invitation/cancel")
-  public Object cancel(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest request) {
+  public Object cancel(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest request) { // 取消邀请。
     admin.cancel(id,body,action(request)); return wrap(obj("updated",true),request);
   }
   /**
@@ -210,7 +212,8 @@ public class AdminController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @GetMapping("/roles")
-  public Object roles(HttpServletRequest request) { return wrap(admin.roles(),request); }
+  public Object roles(HttpServletRequest request) { // 查看角色和权限。
+     return wrap(admin.roles(),request); }
   /**
    * 查看权限目录；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code GET /api/v1/admin/permissions}；操作标识：{@code op133}。</p>
@@ -220,7 +223,8 @@ public class AdminController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @GetMapping("/permissions")
-  public Object permissions(HttpServletRequest request) { return wrap(admin.permissions(),request); }
+  public Object permissions(HttpServletRequest request) { // 查看权限目录。
+     return wrap(admin.permissions(),request); }
   /**
    * 编辑角色名称；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code PATCH /api/v1/admin/roles/{role}}；操作标识：{@code op134}。</p>
@@ -234,7 +238,7 @@ public class AdminController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PatchMapping("/roles/{role}")
-  public Object renameRole(@PathVariable String role,@RequestBody JsonNode body,HttpServletRequest request) {
+  public Object renameRole(@PathVariable String role,@RequestBody JsonNode body,HttpServletRequest request) { // 编辑角色名称。
     admin.renameRole(role,body,action(request)); return wrap(obj("updated",true),request);
   }
   /**
@@ -250,7 +254,7 @@ public class AdminController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PutMapping("/roles/{role}/permissions")
-  public Object assignPermissions(@PathVariable String role,@RequestBody JsonNode body,HttpServletRequest request) {
+  public Object assignPermissions(@PathVariable String role,@RequestBody JsonNode body,HttpServletRequest request) { // 更新角色权限。
     admin.assignPermissions(role,body,action(request)); return wrap(obj("updated",true),request);
   }
   /**
@@ -264,7 +268,8 @@ public class AdminController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @GetMapping("/audit")
-  public Object logs(@RequestParam(defaultValue="0") int page,HttpServletRequest request) { return wrap(admin.logs(page),request); }
+  public Object logs(@RequestParam(defaultValue="0") int page,HttpServletRequest request) { // 查看管理审计记录。
+     return wrap(admin.logs(page),request); }
   /**
    * 查看平台配置；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code GET /api/v1/admin/settings}；操作标识：{@code op137}。</p>
@@ -274,7 +279,8 @@ public class AdminController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @GetMapping("/settings")
-  public Object settings(HttpServletRequest request) { return wrap(admin.settings(),request); }
+  public Object settings(HttpServletRequest request) { // 查看平台配置。
+     return wrap(admin.settings(),request); }
   /**
    * 更新平台配置；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code PUT /api/v1/admin/settings}；操作标识：{@code op138}。</p>
@@ -287,7 +293,7 @@ public class AdminController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PutMapping("/settings")
-  public Object updateSettings(@RequestBody JsonNode body,HttpServletRequest request) {
+  public Object updateSettings(@RequestBody JsonNode body,HttpServletRequest request) { // 更新平台配置。
     admin.settings(body,action(request)); return wrap(obj("updated",true),request);
   }
 
@@ -298,7 +304,7 @@ public class AdminController {
    * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private Object wrap(Object data,HttpServletRequest request) {
+  private Object wrap(Object data,HttpServletRequest request) { // 将业务结果封装为统一成功响应，补充业务状态、提示和请求追踪标识。
     return obj("code","OK","message","操作成功","data",data,"traceId",request.getAttribute("traceId"));
   }
 
@@ -310,7 +316,7 @@ public class AdminController {
    * @param successStatus 成功投递或创建时采用的 HTTP 状态码
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  private ResponseEntity<?> delivery(Object result,HttpServletRequest request,int successStatus) {
+  private ResponseEntity<?> delivery(Object result,HttpServletRequest request,int successStatus) { // 根据邀请投递结果选择成功或邮件暂不可用状态，并保留可供重发的业务信息。
     if (result instanceof JsonNode node && "FAILED".equals(node.path("deliveryStatus").asText()))
       return ResponseEntity.status(503).body(obj("code","MAIL_UNAVAILABLE","message","邀请未发送，可在用户列表重新发送",
           "data",result,"traceId",request.getAttribute("traceId")));
@@ -323,7 +329,7 @@ public class AdminController {
    * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 处理得到的 {@code AdminAccounts.Action} 对象，供调用链后续步骤使用
    */
-  private AdminAccounts.Action action(HttpServletRequest request) {
+  private AdminAccounts.Action action(HttpServletRequest request) { // 从当前认证会话和请求提取操作者、追踪标识及来源，生成管理审计上下文。
     return new AdminAccounts.Action(sessions.user(request),String.valueOf(request.getAttribute("traceId")),request.getRemoteAddr());
   }
 }

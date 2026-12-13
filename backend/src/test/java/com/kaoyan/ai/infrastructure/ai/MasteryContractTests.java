@@ -41,7 +41,7 @@ class MasteryContractTests {
   final MasteryPredictor predictor = mock(MasteryPredictor.class);
 
   @Test
-  void blendSourceAndWeightSurviveApiAndLegacyAdaptation() {
+  void blendSourceAndWeightSurviveApiAndLegacyAdaptation() { // 验证混合预测来源和权重在接口及旧版适配中保持一致。
     var service = service();
     var response = output();
     ((ObjectNode) response.path("knowledgeMastery").path(0))
@@ -71,7 +71,7 @@ class MasteryContractTests {
    * @param correct 本次作答是否正确
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  ObjectNode row(boolean correct) {
+  ObjectNode row(boolean correct) { // 构造测试业务记录或训练行，明确输入字段和边界值。
     return obj("correct", correct, "knowledgeId", knowledge, "source", "practice",
         "questionVersionId", version, "createdAt", Instant.now().minusSeconds(60).toString());
   }
@@ -81,7 +81,7 @@ class MasteryContractTests {
    *
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  ObjectNode output() {
+  ObjectNode output() { // 构造测试模型响应，控制版本、预测值及推荐内容。
     return obj("modelVersion", "kt-gkt-v1", "knowledgeMastery", arr(
         obj("knowledgeId", knowledge, "mastery", 0.35, "source", "model"),
         obj("knowledgeId", unseen, "mastery", 0.9, "source", "model")), "recommendedQuestions", arr());
@@ -92,7 +92,7 @@ class MasteryContractTests {
    *
    * @return 处理得到的 {@code KnowledgeTracingService} 对象，供调用链后续步骤使用
    */
-  KnowledgeTracingService service() {
+  KnowledgeTracingService service() { // 装配测试知识追踪服务与模拟依赖。
     var tree = obj("nodes", arr(obj("id", knowledge), obj("id", unseen)));
     when(catalog.subject(subject)).thenReturn(tree);
     when(catalog.learningNodes(tree)).thenReturn(List.of(obj("id", knowledge), obj("id", unseen)));
@@ -112,7 +112,7 @@ class MasteryContractTests {
    * @param op OpenAPI operationId，用于定位契约和业务分支
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  JsonNode execute(KnowledgeTracingService service, String op) {
+  JsonNode execute(KnowledgeTracingService service, String op) { // 执行待测试的业务操作并返回结果用于断言。
     return service.execute(op, new DomainContext("student", Map.of(), obj("subjectId", subject), obj()));
   }
 
@@ -120,7 +120,7 @@ class MasteryContractTests {
    * 验证仅使用规定的最近历史窗口，作答证据变化使预测缓存失效。
    */
   @Test
-  void latest100HistoryAndAttemptChangesInvalidateCache() {
+  void latest100HistoryAndAttemptChangesInvalidateCache() { // 验证仅使用规定的最近历史窗口，作答证据变化使预测缓存失效。
     var service = service();
     List<ObjectNode> rows = new ArrayList<>();
     for (int i = 0; i < 110; i++) rows.add(row(false).put("attemptNo", i + 1));
@@ -143,7 +143,7 @@ class MasteryContractTests {
    * 验证有效估计参与推荐，无效数值和未知题目触发规则处理。
    */
   @Test
-  void validEstimatesUseGreedyButInvalidValuesAndUnknownQuestionsUseRule() {
+  void validEstimatesUseGreedyButInvalidValuesAndUnknownQuestionsUseRule() { // 验证有效估计参与推荐，无效数值和未知题目触发规则处理。
     var service = service();
     assertEquals("kt-greedy-v1", execute(service, "op140").path("algorithmVersion").asText());
     service = service();
@@ -161,7 +161,7 @@ class MasteryContractTests {
    * 验证知识追踪增强不改变原统计字段及日期窗口语义。
    */
   @Test
-  void legacyFieldsAndDateWindowArePreserved() {
+  void legacyFieldsAndDateWindowArePreserved() { // 验证知识追踪增强不改变原统计字段及日期窗口语义。
     var service = service();
     var yesterday = LocalDate.now(ZONE).minusDays(1);
     var within = row(false).put("createdAt", yesterday.atTime(12, 0).atZone(ZONE).toInstant().toString());
@@ -182,7 +182,7 @@ class MasteryContractTests {
    * 验证无效 JSON、版本或模型约束错误按不可用处理且不无效重试。
    */
   @Test
-  void malformedJsonVersionAndValidationErrorsAreUnavailableWithoutRetry() {
+  void malformedJsonVersionAndValidationErrorsAreUnavailableWithoutRetry() { // 验证无效 JSON、版本或模型约束错误按不可用处理且不无效重试。
     for (int scenario = 0; scenario < 3; scenario++) {
       var builder = RestClient.builder().baseUrl("http://model.test");
       var server = MockRestServiceServer.bindTo(builder).build();
@@ -202,7 +202,7 @@ class MasteryContractTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @Test
-  void realHttpReadTimeoutDoesNotEscape() throws Exception {
+  void realHttpReadTimeoutDoesNotEscape() throws Exception { // 验证真实 HTTP 读取超时不会越过降级边界中断业务。
     var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     server.createContext("/v1/mastery", exchange -> {
       try { Thread.sleep(500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
@@ -222,7 +222,7 @@ class MasteryContractTests {
    * 验证规则降级利用有效证据，对未见知识点保留未知掌握度。
    */
   @Test
-  void ruleFallbackUsesAllEvidenceAndKeepsUnseenMasteryNull() {
+  void ruleFallbackUsesAllEvidenceAndKeepsUnseenMasteryNull() { // 验证规则降级利用有效证据，对未见知识点保留未知掌握度。
     var service = service();
     when(predictor.predict(any())).thenReturn(Optional.empty());
     List<ObjectNode> rows = new ArrayList<>();
@@ -238,7 +238,7 @@ class MasteryContractTests {
    * 验证规则预测与统计口径一致，忽略非法作答标签。
    */
   @Test
-  void rulePredictorSharesStatisticalDefinitionAndRejectsInvalidLabels() {
+  void rulePredictorSharesStatisticalDefinitionAndRejectsInvalidLabels() { // 验证规则预测与统计口径一致，忽略非法作答标签。
     var result = new RuleMasteryPredictor().predict(obj("history", arr(
         obj("knowledgeId", knowledge, "correct", 1), obj("knowledgeId", knowledge, "correct", 0),
         obj("knowledgeId", knowledge, "correct", 7)), "candidates", arr(knowledge, unseen))).orElseThrow();

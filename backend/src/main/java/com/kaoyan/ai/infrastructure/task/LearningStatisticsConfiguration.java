@@ -24,7 +24,7 @@ public class LearningStatisticsConfiguration {
    * @return 指定时区的系统时钟
    */
   @Bean
-  public Clock learningStatisticsClock(LearningStatisticsProperties properties) {
+  public Clock learningStatisticsClock(LearningStatisticsProperties properties) { // 任务专用时钟：固定使用配置时区，避免依赖服务器默认时区。
     ZoneId zone = ZoneId.of(properties.getZone());
     return Clock.system(zone);
   }

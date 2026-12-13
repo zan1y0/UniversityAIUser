@@ -46,7 +46,7 @@ class DatabaseDeliverablesTests {
    */
   @Test
   @Transactional
-  void usersUseBoundParametersAndUniqueLogin() {
+  void usersUseBoundParametersAndUniqueLogin() { // 验证账号查询使用绑定参数且登录名受唯一约束。
     var account =
         new UserAccount(id(), "' OR 1=1 --", "参数绑定验证", "hashed-test-value");
     accounts.create(account);
@@ -66,7 +66,7 @@ class DatabaseDeliverablesTests {
    */
   @Test
   @Transactional
-  void idempotencyKeyIsIsolatedByUserAndOperation() {
+  void idempotencyKeyIsIsolatedByUserAndOperation() { // 验证幂等键按用户和操作隔离，不能跨用户复用响应。
     String key = id();
     String original = "{\"code\":\"OK\",\"traceId\":\"original\"}";
     idempotency.save(OWNER, "op015", key, "a".repeat(64), 201, original);
@@ -84,7 +84,7 @@ class DatabaseDeliverablesTests {
    */
   @Test
   @Transactional
-  void outboxUsesGeneratedIdAndOwnedCursor() {
+  void outboxUsesGeneratedIdAndOwnedCursor() { // 验证outbox 使用生成序号，并按用户归属和游标读取。
     long before = outbox.latest(OWNER);
     long event = outbox.reserve(OWNER, "job.failed");
     outbox.complete(event, OWNER, obj("marker", "数据库往返"));
@@ -99,7 +99,7 @@ class DatabaseDeliverablesTests {
    */
   @Test
   @Transactional
-  void aggregateCrudPreservesOwnerAndVersion() {
+  void aggregateCrudPreservesOwnerAndVersion() { // 验证聚合记录增删改查保留归属和版本约束。
     String resource = id();
     var value = obj("id", resource, "version", 1, "content", "初始");
     records.create("plans", resource, OWNER, value);
@@ -121,7 +121,7 @@ class DatabaseDeliverablesTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @AfterAll
-  void exportOnlyTestDatabaseSeedForSqlDeliverable() throws Exception {
+  void exportOnlyTestDatabaseSeedForSqlDeliverable() throws Exception { // 验证数据库交付测试只导出测试库种子数据。
     var snapshot = obj();
     snapshot.set("app_users", arr());
     for (var user :

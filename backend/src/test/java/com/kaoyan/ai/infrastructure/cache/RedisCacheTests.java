@@ -31,7 +31,7 @@ class RedisCacheTests {
    * 验证锁只允许持有者续期和解锁。
    */
   @Test
-  void 锁只允许持有者续期和解锁() {
+  void 锁只允许持有者续期和解锁() { // 验证锁只允许持有者续期和解锁。
     Assumptions.assumeTrue(redisUsable(), "本机 Redis 不可用，跳过真实锁测试");
     CatalogCache catalog = new CatalogCache(redis, true, 60);
     String key = "test:lease:" + java.util.UUID.randomUUID();
@@ -55,7 +55,7 @@ class RedisCacheTests {
    * 验证基础 Redis 键带应用前缀以隔离其他应用。
    */
   @Test
-  void keysCarryApplicationPrefix() {
+  void keysCarryApplicationPrefix() { // 验证基础 Redis 键带应用前缀以隔离其他应用。
     assertTrue(cache.key("session:1").startsWith("kaoyan-ai:"));
   }
 
@@ -63,7 +63,7 @@ class RedisCacheTests {
    * 验证真实 Redis 的写入、读取和删除可完成往返校验。
    */
   @Test
-  void setGetDeleteRoundTripOnLiveRedis() {
+  void setGetDeleteRoundTripOnLiveRedis() { // 验证真实 Redis 的写入、读取和删除可完成往返校验。
     Assumptions.assumeTrue(redisUsable(), "本机未启动 Redis 或未配置密码，跳过真实连接测试");
     String name = "test:cache:" + System.nanoTime();
     String value = "value-" + name;
@@ -79,7 +79,7 @@ class RedisCacheTests {
    *
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  private boolean redisUsable() {
+  private boolean redisUsable() { // 端口可连还不够：密码不对时 PING 会抛异常，此时跳过而不是让测试失败。
     try {
       cache.ping();
       return true;

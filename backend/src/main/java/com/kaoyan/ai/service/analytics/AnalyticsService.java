@@ -37,7 +37,7 @@ public class AnalyticsService {
    * @param knowledgeTracing 知识追踪和推荐业务服务
    */
   public AnalyticsService(RecordRepository db, CatalogService catalog, AttemptMetadata metadata,
-      KnowledgeTracingService knowledgeTracing) {
+      KnowledgeTracingService knowledgeTracing) { // 初始化AnalyticsService，保存依赖或初始数据。
     this.db = db;
     this.catalog = catalog;
     this.metadata = metadata;
@@ -50,7 +50,7 @@ public class AnalyticsService {
    * @param user 当前用户或记录所属用户的 ID
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  private List<ObjectNode> events(String user) {
+  private List<ObjectNode> events(String user) { // 读取用户学习事件，并按统计日期范围筛选。
     return db.list("study_events", user);
   }
 
@@ -62,7 +62,7 @@ public class AnalyticsService {
    * @param to 统计或筛选的结束日期
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  private List<long[]> intervals(String user, Instant from, Instant to) {
+  private List<long[]> intervals(String user, Instant from, Instant to) { // 把学习时间记录整理为可用于统计的时间区间。
     List<long[]> in = new ArrayList<>();
     for (ObjectNode s : events(user)) {
       JsonNode e = s.path("event");
@@ -90,7 +90,7 @@ public class AnalyticsService {
    * @param to 统计或筛选的结束日期
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    */
-  private double minutes(String user, LocalDate from, LocalDate to) {
+  private double minutes(String user, LocalDate from, LocalDate to) { // 根据有效时间区间计算学习分钟数，避免重复累计重叠时间。
     return intervals(
             user,
             from.atStartOfDay(ZONE).toInstant(),
@@ -109,7 +109,7 @@ public class AnalyticsService {
    * @param subject 学习科目标识
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  private List<ObjectNode> attempts(String user, LocalDate from, LocalDate to, String subject) {
+  private List<ObjectNode> attempts(String user, LocalDate from, LocalDate to, String subject) { // 读取统计范围内的有效作答记录，供正确率和学习分析使用。
     var snapshots = metadata.snapshots(user);
     return db.list("attempts", user).stream()
         .filter(
@@ -130,7 +130,7 @@ public class AnalyticsService {
    * @param list 待处理的结果列表
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    */
-  private Double rate(List<ObjectNode> list) {
+  private Double rate(List<ObjectNode> list) { // 根据有效计数计算比例，处理没有样本的边界情况。
     return list.isEmpty()
         ? null
         : (double) list.stream().filter(x -> x.path("correct").asBoolean()).count() / list.size();
@@ -144,7 +144,7 @@ public class AnalyticsService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode execute(String op, DomainContext c) {
+  public JsonNode execute(String op, DomainContext c) { // 根据操作标识分派本领域请求，校验相应输入和资源状态后返回对应业务结果。
     String user = c.user();
     return switch (op) {
       case "op071" -> {
@@ -316,7 +316,7 @@ public class AnalyticsService {
    * @param from 统计或筛选的起始日期
    * @param to 统计或筛选的结束日期
    */
-  private void validateRange(LocalDate from, LocalDate to) {
+  private void validateRange(LocalDate from, LocalDate to) { // 检查统计起止日期和允许跨度，拒绝不合法的日期范围。
     require(
         !to.isBefore(from) && java.time.temporal.ChronoUnit.DAYS.between(from, to) <= 365,
         "查询日期范围须为1至366天");

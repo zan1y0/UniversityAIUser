@@ -20,7 +20,7 @@ public record UserAccount(String id, String loginName, String displayName, Strin
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
   @Override
-  public String toString() {
+  public String toString() { // 生成对象的安全文本表示，避免将密码哈希等认证秘密写入日志。
     return "UserAccount[id=" + id + ", loginName=" + loginName + ", passwordHash=REDACTED]";
   }
 }

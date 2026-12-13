@@ -1,3 +1,6 @@
+/**
+ * 文件说明：已登记连接的持续复核与在线续期。
+ */
 package com.kaoyan.ai.infrastructure.realtime;
 
 import com.kaoyan.ai.common.ApiException;
@@ -33,7 +36,7 @@ public class ChatRealtimeScheduler {
    * @param permissions 权限服务，用于复核角色与认证版本
    */
   public ChatRealtimeScheduler(ChatSessions sessions, ChatPresence presence, JwtService jwt,
-      PermissionService permissions) {
+      PermissionService permissions) { // 初始化ChatRealtimeScheduler，保存依赖或初始数据。
     this.sessions = sessions;
     this.presence = presence;
     this.jwt = jwt;
@@ -42,13 +45,13 @@ public class ChatRealtimeScheduler {
 
   /** 续期在线状态；连接已断但清理延迟时不会误判离线，因为成员只在断开时移除。 */
   @Scheduled(fixedDelayString = "${app.realtime.presence-refresh-ms:20000}", initialDelayString = "${app.realtime.presence-refresh-ms:20000}")
-  public void refreshPresence() {
+  public void refreshPresence() { // 续期在线状态。
     for (var connection : sessions.all()) presence.refresh(connection.userId(), connection.connectionId());
   }
 
   /** 复核令牌有效期、令牌撤销与角色权限；任何一项失效都关闭对应连接。 */
   @Scheduled(fixedDelayString = "${app.realtime.revalidate-ms:30000}", initialDelayString = "${app.realtime.revalidate-ms:30000}")
-  public void revalidate() {
+  public void revalidate() { // 复核令牌有效期、令牌撤销与角色权限。
     long now = System.currentTimeMillis();
     for (var connection : sessions.all()) {
       if (connection.expired(now)) {
@@ -80,7 +83,7 @@ public class ChatRealtimeScheduler {
    * @param code 关闭码，4401 表示认证失效、4403 表示权限不足
    * @param reason 关闭原因，会出现在客户端断线原因里
    */
-  private void close(ChatSessions.Connection connection, int code, String reason) {
+  private void close(ChatSessions.Connection connection, int code, String reason) { // 关闭并清理一条连接。
     sessions.close(connection.sessionId(), new CloseStatus(code, reason));
     if (sessions.remove(connection.sessionId()) != null)
       presence.leave(connection.userId(), connection.connectionId());

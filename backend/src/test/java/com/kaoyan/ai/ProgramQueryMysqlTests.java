@@ -48,7 +48,7 @@ class ProgramQueryMysqlTests {
   @Autowired org.apache.ibatis.session.SqlSessionFactory sessions;
 
   @Test
-  void filteredCountAndPageUseCoveringIndex() {
+  void filteredCountAndPageUseCoveringIndex() { // 验证筛选计数和分页查询使用覆盖索引。
     var parameters = new java.util.HashMap<String, Object>();
     parameters.put("year", 2026);
     parameters.put("major", "计算机技术");
@@ -68,7 +68,7 @@ class ProgramQueryMysqlTests {
   }
 
   @Test
-  void recommendationQueryStaysFastWithoutCache() {
+  void recommendationQueryStaysFastWithoutCache() { // 验证关闭缓存后推荐查询仍符合性能要求。
     long start = System.nanoTime();
     var data = queries.recommendationData(2026, java.util.List.of("计算机技术"),
         java.util.List.of("0812", "0835", "0839", "085404", "085405", "085410", "085411", "085412", "1405"));
@@ -83,7 +83,7 @@ class ProgramQueryMysqlTests {
    */
   @Test
   @Transactional
-  void filtersPageAndOwnerIsolationPreserveOriginalSemantics() {
+  void filtersPageAndOwnerIsolationPreserveOriginalSemantics() { // 验证目录筛选、分页和归属隔离保持原查询语义。
     String suffix = UUID.randomUUID().toString();
     String major = "测试%_Ab" + suffix;
     for (int i = 0; i < 6; i++) {
@@ -124,7 +124,7 @@ class ProgramQueryMysqlTests {
    */
   @Test
   @Transactional
-  void schoolFilterAndSchoolOptionsUseGeneratedColumn() {
+  void schoolFilterAndSchoolOptionsUseGeneratedColumn() { // 验证学校筛选与学校下拉列表由 V27 生成列提供，且保持原 String.contains 语义。
     String major = "测试学校筛选" + UUID.randomUUID();
     for (String schoolName : java.util.List.of("东南大学", "东南大学九龙湖校区", "南京大学")) {
       String id = UUID.randomUUID().toString();
@@ -153,7 +153,7 @@ class ProgramQueryMysqlTests {
    * 验证真实目录查询在数据库筛选分页，避免全量负载扫描。
    */
   @Test
-  void actualCatalogQueryAvoidsFullPayloadScan() {
+  void actualCatalogQueryAvoidsFullPayloadScan() { // 验证真实目录查询在数据库筛选分页，避免全量负载扫描。
     for (int year : new int[]{2027, 2026}) {
       long start = System.nanoTime();
       var result = assertTimeout(Duration.ofSeconds(5), () ->

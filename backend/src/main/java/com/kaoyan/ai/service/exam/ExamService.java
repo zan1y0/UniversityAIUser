@@ -45,7 +45,7 @@ public class ExamService {
       CatalogService catalog,
       PracticeService practice,
       AttemptMetadata metadata,
-      com.kaoyan.ai.infrastructure.ai.ModelGateway model) {
+      com.kaoyan.ai.infrastructure.ai.ModelGateway model) { // 初始化ExamService，保存依赖或初始数据。
     this.db = db;
     this.catalog = catalog;
     this.practice = practice;
@@ -60,7 +60,7 @@ public class ExamService {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode session(String user, String id) {
+  public ObjectNode session(String user, String id) { // 取得当前用户拥有的考试会话，供作答、交卷及成绩流程复用。
     ObjectNode n = db.get("exam_sessions", id, user);
     n.put("serverTime", now());
     return n;
@@ -72,7 +72,7 @@ public class ExamService {
    * @param version 调用方期望的资源版本或当前认证版本，供并发或登录有效性检查
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode paper(String version) {
+  public ObjectNode paper(String version) { // 根据试卷版本读取公共试卷快照，保证考试内容来自固定版本。
     return db.publicGet("papers", version);
   }
 
@@ -84,7 +84,7 @@ public class ExamService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode execute(String op, DomainContext c) {
+  public JsonNode execute(String op, DomainContext c) { // 根据操作标识分派本领域请求，校验相应输入和资源状态后返回对应业务结果。
     String uid = c.user();
     return switch (op) {
       case "op058" -> {
@@ -232,7 +232,7 @@ public class ExamService {
    *
    * @param s 待解析或摘要计算的字符串
    */
-  private void ensureOpen(ObjectNode s) {
+  private void ensureOpen(ObjectNode s) { // 检查考试会话仍处于可作答状态且未超过截止时间。
     if (!s.path("status").asText().equals("in_progress")
         || !Instant.parse(s.path("deadlineAt").asText()).isAfter(Instant.now()))
       throw new ApiException(409, "EXAM_CLOSED", "模考已提交或作答时间已结束");
@@ -246,7 +246,7 @@ public class ExamService {
    * @param sid 考试会话 ID
    * @param version 调用方期望的资源版本或当前认证版本，供并发或登录有效性检查
    */
-  public void close(String uid, String sid, int version) {
+  public void close(String uid, String sid, int version) { // 按用户、会话和期望版本关闭考试，避免过期会话继续写入。
     ObjectNode s = session(uid, sid);
     version(s, version);
     if (!s.path("status").asText().equals("in_progress"))
@@ -295,7 +295,7 @@ public class ExamService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode grade(DomainContext c) {
+  public ObjectNode grade(DomainContext c) { // 组织考试评分并合并客观题与模型评分结果，失败时保留可用的部分成绩。
     ObjectNode session = session(c.user(), c.path("id"));
     ObjectNode result = db.get("exam_results", c.path("id"), c.user());
     double objective = 0, subjective = 0;
@@ -390,7 +390,7 @@ public class ExamService {
    * @param result 当前步骤返回的业务或模型结果
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode saveResult(String user, String sessionId, ObjectNode result) {
+  public ObjectNode saveResult(String user, String sessionId, ObjectNode result) { // 保存考试评分结果及关联状态，供后续成绩查询使用。
     ObjectNode old = db.get("exam_results", sessionId, user);
     if (old.path("scoringStatus").asText().equals("completed")) return old;
     int version = old.path("version").asInt();
@@ -427,7 +427,7 @@ public class ExamService {
    * @param sessionId 登记订阅时的会话 ID
    * @param result 当前步骤返回的业务或模型结果
    */
-  private void saveGradedAnswers(String user, String sessionId, ObjectNode result) {
+  private void saveGradedAnswers(String user, String sessionId, ObjectNode result) { // 将逐题评分信息与作答记录关联保存，供解析和学习证据追溯。
     ObjectNode session = db.get("exam_sessions", sessionId, user);
     Map<String, JsonNode> saved = new HashMap<>(), grades = new HashMap<>();
     for (JsonNode a : session.path("answers")) saved.put(a.path("questionId").asText(), a);
@@ -460,7 +460,7 @@ public class ExamService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode estimate(DomainContext c) {
+  public ObjectNode estimate(DomainContext c) { // 依据试题及评分输入计算或组织估分结果。
     double sum = 0;
     Double scale = null;
     List<Double> scores = new ArrayList<>();

@@ -40,7 +40,7 @@ public class RabbitConfig {
    *
    * @param props 消息队列运行配置
    */
-  public RabbitConfig(MqProperties props) {
+  public RabbitConfig(MqProperties props) { // 初始化RabbitConfig，保存依赖或初始数据。
     this.props = props;
   }
 
@@ -50,7 +50,7 @@ public class RabbitConfig {
    * @return 处理得到的 {@code Jackson2JsonMessageConverter} 对象，供调用链后续步骤使用
    */
   @Bean
-  public Jackson2JsonMessageConverter mqMessageConverter() {
+  public Jackson2JsonMessageConverter mqMessageConverter() { // 创建 JSON 消息转换器，使任务和事件值对象能在发布者与消费者之间序列化传输。
     return new Jackson2JsonMessageConverter();
   }
 
@@ -60,7 +60,7 @@ public class RabbitConfig {
    * @return 处理得到的 {@code DirectExchange} 对象，供调用链后续步骤使用
    */
   @Bean
-  public DirectExchange mqJobExchange() {
+  public DirectExchange mqJobExchange() { // 声明后台任务交换机，用路由键将任务通知发送到任务队列。
     return new DirectExchange(props.getJobExchange(), true, false);
   }
 
@@ -70,7 +70,7 @@ public class RabbitConfig {
    * @return 处理得到的 {@code Queue} 对象，供调用链后续步骤使用
    */
   @Bean
-  public Queue mqJobQueue() {
+  public Queue mqJobQueue() { // 声明后台任务队列，并配置死信相关参数。
     return QueueBuilder.durable(props.getJobQueue())
         .deadLetterExchange(props.getDeadLetterExchange())
         .deadLetterRoutingKey(props.getDeadLetterRoutingKey())
@@ -85,7 +85,7 @@ public class RabbitConfig {
    * @return 处理得到的 {@code Binding} 对象，供调用链后续步骤使用
    */
   @Bean
-  public Binding mqJobBinding(Queue mqJobQueue, DirectExchange mqJobExchange) {
+  public Binding mqJobBinding(Queue mqJobQueue, DirectExchange mqJobExchange) { // 将后台任务队列按配置路由键绑定到任务交换机。
     return BindingBuilder.bind(mqJobQueue).to(mqJobExchange).with(props.getJobRoutingKey());
   }
 
@@ -95,7 +95,7 @@ public class RabbitConfig {
    * @return 处理得到的 {@code DirectExchange} 对象，供调用链后续步骤使用
    */
   @Bean
-  public DirectExchange mqDeadLetterExchange() {
+  public DirectExchange mqDeadLetterExchange() { // 声明失败消息使用的死信交换机。
     return new DirectExchange(props.getDeadLetterExchange(), true, false);
   }
 
@@ -105,7 +105,7 @@ public class RabbitConfig {
    * @return 处理得到的 {@code Queue} 对象，供调用链后续步骤使用
    */
   @Bean
-  public Queue mqDeadLetterQueue() {
+  public Queue mqDeadLetterQueue() { // 声明死信队列，承接重试耗尽等无法继续处理的消息。
     return QueueBuilder.durable(props.getDeadLetterQueue()).build();
   }
 
@@ -117,7 +117,7 @@ public class RabbitConfig {
    * @return 处理得到的 {@code Binding} 对象，供调用链后续步骤使用
    */
   @Bean
-  public Binding mqDeadLetterBinding(Queue mqDeadLetterQueue, DirectExchange mqDeadLetterExchange) {
+  public Binding mqDeadLetterBinding(Queue mqDeadLetterQueue, DirectExchange mqDeadLetterExchange) { // 将死信队列绑定到死信交换机。
     return BindingBuilder.bind(mqDeadLetterQueue)
         .to(mqDeadLetterExchange)
         .with(props.getDeadLetterRoutingKey());
@@ -129,7 +129,7 @@ public class RabbitConfig {
    * @return 处理得到的 {@code TopicExchange} 对象，供调用链后续步骤使用
    */
   @Bean
-  public TopicExchange mqEventExchange() {
+  public TopicExchange mqEventExchange() { // 声明跨实例事件广播交换机，使每个实例都能收到刷新通知。
     return new TopicExchange(props.getEventExchange(), true, false);
   }
 
@@ -139,7 +139,7 @@ public class RabbitConfig {
    * @return 处理得到的 {@code Queue} 对象，供调用链后续步骤使用
    */
   @Bean
-  public Queue mqEventQueue() {
+  public Queue mqEventQueue() { // 为本实例声明独立事件队列，避免多个实例竞争消费同一份广播。
     return new org.springframework.amqp.core.AnonymousQueue();
   }
 
@@ -151,7 +151,7 @@ public class RabbitConfig {
    * @return 处理得到的 {@code Binding} 对象，供调用链后续步骤使用
    */
   @Bean
-  public Binding mqEventBinding(Queue mqEventQueue, TopicExchange mqEventExchange) {
+  public Binding mqEventBinding(Queue mqEventQueue, TopicExchange mqEventExchange) { // 将本实例事件队列绑定到广播交换机。
     return BindingBuilder.bind(mqEventQueue).to(mqEventExchange).with(props.getEventRoutingKey());
   }
 
@@ -164,7 +164,7 @@ public class RabbitConfig {
    */
   @Bean
   public RabbitTemplate mqRabbitTemplate(
-      ConnectionFactory connectionFactory, Jackson2JsonMessageConverter converter) {
+      ConnectionFactory connectionFactory, Jackson2JsonMessageConverter converter) { // 装配消息发布模板、转换器及发布确认和退回处理。
     RabbitTemplate template = new RabbitTemplate(connectionFactory);
     template.setMessageConverter(converter);
     template.setMandatory(true);

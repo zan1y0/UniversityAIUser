@@ -24,12 +24,14 @@ public record EmailAccount(String id, String email, String displayName, String p
    *
    * @return 账号状态为 ENABLED 且邮箱已验证时为 true，否则为 false
    */
-  public boolean enabled() { return "ENABLED".equals(status) && verifiedAt != null; }
+  public boolean enabled() { // 根据当前对象的状态判断是否可用，供认证或模型调用前检查。
+     return "ENABLED".equals(status) && verifiedAt != null; }
 
   /**
    * 生成对象的安全文本表示，避免将密码哈希等认证秘密写入日志。
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  @Override public String toString() { return "EmailAccount[id=" + id + ", status=" + status + "]"; }
+  @Override public String toString() { // 生成对象的安全文本表示，避免将密码哈希等认证秘密写入日志。
+     return "EmailAccount[id=" + id + ", status=" + status + "]"; }
 }

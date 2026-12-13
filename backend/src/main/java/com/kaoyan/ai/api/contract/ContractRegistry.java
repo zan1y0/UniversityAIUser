@@ -33,7 +33,7 @@ public class ContractRegistry {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  public ContractRegistry() throws Exception {
+  public ContractRegistry() throws Exception { // 初始化ContractRegistry，保存依赖或初始数据。
     document = MAPPER.readTree(new ClassPathResource("contract/openapi.json").getInputStream());
     document
         .path("paths")
@@ -54,7 +54,7 @@ public class ContractRegistry {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode operation(String id) {
+  public JsonNode operation(String id) { // 按 operationId 取得 OpenAPI 操作定义，供请求执行器查阅参数和响应契约。
     return operations.get(id);
   }
 
@@ -64,7 +64,7 @@ public class ContractRegistry {
    * @param name 当前操作使用的字段名、模型名或展示名称
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode schema(String name) {
+  public JsonNode schema(String name) { // 取得命名 Schema 并展开引用，供模型或业务校验使用。
     return expand(document.path("components").path("schemas").path(name));
   }
 
@@ -74,7 +74,7 @@ public class ContractRegistry {
    * @param node 待解析的 JSON 节点或知识点
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private JsonNode expand(JsonNode node) {
+  private JsonNode expand(JsonNode node) { // 递归展开 JSON Schema 的引用和子节点，得到可以直接使用的模型结构。
     if (node.isObject()) {
       if (node.has("$ref")) return expand(document.at(node.path("$ref").asText().substring(1)));
       ObjectNode result = obj();
@@ -95,7 +95,7 @@ public class ContractRegistry {
    * @param op OpenAPI operationId，用于定位契约和业务分支
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    */
-  public int status(String op) {
+  public int status(String op) { // 根据操作定义选择成功响应状态码，供统一 HTTP 响应使用。
     return Integer.parseInt(operation(op).path("responses").fieldNames().next());
   }
 
@@ -105,7 +105,7 @@ public class ContractRegistry {
    * @param schema 待执行校验的 Schema 定义
    * @return 处理得到的 {@code JsonSchema} 对象，供调用链后续步骤使用
    */
-  private JsonSchema compile(JsonNode schema) {
+  private JsonSchema compile(JsonNode schema) { // 编译并复用 JSON Schema 校验器，减少重复编译开销。
     return compiled.computeIfAbsent(
         schema.toString(),
         key -> {
@@ -129,7 +129,7 @@ public class ContractRegistry {
    *
    * @param n 待规范化的 JSON 节点
    */
-  private void removeOpenApiAnnotations(JsonNode n) {
+  private void removeOpenApiAnnotations(JsonNode n) { // 递归移除不属于实际数据约束的 OpenAPI 注解，准备校验或模型调用使用的 Schema。
     if (n.isObject()) {
       ((ObjectNode) n).remove("discriminator");
       n.forEach(this::removeOpenApiAnnotations);
@@ -143,7 +143,7 @@ public class ContractRegistry {
    * @param value 待校验、转换或保存的值
    * @param status HTTP 状态码或业务状态值，具体类型见签名
    */
-  public void validate(JsonNode schema, JsonNode value, int status) {
+  public void validate(JsonNode schema, JsonNode value, int status) { // 依据给定 Schema 检查 JSON 数据，失败时按调用场景抛出指定状态的契约错误。
     Set<ValidationMessage> errors = compile(schema).validate(value);
     if (!errors.isEmpty())
       throw new ApiException(
@@ -158,7 +158,7 @@ public class ContractRegistry {
    * @param name 当前操作使用的字段名、模型名或展示名称
    * @param value 待校验、转换或保存的值
    */
-  public void model(String name, JsonNode value) {
+  public void model(String name, JsonNode value) { // 按命名业务模型校验结构化数据，供模型结果等响应数据检查使用。
     JsonSchema schema =
         schemas.computeIfAbsent(name, k -> compile(obj("$ref", "#/components/schemas/" + k)));
     var errors = schema.validate(value);
@@ -175,7 +175,7 @@ public class ContractRegistry {
    * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode query(String op, HttpServletRequest request) {
+  public ObjectNode query(String op, HttpServletRequest request) { // 根据操作参数定义读取并转换 HTTP 查询参数，校验类型与约束后返回 JSON。
     ObjectNode q = obj();
     Set<String> allowed = new HashSet<>();
     for (JsonNode param : operation(op).path("parameters")) {
@@ -225,7 +225,7 @@ public class ContractRegistry {
    * @param paths 接口路径参数集合
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    */
-  public void request(String op, JsonNode body, Map<String, String> paths, HttpServletRequest r) {
+  public void request(String op, JsonNode body, Map<String, String> paths, HttpServletRequest r) { // 校验操作路径参数和请求正文，确保输入满足 OpenAPI 契约。
     JsonNode o = operation(op);
     for (JsonNode p : o.path("parameters")) {
       String in = p.path("in").asText(), k = p.path("name").asText();
@@ -249,7 +249,7 @@ public class ContractRegistry {
    * @param op OpenAPI operationId，用于定位契约和业务分支
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  public boolean idempotent(String op) {
+  public boolean idempotent(String op) { // 判断指定操作是否要求幂等键，供执行器选择重复请求处理流程。
     for (JsonNode p : operation(op).path("parameters"))
       if (p.path("name").asText().equals("Idempotency-Key")) return true;
     return false;
@@ -261,7 +261,7 @@ public class ContractRegistry {
    * @param op OpenAPI operationId，用于定位契约和业务分支
    * @param envelope 包含状态、追踪标识和业务数据的响应封装
    */
-  public void response(String op, JsonNode envelope) {
+  public void response(String op, JsonNode envelope) { // 依据操作的成功响应模型校验业务返回值，防止输出结构偏离契约。
     JsonNode schema =
         operation(op)
             .path("responses")

@@ -46,7 +46,7 @@ public class CatalogCache {
   public CatalogCache(
       StringRedisTemplate redis,
       @Value("${app.cache.redis-enabled:true}") boolean enabled,
-      @Value("${app.cache.ttl-seconds:1800}") long ttlSeconds) {
+      @Value("${app.cache.ttl-seconds:1800}") long ttlSeconds) { // 初始化CatalogCache，保存依赖或初始数据。
     this.redis = redis;
     this.enabled = enabled;
     this.ttlSeconds = ttlSeconds;
@@ -57,7 +57,7 @@ public class CatalogCache {
    *
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  public boolean enabled() {
+  public boolean enabled() { // 返回 Redis 查询缓存总开关，供查询及预热流程判断是否启用。
     return enabled;
   }
 
@@ -67,7 +67,7 @@ public class CatalogCache {
    *
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  public boolean reachable() {
+  public boolean reachable() { // 预热前探活：Redis 没起时给出一条明确日志，而不是让业务侧误判。
     if (!usable()) return false;
     try {
       redis.execute((RedisCallback<String>) connection -> connection.ping());
@@ -83,7 +83,7 @@ public class CatalogCache {
    *
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  private boolean usable() {
+  private boolean usable() { // 检查开关已开启且当前时间已超过故障降级窗口。
     return enabled && System.currentTimeMillis() >= degradedUntil;
   }
 
@@ -93,7 +93,7 @@ public class CatalogCache {
    *
    * @param entries 准备批量写入 Redis 的键与 JSON 字符串集合
    */
-  public void putAll(Map<String, String> entries) {
+  public void putAll(Map<String, String> entries) { // 预热用：一次 pipeline 写入一批 key，避免逐条往返。
     if (!usable() || entries.isEmpty()) return;
     try {
       redis.executePipelined(
@@ -125,7 +125,7 @@ public class CatalogCache {
    * @param ttl 缓存或锁的有效时间
    * @return 成功持锁时返回随机令牌；锁已被占用或 Redis 不可用时返回 null
    */
-  public String tryLock(String key, Duration ttl) {
+  public String tryLock(String key, Duration ttl) { // 随机令牌标识持有者。
     if (!usable()) return null;
     String token = UUID.randomUUID().toString();
     try {
@@ -141,7 +141,7 @@ public class CatalogCache {
    * @param ttl 缓存或锁的有效时间
    * @return 仅当锁仍属于当前令牌且续租成功时为 true
    */
-  public boolean renewLock(String key, String token, Duration ttl) {
+  public boolean renewLock(String key, String token, Duration ttl) { // 通过 Lua 原子核对持有者令牌并延长锁 TTL，防止续租其他实例持有的锁。
     return lockScript(key, token, "return redis.call('pexpire', KEYS[1], ARGV[2])", Long.toString(ttl.toMillis()));
   }
 
@@ -151,7 +151,7 @@ public class CatalogCache {
    * @param key 完整 Redis 缓存键或预热锁键，由调用方提供命名空间
    * @param token 本实例争抢预热锁成功时得到的随机持有者令牌
    */
-  public void unlock(String key, String token) {
+  public void unlock(String key, String token) { // 仅在 Redis 中锁值匹配当前持有者令牌时删除锁，防止误删他人锁。
     lockScript(key, token, "return redis.call('del', KEYS[1])", "0");
   }
 
@@ -164,7 +164,7 @@ public class CatalogCache {
    * @param ttl 供 Lua 使用的毫秒 TTL 文本；释放锁分支不使用其数值
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  private boolean lockScript(String key, String token, String action, String ttl) {
+  private boolean lockScript(String key, String token, String action, String ttl) { // 执行锁持有者比较及续期或释放 Lua 脚本，捕获连接错误并进入降级。
     if (!enabled || token == null) return false;
     try {
       var script = new DefaultRedisScript<Long>(
@@ -179,7 +179,7 @@ public class CatalogCache {
    * @param namespace 当前数据库查询缓存命名空间
    * @return 当前命名空间的版本 UUID；处于降级或连接失败时为空 Optional
    */
-  public synchronized Optional<String> queryRevision(String namespace) {
+  public synchronized Optional<String> queryRevision(String namespace) { // 读取或初始化命名空间版本。
     if (!usable()) return Optional.empty();
     try {
       if (recoveryRequired) {
@@ -197,7 +197,7 @@ public class CatalogCache {
    *
    * @param namespace 当前数据库查询缓存命名空间
    */
-  public synchronized void invalidateQueries(String namespace) {
+  public synchronized void invalidateQueries(String namespace) { // 用新 UUID 替换查询版本，后续查询不再命中旧版本缓存，旧键由 TTL 回收。
     if (!enabled) return;
     try { redis.opsForValue().set(namespace + "revision", UUID.randomUUID().toString()); }
     catch (RuntimeException e) { degrade("查询失效", e); }
@@ -209,7 +209,7 @@ public class CatalogCache {
    * @param key 完整 Redis 缓存键或预热锁键，由调用方提供命名空间
    * @return 缓存字符串；未命中、降级或 Redis 不可用时为空 Optional
    */
-  public Optional<String> read(String key) {
+  public Optional<String> read(String key) { // 读取字符串缓存，未命中或 Redis 不可用时返回空值，由上层回源数据库。
     if (!usable()) return Optional.empty();
     try {
       return Optional.ofNullable(redis.opsForValue().get(key));
@@ -225,7 +225,7 @@ public class CatalogCache {
    * @param key 完整 Redis 缓存键或预热锁键，由调用方提供命名空间
    * @param json JSON 序列化器或已序列化正文
    */
-  public void write(String key, String json) {
+  public void write(String key, String json) { // 写入 JSON 字符串缓存并设置默认 TTL，连接失败时记录告警而不改变业务结果。
     if (!usable()) return;
     try {
       redis.opsForValue().set(key, json, Duration.ofSeconds(ttlSeconds));
@@ -240,7 +240,7 @@ public class CatalogCache {
    * @param operation 业务操作标识
    * @param cause 触发当前失败的底层异常
    */
-  private void degrade(String operation, RuntimeException cause) {
+  private void degrade(String operation, RuntimeException cause) { // 记录缓存故障并进入 30 秒直查数据库窗口，同时标记恢复时需要切换版本。
     recoveryRequired = true;
     degradedUntil = System.currentTimeMillis() + DEGRADE_WINDOW.toMillis();
     log.warn(

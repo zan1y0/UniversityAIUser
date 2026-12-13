@@ -29,7 +29,7 @@ public class JobService {
    * @param db 业务持久化访问组件
    * @param publisher Spring 应用事件发布器
    */
-  public JobService(RecordRepository db, ApplicationEventPublisher publisher) {
+  public JobService(RecordRepository db, ApplicationEventPublisher publisher) { // 初始化JobService，保存依赖或初始数据。
     this.db = db;
     this.publisher = publisher;
   }
@@ -43,7 +43,7 @@ public class JobService {
    * @param resource 异步任务关联的业务资源标识
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode enqueue(String op, String kind, DomainContext c, String resource) {
+  public ObjectNode enqueue(String op, String kind, DomainContext c, String resource) { // 创建持久化后台任务，记录操作、用户、输入和关联资源，并在事务提交后发布入队通知。
     if (db.list("jobs", c.user()).stream()
             .filter(j -> java.util.Set.of("queued", "running").contains(j.path("status").asText()))
             .count()
@@ -103,7 +103,7 @@ public class JobService {
    * @param jid 后台任务 ID
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode get(String uid, String jid) {
+  public ObjectNode get(String uid, String jid) { // 读取当前用户拥有的任务状态和结果，避免通过任务 ID 查询他人任务。
     return db.get("jobs", jid, uid);
   }
 }

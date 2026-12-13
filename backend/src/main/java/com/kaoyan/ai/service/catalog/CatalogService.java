@@ -39,7 +39,7 @@ public class CatalogService {
    * @param programSearch 关键词搜索服务
    */
   public CatalogService(
-      RecordRepository db, ProgramQueryRepository programs, ProgramSearchService programSearch) {
+      RecordRepository db, ProgramQueryRepository programs, ProgramSearchService programSearch) { // 初始化CatalogService，保存依赖或初始数据。
     this.db = db;
     this.programs = programs;
     this.programSearch = programSearch;
@@ -51,7 +51,7 @@ public class CatalogService {
    * @param subject 学科配置记录
    * @return 附带 books 字段的学科副本
    */
-  private ObjectNode withBooks(ObjectNode subject) {
+  private ObjectNode withBooks(ObjectNode subject) { // 给学科补上参考书的书名与版本，供专业课页面直接展示。
     ObjectNode out = subject.deepCopy();
     ArrayNode books = arr();
     for (JsonNode id : subject.path("bookIds")) {
@@ -77,7 +77,7 @@ public class CatalogService {
    * @param table 白名单业务表名
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  public List<ObjectNode> records(String table) {
+  public List<ObjectNode> records(String table) { // 查询缓存统一由 Mapper 拦截器处理，避免业务层出现两套不一致的缓存键。
     return db.list(table, "public");
   }
 
@@ -87,7 +87,7 @@ public class CatalogService {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode program(String id) {
+  public ObjectNode program(String id) { // 根据公开资源 ID 取得院校专业快照，缺失时返回资源不存在。
     return cachedPublicGet("programs", id);
   }
 
@@ -98,7 +98,7 @@ public class CatalogService {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private ObjectNode cachedPublicGet(String table, String id) {
+  private ObjectNode cachedPublicGet(String table, String id) { // 封装公开资源读取入口，复用仓储查询及统一 Mapper 缓存而不另设业务缓存。
     return db.publicGet(table, id);
   }
 
@@ -109,7 +109,7 @@ public class CatalogService {
    * @param type 考点类型，与前端「高频考点 / 易错点 / 背诵点」一致
    * @param content 模型生成的速记内容，空值时忽略
    */
-  public void rememberPointNote(String knowledgeId, String type, String content) {
+  public void rememberPointNote(String knowledgeId, String type, String content) { // 记录模型为某个知识点生成的考点速记，供考点列表在讲解生成后直接复用。
     if (knowledgeId == null || knowledgeId.isBlank()) return;
     if (content == null || content.isBlank()) return;
     pointNotes.put(knowledgeId + ":" + type, content);
@@ -122,7 +122,7 @@ public class CatalogService {
    * @param type 考点类型
    * @return 速记内容或 null
    */
-  public String pointNote(String knowledgeId, String type) {
+  public String pointNote(String knowledgeId, String type) { // 读取已生成的考点速记。
     return pointNotes.get(knowledgeId + ":" + type);
   }
 
@@ -133,7 +133,7 @@ public class CatalogService {
    * @param type 考点类型
    * @return 速记内容或通用提示
    */
-  private String pointContent(String knowledgeId, String type) {
+  private String pointContent(String knowledgeId, String type) { // 读取考点速记，未生成过时回退到通用复习提示，保证考点列表始终有内容。
     String generated = pointNote(knowledgeId, type);
     return generated == null ? "结合课程资料复习定义、条件、典型题和常见误区。" : generated;
   }
@@ -145,7 +145,7 @@ public class CatalogService {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode subject(String id) {
+  public ObjectNode subject(String id) { // 在公开知识树中查找指定科目的树，找不到时返回资源不存在。
     ObjectNode merged = null;
     ArrayNode nodes = arr();
     for (ObjectNode t : records("knowledge_trees")) {
@@ -164,7 +164,7 @@ public class CatalogService {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode knowledge(String id) {
+  public ObjectNode knowledge(String id) { // 遍历公开知识树查找知识点，返回与标识匹配的节点。
     for (ObjectNode t : records("knowledge_trees"))
       for (JsonNode n : t.path("nodes"))
         if (n.path("id").asText().equals(id)) return (ObjectNode) n;
@@ -177,7 +177,7 @@ public class CatalogService {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode questionVersion(String id) {
+  public ObjectNode questionVersion(String id) { // 读取指定版本的公开题目记录，供练习、评分和证据快照使用。
     try {
       return cachedPublicGet("questions", id);
     } catch (ApiException missing) {
@@ -197,7 +197,7 @@ public class CatalogService {
    * @param stored 持久化题目或业务记录
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode displayQuestion(JsonNode stored) {
+  public ObjectNode displayQuestion(JsonNode stored) { // 复制可展示题目并补齐规范化难度等字段，构造不包含评分私有信息的题目视图。
     ObjectNode question = (ObjectNode) stored.path("question").deepCopy();
     if (!question.hasNonNull("difficultyGrade"))
       question.set("difficultyGrade", difficultyGrade(question.path("difficulty").asText()));
@@ -210,7 +210,7 @@ public class CatalogService {
    * @param text 待解析、展示或校验的文本
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public static JsonNode difficultyGrade(String text) {
+  public static JsonNode difficultyGrade(String text) { // 把中英文难度文本转换为 easy、medium 或 hard，无法识别时返回 null。
     return switch (text.strip().toLowerCase(Locale.ROOT)) {
       case "easy", "简单" -> MAPPER.valueToTree("easy");
       case "medium", "中等" -> MAPPER.valueToTree("medium");
@@ -227,7 +227,7 @@ public class CatalogService {
    * @param difficulty 可选题目难度条件
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  public boolean isLeafKnowledge(String subject, String knowledge) {
+  public boolean isLeafKnowledge(String subject, String knowledge) { // 按科目、可选知识点及难度筛选题目，返回匹配的题目快照列表。
     if (knowledge == null || knowledge.isBlank()) return false;
     JsonNode tree;
     try { tree = subject(subject); } catch (ApiException e) { return false; }
@@ -239,7 +239,7 @@ public class CatalogService {
     return found;
   }
 
-  public List<ObjectNode> questions(String subject, String knowledge, String difficulty) {
+  public List<ObjectNode> questions(String subject, String knowledge, String difficulty) { // 按科目、知识点和难度筛选已发布题目并转换为展示数据。
     return records("questions").stream()
         .filter(q -> "published".equals(q.path("status").asText("published")))
         .filter(q -> !q.path("published").isBoolean() || q.path("published").asBoolean())
@@ -266,7 +266,7 @@ public class CatalogService {
    * @param question 题目数据或评分快照
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String grade(JsonNode question) {
+  private String grade(JsonNode question) { // 优先读取规范难度字段，否则根据原始难度文本进行转换。
     if (question.hasNonNull("difficultyGrade")) return question.path("difficultyGrade").asText();
     JsonNode grade = difficultyGrade(question.path("difficulty").asText());
     return grade == null ? "" : grade.asText();
@@ -279,7 +279,7 @@ public class CatalogService {
    * @param year 目录或历史证据所属年份
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode facts(String id, int year) {
+  public ObjectNode facts(String id, int year) { // 核对院校快照年份，组织可用指标、缺失项和原始证据，避免跨年份混用数据。
     ObjectNode p = program(id);
     require(p.path("year").asInt() == year, "该院校快照不属于所选年份");
     ArrayNode metrics = arr(), missing = arr();
@@ -309,7 +309,7 @@ public class CatalogService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode execute(String op, DomainContext c) {
+  public JsonNode execute(String op, DomainContext c) { // 根据操作标识分派本领域请求，校验相应输入和资源状态后返回对应业务结果。
     JsonNode q = c.query(), b = c.body();
     return switch (op) {
       case "schoolOptions" -> programs.options(q);
@@ -446,7 +446,7 @@ public class CatalogService {
    * @param t 参与处理的题目、任务或目录记录
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode publicTree(ObjectNode t) {
+  public ObjectNode publicTree(ObjectNode t) { // 复制知识树并输出规范化学习节点，移除不应直接作为顶层展示的字段。
     ObjectNode out = t.deepCopy();
     out.remove("category");
     ArrayNode nodes = MAPPER.createArrayNode();
@@ -470,7 +470,7 @@ public class CatalogService {
    * @param tree 科目知识树数据
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  public List<ObjectNode> learningNodes(JsonNode tree) {
+  public List<ObjectNode> learningNodes(JsonNode tree) { // 规范化知识点集合及先修关系，处理无效或循环引用，供学习和模型输入共用。
     Map<String, ObjectNode> nodes = new LinkedHashMap<>();
     for (JsonNode item : tree.path("nodes")) {
       ObjectNode node = item.deepCopy();
@@ -504,7 +504,7 @@ public class CatalogService {
    * @param visited 已遍历节点集合，防止循环访问
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  private boolean reaches(String from, String target, Map<String, Set<String>> edges, Set<String> visited) {
+  private boolean reaches(String from, String target, Map<String, Set<String>> edges, Set<String> visited) { // 沿先修关系深度遍历并记录已访问节点，检查可达性以避免形成循环依赖。
     if (from.equals(target)) return true;
     if (!visited.add(from)) return false;
     for (String prerequisite : edges.getOrDefault(from, Set.of()))

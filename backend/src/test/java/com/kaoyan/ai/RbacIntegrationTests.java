@@ -71,7 +71,7 @@ class RbacIntegrationTests {
   /**
    * 准备具有不同角色和关系的测试账号。
    */
-  @BeforeEach void accounts() {
+  @BeforeEach void accounts() { // 准备具有不同角色和关系的测试账号。
     studentName="s_"+id().substring(0,8);otherName="o_"+id().substring(0,8);
     teacherName="t_"+id().substring(0,8);anotherName="u_"+id().substring(0,8);
     student=account(studentName,false);other=account(otherName,false);
@@ -84,7 +84,7 @@ class RbacIntegrationTests {
    * @param teacher 老师用户 ID，参与教学归属和师生关系检查
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String account(String name,boolean teacher) {
+  private String account(String name,boolean teacher) { // 创建或查找单个测试账号并设置所需角色或口令。
     String user=id();
     var account = new UserAccount(user, name, name, new BCryptPasswordEncoder(4).encode(PASSWORD));
     if (teacher) users.createTeacher(account);
@@ -104,7 +104,7 @@ class RbacIntegrationTests {
    * @return 处理得到的 {@code MvcResult} 对象，供调用链后续步骤使用
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private MvcResult request(Client c,String method,String path,JsonNode body,int expected) throws Exception {
+  private MvcResult request(Client c,String method,String path,JsonNode body,int expected) throws Exception { // 创建携带测试用户身份、CSRF 及正文的 HTTP 请求。
     var req=org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(HttpMethod.valueOf(method),"/api/v1"+path);
     req.with(r->{r.setRemoteAddr(c.ip);return r;});
     if(c.session!=null)req.session(c.session);
@@ -129,7 +129,7 @@ class RbacIntegrationTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private JsonNode data(Client c,String method,String path,JsonNode body,int expected) throws Exception {
+  private JsonNode data(Client c,String method,String path,JsonNode body,int expected) throws Exception { // 解析统一响应中的业务数据节点，供测试断言使用。
     return parse(request(c,method,path,body,expected).getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data");
   }
   /**
@@ -138,7 +138,7 @@ class RbacIntegrationTests {
    * @param c 领域请求上下文，包含用户及请求参数
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private void csrf(Client c) throws Exception {
+  private void csrf(Client c) throws Exception { // 获取并保存测试客户端的 CSRF 令牌，供后续写请求复用。
     c.csrf=data(c,"GET","/session/csrf",null,200).path("token").asText();
   }
   /**
@@ -149,7 +149,7 @@ class RbacIntegrationTests {
    * @return 处理得到的 {@code Client} 对象，供调用链后续步骤使用
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private Client login(String name,String role) throws Exception {
+  private Client login(String name,String role) throws Exception { // 执行测试登录并保存会话、Cookie 和 CSRF 等客户端状态。
     Client c=new Client();csrf(c);
     var identity=data(c,"POST","/auth/login",obj("email",name+"@example.test","password",PASSWORD),200);
     assertEquals(role,identity.path("activeRole").asText());csrf(c);return c;
@@ -161,7 +161,7 @@ class RbacIntegrationTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private JsonNode task(Client t) throws Exception {
+  private JsonNode task(Client t) throws Exception { // 为测试师生创建教学任务，供权限和状态流转断言使用。
     return data(t,"POST","/teacher/tasks",obj("studentId",student,"title","练习并复盘",
         "description","完成数学专项练习","deadline",Instant.now().plusSeconds(3600).toString()),201);
   }
@@ -171,7 +171,7 @@ class RbacIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void rolesAreNotGrantedByLoginOrRegistrationAndRevocationIsImmediate() throws Exception {
+  @Test void rolesAreNotGrantedByLoginOrRegistrationAndRevocationIsImmediate() throws Exception { // 验证登录或注册不能任意提升角色，撤销已有角色及时生效。
     Client c=new Client();csrf(c);
     request(c,"POST","/auth/login",obj("email",studentName+"@example.test","password",PASSWORD,"role","TEACHER"),422);
     request(c,"POST","/auth/login",obj("email",teacherName+"@example.test","password",PASSWORD,"role","STUDENT"),422);
@@ -187,7 +187,7 @@ class RbacIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void guidanceTaskAndStudentCompletionRoundTrip() throws Exception {
+  @Test void guidanceTaskAndStudentCompletionRoundTrip() throws Exception { // 验证指导关系、任务布置和学生完成可走通完整链路。
     var s=login(studentName,"STUDENT");var t=login(teacherName,"TEACHER");
     assertEquals(0,data(t,"GET","/teacher/students",null,200).path("items").size());
     data(s,"POST","/teaching/teachers/"+teacher,null,200);
@@ -210,7 +210,7 @@ class RbacIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void ownershipAndConsentPreventCrossUserAccessAndWrites() throws Exception {
+  @Test void ownershipAndConsentPreventCrossUserAccessAndWrites() throws Exception { // 验证资源归属和指导授权阻止跨用户读取及写入。
     var s=login(studentName,"STUDENT");var o=login(otherName,"STUDENT");
     var t=login(teacherName,"TEACHER");var u=login(anotherName,"TEACHER");
     request(t,"GET","/teacher/students/"+student+"/summary",null,403);
@@ -232,7 +232,7 @@ class RbacIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void teachingWritesRequireCsrfAndMissingIdentityIs401() throws Exception {
+  @Test void teachingWritesRequireCsrfAndMissingIdentityIs401() throws Exception { // 验证教学写操作要求 CSRF，缺少身份返回 401。
     request(new Client(),"GET","/teacher/students",null,401);
     var s=login(studentName,"STUDENT");s.csrf=null;
     request(s,"POST","/teaching/teachers/"+teacher,null,403);
@@ -243,7 +243,7 @@ class RbacIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void classCodeEnrollmentAssignmentSubmissionAndGrading() throws Exception {
+  @Test void classCodeEnrollmentAssignmentSubmissionAndGrading() throws Exception { // 验证班级码加入、任务发布、作业提交及批改流程正确。
     var s = login(studentName, "STUDENT");
     var o = login(otherName, "STUDENT");
     var t = login(teacherName, "TEACHER");
@@ -308,7 +308,7 @@ class RbacIntegrationTests {
    * 验证数据库集成测试创建的账号能够按事务回滚。
    */
   @org.springframework.test.context.transaction.AfterTransaction
-  void mysqlAndH2TestAccountsAreRolledBack() {
+  void mysqlAndH2TestAccountsAreRolledBack() { // 验证数据库集成测试创建的账号能够按事务回滚。
     assertTrue(users.findById(student).isEmpty());
     assertTrue(users.findById(teacher).isEmpty());
   }
@@ -318,7 +318,7 @@ class RbacIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void publishesOneTaskAcrossClassesAndRestrictsAttachmentDownloads() throws Exception {
+  @Test void publishesOneTaskAcrossClassesAndRestrictsAttachmentDownloads() throws Exception { // 验证跨班级发布保持同一发布关联，并限制附件下载范围。
     var t = login(teacherName, "TEACHER");
     var s = login(studentName, "STUDENT");
     var o = login(otherName, "STUDENT");

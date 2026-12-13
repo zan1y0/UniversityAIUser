@@ -35,7 +35,7 @@ class LearningStatisticsTimeZoneTests {
       "{\"id\":\"attempt-tz\",\"createdAt\":\"2026-12-09T16:30:00Z\",\"submittedAt\":\"2026-12-09T16:30:00Z\",\"correct\":true}";
 
   @Test
-  void utcClockCountsInstantOnUtcDay() {
+  void utcClockCountsInstantOnUtcDay() { // 验证按 UTC 日期统计时间点。
     LearningStatisticsService service =
         service(Clock.fixed(Instant.parse("2026-12-10T12:00:00Z"), ZoneOffset.UTC));
 
@@ -50,7 +50,7 @@ class LearningStatisticsTimeZoneTests {
   }
 
   @Test
-  void shanghaiClockCountsSameInstantOnNextDay() {
+  void shanghaiClockCountsSameInstantOnNextDay() { // 验证相同时间点按上海时区计入次日。
     LearningStatisticsService service =
         service(Clock.fixed(Instant.parse("2026-12-10T04:00:00Z"), ZoneId.of("Asia/Shanghai")));
 
@@ -64,7 +64,7 @@ class LearningStatisticsTimeZoneTests {
   }
 
   @Test
-  void previousDayUsesConfiguredZone() {
+  void previousDayUsesConfiguredZone() { // 验证前一日边界使用配置的时区。
     Instant instant = Instant.parse("2026-12-09T16:30:00Z");
 
     assertEquals(
@@ -75,7 +75,7 @@ class LearningStatisticsTimeZoneTests {
         service(Clock.fixed(instant, ZoneOffset.UTC)).previousDay());
   }
 
-  private LearningStatisticsService service(Clock clock) {
+  private LearningStatisticsService service(Clock clock) { // 创建带指定时钟和时区的学习统计服务。
     LearningStatisticsMapper mapper = mock(LearningStatisticsMapper.class);
     when(mapper.findAttemptPayloads(anyList(), any(), any()))
         .thenReturn(List.of(new OwnerPayload("user-1", PAYLOAD)));

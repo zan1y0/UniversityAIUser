@@ -35,7 +35,8 @@ class QueryCacheInterceptorTests {
   /**
    * 清理测试事务或线程上下文，防止跨用例状态残留。
    */
-  @AfterEach void cleanup() { TransactionSynchronizationManager.clear(); }
+  @AfterEach void cleanup() { // 清理测试事务或线程上下文，防止跨用例状态残留。
+     TransactionSynchronizationManager.clear(); }
 
   /**
    * 构造测试 MyBatis MappedStatement，模拟指定 SQL 和结果映射。
@@ -45,7 +46,7 @@ class QueryCacheInterceptorTests {
    * @param command 后台任务命令或需发送的命令文本
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  MappedStatement statement(String id, String sql, SqlCommandType command) {
+  MappedStatement statement(String id, String sql, SqlCommandType command) { // 构造测试 MyBatis MappedStatement，模拟指定 SQL 和结果映射。
     var configuration = new Configuration();
     return new MappedStatement.Builder(configuration, id, new StaticSqlSource(configuration, sql), command)
         .resultMaps(List.of(new ResultMap.Builder(configuration, "row", String.class, List.of()).build())).build();
@@ -59,7 +60,7 @@ class QueryCacheInterceptorTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Throwable 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  Object query(MappedStatement statement, String owner) throws Throwable {
+  Object query(MappedStatement statement, String owner) throws Throwable { // 构造并执行测试查询调用，用于检查缓存拦截行为。
     return interceptor.intercept(new Invocation(executor, Executor.class.getMethod("query", MappedStatement.class,
         Object.class, RowBounds.class, ResultHandler.class), new Object[]{statement, owner, RowBounds.DEFAULT, null}));
   }
@@ -69,7 +70,7 @@ class QueryCacheInterceptorTests {
    *
    * @throws Throwable 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void 命中缓存时不访问数据库并按结果类型反序列化() throws Throwable {
+  @Test void 命中缓存时不访问数据库并按结果类型反序列化() throws Throwable { // 验证命中缓存时不访问数据库并按结果类型反序列化。
     when(cache.queryRevision(anyString())).thenReturn(Optional.of("r1"));
     when(executor.createCacheKey(any(), any(), any(), any())).thenReturn(new CacheKey(new Object[]{"u1"}));
     when(cache.read(anyString())).thenReturn(Optional.of("[\"cached\"]"));
@@ -82,7 +83,7 @@ class QueryCacheInterceptorTests {
    *
    * @throws Throwable 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void 缓存未命中回填且不同用户参数产生不同键() throws Throwable {
+  @Test void 缓存未命中回填且不同用户参数产生不同键() throws Throwable { // 验证缓存未命中回填且不同用户参数产生不同键。
     when(cache.queryRevision(anyString())).thenReturn(Optional.of("r1"));
     when(executor.createCacheKey(any(), any(), any(), any())).thenAnswer(a -> new CacheKey(new Object[]{a.getArgument(1)}));
     when(cache.read(anyString())).thenReturn(Optional.empty());
@@ -97,7 +98,7 @@ class QueryCacheInterceptorTests {
   /**
    * 验证鉴权凭证和行锁必须实时读取。
    */
-  @Test void 鉴权凭证和行锁必须实时读取() {
+  @Test void 鉴权凭证和行锁必须实时读取() { // 验证鉴权凭证和行锁必须实时读取。
     for (String mapper : List.of("IdentityMapper.byId", "RbacMapper.permissions", "AuthTokenMapper.find", "IdempotencyMapper.find"))
       assertFalse(QueryCacheInterceptor.cacheable(mapper, "select * from app_users"));
     assertFalse(QueryCacheInterceptor.cacheable("TeachingMapper.lockClass", "select * from teaching_classes for update"));
@@ -110,7 +111,7 @@ class QueryCacheInterceptorTests {
    *
    * @throws Throwable 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void 提交后统一失效回滚不失效并且不缓存写事务读取() throws Throwable {
+  @Test void 提交后统一失效回滚不失效并且不缓存写事务读取() throws Throwable { // 验证提交后统一失效回滚不失效并且不缓存写事务读取。
     TransactionSynchronizationManager.initSynchronization();
     TransactionSynchronizationManager.setActualTransactionActive(true);
     var update = statement("MessagingMapper.send", "insert into message_chat_records values (1)", SqlCommandType.INSERT);

@@ -20,7 +20,7 @@ class JobQueueListenerTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void 任务完成前监听器不能返回供容器提前确认() throws Exception {
+  @Test void 任务完成前监听器不能返回供容器提前确认() throws Exception { // 验证任务完成前监听器不能返回供容器提前确认。
     JobWorker worker = mock(JobWorker.class);
     var entered = new CountDownLatch(1);
     var release = new CountDownLatch(1);

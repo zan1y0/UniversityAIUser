@@ -26,7 +26,7 @@ class MqPublisherTests {
    * 验证关闭时不投递任何消息。
    */
   @Test
-  void 关闭时不投递任何消息() {
+  void 关闭时不投递任何消息() { // 验证关闭时不投递任何消息。
     MqProperties props = new MqProperties();
     RabbitTemplate template = mock(RabbitTemplate.class);
     MqPublisher publisher = new MqPublisher(props, providerOf(template));
@@ -41,7 +41,7 @@ class MqPublisherTests {
    * 验证开启时投递任务与广播消息。
    */
   @Test
-  void 开启时投递任务与广播消息() {
+  void 开启时投递任务与广播消息() { // 验证开启时投递任务与广播消息。
     MqProperties props = new MqProperties();
     props.setEnabled(true);
     RabbitTemplate template = mock(RabbitTemplate.class);
@@ -61,7 +61,7 @@ class MqPublisherTests {
    * 验证broker不可用时只记告警不影响业务。
    */
   @Test
-  void broker不可用时只记告警不影响业务() {
+  void broker不可用时只记告警不影响业务() { // 验证broker不可用时只记告警不影响业务。
     MqProperties props = new MqProperties();
     props.setEnabled(true);
     RabbitTemplate template = mock(RabbitTemplate.class);
@@ -83,7 +83,7 @@ class MqPublisherTests {
    * @return 处理得到的 {@code ObjectProvider<RabbitTemplate>} 对象，供调用链后续步骤使用
    */
   @SuppressWarnings("unchecked")
-  private static ObjectProvider<RabbitTemplate> providerOf(RabbitTemplate template) {
+  private static ObjectProvider<RabbitTemplate> providerOf(RabbitTemplate template) { // 将测试对象包装为 Spring 依赖提供器，用于模拟可选消息发布模板。
     ObjectProvider<RabbitTemplate> provider = mock(ObjectProvider.class);
     when(provider.getIfAvailable()).thenReturn(template);
     return provider;
@@ -94,7 +94,7 @@ class MqPublisherTests {
    * 验证消息可往返序列化。
    */
   @Test
-  void 消息可往返序列化() {
+  void 消息可往返序列化() { // 消息体是 record，必须能序列化再反序列化回来，否则真实 broker 上会消费失败。
     Jackson2JsonMessageConverter converter = new Jackson2JsonMessageConverter();
     JobQueued job = new JobQueued("u1", "j1");
     EventBroadcast event = new EventBroadcast("u1", "9");

@@ -61,7 +61,7 @@ public record AggregateTable(String name) {
    *
    * @param name 当前操作使用的字段名、模型名或展示名称
    */
-  public AggregateTable {
+  public AggregateTable { // 初始化AggregateTable，保存依赖或初始数据。
     if (!NAMES.contains(name)) throw new IllegalArgumentException("未知聚合表");
   }
 }

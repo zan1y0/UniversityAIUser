@@ -19,7 +19,8 @@ public final class BehaviorMetrics {
       "/public-courses", "/professional-courses", "/qa", "/practice", "/planning", "/exams",
       "/interview");
 
-  private BehaviorMetrics() {}
+  private BehaviorMetrics() { // 限制工具类实例化。
+  }
 
   /**
    * 计算特征指标。
@@ -27,7 +28,7 @@ public final class BehaviorMetrics {
    * @param events 事件的 payload 列表，按 occurredAt 升序或乱序均可
    * @return 指标 JSON
    */
-  public static Computed compute(List<ObjectNode> events) {
+  public static Computed compute(List<ObjectNode> events) { // 计算特征指标。
     LocalDate today = LocalDate.now(ZONE);
     LocalDate from = today.minusDays(6);
     List<Timed> list = new ArrayList<>();
@@ -160,7 +161,7 @@ public final class BehaviorMetrics {
    * @param uid 用户 ID
    * @return 特征快照
    */
-  public static ObjectNode snapshot(List<ObjectNode> events, String uid) {
+  public static ObjectNode snapshot(List<ObjectNode> events, String uid) { // 生成写入特征表的完整快照，包含指标、标签与数据来源标注。
     Computed computed = compute(events);
     ObjectNode payload = obj();
     payload.put("userId", uid);
@@ -182,7 +183,7 @@ public final class BehaviorMetrics {
    * @param extras 辅助统计 JSON
    * @return 标签数组
    */
-  public static ArrayNode tags(ObjectNode metrics, ObjectNode extras) {
+  public static ArrayNode tags(ObjectNode metrics, ObjectNode extras) { // 依据指标与辅助统计推导画像标签。
     ArrayNode tags = arr();
     String computedAt = metrics.path("lastEventAt").isTextual()
         ? metrics.path("lastEventAt").asText() : Instant.now().toString();
@@ -206,11 +207,11 @@ public final class BehaviorMetrics {
     return tags;
   }
 
-  private static ObjectNode tag(String code, String label, double confidence, String computedAt) {
+  private static ObjectNode tag(String code, String label, double confidence, String computedAt) { // 根据行为指标生成用户特征标签。
     return obj("code", code, "label", label, "confidence", round(confidence), "computedAt", computedAt);
   }
 
-  private static double frictionScore(List<Timed> list) {
+  private static double frictionScore(List<Timed> list) { // 根据接口错误后的页面返回情况计算使用阻力分数。
     int errors = 0, lost = 0;
     for (int i = 0; i < list.size(); i++) {
       if (!"api_error".equals(list.get(i).node().path("name").asText())) continue;
@@ -227,40 +228,40 @@ public final class BehaviorMetrics {
     return errors == 0 ? 0 : clamp(lost / (double) errors);
   }
 
-  private static double aiDependency(double qaPerHour, double cancelRate, int answerCount) {
+  private static double aiDependency(double qaPerHour, double cancelRate, int answerCount) { // 根据答疑频率、取消率和作答数量计算 AI 依赖指标。
     if (Double.isNaN(qaPerHour)) return answerCount == 0 ? 0.5 : 0.1;
     double frequency = clamp(qaPerHour / 3.0);
     double giveUp = clamp(cancelRate);
     return clamp(0.4 * frequency + 0.3 * giveUp + 0.3 * (answerCount == 0 ? 1 : 0.2));
   }
 
-  private static void putNullable(ObjectNode n, String field, double value) {
+  private static void putNullable(ObjectNode n, String field, double value) { // 将数值写入 JSON，无法表示的数值写为空值。
     if (Double.isNaN(value) || Double.isInfinite(value)) n.putNull(field);
     else n.put(field, round(value));
   }
 
-  private static double average(List<Double> values) {
+  private static double average(List<Double> values) { // 计算数值列表的平均值。
     double sum = 0;
     for (double v : values) sum += v;
     return sum / values.size();
   }
 
-  private static double median(List<Double> values) {
+  private static double median(List<Double> values) { // 计算数值列表的中位数。
     List<Double> copy = new ArrayList<>(values);
     Collections.sort(copy);
     int n = copy.size();
     return n % 2 == 1 ? copy.get(n / 2) : (copy.get(n / 2 - 1) + copy.get(n / 2)) / 2;
   }
 
-  private static double clamp(double v) {
+  private static double clamp(double v) { // 将指标限制在零到一之间。
     return Math.max(0, Math.min(1, v));
   }
 
-  private static double round(double v) {
+  private static double round(double v) { // 将指标四舍五入保留三位小数。
     return Math.round(v * 1000) / 1000.0;
   }
 
-  private static Instant instant(String text) {
+  private static Instant instant(String text) { // 解析时间字符串，无效时返回空值。
     try {
       return Instant.parse(text);
     } catch (Exception e) {

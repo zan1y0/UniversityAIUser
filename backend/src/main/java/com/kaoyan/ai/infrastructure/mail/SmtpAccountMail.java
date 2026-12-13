@@ -33,7 +33,7 @@ public class SmtpAccountMail implements AccountMail {
    * @return 处理得到的 {@code ThreadPoolTaskExecutor} 对象，供调用链后续步骤使用
    */
   @Bean("resetMailExecutor")
-  static ThreadPoolTaskExecutor resetMailExecutor() {
+  static ThreadPoolTaskExecutor resetMailExecutor() { // 创建账号邮件异步发送所用执行器，隔离邮件 I/O 与业务处理。
     var executor = new ThreadPoolTaskExecutor();
     executor.setCorePoolSize(1);
     executor.setMaxPoolSize(4);
@@ -55,7 +55,7 @@ public class SmtpAccountMail implements AccountMail {
   SmtpAccountMail(ObjectProvider<JavaMailSender> senders, @Value("${app.account-mail.from:}") String from,
       @Value("${spring.mail.host:}") String host, @Value("${spring.mail.port:587}") int port,
       @Value("${spring.mail.properties.mail.smtp.ssl.enable:false}") boolean ssl,
-      @Value("${spring.mail.properties.mail.smtp.starttls.enable:true}") boolean starttls) {
+      @Value("${spring.mail.properties.mail.smtp.starttls.enable:true}") boolean starttls) { // 初始化SmtpAccountMail，保存依赖或初始数据。
     this.senders = senders;
     this.from = from;
     // 启动时就把「有没有配好邮件通道」讲清楚：否则你只能看到一个 503 和一句通用文案。
@@ -82,7 +82,7 @@ public class SmtpAccountMail implements AccountMail {
    * @param body 请求正文或待写入的业务 JSON
    */
   @Override
-  public void send(String address, String subject, String body) {
+  public void send(String address, String subject, String body) { // 构造账号邮件并交由 JavaMailSender 发送，将连接或投递失败转换为业务可识别错误。
     JavaMailSender sender = senders.getIfAvailable();
     if (sender == null || from.isBlank()) throw unavailable();
     var message = new SimpleMailMessage();
@@ -104,7 +104,7 @@ public class SmtpAccountMail implements AccountMail {
    *
    * @return 处理得到的 {@code ApiException} 对象，供调用链后续步骤使用
    */
-  private ApiException unavailable() {
+  private ApiException unavailable() { // 创建邮件服务不可用错误，便于邀请或验证码流程返回明确状态。
     return new ApiException(503, "MAIL_UNAVAILABLE", "邮件暂时无法发送，请稍后重试");
   }
 }

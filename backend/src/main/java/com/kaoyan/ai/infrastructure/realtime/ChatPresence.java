@@ -1,3 +1,6 @@
+/**
+ * 文件说明：站内消息的在线状态。
+ */
 package com.kaoyan.ai.infrastructure.realtime;
 
 import java.util.Collection;
@@ -69,7 +72,7 @@ public class ChatPresence {
    * @param ttlMs 单条连接的存活时长，超过且未续期即视为离线
    */
   public ChatPresence(ObjectProvider<StringRedisTemplate> redis, ApplicationEventPublisher events,
-      @Value("${app.realtime.presence-ttl-ms:90000}") long ttlMs) {
+      @Value("${app.realtime.presence-ttl-ms:90000}") long ttlMs) { // 初始化ChatPresence，保存依赖或初始数据。
     this.redis = redis;
     this.events = events;
     this.ttlMs = ttlMs;
@@ -81,7 +84,7 @@ public class ChatPresence {
    * @param userId 用户 ID
    * @param connectionId 连接 ID
    */
-  public void join(String userId, String connectionId) {
+  public void join(String userId, String connectionId) { // 登记一条连接。
     long now = System.currentTimeMillis();
     long shared = run(JOIN, userId, connectionId, now + ttlMs, now);
     boolean firstLocal = localJoin(userId, connectionId, now);
@@ -90,7 +93,7 @@ public class ChatPresence {
   }
 
   /** 为已存在的连接续期；已被移除的连接不会被复活。 */
-  public void refresh(String userId, String connectionId) {
+  public void refresh(String userId, String connectionId) { // 为已存在的连接续期。
     long now = System.currentTimeMillis();
     run(TOUCH, userId, connectionId, now + ttlMs, now);
     local.computeIfPresent(userId, (key, members) -> {
@@ -107,7 +110,7 @@ public class ChatPresence {
    * @param userId 用户 ID
    * @param connectionId 连接 ID
    */
-  public void leave(String userId, String connectionId) {
+  public void leave(String userId, String connectionId) { // 注销一条连接。
     long now = System.currentTimeMillis();
     long shared = run(LEAVE, userId, connectionId, now + ttlMs, now);
     boolean lastLocal = localLeave(userId, connectionId);
@@ -121,7 +124,7 @@ public class ChatPresence {
    * @param userId 用户 ID
    * @return 至少存在一个未过期的连接时为 true
    */
-  public boolean online(String userId) {
+  public boolean online(String userId) { // 判断用户当前是否在线。
     var template = redis.getIfAvailable();
     if (template != null) {
       try {
@@ -140,14 +143,14 @@ public class ChatPresence {
    * @param userIds 待查询的用户 ID
    * @return 用户 ID 到在线状态的映射，顺序与入参一致
    */
-  public Map<String, Boolean> onlineOf(Collection<String> userIds) {
+  public Map<String, Boolean> onlineOf(Collection<String> userIds) { // 批量读取在线状态，用于连接成功时向客户端下发好友快照。
     var result = new LinkedHashMap<String, Boolean>();
     for (String userId : userIds) result.put(userId, online(userId));
     return result;
   }
 
   /** 本机兜底是否在线，供 Redis 故障与测试环境使用。 */
-  public boolean localOnline(String userId) {
+  public boolean localOnline(String userId) { // 本机兜底是否在线，供 Redis 故障与测试环境使用。
     var members = local.get(userId);
     if (members == null) return false;
     synchronized (members) {
@@ -156,7 +159,7 @@ public class ChatPresence {
     }
   }
 
-  private boolean localJoin(String userId, String connectionId, long now) {
+  private boolean localJoin(String userId, String connectionId, long now) { // 在本地登记连接并续期，返回用户是否从离线转为在线。
     var members = local.computeIfAbsent(userId, key -> new java.util.HashMap<>());
     synchronized (members) {
       members.entrySet().removeIf(entry -> entry.getValue() <= now);
@@ -166,7 +169,7 @@ public class ChatPresence {
     }
   }
 
-  private boolean localLeave(String userId, String connectionId) {
+  private boolean localLeave(String userId, String connectionId) { // 从本地移除连接并清理过期记录，返回用户是否已无在线连接。
     var members = local.get(userId);
     if (members == null) return true;
     synchronized (members) {
@@ -178,7 +181,7 @@ public class ChatPresence {
     return true;
   }
 
-  private long run(DefaultRedisScript<Long> script, String userId, String connectionId, long expireAt, long now) {
+  private long run(DefaultRedisScript<Long> script, String userId, String connectionId, long expireAt, long now) { // 执行 Redis 在线状态脚本，Redis 不可用或执行失败时返回降级标记。
     var template = redis.getIfAvailable();
     if (template == null) return -1L;
     try {

@@ -1,3 +1,6 @@
+/**
+ * 文件说明：STOMP 入站拦截器：建立 Principal、校验 CSRF、限制可发送与可订阅的目的地。
+ */
 package com.kaoyan.ai.infrastructure.realtime;
 
 import com.kaoyan.ai.common.ApiException;
@@ -57,7 +60,7 @@ public class ChatInboundInterceptor implements ChannelInterceptor {
    * @param permissions 账号、认证版本与角色复核
    */
   public ChatInboundInterceptor(ChatSessions sessions, ChatPresence presence, JwtService jwt,
-      PermissionService permissions) {
+      PermissionService permissions) { // 初始化ChatInboundInterceptor，保存依赖或初始数据。
     this.sessions = sessions;
     this.presence = presence;
     this.jwt = jwt;
@@ -65,7 +68,7 @@ public class ChatInboundInterceptor implements ChannelInterceptor {
   }
 
   @Override
-  public Message<?> preSend(Message<?> message, MessageChannel channel) {
+  public Message<?> preSend(Message<?> message, MessageChannel channel) { // 拦截 STOMP 入站帧，校验连接身份、CSRF 及允许的消息目的地。
     var accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
     if (accessor == null || accessor.getCommand() == null) return message;
     switch (accessor.getCommand()) {
@@ -88,7 +91,7 @@ public class ChatInboundInterceptor implements ChannelInterceptor {
    *
    * @param accessor 当前帧头
    */
-  private void connect(StompHeaderAccessor accessor) {
+  private void connect(StompHeaderAccessor accessor) { // CONNECT：核对 CSRF、重新验签、确认角色，然后登记连接并建立 Principal。
     Map<String, Object> attributes = accessor.getSessionAttributes();
     if (attributes == null) throw new MessagingException("缺少握手会话属性");
     String user = (String) attributes.get(ChatHandshakeInterceptor.USER);
@@ -145,7 +148,7 @@ public class ChatInboundInterceptor implements ChannelInterceptor {
    *
    * @param accessor 当前帧头
    */
-  private void send(StompHeaderAccessor accessor) {
+  private void send(StompHeaderAccessor accessor) { // SEND：只允许应用目的地，且必须已经建立连接。
     require(accessor);
     String destination = accessor.getDestination();
     if (!SEND.equals(destination) && !READY.equals(destination))
@@ -157,7 +160,7 @@ public class ChatInboundInterceptor implements ChannelInterceptor {
    *
    * @param accessor 当前帧头
    */
-  private void subscribe(StompHeaderAccessor accessor) {
+  private void subscribe(StompHeaderAccessor accessor) { // SUBSCRIBE：只允许本人的 /user/queue 白名单，禁止订阅他人队列、内部目的地或 Broker 队列。
     require(accessor);
     String destination = accessor.getDestination();
     if (destination == null || !QUEUES.contains(destination))
@@ -169,12 +172,12 @@ public class ChatInboundInterceptor implements ChannelInterceptor {
    *
    * @param accessor 当前帧头
    */
-  private void disconnect(StompHeaderAccessor accessor) {
+  private void disconnect(StompHeaderAccessor accessor) { // DISCONNECT：立即清理连接与在线状态，异常断线由传输层回调兜底。
     var connection = sessions.remove(accessor.getSessionId());
     if (connection != null) presence.leave(connection.userId(), connection.connectionId());
   }
 
-  private ChatSessions.Connection require(StompHeaderAccessor accessor) {
+  private ChatSessions.Connection require(StompHeaderAccessor accessor) { // 校验入站请求条件，不满足时拒绝操作。
     String sessionId = accessor.getSessionId();
     var connection = sessions.get(sessionId);
     if (connection == null) throw new MessagingException("连接未认证");
@@ -194,7 +197,7 @@ public class ChatInboundInterceptor implements ChannelInterceptor {
    *
    * @param connection 当前连接
    */
-  private void revalidate(ChatSessions.Connection connection) {
+  private void revalidate(ChatSessions.Connection connection) { // 受保护操作执行前的实时复核：令牌签名与到期、数据库令牌会话撤销、账号状态、activeRole、 authVersion 以及浏览器兼容会话是否仍然有效。
     if (connection.expired(System.currentTimeMillis()))
       throw new ApiException(401, "UNAUTHENTICATED", "登录已过期，请重新连接");
     if (!connection.sessionAlive())
@@ -222,7 +225,7 @@ public class ChatInboundInterceptor implements ChannelInterceptor {
    * @param code 关闭码：4401 认证失效、4403 权限不足
    * @param reason 关闭原因
    */
-  private void closeInvalid(ChatSessions.Connection connection, int code, String reason) {
+  private void closeInvalid(ChatSessions.Connection connection, int code, String reason) { // 关闭并清理一条已失效连接。
     sessions.close(connection.sessionId(), new CloseStatus(code, reason));
     if (sessions.remove(connection.sessionId()) != null)
       presence.leave(connection.userId(), connection.connectionId());

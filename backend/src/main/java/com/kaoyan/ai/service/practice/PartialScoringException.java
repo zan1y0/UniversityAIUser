@@ -21,7 +21,7 @@ public class PartialScoringException extends ApiException {
    * @param partial 模型评分失败前已取得的部分有效成绩
    * @param cause 触发当前失败的底层异常
    */
-  public PartialScoringException(ObjectNode partial, ApiException cause) {
+  public PartialScoringException(ObjectNode partial, ApiException cause) { // 初始化PartialScoringException，保存依赖或初始数据。
     super(cause.status(), cause.code(), cause.getMessage());
     this.partial = partial;
   }
@@ -31,7 +31,7 @@ public class PartialScoringException extends ApiException {
    *
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode partial() {
+  public ObjectNode partial() { // 返回评分异常中保留的已完成部分结果，供上层继续保存有效成绩。
     return partial;
   }
 }

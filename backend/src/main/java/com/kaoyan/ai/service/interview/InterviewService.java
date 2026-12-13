@@ -29,7 +29,7 @@ public class InterviewService {
    * @param db 业务持久化访问组件
    * @param catalog 公共目录查询服务
    */
-  public InterviewService(RecordRepository db, CatalogService catalog) {
+  public InterviewService(RecordRepository db, CatalogService catalog) { // 初始化InterviewService，保存依赖或初始数据。
     this.db = db;
     this.catalog = catalog;
   }
@@ -41,7 +41,7 @@ public class InterviewService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode execute(String op, DomainContext c) {
+  public JsonNode execute(String op, DomainContext c) { // 根据操作标识分派本领域请求，校验相应输入和资源状态后返回对应业务结果。
     return switch (op) {
       case "op065" -> {
         catalog.program(c.b("programId"));
@@ -90,7 +90,7 @@ public class InterviewService {
    *
    * @param c 领域请求上下文，包含用户及请求参数
    */
-  public void ensureRunning(DomainContext c) {
+  public void ensureRunning(DomainContext c) { // 确认面试会话处于进行状态，拒绝对已结束或不可用会话继续提交。
     ObjectNode i = db.get("interviews", c.path("id"), c.user());
     if (!i.path("status").asText().equals("in_progress")) throw ApiException.state("复试训练已结束");
     require(
@@ -105,7 +105,7 @@ public class InterviewService {
    *
    * @param c 领域请求上下文，包含用户及请求参数
    */
-  public void finish(DomainContext c) {
+  public void finish(DomainContext c) { // 结束当前用户面试会话并保存最终状态。
     ObjectNode i = db.get("interviews", c.path("id"), c.user());
     version(i, c.integer("version"));
     if (!i.path("status").asText().equals("in_progress")) throw ApiException.state("复试训练已结束");

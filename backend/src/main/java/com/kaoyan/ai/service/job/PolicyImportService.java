@@ -41,7 +41,7 @@ public class PolicyImportService {
       @Value("${app.policy-file:}") String source,
       RecordRepository db,
       ContractRegistry contract,
-      EventService events) {
+      EventService events) { // 初始化PolicyImportService，保存依赖或初始数据。
     this.source = source;
     this.db = db;
     this.contract = contract;
@@ -57,7 +57,7 @@ public class PolicyImportService {
    */
   @Scheduled(fixedDelay = 60000)
   @Transactional
-  public void refresh() throws Exception {
+  public void refresh() throws Exception { // 定时读取配置的政策数据并更新业务记录，供通知和学习提醒使用。
     if (source.isBlank()) return;
     Path file = Path.of(source);
     require(Files.size(file) <= 5000000, "政策文件过大");

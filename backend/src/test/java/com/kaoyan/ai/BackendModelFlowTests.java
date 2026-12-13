@@ -56,7 +56,7 @@ class BackendModelFlowTests {
      */
     @Bean
     @Primary
-    TestProvider provider(ContractRegistry contract) {
+    TestProvider provider(ContractRegistry contract) { // 创建测试专用模型 Bean，替代真实外部模型服务。
       return new TestProvider(contract);
     }
   }
@@ -75,7 +75,7 @@ class BackendModelFlowTests {
      *
      * @param c 领域请求上下文，包含用户及请求参数
      */
-    TestProvider(ContractRegistry c) {
+    TestProvider(ContractRegistry c) { // 初始化TestProvider，保存依赖或初始数据。
       super("", "", "", "", "", 1, c);
     }
 
@@ -85,7 +85,7 @@ class BackendModelFlowTests {
      * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
      */
     @Override
-    public String version() {
+    public String version() { // 返回测试模型版本标识，供结果版本断言使用。
       return "test-provider";
     }
 
@@ -97,7 +97,7 @@ class BackendModelFlowTests {
      * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
      */
     @Override
-    public JsonNode withSchema(String schema, String prompt) {
+    public JsonNode withSchema(String schema, String prompt) { // 生成符合当前测试模型约束的模拟输出，驱动成功或失败分支。
       if (schema.equals("ScoreDimension")) {
         if (failScore) throw new ApiException(503, "DEPENDENCY_UNAVAILABLE", "测试评分服务不可用");
         return obj("name", "主观题", "score", 8, "maxScore", 10, "feedback", "概念清晰，补充条件分析。");
@@ -162,7 +162,7 @@ class BackendModelFlowTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   JsonNode call(String method, String path, JsonNode data, String key, int status)
-      throws Exception {
+      throws Exception { // 统一执行测试 HTTP 请求，携带当前客户端状态并解析响应。
     var b = request(HttpMethod.valueOf(method), java.net.URI.create("/api/v1" + path));
     if (session != null) b.session(session);
     if (csrf != null) b.header("X-CSRF-Token", csrf);
@@ -181,7 +181,7 @@ class BackendModelFlowTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @BeforeEach
-  void login() throws Exception {
+  void login() throws Exception { // 执行测试登录并保存会话、Cookie 和 CSRF 等客户端状态。
     csrf = call("GET", "/session/csrf", null, null, 200).path("token").asText();
     call(
         "POST",
@@ -204,7 +204,7 @@ class BackendModelFlowTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  JsonNode post(String path, JsonNode body, int status) throws Exception {
+  JsonNode post(String path, JsonNode body, int status) throws Exception { // 提交带认证和 JSON 正文的测试 POST 请求。
     String key = body.has("requestId") ? body.path("requestId").asText() : id();
     return call("POST", path, body, key, status);
   }
@@ -216,7 +216,7 @@ class BackendModelFlowTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  JsonNode terminal(String job) throws Exception {
+  JsonNode terminal(String job) throws Exception { // 等待测试任务进入完成、失败或取消等终态。
     for (int i = 0; i < 80; i++) {
       JsonNode j = call("GET", "/jobs/" + job, null, null, 200);
       if (Set.of("completed", "failed_retryable", "failed", "cancelled")
@@ -231,7 +231,7 @@ class BackendModelFlowTests {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  String mixedPaper() {
+  String mixedPaper() { // 准备同时包含客观题与主观题的测试试卷。
     String qid = id(), qv = id(), pid = id(), pv = id();
     ObjectNode q =
         obj(
@@ -304,7 +304,7 @@ class BackendModelFlowTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  JsonNode submitMixedExam() throws Exception {
+  JsonNode submitMixedExam() throws Exception { // 创建并提交混合题型考试，用于验证部分评分与完整评分。
     String paper = mixedPaper();
     JsonNode s = post("/mock-exams/sessions", obj("paperVersionId", paper, "requestId", id()), 201);
     String sid = s.path("id").asText();
@@ -334,7 +334,7 @@ class BackendModelFlowTests {
    */
   @Test
   @Order(1)
-  void successfulSubjectiveGradingAndScoreSnapshot() throws Exception {
+  void successfulSubjectiveGradingAndScoreSnapshot() throws Exception { // 验证主观题评分成功后保存成绩和对应快照。
     JsonNode completed = submitMixedExam().path("job");
     assertEquals("completed", completed.path("status").asText());
     JsonNode r = completed.get("result");
@@ -352,7 +352,7 @@ class BackendModelFlowTests {
    */
   @Test
   @Order(2)
-  void failedSubjectiveGradingRetainsObjectiveButNoTotal() throws Exception {
+  void failedSubjectiveGradingRetainsObjectiveButNoTotal() throws Exception { // 验证主观题评分失败时保留客观题结果，不输出不完整总分。
     provider.failScore = true;
     JsonNode submission = submitMixedExam();
     assertEquals("failed_retryable", submission.path("job").path("status").asText());
@@ -381,7 +381,7 @@ class BackendModelFlowTests {
    */
   @Test
   @Order(3)
-  void cancelDuringProviderCallPreventsLateResult() throws Exception {
+  void cancelDuringProviderCallPreventsLateResult() throws Exception { // 验证模型调用进行中取消任务后，迟到结果不能覆盖取消状态。
     provider.gate = new CountDownLatch(1);
     provider.started = new CountDownLatch(1);
     JsonNode c = post("/qa/conversations", obj("subjectId", MATH), 201);
@@ -419,7 +419,7 @@ class BackendModelFlowTests {
    */
   @Test
   @Order(4)
-  void avatarConversationKeepsHistoryPerContext() throws Exception {
+  void avatarConversationKeepsHistoryPerContext() throws Exception { // 验证数字人对话按 contextId 复用历史，并在新会话中隔离旧历史。
     String context = id();
     provider.lastAvatarPrompt = null;
     JsonNode first =

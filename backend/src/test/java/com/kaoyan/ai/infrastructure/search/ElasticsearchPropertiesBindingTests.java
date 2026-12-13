@@ -21,7 +21,7 @@ import org.springframework.core.io.ClassPathResource;
 class ElasticsearchPropertiesBindingTests {
 
   @Test
-  void bindsNestedSyncSectionFromRealApplicationYaml() throws Exception {
+  void bindsNestedSyncSectionFromRealApplicationYaml() throws Exception { // 验证真实配置文件中的嵌套同步配置正确绑定。
     List<PropertySource<?>> yaml =
         new YamlPropertySourceLoader().load("application", new ClassPathResource("application.yml"));
     MutablePropertySources sources = new MutablePropertySources();

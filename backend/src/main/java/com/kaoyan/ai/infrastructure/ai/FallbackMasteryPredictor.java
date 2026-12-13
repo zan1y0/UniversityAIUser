@@ -26,7 +26,7 @@ public class FallbackMasteryPredictor implements MasteryPredictor {
    * @param model 模型调用组件或模型输出约束
    * @param rules 规则掌握度预测器
    */
-  public FallbackMasteryPredictor(HttpMasteryPredictor model, RuleMasteryPredictor rules) {
+  public FallbackMasteryPredictor(HttpMasteryPredictor model, RuleMasteryPredictor rules) { // 初始化FallbackMasteryPredictor，保存依赖或初始数据。
     this.model = model;
     this.rules = rules;
   }
@@ -38,7 +38,7 @@ public class FallbackMasteryPredictor implements MasteryPredictor {
    * @return 可选处理结果，不存在或实现不可用时返回空 Optional
    */
   @Override
-  public Optional<JsonNode> predict(JsonNode input) {
+  public Optional<JsonNode> predict(JsonNode input) { // 优先请求 HTTP 模型，模型返回空或抛出运行异常时调用规则预测器，保持上层流程可继续。
     try {
       Optional<JsonNode> result = model.predict(input);
       if (result.isPresent()) return result;
@@ -53,11 +53,13 @@ public class FallbackMasteryPredictor implements MasteryPredictor {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  @Override public String version() { return model.version(); }
+  @Override public String version() { // 读取 HTTP 模型适配器公布的版本信息，供调用链识别配置版本。
+     return model.version(); }
   /**
    * 读取外部模型启用状态，供上层判断是否配置模型预测能力。
    *
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  @Override public boolean enabled() { return model.enabled(); }
+  @Override public boolean enabled() { // 读取外部模型启用状态，供上层判断是否配置模型预测能力。
+     return model.enabled(); }
 }

@@ -26,7 +26,7 @@ public class RecommendationStateConsumer {
 
   private final RecordRepository db;
 
-  public RecommendationStateConsumer(RecordRepository db) {
+  public RecommendationStateConsumer(RecordRepository db) { // 初始化RecommendationStateConsumer，保存依赖或初始数据。
     this.db = db;
   }
 
@@ -35,14 +35,14 @@ public class RecommendationStateConsumer {
       groupId = "${app.learning.kafka.group-id:kaoyan-learning-api}",
       containerFactory = "learningKafkaListenerContainerFactory",
       autoStartup = "${app.learning.kafka.enabled:false}")
-  public void onState(String message) {
+  public void onState(String message) { // 消费推荐状态消息并按版本保存用户推荐快照。
     JsonNode node = Jsons.parse(message);
     if (node == null || !node.isObject()) throw new IllegalArgumentException("无效推荐快照");
     apply((ObjectNode) node);
   }
 
   /** 供单元测试直接调用。 */
-  public synchronized void apply(ObjectNode incoming) {
+  public synchronized void apply(ObjectNode incoming) { // 供单元测试直接调用。
     String user = incoming.path("userId").asText();
     String subject = incoming.path("subjectId").asText();
     String knowledge = incoming.path("knowledgeId").asText();
@@ -65,7 +65,7 @@ public class RecommendationStateConsumer {
     db.create("recommendation_state", id, user, incoming);
   }
 
-  public static String stateId(String user, String subject, String knowledge, String kind) {
+  public static String stateId(String user, String subject, String knowledge, String kind) { // 根据推荐状态维度生成稳定的记录 ID。
     return "rs-"
         + UUID.nameUUIDFromBytes(
                 (user + "|" + subject + "|" + knowledge + "|" + kind)
@@ -73,7 +73,7 @@ public class RecommendationStateConsumer {
             .toString();
   }
 
-  private static int compareTime(String a, String b) {
+  private static int compareTime(String a, String b) { // 比较推荐快照时间以判断更新先后。
     try {
       Instant left = Instant.parse(a);
       Instant right = Instant.parse(b);
@@ -84,7 +84,7 @@ public class RecommendationStateConsumer {
   }
 
   /** 读取某学生的全部推荐状态（供后端选题）。 */
-  public List<ObjectNode> states(String user) {
+  public List<ObjectNode> states(String user) { // 读取某学生的全部推荐状态（供后端选题）。
     List<ObjectNode> result = new ArrayList<>();
     for (ObjectNode node : db.list("recommendation_state", user)) result.add(node);
     return result;

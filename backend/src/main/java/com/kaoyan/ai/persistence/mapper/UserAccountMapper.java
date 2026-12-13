@@ -20,60 +20,60 @@ public interface UserAccountMapper {
    * @param loginName 账号登录名
    * @return SQL 查询或写入的返回值（{@code UserAccount}）；未匹配时的空值由调用方按业务处理
    */
-  UserAccount findByLoginName(@Param("loginName") String loginName);
+  UserAccount findByLoginName(@Param("loginName") String loginName); // 查询app_users记录。
   /**
    * 查询app_users记录。SQL 绑定条件或写入字段包含 id。
    *
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return SQL 查询或写入的返回值（{@code UserAccount}）；未匹配时的空值由调用方按业务处理
    */
-  UserAccount findById(@Param("id") String id);
+  UserAccount findById(@Param("id") String id); // 查询app_users记录。
   /**
    * 查询teacher_accounts、app_users记录。SQL 绑定条件或写入字段包含 loginName。
    *
    * @param loginName 账号登录名
    * @return SQL 查询或写入的返回值（{@code UserAccount}）；未匹配时的空值由调用方按业务处理
    */
-  UserAccount findTeacherByLoginName(@Param("loginName") String loginName);
+  UserAccount findTeacherByLoginName(@Param("loginName") String loginName); // 查询teacher_accounts、app_users记录。
   /**
    * 查询teacher_accounts、app_users记录。SQL 绑定条件或写入字段包含 id。
    *
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return SQL 查询或写入的返回值（{@code UserAccount}）；未匹配时的空值由调用方按业务处理
    */
-  UserAccount findTeacherById(@Param("id") String id);
+  UserAccount findTeacherById(@Param("id") String id); // 查询teacher_accounts、app_users记录。
   /**
    * 写入teacher_accounts记录。SQL 绑定条件或写入字段包含 id、loginName、passwordHash。
    *
    * @param account 从数据库读取的账号记录
    * @return 数据库实际受影响的行数，调用方据此检查写入或并发条件是否成立
    */
-  int insertTeacherCredentials(UserAccount account);
+  int insertTeacherCredentials(UserAccount account); // 写入teacher_accounts记录。
   /**
    * 查询app_users记录。SQL 绑定条件或写入字段包含 id。
    *
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return SQL 条件匹配的记录数量或计数结果
    */
-  int countById(@Param("id") String id);
+  int countById(@Param("id") String id); // 查询app_users记录。
   /**
    * 写入app_users记录。SQL 绑定条件或写入字段包含 id、loginName、displayName、passwordHash。
    *
    * @param account 从数据库读取的账号记录
    * @return 数据库实际受影响的行数，调用方据此检查写入或并发条件是否成立
    */
-  int insert(UserAccount account);
+  int insert(UserAccount account); // 写入app_users记录。
   /**
    * 查询app_users记录。使用 FOR UPDATE 锁定行，必须在需要串行化的事务中调用。SQL 绑定条件或写入字段包含 id。
    *
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return SQL 查询或写入的返回值（{@code String}）；未匹配时的空值由调用方按业务处理
    */
-  String lockById(@Param("id") String id);
+  String lockById(@Param("id") String id); // 查询app_users记录。
   /**
    * 查询app_users记录。
    *
    * @return 与 SQL 条件匹配的结果列表，无匹配记录时为空列表
    */
-  List<String> findAllIds();
+  List<String> findAllIds(); // 查询app_users记录。
 }

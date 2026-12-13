@@ -48,7 +48,7 @@ public class StudySupervisionService {
    * @param avatars 导学助手设置服务
    */
   public StudySupervisionService(RecordRepository db, EventService events, PlanService plans, StudyFocusService focus,
-      AvatarService avatars) {
+      AvatarService avatars) { // 初始化StudySupervisionService，保存依赖或初始数据。
     this.db = db;
     this.events = events;
     this.plans = plans;
@@ -62,7 +62,7 @@ public class StudySupervisionService {
    * @param user 当前用户或记录所属用户的 ID
    * @return 处理得到的 {@code StudyMode} 对象，供调用链后续步骤使用
    */
-  private StudyMode mode(String user) {
+  private StudyMode mode(String user) { // 读取用户保存的助手学习模式并转换为督促策略枚举。
     return StudyMode.parse(avatars.studyMode(user).toUpperCase(Locale.ROOT));
   }
 
@@ -72,7 +72,7 @@ public class StudySupervisionService {
    * @param user 当前用户或记录所属用户的 ID
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode settings(String user) {
+  public ObjectNode settings(String user) { // 返回当前用户的学习模式设置。
     return obj("mode", mode(user).name());
   }
 
@@ -85,7 +85,7 @@ public class StudySupervisionService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @Transactional
-  public ObjectNode saveMode(String user, String value) {
+  public ObjectNode saveMode(String user, String value) { // 校验模式值并锁定用户，持久化选择后返回生效的模式。
     StudyMode selected = StudyMode.parse(value);
     db.lockOwner(user);
     avatars.saveStudyMode(user, selected.name().toLowerCase(Locale.ROOT));
@@ -99,7 +99,7 @@ public class StudySupervisionService {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @param row 从数据库或输入读取的记录
    */
-  private void store(String user, String id, ObjectNode row) {
+  private void store(String user, String id, ObjectNode row) { // 保存用户任务督促元数据，读取并递增版本以协调并发更新。
     int version = row.path("version").asInt(0);
     if (version == 0) version = db.find(TABLE, id, user).map(n -> n.path("version").asInt()).orElse(0);
     row.put("version", version + 1);
@@ -113,7 +113,7 @@ public class StudySupervisionService {
    * @param user 当前用户或记录所属用户的 ID
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private ObjectNode plan(String user) {
+  private ObjectNode plan(String user) { // 读取用户资料关联的有效学习计划，无有效计划时返回空任务结构。
     return db.find("profiles", user, user)
         .flatMap(p -> db.find("plans", p.path("activePlanId").asText(), user))
         .filter(p -> p.path("status").asText().equals("active")).orElseGet(() -> obj("tasks", arr()));
@@ -125,7 +125,7 @@ public class StudySupervisionService {
    * @param plan 当前用户的学习计划
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  private List<JsonNode> tasks(ObjectNode plan) {
+  private List<JsonNode> tasks(ObjectNode plan) { // 把计划中的任务数组转换为列表，供状态汇总和提醒筛选使用。
     return StreamSupport.stream(plan.path("tasks").spliterator(), false).toList();
   }
 
@@ -135,7 +135,7 @@ public class StudySupervisionService {
    * @param user 当前用户或记录所属用户的 ID
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  private Map<String, ObjectNode> metadata(String user) {
+  private Map<String, ObjectNode> metadata(String user) { // 读取用户的任务督促元数据，并按任务标识建立索引。
     return db.list(TABLE, user).stream().filter(n -> n.path("key").asText().startsWith(TASK))
         .collect(Collectors.toMap(n -> n.path("key").asText().substring(TASK.length()), Function.identity()));
   }
@@ -146,7 +146,7 @@ public class StudySupervisionService {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private static ObjectNode emptyTask(String id) {
+  private static ObjectNode emptyTask(String id) { // 创建任务督促初始结构，准备任务键和动作回执集合。
     return obj("key", TASK + id, "receipts", obj());
   }
 
@@ -156,7 +156,7 @@ public class StudySupervisionService {
    * @param task 当前学习或教学任务
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  private static boolean pending(JsonNode task) {
+  private static boolean pending(JsonNode task) { // 判断任务是否处于 pending 或 overdue 等待处理状态。
     return Set.of("pending", "overdue").contains(task.path("status").asText());
   }
 
@@ -167,7 +167,7 @@ public class StudySupervisionService {
    * @param key 业务键、缓存键或字段名称，按当前方法用途解释
    * @return 处理得到的 {@code Instant} 对象，供调用链后续步骤使用
    */
-  private static Instant instant(JsonNode node, String key) {
+  private static Instant instant(JsonNode node, String key) { // 按字段读取可选时间戳，字段为空时返回 null。
     return node.hasNonNull(key) ? Instant.parse(node.path(key).asText()) : null;
   }
 
@@ -178,7 +178,7 @@ public class StudySupervisionService {
    * @param meta 任务督促元数据
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  private static boolean unstarted(JsonNode task, JsonNode meta) {
+  private static boolean unstarted(JsonNode task, JsonNode meta) { // 判断任务仍待处理且元数据中尚无开始时间。
     return pending(task) && !meta.hasNonNull("startedAt");
   }
 
@@ -188,21 +188,24 @@ public class StudySupervisionService {
    * @param task 当前学习或教学任务
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private static String title(JsonNode task) { return task.path("content").asText(); }
+  private static String title(JsonNode task) { // 从任务内容字段提取用于提醒展示的标题。
+     return task.path("content").asText(); }
   /**
    * 读取计划任务标识，供督促记录、卡片及动作关联。
    *
    * @param task 当前学习或教学任务
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private static String taskId(JsonNode task) { return task.path("id").asText(); }
+  private static String taskId(JsonNode task) { // 读取计划任务标识，供督促记录、卡片及动作关联。
+     return task.path("id").asText(); }
   /**
    * 将时间点转换为业务时区的展示时间。
    *
    * @param value 待校验、转换或保存的值
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private static String display(Instant value) { return DISPLAY.format(value.atZone(ZONE)); }
+  private static String display(Instant value) { // 将时间点转换为业务时区的展示时间。
+     return DISPLAY.format(value.atZone(ZONE)); }
 
   /**
    * 根据任务类型生成可立即开始的具体学习步骤提示。
@@ -210,7 +213,7 @@ public class StudySupervisionService {
    * @param task 当前学习或教学任务
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String step(JsonNode task) {
+  private String step(JsonNode task) { // 根据任务类型生成可立即开始的具体学习步骤提示。
     String text = title(task);
     if (text.contains("长难句")) return "先读一句，找出主谓宾";
     if (text.contains("错题") || text.contains("练习")) return "先读一道题，圈出已知条件";
@@ -227,7 +230,7 @@ public class StudySupervisionService {
    * @param now 本次处理采用的当前时刻
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private JsonNode recommend(JsonNode original, List<JsonNode> tasks, Map<String, ObjectNode> meta, Instant now) {
+  private JsonNode recommend(JsonNode original, List<JsonNode> tasks, Map<String, ObjectNode> meta, Instant now) { // 从有效未开始任务中结合优先级和时长选取提醒目标，缺少必要数据时保留原任务。
     if (!original.path("priority").isIntegralNumber() || original.path("minutes").asInt() <= 0) return original;
     return tasks.stream().filter(t -> t.path("priority").isIntegralNumber() && t.path("minutes").asInt() > 0)
         .filter(t -> {
@@ -249,7 +252,7 @@ public class StudySupervisionService {
    * @param round 当前提醒轮次
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private ObjectNode card(StudyMode mode, JsonNode source, JsonNode target, Instant schedule, int round) {
+  private ObjectNode card(StudyMode mode, JsonNode source, JsonNode target, Instant schedule, int round) { // 组合模式、原任务、建议任务和提醒轮次，生成前端展示的督促卡片。
     return obj("taskId", taskId(target), "sourceTaskId", taskId(source), "title", title(target),
         "scheduledAt", schedule.toString(), "scheduledLabel", display(schedule), "round", round,
         "action", mode.action, "text", mode.reminder(title(target), display(schedule), step(target)),
@@ -265,7 +268,7 @@ public class StudySupervisionService {
    * @param plan 当前用户的学习计划
    * @param now 本次处理采用的当前时刻
    */
-  void scan(String user, ObjectNode plan, Instant now) {
+  void scan(String user, ObjectNode plan, Instant now) { // 扫描有效计划的任务及督促元数据，按模式和时间推进提醒状态，跳过已完成或不适用任务。
     if (!plan.path("status").asText().equals("active")) return;
     StudyMode selected = mode(user);
     var meta = metadata(user);
@@ -301,7 +304,7 @@ public class StudySupervisionService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @Transactional(readOnly = true)
-  public ObjectNode state(String user, LocalDate date) {
+  public ObjectNode state(String user, LocalDate date) { // 汇总指定日期的计划任务、督促卡片、模式和专注状态，返回当前用户督促视图。
     var plan = plan(user);
     var tasks = tasks(plan);
     var meta = metadata(user);
@@ -363,7 +366,7 @@ public class StudySupervisionService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   private ObjectNode feedback(String user, StudyMode mode, JsonNode task, int done, int total,
-      List<String> remainingTitles, Instant nearest, String deadline) {
+      List<String> remainingTitles, Instant nearest, String deadline) { // 根据任务完成数、剩余任务和最近截止时间生成完成反馈及下一步建议。
     String title = title(task);
     String id = taskId(task);
     String progress = "已完成 " + done + "/" + total + " 项任务。";
@@ -395,7 +398,7 @@ public class StudySupervisionService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @Transactional
-  public ObjectNode act(String user, String taskId, JsonNode body) {
+  public ObjectNode act(String user, String taskId, JsonNode body) { // 锁定用户并校验任务存在性，执行开始、稍后提醒、完成等动作，维护幂等回执、专注及计划状态。
     db.lockOwner(user);
     var plan = plan(user);
     var task = (ObjectNode) tasks(plan).stream().filter(t -> taskId(t).equals(taskId))

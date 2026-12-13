@@ -30,7 +30,7 @@ public class StudyFocusService {
    * @param db 业务持久化访问组件
    * @param analytics 学习统计服务
    */
-  public StudyFocusService(RecordRepository db, AnalyticsService analytics) {
+  public StudyFocusService(RecordRepository db, AnalyticsService analytics) { // 初始化StudyFocusService，保存依赖或初始数据。
     this.db = db;
     this.analytics = analytics;
   }
@@ -43,7 +43,7 @@ public class StudyFocusService {
    * @param taskId 计划或教学任务 ID
    * @param now 本次处理采用的当前时刻
    */
-  public void finishForCompletion(String user, String taskId, Instant now) {
+  public void finishForCompletion(String user, String taskId, Instant now) { // 任务被完成时查找其活动专注记录，若存在则按当前时间结算专注过程。
     String key = "task:" + taskId;
     db.find("study_supervision", key, user).ifPresent(info -> {
       if (!info.hasNonNull("focusStart")) return;
@@ -62,7 +62,7 @@ public class StudyFocusService {
    * @param info 当前任务或用户的状态信息
    * @param now 本次处理采用的当前时刻
    */
-  void finish(String user, String taskId, ObjectNode info, Instant now) {
+  void finish(String user, String taskId, ObjectNode info, Instant now) { // 根据开始和结束时间结算有效专注区间，更新元数据并协调学习统计，避免重复结算。
     if (!info.hasNonNull("focusStart")) return;
     Instant start = Instant.parse(info.path("focusStart").asText());
     Instant end = Instant.parse(info.path("focusEnd").asText());

@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class ProgramSearchDocumentTests {
 
   @Test
-  void buildsSearchableFieldsFromCurrentPayloadNames() {
+  void buildsSearchableFieldsFromCurrentPayloadNames() { // 验证按当前专业载荷字段生成可搜索文档。
     JsonNode program =
         Jsons.parse(
             """
@@ -37,7 +37,7 @@ class ProgramSearchDocumentTests {
   }
 
   @Test
-  void omitsMissingOrBlankFieldsInsteadOfWritingEmptyValues() {
+  void omitsMissingOrBlankFieldsInsteadOfWritingEmptyValues() { // 验证搜索文档省略缺失或空白字段。
     JsonNode program = Jsons.parse("{\"schoolName\":\" \",\"year\":null,\"major\":\"软件工程\"}");
 
     ObjectNode document = ProgramSearchDocument.build("p2", program);

@@ -65,7 +65,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private void csrf() throws Exception {
+  private void csrf() throws Exception { // 获取并保存测试客户端的 CSRF 令牌，供后续写请求复用。
     var request = get("/api/v1/session/csrf");
     if (session != null) request.session(session);
     MvcResult result = mvc.perform(request).andExpect(status().isOk()).andReturn();
@@ -81,7 +81,7 @@ class AuthIntegrationTests {
    * @return 处理得到的 {@code MvcResult} 对象，供调用链后续步骤使用
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private MvcResult write(String route, JsonNode body, int expected) throws Exception {
+  private MvcResult write(String route, JsonNode body, int expected) throws Exception { // 构造带测试会话、CSRF 和请求正文的写操作，并取得响应。
     var request = post("/api/v1/auth/" + route).session(session).header("X-CSRF-Token", csrf)
         .with(r -> { r.setRemoteAddr(ip); return r; });
     if (body != null) request.contentType(MediaType.APPLICATION_JSON).content(body.toString());
@@ -102,7 +102,7 @@ class AuthIntegrationTests {
    * @param nickname 测试用户显示名称
    * @return 处理得到的 {@code com.fasterxml.jackson.databind.node.ObjectNode} 对象，供调用链后续步骤使用
    */
-  private com.fasterxml.jackson.databind.node.ObjectNode registration(String nickname) {
+  private com.fasterxml.jackson.databind.node.ObjectNode registration(String nickname) { // 构造满足注册契约的邮箱、验证码、口令和协议确认数据。
     org.mockito.Mockito.clearInvocations(mail);
     codes.send(com.kaoyan.ai.service.auth.EmailVerificationService.Purpose.REGISTER, name, "");
     var message = org.mockito.ArgumentCaptor.forClass(String.class);
@@ -118,7 +118,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private void register() throws Exception {
+  private void register() throws Exception { // 提交测试账号注册请求并保存返回的认证状态。
     csrf();
     var result = write("register", registration("萤火同学"), 201);
     cookie = result.getResponse().getCookie(JwtService.COOKIE);
@@ -137,7 +137,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void registerPersistRestoreAndLogoutRevokesJwt() throws Exception {
+  @Test void registerPersistRestoreAndLogoutRevokesJwt() throws Exception { // 验证注册后凭证能够恢复身份，退出后原 JWT 立即失效。
     register();
     var account = accounts.byEmail(name);
     assertNotEquals(PASSWORD, account.passwordHash());
@@ -157,7 +157,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void refreshAfterAccessExpiryRotatesBothCredentialsWithoutExtendingAbsoluteLifetime() throws Exception {
+  @Test void refreshAfterAccessExpiryRotatesBothCredentialsWithoutExtendingAbsoluteLifetime() throws Exception { // 验证访问令牌过期后可轮换两类凭证，但不会延长刷新会话的绝对期限。
     register();
     String user = accounts.byEmail(name).id();
     var deadline = jdbc.queryForObject("SELECT refresh_expires_at FROM auth_tokens WHERE user_id=?", Timestamp.class, user);
@@ -190,7 +190,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void idleAndAbsoluteExpiryCannotBeBypassedByRefresh() throws Exception {
+  @Test void idleAndAbsoluteExpiryCannotBeBypassedByRefresh() throws Exception { // 验证刷新操作不能绕过会话空闲期限或绝对有效期。
     register();
     String user = accounts.byEmail(name).id();
     jdbc.update("UPDATE auth_tokens SET last_seen_at=? WHERE user_id=?", Timestamp.from(Instant.now().minusSeconds(1801)), user);
@@ -210,7 +210,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void backgroundVerificationDoesNotKeepIdleSessionAliveButAuthenticatedRequestsDo() throws Exception {
+  @Test void backgroundVerificationDoesNotKeepIdleSessionAliveButAuthenticatedRequestsDo() throws Exception { // 验证后台校验不会续活空闲会话，正常认证请求会更新活跃时间。
     register();
     String user = accounts.byEmail(name).id();
     Timestamp before = Timestamp.from(Instant.now().minusSeconds(60));
@@ -227,7 +227,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void logoutAfterAccessExpiryRevokesRefreshAndIsIdempotent() throws Exception {
+  @Test void logoutAfterAccessExpiryRevokesRefreshAndIsIdempotent() throws Exception { // 验证访问令牌过期后仍可撤销刷新会话，重复退出保持幂等。
     register();
     jdbc.update("UPDATE auth_tokens SET expires_at=? WHERE user_id=?", Timestamp.from(Instant.now().minusSeconds(1)), accounts.byEmail(name).id());
     var result = write("logout", null, 204);
@@ -242,7 +242,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void refreshRequiresCsrfAndRejectsAccountVersionChanges() throws Exception {
+  @Test void refreshRequiresCsrfAndRejectsAccountVersionChanges() throws Exception { // 验证刷新需要 CSRF，账号认证版本变化会拒绝旧会话。
     register();
     mvc.perform(post("/api/v1/auth/refresh").session(session).cookie(refreshCookie)).andExpect(status().isForbidden());
     mvc.perform(post("/api/v1/auth/refresh").session(session).cookie(refreshCookie)
@@ -256,7 +256,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void loginAfterRegistrationAndDuplicateName() throws Exception {
+  @Test void loginAfterRegistrationAndDuplicateName() throws Exception { // 验证注册后能够登录，并按规则处理重复显示名称等输入。
     register();
     var duplicate = registration("重复");
     duplicate.put("email", name.toUpperCase());
@@ -273,7 +273,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void rejectsMissingCsrfAndUntrustedOrigins() throws Exception {
+  @Test void rejectsMissingCsrfAndUntrustedOrigins() throws Exception { // 验证缺少 CSRF 或来源不可信的请求被拒绝。
     csrf();
     var body = obj("email", name, "password", PASSWORD, "displayName", "测试").toString();
     mvc.perform(post("/api/v1/auth/register").session(session).contentType(MediaType.APPLICATION_JSON).content(body))
@@ -288,7 +288,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void rejectsInjectionAndPersistsNicknameAsData() throws Exception {
+  @Test void rejectsInjectionAndPersistsNicknameAsData() throws Exception { // 验证注入式输入不能改变查询语义，昵称按普通数据持久化。
     csrf();
     String injection = "x' OR 1=1 --";
     write("register", obj("email", injection, "password", PASSWORD, "displayName", "同学"), 422);
@@ -305,7 +305,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void rejectsForgedExpiredAndUnsignedTokens() throws Exception {
+  @Test void rejectsForgedExpiredAndUnsignedTokens() throws Exception { // 验证伪造、过期和未签名令牌不能通过认证。
     register();
     String token = cookie.getValue();
     String[] parts = token.split("\\.");
@@ -321,7 +321,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void rejectsWeakPasswordsAndWrongTypes() throws Exception {
+  @Test void rejectsWeakPasswordsAndWrongTypes() throws Exception { // 验证弱口令和不正确的输入类型被拒绝。
     csrf();
     for (String password : new String[] {"short", "onlyletters", "1234567890", "a1".repeat(37)})
       write("register", obj("email", name, "password", password, "confirmPassword", password,
@@ -335,7 +335,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void limitsAttemptsAcrossNewSessions() throws Exception {
+  @Test void limitsAttemptsAcrossNewSessions() throws Exception { // 验证重新创建浏览器会话不能绕过来源登录尝试限制。
     for (int i = 0; i < 11; i++) {
       session = null;
       csrf();
@@ -348,7 +348,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void protectedEndpointsRequireAuthentication() throws Exception {
+  @Test void protectedEndpointsRequireAuthentication() throws Exception { // 验证受保护接口在缺少登录身份时返回未认证。
     mvc.perform(get("/api/v1/auth/me")).andExpect(status().isUnauthorized());
     mvc.perform(get("/api/v1/profile")).andExpect(status().isUnauthorized());
   }
@@ -358,7 +358,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void controllerRoutesMatchPublishedContract() throws Exception {
+  @Test void controllerRoutesMatchPublishedContract() throws Exception { // 验证Controller 路由和 HTTP 方法与发布契约一致。
     JsonNode spec = com.kaoyan.ai.common.Jsons.MAPPER.readTree(
         new org.springframework.core.io.ClassPathResource("contract/openapi.json").getInputStream());
     java.util.Set<String> documented = new java.util.HashSet<>();
@@ -379,7 +379,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void rejectsUnknownAuthFields() throws Exception {
+  @Test void rejectsUnknownAuthFields() throws Exception { // 验证认证请求不能携带契约之外的字段。
     csrf();
     write("register", obj("email", name, "password", PASSWORD, "displayName", "同学", "userId", name), 422);
     assertNull(accounts.byEmail(name));
@@ -390,7 +390,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void jwtChatAttachmentMatchesContractAndCanBeDownloaded() throws Exception {
+  @Test void jwtChatAttachmentMatchesContractAndCanBeDownloaded() throws Exception { // 验证JWT 身份下聊天附件上传满足契约并可按归属下载。
     register();
     byte[] bytes = "attachment contract test".getBytes(StandardCharsets.UTF_8);
     var result = mvc.perform(multipart("/api/v1/avatar/attachments")
@@ -412,7 +412,7 @@ class AuthIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void rejectsSignedExpiredWrongIssuerAndAudience() throws Exception {
+  @Test void rejectsSignedExpiredWrongIssuerAndAudience() throws Exception { // 验证即使签名正确，过期、颁发者错误或受众错误的令牌仍被拒绝。
     register();
     var key = new SecretKeySpec("0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8), "HmacSHA256");
     var encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));

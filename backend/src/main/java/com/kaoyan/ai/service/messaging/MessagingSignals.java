@@ -1,3 +1,6 @@
+/**
+ * 文件说明：站内消息领域信号：在业务事务内发布，只在提交成功后投递到实时通道。
+ */
 package com.kaoyan.ai.service.messaging;
 
 import com.kaoyan.ai.persistence.entity.MessagingModels.Chat;
@@ -9,7 +12,8 @@ import com.kaoyan.ai.persistence.entity.MessagingModels.Chat;
  * 回滚时不会发布，因此不会出现“推送了但数据库没有”的成功事件。
  */
 public final class MessagingSignals {
-  private MessagingSignals() {}
+  private MessagingSignals() { // 限制工具类实例化。
+  }
 
   /** 一条聊天消息已提交，需要推送给接收方与发送方的其它连接。 */
   public record MessageSent(Chat message) {}

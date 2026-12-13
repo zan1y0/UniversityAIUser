@@ -14,7 +14,8 @@ public final class SecurityErrors {
   /**
    * 创建SecurityErrors实例，完成默认初始化；工具类的私有构造用于限制外部实例化。
    */
-  private SecurityErrors() {}
+  private SecurityErrors() { // 限制工具类实例化。
+  }
   /**
    * 将错误状态、业务错误码、说明及追踪标识写入 HTTP JSON 响应。
    *
@@ -25,7 +26,7 @@ public final class SecurityErrors {
    * @param message 对外或日志使用的错误说明
    * @throws IOException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  public static void write(HttpServletRequest r,HttpServletResponse w,int status,String code,String message) throws IOException {
+  public static void write(HttpServletRequest r,HttpServletResponse w,int status,String code,String message) throws IOException { // 将错误状态、业务错误码、说明及追踪标识写入 HTTP JSON 响应。
     if(r.getAttribute("traceId")==null)r.setAttribute("traceId",id());
     w.setStatus(status);w.setContentType("application/json;charset=UTF-8");
     w.getWriter().write(obj("code",code,"message",message,"data",null,"traceId",r.getAttribute("traceId"),"details",arr()).toString());

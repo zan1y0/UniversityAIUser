@@ -42,7 +42,7 @@ class MysqlPersistenceTests {
    */
   @Test
   @Transactional
-  void generatedSchemaSupportsActualMysqlRepositoryRoundTrip() {
+  void generatedSchemaSupportsActualMysqlRepositoryRoundTrip() { // 验证生成的数据库结构支持真实 MySQL 仓储写入和读取往返。
     assertEquals("student", accounts.findByLoginName("student").orElseThrow().loginName());
     String user = id();
     accounts.create(

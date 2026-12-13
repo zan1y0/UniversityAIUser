@@ -35,7 +35,7 @@ public class ProgramSearchService {
   public ProgramSearchService(
       ProgramQueryRepository programs,
       ElasticsearchProperties props,
-      ObjectProvider<ProgramSearchGateway> gateways) {
+      ObjectProvider<ProgramSearchGateway> gateways) { // 初始化ProgramSearchService，保存依赖或初始数据。
     this.programs = programs;
     this.props = props;
     this.gateways = gateways;
@@ -47,7 +47,7 @@ public class ProgramSearchService {
    * @param query 查询参数 JSON
    * @return 分页结果，字段保持 ProgramPage
    */
-  public ObjectNode search(JsonNode query) {
+  public ObjectNode search(JsonNode query) { // 查询院校专业。
     String keyword = query.path("keyword").asText("").trim();
     if (keyword.isEmpty()) return programs.search(query);
     if (keyword.length() > KEYWORD_MAX) {
@@ -91,7 +91,7 @@ public class ProgramSearchService {
     }
   }
 
-  private boolean ready(ProgramSearchGateway gateway) {
+  private boolean ready(ProgramSearchGateway gateway) { // 检查并短暂缓存搜索服务的可用状态。
     long now = System.currentTimeMillis();
     if (now < readyUntil) return true;
     try {
@@ -106,7 +106,7 @@ public class ProgramSearchService {
     return false;
   }
 
-  private static ApiException unavailable() {
+  private static ApiException unavailable() { // 构造搜索依赖不可用的统一业务异常。
     return new ApiException(
         503,
         "DEPENDENCY_UNAVAILABLE",

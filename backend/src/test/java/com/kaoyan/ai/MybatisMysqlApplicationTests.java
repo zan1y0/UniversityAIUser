@@ -57,7 +57,7 @@ class MybatisMysqlApplicationTests {
    */
   @Test
   @Transactional
-  void fullMysqlApplicationRegistersAuthenticatesAndReadsProfile() throws Exception {
+  void fullMysqlApplicationRegistersAuthenticatesAndReadsProfile() throws Exception { // 验证完整 MySQL 应用可注册、认证并读取用户资料。
     mvc.perform(get("/api/v1/profile")).andExpect(status().isUnauthorized());
     var csrfResponse = mvc.perform(get("/api/v1/session/csrf"))
         .andExpect(status().isOk()).andReturn();

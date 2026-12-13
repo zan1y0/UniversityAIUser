@@ -35,7 +35,7 @@ public class StudyModeController {
    * @param study 学习督促业务服务
    * @param contract OpenAPI 契约注册及校验组件
    */
-  public StudyModeController(SessionService sessions, StudySupervisionService study, ContractRegistry contract) {
+  public StudyModeController(SessionService sessions, StudySupervisionService study, ContractRegistry contract) { // 初始化StudyModeController，保存依赖或初始数据。
     this.sessions = sessions;
     this.study = study;
     this.contract = contract;
@@ -49,7 +49,7 @@ public class StudyModeController {
    * @param body 请求正文或待写入的业务 JSON
    * @param path 请求路径或资源路径
    */
-  private void validate(String op, HttpServletRequest request, JsonNode body, Map<String, String> path) {
+  private void validate(String op, HttpServletRequest request, JsonNode body, Map<String, String> path) { // 按对应 OpenAPI 操作校验请求数据，确保字段类型与约束符合接口约定。
     contract.request(op, body, path, request);
     contract.query(op, request);
   }
@@ -62,7 +62,7 @@ public class StudyModeController {
    * @param data 当前流程的业务数据
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private JsonNode result(String op, HttpServletRequest request, JsonNode data) {
+  private JsonNode result(String op, HttpServletRequest request, JsonNode data) { // 校验业务结果并封装统一 HTTP 响应，补充操作状态和请求追踪标识。
     var value = obj("code", "OK", "message", "操作成功", "traceId", request.getAttribute("traceId"), "data", data);
     contract.response(op, value);
     return value;
@@ -78,7 +78,7 @@ public class StudyModeController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @GetMapping("/study-mode")
-  public JsonNode mode(HttpServletRequest request) {
+  public JsonNode mode(HttpServletRequest request) { // 读取督学模式。
     validate("op097", request, NullNode.instance, Map.of());
     return result("op097", request, study.settings(sessions.user(request)));
   }
@@ -96,7 +96,7 @@ public class StudyModeController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PutMapping("/study-mode")
-  public JsonNode save(@RequestBody JsonNode body, HttpServletRequest request) {
+  public JsonNode save(@RequestBody JsonNode body, HttpServletRequest request) { // 保存督学模式。
     validate("op098", request, body, Map.of());
     return result("op098", request, study.saveMode(sessions.user(request), body.path("mode").asText()));
   }
@@ -112,7 +112,7 @@ public class StudyModeController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @GetMapping("/study-supervision")
-  public JsonNode state(HttpServletRequest request) {
+  public JsonNode state(HttpServletRequest request) { // 读取数字人督学状态。
     String date = contract.query("op099", request).path("date").asText("");
     return result("op099", request, study.state(sessions.user(request), date.isEmpty() ? today() : LocalDate.parse(date)));
   }
@@ -131,7 +131,7 @@ public class StudyModeController {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PutMapping("/study-supervision/tasks/{taskId}")
-  public JsonNode act(@PathVariable String taskId, @RequestBody JsonNode body, HttpServletRequest request) {
+  public JsonNode act(@PathVariable String taskId, @RequestBody JsonNode body, HttpServletRequest request) { // 执行数字人督学操作。
     validate("op100", request, body, Map.of("taskId", taskId));
     return result("op100", request, study.act(sessions.user(request), taskId, body));
   }

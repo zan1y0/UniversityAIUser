@@ -30,7 +30,7 @@ public class NewsService {
    * @param db 业务持久化访问组件
    * @param catalog 公共目录查询服务
    */
-  public NewsService(RecordRepository db, CatalogService catalog) {
+  public NewsService(RecordRepository db, CatalogService catalog) { // 初始化NewsService，保存依赖或初始数据。
     this.db = db;
     this.catalog = catalog;
   }
@@ -41,7 +41,7 @@ public class NewsService {
    * @param uid 当前用户 ID
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private ObjectNode follows(String uid) {
+  private ObjectNode follows(String uid) { // 读取当前用户关注的通知或院校范围，供通知查询和关注操作使用。
     var old = db.find("news_follows", uid, uid);
     if (old.isPresent()) return old.get();
     ObjectNode n =
@@ -57,7 +57,7 @@ public class NewsService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode execute(String op, DomainContext c) {
+  public JsonNode execute(String op, DomainContext c) { // 根据操作标识分派本领域请求，校验相应输入和资源状态后返回对应业务结果。
     String user = c.user();
     JsonNode q = c.query();
     return switch (op) {

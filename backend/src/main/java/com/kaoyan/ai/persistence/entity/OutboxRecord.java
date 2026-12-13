@@ -18,47 +18,55 @@ public class OutboxRecord {
    *
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    */
-  public Long getId() { return id; }
+  public Long getId() { // 读取记录主键，供映射、序列化或配置使用。
+     return id; }
   /**
    * 设置记录主键，供配置绑定或结果映射使用。
    *
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    */
-  public void setId(Long id) { this.id = id; }
+  public void setId(Long id) { // 设置记录主键，供配置绑定或结果映射使用。
+     this.id = id; }
   /**
    * 读取资源所属用户 ID，供映射、序列化或配置使用。
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String getOwnerId() { return ownerId; }
+  public String getOwnerId() { // 读取资源所属用户 ID，供映射、序列化或配置使用。
+     return ownerId; }
   /**
    * 设置资源所属用户 ID，供配置绑定或结果映射使用。
    *
    * @param ownerId 记录所属用户 ID
    */
-  public void setOwnerId(String ownerId) { this.ownerId = ownerId; }
+  public void setOwnerId(String ownerId) { // 设置资源所属用户 ID，供配置绑定或结果映射使用。
+     this.ownerId = ownerId; }
   /**
    * 读取事件类型，供映射、序列化或配置使用。
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String getEventType() { return eventType; }
+  public String getEventType() { // 读取事件类型，供映射、序列化或配置使用。
+     return eventType; }
   /**
    * 设置事件类型，供配置绑定或结果映射使用。
    *
    * @param eventType 事件类型编码
    */
-  public void setEventType(String eventType) { this.eventType = eventType; }
+  public void setEventType(String eventType) { // 设置事件类型，供配置绑定或结果映射使用。
+     this.eventType = eventType; }
   /**
    * 读取事件 JSON 正文，供映射、序列化或配置使用。
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String getPayload() { return payload; }
+  public String getPayload() { // 读取事件 JSON 正文，供映射、序列化或配置使用。
+     return payload; }
   /**
    * 设置事件 JSON 正文，供配置绑定或结果映射使用。
    *
    * @param payload 待保存或推送的 JSON 负载
    */
-  public void setPayload(String payload) { this.payload = payload; }
+  public void setPayload(String payload) { // 设置事件 JSON 正文，供配置绑定或结果映射使用。
+     this.payload = payload; }
 }

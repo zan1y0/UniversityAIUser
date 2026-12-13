@@ -33,7 +33,7 @@ public class ProgramQueryRepository {
    * @throws SQLException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   public ProgramQueryRepository(ProgramQueryMapper mapper, RecordRepository records, DataSource source)
-      throws SQLException {
+      throws SQLException { // 初始化ProgramQueryRepository，保存依赖或初始数据。
     this.mapper = mapper;
     this.records = records;
     try (var connection = source.getConnection()) {
@@ -47,7 +47,7 @@ public class ProgramQueryRepository {
    * @param query 查询条件或查询参数 JSON
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode search(JsonNode query) {
+  public ObjectNode search(JsonNode query) { // 在数据库侧执行院校专业条件筛选、计数和分页，返回当前页及匹配总数。
     int year = query.path("year").asInt();
     String major = query.has("major") ? query.path("major").asText() : null;
     String region = query.has("region") ? query.path("region").asText() : null;
@@ -95,7 +95,7 @@ public class ProgramQueryRepository {
    * @param codes 候选专业代码集合
    * @return 处理得到的 {@code RecommendationData} 对象，供调用链后续步骤使用
    */
-  public RecommendationData recommendationData(int year, List<String> majors, List<String> codes) {
+  public RecommendationData recommendationData(int year, List<String> majors, List<String> codes) { // 按年份及候选专业条件批量读取推荐所需目录和原始证据，避免载入无关年份全量数据。
     return recommendationData(year, majors, codes, List.of());
   }
   /**
@@ -107,7 +107,7 @@ public class ProgramQueryRepository {
    * @param regions 地区筛选集合
    * @return 处理得到的 {@code RecommendationData} 对象，供调用链后续步骤使用
    */
-  public RecommendationData recommendationData(int year, List<String> majors, List<String> codes, List<String> regions) {
+  public RecommendationData recommendationData(int year, List<String> majors, List<String> codes, List<String> regions) { // 按年份及候选专业条件批量读取推荐所需目录和原始证据，避免载入无关年份全量数据。
     if (!mysql) {
       var rows = records.list("programs", "public").stream()
           .filter(p -> p.path("year").asInt() >= year - 3 && p.path("year").asInt() <= year).toList();
@@ -130,7 +130,7 @@ public class ProgramQueryRepository {
    * @param years 待查询的目录年份集合
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    */
-  private int defaultYear(List<Integer> years) {
+  private int defaultYear(List<Integer> years) { // 最新年份可能只导入了几条目录，默认挑目录条数最多的年份。
     if (!mysql) return years.get(0);
     Integer dominant = mapper.dominantYear();
     return dominant == null || !years.contains(dominant) ? years.get(0) : dominant;
@@ -142,7 +142,7 @@ public class ProgramQueryRepository {
    * @param query 查询条件或查询参数 JSON
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode options(JsonNode query) {
+  public ObjectNode options(JsonNode query) { // 读取可选年份、地区和专业条件，供前端筛选表单使用。
     List<ObjectNode> local = mysql ? List.of() : records.list("programs", "public");
     List<Integer> years = mysql ? mapper.years() : local.stream().map(p -> p.path("year").asInt())
         .distinct().sorted(Comparator.reverseOrder()).toList();

@@ -41,7 +41,7 @@ public class SmtpProbe {
    * @param args 程序启动参数
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  public static void main(String[] args) throws Exception {
+  public static void main(String[] args) throws Exception { // 读取 SMTP 参数，建立加密连接并认证，发送自检邮件。
     String host = "smtp.qq.com", user = null, pass = null, from = null, to = null;
     int port = 587;
     for (int i = 0; i < args.length - 1; i++) {
@@ -137,7 +137,7 @@ public class SmtpProbe {
    *
    * @param reason 管理员操作原因或风险解释
    */
-  private static void usage(String reason) {
+  private static void usage(String reason) { // 输出 SMTP 自检程序参数用法并退出。
     System.err.println(reason + "\n用法：java scripts/SmtpProbe.java -host smtp.qq.com -port 587 -user 你@qq.com [-to 收件人] [-pass 授权码]");
     System.exit(2);
   }
@@ -147,7 +147,7 @@ public class SmtpProbe {
    *
    * @param message 对外或日志使用的错误说明
    */
-  private static void fail(String message) {
+  private static void fail(String message) { // 输出 SMTP 自检失败原因并退出。
     System.err.println("失败：" + message);
     System.exit(1);
   }
@@ -158,7 +158,7 @@ public class SmtpProbe {
    * @param s 待解析或摘要计算的字符串
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private static String b64(String s) {
+  private static String b64(String s) { // 将认证文本编码为 Base64。
     return Base64.getEncoder().encodeToString(s.getBytes(StandardCharsets.UTF_8));
   }
 
@@ -168,7 +168,7 @@ public class SmtpProbe {
    * @param text 待解析、展示或校验的文本
    * @throws IOException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private static void write(String text) throws IOException {
+  private static void write(String text) throws IOException { // 向 SMTP 连接写入文本并刷新输出流。
     out.write(text.getBytes(StandardCharsets.UTF_8));
     out.flush();
   }
@@ -181,7 +181,7 @@ public class SmtpProbe {
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    * @throws IOException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private static String line(String command) throws IOException {
+  private static String line(String command) throws IOException { // 发送 SMTP 命令并读取服务器响应。
     write(command + "\r\n");
     String reply = read();
     String head = command.length() > 40 ? command.substring(0, 12) + "...(已隐藏)" : command;
@@ -196,7 +196,7 @@ public class SmtpProbe {
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    * @throws IOException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private static String read() throws IOException {
+  private static String read() throws IOException { // 读取 SMTP 单行或多行响应。
     StringBuilder sb = new StringBuilder();
     String line;
     while ((line = in.readLine()) != null) {
@@ -214,7 +214,7 @@ public class SmtpProbe {
    * @param reply SMTP 服务器响应文本
    * @param code 业务错误码或待验证编码
    */
-  private static void expect(String stage, String reply, String code) {
+  private static void expect(String stage, String reply, String code) { // 核对当前 SMTP 阶段的服务器响应码。
     if (!reply.startsWith(code)) fail(stage + " 期望 " + code + "，实际：" + reply.trim());
   }
 }

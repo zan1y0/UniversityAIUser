@@ -1,3 +1,6 @@
+/**
+ * 文件说明：按需导出实际数据库题目元数据覆盖率，供开发验收复核。
+ */
 package com.kaoyan.ai.infrastructure.bootstrap;
 
 import static com.kaoyan.ai.common.Jsons.*;
@@ -25,11 +28,11 @@ public class LearningMetadataAudit implements ApplicationRunner {
   private final CatalogService catalog;
   private final String output;
   public LearningMetadataAudit(JdbcTemplate jdbc, CatalogService catalog,
-      @Value("${app.learning.audit-output}") String output) {
+      @Value("${app.learning.audit-output}") String output) { // 初始化LearningMetadataAudit，保存依赖或初始数据。
     this.jdbc = jdbc; this.catalog = catalog; this.output = output;
   }
   @Override
-  public void run(ApplicationArguments args) throws Exception {
+  public void run(ApplicationArguments args) throws Exception { // 在启动时检查学习题库的知识点等元数据。
     int total = 0, missingSubject = 0, missingLeaf = 0, missingKind = 0, missingDifficulty = 0;
     int eligible = 0, duplicateQuestionIds = 0, duplicateVersionIds = 0;
     Set<String> questionIds = new HashSet<>(), versionIds = new HashSet<>();

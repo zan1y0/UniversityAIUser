@@ -27,7 +27,7 @@ public class SecurityConfiguration {
    * @return 处理得到的 {@code org.springframework.security.core.userdetails.UserDetailsService} 对象，供调用链后续步骤使用
    */
   @Bean org.springframework.security.core.userdetails.UserDetailsService userDetails(
-      com.kaoyan.ai.persistence.mapper.IdentityMapper accounts) {
+      com.kaoyan.ai.persistence.mapper.IdentityMapper accounts) { // 创建邮箱账号加载器：按邮箱查库，拒绝不存在或停用账号，并为密码认证提供用户标识和密码哈希。
     return login -> {
       var account = accounts.byEmail(login);
       if (account == null || !account.enabled())
@@ -43,7 +43,7 @@ public class SecurityConfiguration {
    * @return 处理得到的 {@code org.springframework.security.authentication.AuthenticationManager} 对象，供调用链后续步骤使用
    */
   @Bean org.springframework.security.authentication.AuthenticationManager authenticationManager(
-      org.springframework.security.core.userdetails.UserDetailsService userDetails) {
+      org.springframework.security.core.userdetails.UserDetailsService userDetails) { // 装配基于 DaoAuthenticationProvider 的账号密码认证器，使用 BCrypt 强度 12 校验密码。
     var provider=new org.springframework.security.authentication.dao.DaoAuthenticationProvider();
     provider.setUserDetailsService(userDetails);
     provider.setPasswordEncoder(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(12));
@@ -62,7 +62,7 @@ public class SecurityConfiguration {
    */
   @Bean SecurityFilterChain security(HttpSecurity http,JwtService jwt,PermissionService permissions,
       org.springframework.core.env.Environment environment,
-      @Value("${app.cors.allowed-origins}") String origins) throws Exception {
+      @Value("${app.cors.allowed-origins}") String origins) throws Exception { // 构建 HTTP 安全过滤器链，配置跨域、CSRF、身份过滤器、URL 角色权限规则及统一 401/403 响应。
     if (environment.matchesProfiles("prod"))
       http.requiresChannel(channel -> channel.anyRequest().requiresSecure());
     var cors=new CorsConfiguration();cors.setAllowedOrigins(List.of(origins.split(",")));
@@ -100,7 +100,8 @@ public class SecurityConfiguration {
           "/api/v1/analytics/behavior/**").hasAnyRole("STUDENT", "TEACHER", "ADMIN")
         .requestMatchers("/api/v1/messages/**").hasAnyRole("STUDENT", "TEACHER")
         // WebSocket 握手先过这里的鉴权，CONNECT 阶段再复核一次令牌并把 Principal 写进 STOMP 会话
-        .requestMatchers("/api/v1/ws").hasAnyRole("STUDENT", "TEACHER")
+        .requestMatchers(new org.springframework.security.web.util.matcher.AntPathRequestMatcher("/api/v1/ws"))
+        .hasAnyRole("STUDENT", "TEACHER")
         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
         .requestMatchers("/api/v1/teacher/**").hasRole("TEACHER")
         .requestMatchers("/api/v1/teaching/**").hasRole("STUDENT")

@@ -31,7 +31,7 @@ public class NewsController {
    * @param files 文件存储与内容校验服务
    * @param events 持久化事件发布和 SSE 推送服务
    */
-  public NewsController(ApiExecutor api, FileService files, EventService events) {
+  public NewsController(ApiExecutor api, FileService files, EventService events) { // 初始化NewsController，保存依赖或初始数据。
     this.api = api;
     this.files = files;
     this.events = events;
@@ -53,7 +53,7 @@ public class NewsController {
   public ResponseEntity<?> op075(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 分页查询政策和院校通知。
     return api.execute("op075", paths, body, request);
   }
 
@@ -73,7 +73,7 @@ public class NewsController {
   public ResponseEntity<?> op076(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 查看政策版本差异。
     return api.execute("op076", paths, body, request);
   }
 
@@ -92,7 +92,7 @@ public class NewsController {
   public ResponseEntity<?> op077(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 获取本人关注范围。
     return api.execute("op077", paths, body, request);
   }
 
@@ -113,7 +113,7 @@ public class NewsController {
   public ResponseEntity<?> op078(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 更新院校政策关注范围。
     return api.execute("op078", paths, body, request);
   }
 
@@ -133,7 +133,7 @@ public class NewsController {
   public ResponseEntity<?> op079(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 获取报名确认准考证初试日期。
     return api.execute("op079", paths, body, request);
   }
 
@@ -153,7 +153,7 @@ public class NewsController {
   public ResponseEntity<?> op080(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 分页获取本人通知与补取游标。
     return api.execute("op080", paths, body, request);
   }
 
@@ -174,7 +174,7 @@ public class NewsController {
   public ResponseEntity<?> op081(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 标记通知已读。
     return api.execute("op081", paths, body, request);
   }
 }

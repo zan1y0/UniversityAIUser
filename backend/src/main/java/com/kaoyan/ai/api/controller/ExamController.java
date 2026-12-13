@@ -31,7 +31,7 @@ public class ExamController {
    * @param files 文件存储与内容校验服务
    * @param events 持久化事件发布和 SSE 推送服务
    */
-  public ExamController(ApiExecutor api, FileService files, EventService events) {
+  public ExamController(ApiExecutor api, FileService files, EventService events) { // 初始化ExamController，保存依赖或初始数据。
     this.api = api;
     this.files = files;
     this.events = events;
@@ -53,7 +53,7 @@ public class ExamController {
   public ResponseEntity<?> op057(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 分页查询模考试卷。
     return api.execute("op057", paths, body, request);
   }
 
@@ -74,7 +74,7 @@ public class ExamController {
   public ResponseEntity<?> op058(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 开始模考。
     return api.execute("op058", paths, body, request);
   }
 
@@ -94,7 +94,7 @@ public class ExamController {
   public ResponseEntity<?> op059(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 恢复本人模考会话与已存答案。
     return api.execute("op059", paths, body, request);
   }
 
@@ -115,7 +115,7 @@ public class ExamController {
   public ResponseEntity<?> op060(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 自动保存单题答案。
     return api.execute("op060", paths, body, request);
   }
 
@@ -136,7 +136,7 @@ public class ExamController {
   public ResponseEntity<?> op061(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 交卷并异步评分。
     return api.execute("op061", paths, body, request);
   }
 
@@ -156,7 +156,7 @@ public class ExamController {
   public ResponseEntity<?> op062(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 查询模考成绩与评分状态。
     return api.execute("op062", paths, body, request);
   }
 
@@ -176,7 +176,7 @@ public class ExamController {
   public ResponseEntity<?> op063(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 查询同试卷版本匿名排名。
     return api.execute("op063", paths, body, request);
   }
 
@@ -197,7 +197,7 @@ public class ExamController {
   public ResponseEntity<?> op064(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 考前估分与冲刺策略。
     return api.execute("op064", paths, body, request);
   }
 }

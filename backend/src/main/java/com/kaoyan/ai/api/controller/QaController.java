@@ -31,7 +31,7 @@ public class QaController {
    * @param files 文件存储与内容校验服务
    * @param events 持久化事件发布和 SSE 推送服务
    */
-  public QaController(ApiExecutor api, FileService files, EventService events) {
+  public QaController(ApiExecutor api, FileService files, EventService events) { // 初始化QaController，保存依赖或初始数据。
     this.api = api;
     this.files = files;
     this.events = events;
@@ -54,7 +54,7 @@ public class QaController {
   public ResponseEntity<?> op037(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 创建多轮答疑会话。
     return api.execute("op037", paths, body, request);
   }
 
@@ -75,7 +75,7 @@ public class QaController {
   public ResponseEntity<?> op038(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 识别题目图片。
     return api.execute("op038", paths, body, request);
   }
 
@@ -96,7 +96,7 @@ public class QaController {
   public ResponseEntity<?> op039(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 发送文字题或已确认图片题。
     return api.execute("op039", paths, body, request);
   }
 
@@ -116,7 +116,7 @@ public class QaController {
   public ResponseEntity<?> op040(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 分页获取会话消息。
     return api.execute("op040", paths, body, request);
   }
 
@@ -136,7 +136,7 @@ public class QaController {
   public ResponseEntity<?> op041(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 获取最终答疑消息。
     return api.execute("op041", paths, body, request);
   }
 
@@ -157,7 +157,7 @@ public class QaController {
   public ResponseEntity<?> op042(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 取消生成。
     return api.execute("op042", paths, body, request);
   }
 }

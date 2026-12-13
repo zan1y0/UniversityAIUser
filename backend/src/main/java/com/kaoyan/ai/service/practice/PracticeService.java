@@ -49,7 +49,7 @@ public class PracticeService {
   public PracticeService(
       RecordRepository db, CatalogService catalog, AttemptMetadata metadata,
       com.kaoyan.ai.infrastructure.ai.ModelGateway model, KnowledgeTracingService knowledgeTracing,
-      LearningEventOutbox outbox) {
+      LearningEventOutbox outbox) { // 初始化PracticeService，保存依赖或初始数据。
     this.db = db;
     this.catalog = catalog;
     this.metadata = metadata;
@@ -64,7 +64,7 @@ public class PracticeService {
    * @param question 题目数据或评分快照
    * @param answer 用户提交的答案
    */
-  public void validateAnswer(JsonNode question, JsonNode answer) {
+  public void validateAnswer(JsonNode question, JsonNode answer) { // 依据题目类型检查答案结构和取值，拒绝与题型不匹配的作答。
     require(question.path("kind").asText().equals(answer.path("kind").asText()), "作答类型与题目不匹配");
     Set<String> options = new HashSet<>();
     for (JsonNode o : question.path("options")) options.add(o.path("id").asText());
@@ -82,7 +82,7 @@ public class PracticeService {
    * @param answer 用户提交的答案
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  public boolean correct(JsonNode expected, JsonNode answer) {
+  public boolean correct(JsonNode expected, JsonNode answer) { // 比较标准答案与提交答案，按题型判断是否正确。
     String kind = expected.path("kind").asText();
     return switch (kind) {
       case "numeric" ->
@@ -108,7 +108,7 @@ public class PracticeService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode execute(String op, DomainContext c) {
+  public JsonNode execute(String op, DomainContext c) { // 根据操作标识分派本领域请求，校验相应输入和资源状态后返回对应业务结果。
     String user = c.user();
     JsonNode b = c.body(), q = c.query();
     return switch (op) {
@@ -411,7 +411,7 @@ public class PracticeService {
    * @param session 当前兼容 HTTP 会话
    * @param attempt 用户作答记录
    */
-  private void assignSequence(String user, ObjectNode session, ObjectNode attempt) {
+  private void assignSequence(String user, ObjectNode session, ObjectNode attempt) { // 为作答或训练记录分配顺序信息，供后续训练序列稳定排序。
     String sessionId = session.path("id").asText();
     int lastSeq = session.path("lastSeq").asInt();
     ObjectNode counts = session.path("questionAttempts") instanceof ObjectNode existing
@@ -442,7 +442,7 @@ public class PracticeService {
    * @param versionId 题目版本标识
    * @return 稳定的 UUID 主键
    */
-  private String wrongKey(String user, String source, String versionId) {
+  private String wrongKey(String user, String source, String versionId) { // 生成错题记录主键，使同一学生的同一题库同一道题只可能落一条记录。
     return UUID.nameUUIDFromBytes(
             (user + "|" + source + "|" + versionId).getBytes(StandardCharsets.UTF_8))
         .toString();
@@ -456,7 +456,7 @@ public class PracticeService {
    * @param versionId 题目版本标识
    * @return 命中的错题记录，未收录时返回 null
    */
-  private ObjectNode findWrong(String user, String source, String versionId) {
+  private ObjectNode findWrong(String user, String source, String versionId) { // 先按确定性主键读取错题，兼容早期使用随机主键的记录。
     Optional<ObjectNode> hit = db.find("wrong_items", wrongKey(user, source, versionId), user);
     if (hit.isPresent()) return hit.get();
     for (ObjectNode x : db.list("wrong_items", user))
@@ -475,7 +475,7 @@ public class PracticeService {
    * @return 待写入的错题记录
    */
   private ObjectNode wrongItem(
-      String id, JsonNode question, int count, String status, boolean removed) {
+      String id, JsonNode question, int count, String status, boolean removed) { // 组装错题记录，统一携带复习状态、题库来源和课程名称。
     ObjectNode w =
         obj(
             "id",
@@ -506,7 +506,7 @@ public class PracticeService {
    * @param w 待输出的错题记录
    * @return 补全后的错题记录
    */
-  private ObjectNode normalizeWrong(ObjectNode w) {
+  private ObjectNode normalizeWrong(ObjectNode w) { // 补齐早期错题记录缺失的字段，保证接口输出稳定且可筛选。
     String status = w.path("status").asText(w.path("mastered").asBoolean() ? "mastered" : "pending");
     w.put("status", status);
     w.put("mastered", "mastered".equals(status));
@@ -526,7 +526,7 @@ public class PracticeService {
    * @param w 待写入的错题记录
    * @param question 题目快照
    */
-  private void fillCourse(ObjectNode w, JsonNode question) {
+  private void fillCourse(ObjectNode w, JsonNode question) { // 写入错题所属科目、课程类型与课程名称。
     String subjectId = question.path("subjectId").asText("");
     w.put("subjectId", subjectId.isEmpty() ? "00000000-0000-4000-8000-000000000000" : subjectId);
     w.put("source", sourceOf(question));
@@ -539,7 +539,7 @@ public class PracticeService {
    * @param question 题目快照
    * @return required 必修课或 professional 专业课
    */
-  private String sourceOf(JsonNode question) {
+  private String sourceOf(JsonNode question) { // 按知识树分类判断题目属于专业课还是必修课。
     String subjectId = question.path("subjectId").asText("");
     if (subjectId.isEmpty()) return "required";
     try {
@@ -560,7 +560,7 @@ public class PracticeService {
    * @param question 题目快照
    * @return 课程名称
    */
-  private String courseName(JsonNode question) {
+  private String courseName(JsonNode question) { // 取知识点名称作为课程名称，缺失时回退到学科下的首个知识点。
     String knowledgeId = question.path("knowledgeId").asText("");
     try {
       if (!knowledgeId.isEmpty()) {
@@ -587,7 +587,7 @@ public class PracticeService {
    * @return 命中的原始作答记录，未命中返回 null
    */
   private ObjectNode recentAttempt(
-      String user, String sessionId, String versionId, JsonNode answer) {
+      String user, String sessionId, String versionId, JsonNode answer) { // 识别短时间内的同题同答案重复提交，避免双击或网络重试重复计错。
     Instant limit = Instant.now().minusSeconds(10);
     for (ObjectNode a : db.list("attempts", user)) {
       if (!sessionId.equals(a.path("sessionId").asText())) continue;
@@ -604,7 +604,7 @@ public class PracticeService {
    */
   private void publishAnswerEvent(
       String user, ObjectNode session, ObjectNode question, ObjectNode attempt,
-      String source, JsonNode body) {
+      String source, JsonNode body) { // 判题事务内写学习行为 outbox。
     String attemptId = attempt.path("id").asText();
     ObjectNode event =
         obj(
@@ -656,7 +656,7 @@ public class PracticeService {
     outbox.enqueue(user, "answer_submit", event);
   }
 
-  private boolean recentlyExposed(String timestamp) {
+  private boolean recentlyExposed(String timestamp) { // 收集用户近期已展示的题目版本，供选题时排除。
     try {
       return java.time.Instant.parse(timestamp).isAfter(java.time.Instant.now()
           .minusSeconds(Math.max(0, independenceCooldownSeconds)));
@@ -666,7 +666,7 @@ public class PracticeService {
   }
 
   /** 运维重建沿用原始事实和事件标识，完全复用答题事件生产逻辑。 */
-  public void replayStoredAnswer(String user, ObjectNode saved) {
+  public void replayStoredAnswer(String user, ObjectNode saved) { // 运维重建沿用原始事实和事件标识，完全复用答题事件生产逻辑。
     if (!saved.path("correct").isBoolean()) return;
     ObjectNode stored;
     try { stored = catalog.questionVersion(saved.path("questionVersionId").asText()); }
@@ -687,7 +687,7 @@ public class PracticeService {
   }
 
   /** 推荐组被作答后标记状态，便于按 recommendationId 追踪闭环。 */
-  private void markRecommendationAnswered(String user, String recommendationId, ObjectNode attempt) {
+  private void markRecommendationAnswered(String user, String recommendationId, ObjectNode attempt) { // 推荐组被作答后标记状态，便于按 recommendationId 追踪闭环。
     if (recommendationId == null || recommendationId.isBlank()) return;
     ObjectNode batch = db.find("recommendation_batches", recommendationId, user).orElse(null);
     if (batch == null) return;

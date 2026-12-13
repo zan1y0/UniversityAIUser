@@ -1,3 +1,6 @@
+/**
+ * 文件说明：一次发送的业务结果。
+ */
 package com.kaoyan.ai.service.messaging;
 
 import com.fasterxml.jackson.databind.JsonNode;

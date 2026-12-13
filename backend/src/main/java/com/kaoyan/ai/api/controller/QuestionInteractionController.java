@@ -1,3 +1,6 @@
+/**
+ * 文件说明：题目点赞、收藏以登录学生为边界持久保存，成功变更与行为事件在同一事务提交。
+ */
 package com.kaoyan.ai.api.controller;
 
 import static com.kaoyan.ai.common.Jsons.*;
@@ -23,12 +26,12 @@ public class QuestionInteractionController {
   private final LearningEventOutbox outbox;
 
   public QuestionInteractionController(SessionService sessions, RecordRepository db,
-      CatalogService catalog, LearningEventOutbox outbox) {
+      CatalogService catalog, LearningEventOutbox outbox) { // 初始化QuestionInteractionController，保存依赖或初始数据。
     this.sessions = sessions; this.db = db; this.catalog = catalog; this.outbox = outbox;
   }
 
   @GetMapping("/api/v1/practice/questions/{id}/preferences")
-  public ObjectNode get(@PathVariable String id, HttpServletRequest request) {
+  public ObjectNode get(@PathVariable String id, HttpServletRequest request) { // 查询当前用户对指定题目的点赞和收藏状态。
     String user = sessions.user(request);
     catalog.questionVersion(id);
     return envelope(preferences(user, id), request);
@@ -37,7 +40,7 @@ public class QuestionInteractionController {
   @PutMapping("/api/v1/practice/questions/{id}/preferences")
   @Transactional
   public ObjectNode update(@PathVariable String id, @RequestBody JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 校验并更新当前用户对指定题目的点赞或收藏状态。
     String user = sessions.user(request);
     String action = body.path("action").asText();
     if ((!action.equals("liked") && !action.equals("favorite")) || !body.path("value").isBoolean())
@@ -67,16 +70,16 @@ public class QuestionInteractionController {
     return envelope(preference, request);
   }
 
-  private ObjectNode preferences(String user, String question) {
+  private ObjectNode preferences(String user, String question) { // 读取用户的题目偏好，未设置时返回未点赞、未收藏。
     return db.find("question_preferences", preferenceId(user, question), user)
         .orElseGet(() -> obj("liked", false, "favorite", false));
   }
 
-  private String preferenceId(String user, String question) {
+  private String preferenceId(String user, String question) { // 根据用户和题目标识生成稳定的偏好记录 ID。
     return UUID.nameUUIDFromBytes((user + "|" + question).getBytes(StandardCharsets.UTF_8)).toString();
   }
 
-  private ObjectNode envelope(ObjectNode data, HttpServletRequest request) {
+  private ObjectNode envelope(ObjectNode data, HttpServletRequest request) { // 将题目偏好封装为包含追踪标识的统一响应。
     return obj("code", "OK", "message", "操作成功", "traceId", request.getAttribute("traceId"), "data", data);
   }
 }

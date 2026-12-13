@@ -31,7 +31,7 @@ public class PlanController {
    * @param files 文件存储与内容校验服务
    * @param events 持久化事件发布和 SSE 推送服务
    */
-  public PlanController(ApiExecutor api, FileService files, EventService events) {
+  public PlanController(ApiExecutor api, FileService files, EventService events) { // 初始化PlanController，保存依赖或初始数据。
     this.api = api;
     this.files = files;
     this.events = events;
@@ -54,7 +54,7 @@ public class PlanController {
   public ResponseEntity<?> op050(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 生成候选学习计划。
     return api.execute("op050", paths, body, request);
   }
 
@@ -74,7 +74,7 @@ public class PlanController {
   public ResponseEntity<?> op051(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 查询日周月学习计划。
     return api.execute("op051", paths, body, request);
   }
 
@@ -95,7 +95,7 @@ public class PlanController {
   public ResponseEntity<?> op052(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 调整候选计划任务。
     return api.execute("op052", paths, body, request);
   }
 
@@ -116,7 +116,7 @@ public class PlanController {
   public ResponseEntity<?> op053(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 确认候选计划。
     return api.execute("op053", paths, body, request);
   }
 
@@ -137,7 +137,7 @@ public class PlanController {
   public ResponseEntity<?> op054(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 根据进度调整计划。
     return api.execute("op054", paths, body, request);
   }
 
@@ -158,7 +158,7 @@ public class PlanController {
   public ResponseEntity<?> op055(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 标记计划任务完成。
     return api.execute("op055", paths, body, request);
   }
 
@@ -178,7 +178,7 @@ public class PlanController {
   public ResponseEntity<?> op056(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 查询计划完成进度。
     return api.execute("op056", paths, body, request);
   }
 }

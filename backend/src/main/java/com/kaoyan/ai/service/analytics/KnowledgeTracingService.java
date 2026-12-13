@@ -54,7 +54,7 @@ public class KnowledgeTracingService {
    */
   public KnowledgeTracingService(CatalogService catalog, TrainingSequenceService training,
       MasteryPredictor predictor, RuleMasteryPredictor rules, PredictionResultRepository results,
-      TeachingMapper teaching) {
+      TeachingMapper teaching) { // 初始化KnowledgeTracingService，保存依赖或初始数据。
     this.catalog = catalog;
     this.training = training;
     this.predictor = predictor;
@@ -70,7 +70,7 @@ public class KnowledgeTracingService {
    * @param context 执行环境或领域请求上下文
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode execute(String op, DomainContext context) {
+  public JsonNode execute(String op, DomainContext context) { // 根据操作标识分派本领域请求，校验相应输入和资源状态后返回对应业务结果。
     long start = System.nanoTime();
     if ("op141".equals(op)) {
       ObjectNode batch = training.export(context);
@@ -115,7 +115,7 @@ public class KnowledgeTracingService {
    * @param requested 查询参数中的目标学生 ID，可为空
    * @return 本次掌握度估算实际归属的学生 ID
    */
-  private String owner(String actor, String requested) {
+  private String owner(String actor, String requested) { // 解析本次估算归属的学生 ID：未携带 studentId 时即本人。
     if (requested == null || requested.isBlank() || requested.equals(actor)) return actor;
     if (teaching.related(actor, requested) != 1)
       throw new ApiException(403, "FORBIDDEN", "该学生尚未授权你作为指导老师");
@@ -134,7 +134,7 @@ public class KnowledgeTracingService {
    * @param response 当前 HTTP 响应，用于返回状态、响应头或认证 Cookie
    */
   public void applyLegacy(String user, String subject, LocalDate from, LocalDate to,
-      String operation, ObjectNode response) {
+      String operation, ObjectNode response) { // 旧接口保留自己的日期、统计分母和字段，只替换有样本的有效模型估计。
     long start = System.nanoTime();
     Input input = input(user, subject, from, to);
     CacheKey key = key(user, subject, input);
@@ -169,7 +169,7 @@ public class KnowledgeTracingService {
    * @param to 统计或筛选的结束日期
    * @return 处理得到的 {@code Input} 对象，供调用链后续步骤使用
    */
-  private Input input(String user, String subject, LocalDate from, LocalDate to) {
+  private Input input(String user, String subject, LocalDate from, LocalDate to) { // 汇集科目知识点、题库及用户训练序列，形成掌握度预测和推荐所需的完整输入。
     var nodes = catalog.learningNodes(catalog.subject(subject));
     var questions = catalog.questions(subject, null, null);
     var sequence = training.sequence(user, subject, Instant.now()).stream()
@@ -189,7 +189,7 @@ public class KnowledgeTracingService {
    * @param input 预测或择校规则的完整输入
    * @return 处理得到的 {@code CacheKey} 对象，供调用链后续步骤使用
    */
-  private CacheKey key(String user, String subject, Input input) {
+  private CacheKey key(String user, String subject, Input input) { // 将完整预测输入计算为摘要并结合用户与科目构造缓存键，输入证据变化时自然失效。
     // 比较完整输入，作答、评分、题库或先修关系变化立即失效，最多保留 512 个键。
     try {
       String fingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
@@ -206,7 +206,7 @@ public class KnowledgeTracingService {
    * @param key 业务键、缓存键或字段名称，按当前方法用途解释
    * @param result 当前步骤返回的业务或模型结果
    */
-  private void remember(CacheKey key, Result result) {
+  private void remember(CacheKey key, Result result) { // 在本机有界缓存中保存预测结果，超过容量时移除最早条目。
     synchronized (cache) {
       cache.put(key, result);
       if (cache.size() > CACHE_LIMIT) cache.remove(cache.keySet().iterator().next());
@@ -219,7 +219,7 @@ public class KnowledgeTracingService {
    * @param key 业务键、缓存键或字段名称，按当前方法用途解释
    * @return 处理得到的 {@code Result} 对象，供调用链后续步骤使用
    */
-  private Result cached(CacheKey key) {
+  private Result cached(CacheKey key) { // 读取本机预测结果缓存，发现过期则删除并返回未命中。
     synchronized (cache) {
       Result result = cache.get(key);
       if (result != null && !result.expiresAt().isAfter(Instant.now())) {
@@ -238,7 +238,7 @@ public class KnowledgeTracingService {
    * @param input 预测或择校规则的完整输入
    * @return 处理得到的 {@code Result} 对象，供调用链后续步骤使用
    */
-  private Result calculate(String user, String subject, Input input) {
+  private Result calculate(String user, String subject, Input input) { // 根据训练证据调用预测器，验证估计并结合规则与先修关系生成掌握度和推荐结果。
     var nodes = input.nodes();
     List<ObjectNode> questions = input.questions();
     Instant asOf = Instant.now();
@@ -344,7 +344,7 @@ public class KnowledgeTracingService {
    * @return 处理得到的 {@code Ranking} 对象，供调用链后续步骤使用
    */
   private Ranking rank(List<ObjectNode> questions, JsonNode recommended,
-      Map<String, RuleMasteryPredictor.Evidence> evidence, Map<String, ObjectNode> estimates) {
+      Map<String, RuleMasteryPredictor.Evidence> evidence, Map<String, ObjectNode> estimates) { // 核对推荐题目是否属于当前题库，并结合有效掌握度及规则证据生成可解释的推荐排序。
     Map<String, ObjectNode> byId = new LinkedHashMap<>();
     Set<String> ambiguous = new HashSet<>();
     for (ObjectNode question : questions) {
@@ -388,7 +388,7 @@ public class KnowledgeTracingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   private ObjectNode reason(String id, JsonNode node, Map<String, RuleMasteryPredictor.Evidence> evidence,
-      Map<String, ObjectNode> estimates, String source) {
+      Map<String, ObjectNode> estimates, String source) { // 根据知识点先修关系、掌握度估计和作答证据生成推荐原因。
     for (JsonNode prerequisite : node.path("prerequisiteIds")) {
       String prerequisiteId = prerequisite.asText();
       JsonNode estimate = estimates.getOrDefault(prerequisiteId, obj()).path("mastery");
@@ -416,7 +416,7 @@ public class KnowledgeTracingService {
    * @param max 允许的最大长度
    * @return 未超长时原样返回，超长时截断到 max
    */
-  private static String truncate(String value, int max) {
+  private static String truncate(String value, int max) { // 截断超长文本，保证响应字段不超过契约约定的 maxLength。
     if (value == null) return "";
     return value.length() > max ? value.substring(0, max) : value;
   }
@@ -427,12 +427,12 @@ public class KnowledgeTracingService {
    * @param question 题目数据或评分快照
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String knowledgeId(JsonNode question) {
+  private String knowledgeId(JsonNode question) { // 读取题目的知识点标识，作为训练证据与模型估计关联键。
     return question.path("knowledgeId").asText();
   }
 
   /** 模型估计和模型/规则融合估计均可参与排序，响应保留原始来源与权重。 */
-  private boolean modelSource(JsonNode item) {
+  private boolean modelSource(JsonNode item) { // 模型估计和模型/规则融合估计均可参与排序，响应保留原始来源与权重。
     String source = item.path("source").asText();
     return "model".equals(source) || "blend".equals(source);
   }
@@ -443,7 +443,7 @@ public class KnowledgeTracingService {
    * @param node 待解析的 JSON 节点或知识点
    * @return 合法的 0 到 1 数值；缺失、类型不正确或越界时为 null
    */
-  private Double unit(JsonNode node) {
+  private Double unit(JsonNode node) { // 仅接受范围在 0 到 1 之间的数值，否则返回 null，防止无效掌握度进入响应。
     double value = node.asDouble(Double.NaN);
     return node.isNumber() && value >= 0 && value <= 1 ? value : null;
   }
@@ -454,7 +454,7 @@ public class KnowledgeTracingService {
    * @param node 待解析的 JSON 节点或知识点
    * @return 有限数值；缺失或非有限值时为 null
    */
-  private Double finite(JsonNode node) {
+  private Double finite(JsonNode node) { // 只返回有限数值，拒绝 NaN 和无穷值进入统计及模型结果。
     return node.isNumber() && Double.isFinite(node.asDouble()) ? node.asDouble() : null;
   }
 

@@ -30,7 +30,7 @@ public class BehaviorIngestService {
   private final com.kaoyan.ai.infrastructure.learning.LearningEventOutbox outbox;
 
   public BehaviorIngestService(RecordRepository db, BehaviorEventPublisher publisher,
-      com.kaoyan.ai.infrastructure.learning.LearningEventOutbox outbox) {
+      com.kaoyan.ai.infrastructure.learning.LearningEventOutbox outbox) { // 初始化BehaviorIngestService，保存依赖或初始数据。
     this.db = db;
     this.publisher = publisher;
     this.outbox = outbox;
@@ -44,7 +44,7 @@ public class BehaviorIngestService {
    * @return 处理回执
    */
   @org.springframework.transaction.annotation.Transactional
-  public ObjectNode ingest(String user, JsonNode body) {
+  public ObjectNode ingest(String user, JsonNode body) { // 接收并处理一批行为事件。
     if (body == null || !body.isObject())
       throw new ApiException(400, "INVALID_REQUEST", "请求体必须是对象");
     JsonNode events = body.path("events");
@@ -152,11 +152,11 @@ public class BehaviorIngestService {
     return receipt;
   }
 
-  private ObjectNode reject(String eventId, String reason) {
+  private ObjectNode reject(String eventId, String reason) { // 记录不符合接入规则的行为事件及拒绝原因。
     return obj("eventId", eventId, "reason", reason);
   }
 
-  private boolean isUuid(String value) {
+  private boolean isUuid(String value) { // 判断字符串是否为有效 UUID。
     try {
       UUID.fromString(value);
       return true;
@@ -165,7 +165,7 @@ public class BehaviorIngestService {
     }
   }
 
-  private Instant parseInstant(String value) {
+  private Instant parseInstant(String value) { // 解析行为事件时间，格式无效时返回空值。
     try {
       return Instant.parse(value);
     } catch (Exception error) {

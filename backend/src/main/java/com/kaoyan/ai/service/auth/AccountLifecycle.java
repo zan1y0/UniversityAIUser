@@ -62,7 +62,7 @@ public class AccountLifecycle {
       @Value("${app.account-mail.public-url:http://localhost:5173}") String publicUrl,
       @org.springframework.beans.factory.annotation.Qualifier("resetMailExecutor")
       org.springframework.core.task.TaskExecutor resetExecutor,
-      org.springframework.core.env.Environment environment) {
+      org.springframework.core.env.Environment environment) { // 初始化AccountLifecycle，保存依赖或初始数据。
     this.accounts = accounts;
     this.roles = roles;
     this.auth = auth;
@@ -85,7 +85,7 @@ public class AccountLifecycle {
    * @param body 请求正文或待写入的业务 JSON
    * @param ip 请求来源地址，用于发送或登录频率限制
    */
-  public void requestCode(JsonNode body, String ip) {
+  public void requestCode(JsonNode body, String ip) { // 根据验证码用途校验邮箱与账号条件，调度验证码发送并限制不适用的账号状态。
     fields(body, "email", "purpose", "token");
     String purpose = string(body, "purpose");
     if ("ACTIVATE".equals(purpose)) {
@@ -115,7 +115,7 @@ public class AccountLifecycle {
    * @param mailbox 规范化后的邮箱地址
    * @param existing 已经存在的账号或资源记录
    */
-  private void deliverReset(String mailbox, EmailAccount existing) {
+  private void deliverReset(String mailbox, EmailAccount existing) { // 发送密码重置验证码，统一处理发送流程以控制账号状态信息暴露。
     if (existing == null || !existing.enabled()) return;
     try {
       codes.send(EmailVerificationService.Purpose.RESET, mailbox, resetScope(existing));
@@ -131,7 +131,7 @@ public class AccountLifecycle {
    * @param body 请求正文或待写入的业务 JSON
    */
   @Transactional(noRollbackFor = EmailVerificationService.InvalidCode.class)
-  public void reset(JsonNode body) {
+  public void reset(JsonNode body) { // 消费密码重置挑战，更新密码哈希和认证版本，并撤销旧会话使密码变更生效。
     fields(body, "email", "code", "password", "confirmPassword");
     String mailbox = email(string(body, "email"));
     String password = password(body);
@@ -150,7 +150,8 @@ public class AccountLifecycle {
    * @param account 从数据库读取的账号记录
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String resetScope(EmailAccount account) { return account.id() + ":" + account.authVersion(); }
+  private String resetScope(EmailAccount account) { // 根据账号当前状态生成重置挑战作用域，避免账号变化后复用旧验证码。
+     return account.id() + ":" + account.authVersion(); }
 
   /**
    * 检查邀请令牌并返回激活页需要的邀请信息，不执行激活写入。
@@ -158,7 +159,7 @@ public class AccountLifecycle {
    * @param token 访问凭证、随机邀请或锁持有者令牌，按流程使用
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode invitation(String token) {
+  public JsonNode invitation(String token) { // 检查邀请令牌并返回激活页需要的邀请信息，不执行激活写入。
     var invite = validInvitation(token);
     return obj("email", invite.get("email"), "legacy", "BIND".equals(invite.get("purpose")),
         "bootstrap", "BOOTSTRAP".equals(invite.get("purpose")));
@@ -171,7 +172,7 @@ public class AccountLifecycle {
    * @param body 请求正文或待写入的业务 JSON
    */
   @Transactional(noRollbackFor = EmailVerificationService.InvalidCode.class)
-  public void activate(JsonNode body) {
+  public void activate(JsonNode body) { // 锁定并核对邀请，校验密码或历史身份后激活账号，按邀请用途处理管理员角色并记录审计。
     fields(body, "token", "code", "password", "confirmPassword", "legacyPassword");
     String password = password(body);
     String token = string(body, "token");
@@ -210,7 +211,7 @@ public class AccountLifecycle {
    * @param rawPassword 尚未校验或哈希的口令输入
    * @param displayName 对外展示名称
    */
-  void bootstrap(String rawEmail, String rawPassword, String displayName) {
+  void bootstrap(String rawEmail, String rawPassword, String displayName) { // 在首次引导状态和管理锁保护下准备管理员邀请，避免重复初始化已有管理员。
     if (accounts.bootstrapCompleted()) return;
     String mailbox = email(rawEmail);
     String password = password(obj("password", rawPassword, "confirmPassword", rawPassword));
@@ -260,7 +261,7 @@ public class AccountLifecycle {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   public Object issueInvitation(String userId, String newEmail, String name, String purpose,
-      String actor, String reason, String trace, String source) {
+      String actor, String reason, String trace, String source) { // 创建或更新教师、历史绑定等邀请，维护待激活账号、角色、摘要与有效期，并安排邮件投递。
     String mailbox;
     if (newEmail == null) {
       var previous = accounts.invitationByUser(userId);
@@ -312,7 +313,7 @@ public class AccountLifecycle {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String newToken() {
+  private String newToken() { // 生成安全随机邀请令牌，原文用于邮件链接，数据库仅保存摘要。
     byte[] bytes = new byte[32];
     random.nextBytes(bytes);
     return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -331,7 +332,7 @@ public class AccountLifecycle {
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
   private boolean deliverInvitation(String mailbox, String user, String token, String digest,
-      String actor, String reason, String trace) {
+      String actor, String reason, String trace) { // 发送邀请邮件并更新投递结果，失败时保留可重发状态。
     boolean sent;
     try {
       mail.send(mailbox, "研途 AI 账号激活邀请", "请在24小时内打开链接并验证邮箱："
@@ -355,7 +356,7 @@ public class AccountLifecycle {
    * @param body 请求正文或待写入的业务 JSON
    * @param ip 请求来源地址，用于发送或登录频率限制
    */
-  public void sendChange(String user, JsonNode body, String ip) {
+  public void sendChange(String user, JsonNode body, String ip) { // 为当前用户请求新邮箱变更验证码，检查目标邮箱可用性并限制发送。
     fields(body, "email", "currentPassword");
     var account = accounts.byId(user);
     auth.verifyPassword(account, credential(body, "currentPassword"));
@@ -374,7 +375,7 @@ public class AccountLifecycle {
    * @param trace 请求追踪标识，供日志和审计关联
    */
   @Transactional(noRollbackFor = EmailVerificationService.InvalidCode.class)
-  public void changeEmail(String user, JsonNode body, String trace) {
+  public void changeEmail(String user, JsonNode body, String trace) { // 消费新邮箱验证挑战，在事务内更新账号邮箱和认证版本并撤销旧凭证。
     fields(body, "email", "currentPassword", "code");
     var account = accounts.lockUser(user);
     auth.verifyPassword(account, credential(body, "currentPassword"));
@@ -392,7 +393,7 @@ public class AccountLifecycle {
           /**
            * 注册事务提交后动作，避免在数据库回滚时提前发送邮件或执行外部副作用。
            */
-          @Override public void afterCommit() {
+          @Override public void afterCommit() { // 注册事务提交后动作，避免在数据库回滚时提前发送邮件或执行外部副作用。
             try { mail.send(account.email(), "研途 AI 邮箱变更通知", "账号绑定邮箱已更换。"); }
             catch (ApiException e) {
               org.slf4j.LoggerFactory.getLogger(AccountLifecycle.class).warn("原邮箱变更通知发送失败");
@@ -407,7 +408,7 @@ public class AccountLifecycle {
    * @param token 访问凭证、随机邀请或锁持有者令牌，按流程使用
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  private Map<String,Object> validInvitation(String token) {
+  private Map<String,Object> validInvitation(String token) { // 检查邀请记录与过期时间是否仍满足使用条件，供邀请流程判断。
     if (!token.matches("[A-Za-z0-9_-]{43}")) throw invalidInvite();
     return checkedInvitation(accounts.invitationByToken(digest(token)));
   }
@@ -418,7 +419,7 @@ public class AccountLifecycle {
    * @param invite 待验证或投递的账号邀请记录
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  private Map<String,Object> checkedInvitation(Map<String,Object> invite) {
+  private Map<String,Object> checkedInvitation(Map<String,Object> invite) { // 查询并严格检查邀请令牌对应记录，不可用时返回统一邀请失效错误。
     if (invite == null || !"SENT".equals(invite.get("status"))
         || !expires(invite).isAfter(Instant.now())) throw invalidInvite();
     return invite;
@@ -430,7 +431,7 @@ public class AccountLifecycle {
    * @param invite 待验证或投递的账号邀请记录
    * @return 处理得到的 {@code Instant} 对象，供调用链后续步骤使用
    */
-  private Instant expires(Map<String,Object> invite) {
+  private Instant expires(Map<String,Object> invite) { // 解析邀请记录中的到期时间，供有效期检查与展示使用。
     return ((Timestamp) invite.get("expiresAt")).toInstant();
   }
 
@@ -445,7 +446,7 @@ public class AccountLifecycle {
    * @param reason 管理员操作原因或风险解释
    * @param trace 请求追踪标识，供日志和审计关联
    */
-  void audit(String actor, String action, String target, String before, String after, String reason, String trace) {
+  void audit(String actor, String action, String target, String before, String after, String reason, String trace) { // 生成安全审计记录，保存操作者、目标、动作、前后值、原因和请求追踪标识。
     accounts.audit(id(), actor, action, target, before, after, reason, trace);
   }
 
@@ -454,7 +455,7 @@ public class AccountLifecycle {
    *
    * @return 处理得到的 {@code ApiException} 对象，供调用链后续步骤使用
    */
-  private static ApiException invalidInvite() {
+  private static ApiException invalidInvite() { // 构造邀请无效或已过期的统一业务异常。
     return new ApiException(422, "INVALID_INVITATION", "邀请无效、已过期或已使用");
   }
 
@@ -464,7 +465,7 @@ public class AccountLifecycle {
    * @param token 访问凭证、随机邀请或锁持有者令牌，按流程使用
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private static String digest(String token) {
+  private static String digest(String token) { // 对邀请令牌计算摘要，供数据库检索和验证，避免持久化令牌原文。
     try {
       return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.US_ASCII)));
     } catch (java.security.NoSuchAlgorithmException e) {

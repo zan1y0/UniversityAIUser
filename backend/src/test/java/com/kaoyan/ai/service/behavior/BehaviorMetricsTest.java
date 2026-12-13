@@ -1,3 +1,6 @@
+/**
+ * 文件说明：行为指标计算测试，验证学习时长、正确率和快照数据来源。
+ */
 package com.kaoyan.ai.service.behavior;
 
 import static com.kaoyan.ai.common.Jsons.*;
@@ -10,7 +13,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class BehaviorMetricsTest {
-  private ObjectNode event(String name, String page, Object... props) {
+  private ObjectNode event(String name, String page, Object... props) { // 构造行为指标测试事件。
     ObjectNode node = obj();
     node.put("eventId", id());
     node.put("name", name);
@@ -21,7 +24,7 @@ class BehaviorMetricsTest {
   }
 
   @Test
-  void computesStudyMinutesAndAccuracy() {
+  void computesStudyMinutesAndAccuracy() { // 验证学习时长和作答正确率计算。
     List<ObjectNode> events = new ArrayList<>();
     events.add(event("page_leave", "/practice", "dwellMs", 600000L, "scrollPct", 80));
     for (int i = 0; i < 10; i++)
@@ -38,7 +41,7 @@ class BehaviorMetricsTest {
   }
 
   @Test
-  void snapshotCarriesDataSource() {
+  void snapshotCarriesDataSource() { // 验证行为快照携带数据来源。
     List<ObjectNode> events = new ArrayList<>();
     events.add(event("page_view", "/qa", "entry", "sidebar"));
     ObjectNode snapshot = BehaviorMetrics.snapshot(events, "user-1");

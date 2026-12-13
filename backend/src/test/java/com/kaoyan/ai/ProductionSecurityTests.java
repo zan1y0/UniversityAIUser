@@ -41,7 +41,7 @@ class ProductionSecurityTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void redirectsHttpAndServesSecureRequests() throws Exception {
+  @Test void redirectsHttpAndServesSecureRequests() throws Exception { // 验证生产配置将 HTTP 重定向到安全通道并正常处理 HTTPS 请求。
     mvc.perform(get("http://example.test/api/v1/session/csrf"))
         .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("https://example.test/api/v1/session/csrf"));
     mvc.perform(get("/api/v1/session/csrf").secure(true)).andExpect(status().isOk());
@@ -50,7 +50,7 @@ class ProductionSecurityTests {
   /**
    * 验证访问和刷新 Cookie 均包含生产所需安全属性。
    */
-  @Test void issuesBothCookiesWithAllProductionAttributes() {
+  @Test void issuesBothCookiesWithAllProductionAttributes() { // 验证访问和刷新 Cookie 均包含生产所需安全属性。
     String user = java.util.UUID.randomUUID().toString();
     accounts.insertAccount(user, user + "@example.test", "部署测试", "!test", "ENABLED", true, true);
     try {

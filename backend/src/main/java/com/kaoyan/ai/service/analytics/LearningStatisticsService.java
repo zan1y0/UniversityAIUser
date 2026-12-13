@@ -77,7 +77,7 @@ public class LearningStatisticsService {
    * @param clock 任务专用时钟（由配置时区决定）
    */
   public LearningStatisticsService(
-      LearningStatisticsMapper mapper, LearningStatisticsProperties properties, Clock clock) {
+      LearningStatisticsMapper mapper, LearningStatisticsProperties properties, Clock clock) { // 初始化LearningStatisticsService，保存依赖或初始数据。
     this.mapper = mapper;
     this.properties = properties;
     this.clock = clock;
@@ -88,7 +88,7 @@ public class LearningStatisticsService {
    *
    * @return 昨天（任务时区）
    */
-  public LocalDate previousDay() {
+  public LocalDate previousDay() { // 返回按任务时区计算的“前一天”。
     return LocalDate.now(clock).minusDays(1);
   }
 
@@ -102,7 +102,7 @@ public class LearningStatisticsService {
    * @param date 统计日期（按任务时区解释的自然日）
    * @return 本次执行结果摘要
    */
-  public LearningStatisticsRun run(LocalDate date) {
+  public LearningStatisticsRun run(LocalDate date) { // 统计指定自然日的数据。
     Objects.requireNonNull(date, "统计日期不能为空");
     LocalDate today = LocalDate.now(clock);
     if (date.isAfter(today)) {
@@ -231,7 +231,7 @@ public class LearningStatisticsService {
    * @param date 统计日期
    * @return 统计结果（createdAt/updatedAt 为 null，由数据库维护）
    */
-  DailyLearningStatistics calculate(String userId, LocalDate date) {
+  DailyLearningStatistics calculate(String userId, LocalDate date) { // 计算单个用户某天的统计结果，不写库。
     ZoneId zone = clock.getZone();
     Instant from = date.atStartOfDay(zone).toInstant();
     Instant to = date.plusDays(1).atStartOfDay(zone).toInstant();
@@ -257,7 +257,7 @@ public class LearningStatisticsService {
       Instant from,
       Instant to,
       List<String> attemptPayloads,
-      List<String> eventPayloads) {
+      List<String> eventPayloads) { // 按精确的 [from, to) 区间计算单个用户某天的统计结果。
     int answered = 0;
     int correct = 0;
     int wrong = 0;
@@ -310,7 +310,7 @@ public class LearningStatisticsService {
    * 计算学习事件在 [from, to) 内的并集毫秒数，重叠区间只计一次。
    */
   private long studyMillis(
-      String userId, Instant from, Instant to, List<String> eventPayloads) {
+      String userId, Instant from, Instant to, List<String> eventPayloads) { // 计算学习事件在 [from, to) 内的并集毫秒数，重叠区间只计一次。
     List<long[]> intervals = new ArrayList<>();
     for (String payload : eventPayloads) {
       JsonNode node = Jsons.parse(payload);
@@ -354,7 +354,7 @@ public class LearningStatisticsService {
   /**
    * 答题记录归日时间：优先 payload.createdAt，缺失时回退 submittedAt。
    */
-  private Instant attemptInstant(JsonNode node, String userId) {
+  private Instant attemptInstant(JsonNode node, String userId) { // 答题记录归日时间：优先 payload.createdAt，缺失时回退 submittedAt。
     Instant createdAt = optionalInstant(node, "createdAt", "答题记录", userId);
     if (createdAt != null) {
       return createdAt;
@@ -366,7 +366,7 @@ public class LearningStatisticsService {
     throw new IllegalStateException("答题记录缺少 createdAt/submittedAt，用户=" + userId);
   }
 
-  private Instant requiredInstant(JsonNode node, String field, String kind, String userId) {
+  private Instant requiredInstant(JsonNode node, String field, String kind, String userId) { // 读取必需的时间值，缺失或格式错误时拒绝统计。
     Instant value = optionalInstant(node, field, kind, userId);
     if (value == null) {
       throw new IllegalStateException(kind + "缺少字段 " + field + "，用户=" + userId);
@@ -374,7 +374,7 @@ public class LearningStatisticsService {
     return value;
   }
 
-  private Instant optionalInstant(JsonNode node, String field, String kind, String userId) {
+  private Instant optionalInstant(JsonNode node, String field, String kind, String userId) { // 读取可选的时间值。
     JsonNode value = node.get(field);
     if (value == null || value.isNull() || value.asText("").isBlank()) {
       return null;
@@ -391,7 +391,7 @@ public class LearningStatisticsService {
   /**
    * 抢占某天的执行权。主键冲突时尝试接管 FAILED 或超时 RUNNING 的记录。
    */
-  private boolean claim(LocalDate date, String token) {
+  private boolean claim(LocalDate date, String token) { // 抢占某天的执行权。
     try {
       return mapper.insertRun(TASK_NAME, date, token) == 1;
     } catch (DuplicateKeyException duplicate) {
@@ -408,7 +408,7 @@ public class LearningStatisticsService {
       int processed,
       int succeeded,
       int failed,
-      String reason) {
+      String reason) { // 写入本轮学习统计任务的执行结果。
     int rows =
         mapper.finishRun(TASK_NAME, date, token, status, processed, succeeded, failed, reason);
     if (rows != 1) {
@@ -423,7 +423,7 @@ public class LearningStatisticsService {
   /**
    * 单用户写入重试；只重试当前用户的 upsert，不重跑整批。
    */
-  private void upsertWithRetry(DailyLearningStatistics statistics) {
+  private void upsertWithRetry(DailyLearningStatistics statistics) { // 单用户写入重试。
     int retries = Math.max(0, properties.getRetryAttempts());
     RuntimeException last = null;
     for (int attempt = 0; attempt <= retries; attempt++) {
@@ -449,7 +449,7 @@ public class LearningStatisticsService {
     throw last;
   }
 
-  private void sleep(long millis) {
+  private void sleep(long millis) { // 等待重试间隔并处理中断。
     try {
       Thread.sleep(millis);
     } catch (InterruptedException error) {
@@ -458,14 +458,14 @@ public class LearningStatisticsService {
     }
   }
 
-  private int batchSize() {
+  private int batchSize() { // 返回学习统计使用的有效批次大小。
     return Math.min(1000, Math.max(1, properties.getBatchSize()));
   }
 
   /**
    * 把批量查询结果按 owner 分组，保持 SQL 返回顺序，供单用户精确归日。
    */
-  private static Map<String, List<String>> groupByOwner(List<OwnerPayload> rows) {
+  private static Map<String, List<String>> groupByOwner(List<OwnerPayload> rows) { // 把批量查询结果按 owner 分组，保持 SQL 返回顺序，供单用户精确归日。
     Map<String, List<String>> grouped = new HashMap<>();
     if (rows == null) {
       return grouped;
@@ -476,11 +476,11 @@ public class LearningStatisticsService {
     return grouped;
   }
 
-  private static long elapsedMillis(long startedNanos) {
+  private static long elapsedMillis(long startedNanos) { // 计算统计任务已经运行的毫秒数。
     return (System.nanoTime() - startedNanos) / 1_000_000L;
   }
 
-  private static String truncate(String value) {
+  private static String truncate(String value) { // 截断过长的统计错误信息。
     if (value == null) {
       return null;
     }
@@ -489,7 +489,7 @@ public class LearningStatisticsService {
         : value.substring(0, MAX_FAILURE_REASON_LENGTH);
   }
 
-  private static String rootMessage(Throwable error) {
+  private static String rootMessage(Throwable error) { // 提取根本异常的错误消息。
     Throwable cursor = error;
     while (cursor.getCause() != null && cursor.getCause() != cursor) {
       cursor = cursor.getCause();

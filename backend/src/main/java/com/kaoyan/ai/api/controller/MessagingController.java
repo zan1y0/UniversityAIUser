@@ -34,7 +34,7 @@ public class MessagingController {
    * @param sessions 请求身份和会话辅助服务
    * @param contract OpenAPI 契约注册及校验组件
    */
-  public MessagingController(MessagingService messages, SessionService sessions, ContractRegistry contract) {
+  public MessagingController(MessagingService messages, SessionService sessions, ContractRegistry contract) { // 初始化MessagingController，保存依赖或初始数据。
     this.messages = messages; this.sessions = sessions; this.contract = contract;
   }
   /**
@@ -46,7 +46,7 @@ public class MessagingController {
    * @param path 请求路径或资源路径
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String user(HttpServletRequest r, String operation, JsonNode body, Map<String,String> path) {
+  private String user(HttpServletRequest r, String operation, JsonNode body, Map<String,String> path) { // 读取当前已认证用户标识，作为好友、会话和通知的访问归属。
     contract.request(operation, body == null ? com.fasterxml.jackson.databind.node.NullNode.instance : body, path, r);
     contract.query(operation, r);
     r.setAttribute("messageOperation", operation);
@@ -59,7 +59,7 @@ public class MessagingController {
    * @param data 当前流程的业务数据
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  private ResponseEntity<?> ok(HttpServletRequest r, JsonNode data) {
+  private ResponseEntity<?> ok(HttpServletRequest r, JsonNode data) { // 封装消息业务成功结果，补充统一状态和请求追踪标识。
     var response = obj("code", "OK", "message", "操作成功", "data", data, "traceId", r.getAttribute("traceId"));
     contract.response((String) r.getAttribute("messageOperation"), response);
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response);
@@ -73,7 +73,8 @@ public class MessagingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @GetMapping("/overview") public ResponseEntity<?> overview(HttpServletRequest r) { return ok(r, messages.overview(user(r, "msg001", null, Map.of()))); }
+  @GetMapping("/overview") public ResponseEntity<?> overview(HttpServletRequest r) { // 未读数与消息状态摘要。
+     return ok(r, messages.overview(user(r, "msg001", null, Map.of()))); }
   /**
    * 按完整邮箱或用户 ID 查找好友；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code GET /api/v1/messages/users}；操作标识：{@code msg002}。</p>
@@ -85,7 +86,8 @@ public class MessagingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @GetMapping("/users") public ResponseEntity<?> users(@RequestParam(defaultValue="") String q, HttpServletRequest r) { return ok(r, messages.search(user(r, "msg002", null, Map.of()), q)); }
+  @GetMapping("/users") public ResponseEntity<?> users(@RequestParam(defaultValue="") String q, HttpServletRequest r) { // 按完整邮箱或用户 ID 查找好友。
+     return ok(r, messages.search(user(r, "msg002", null, Map.of()), q)); }
   /**
    * 查看通讯录；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code GET /api/v1/messages/friends}；操作标识：{@code msg003}。</p>
@@ -95,7 +97,8 @@ public class MessagingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @GetMapping("/friends") public ResponseEntity<?> friends(HttpServletRequest r) { return ok(r, messages.friends(user(r, "msg003", null, Map.of()))); }
+  @GetMapping("/friends") public ResponseEntity<?> friends(HttpServletRequest r) { // 查看通讯录。
+     return ok(r, messages.friends(user(r, "msg003", null, Map.of()))); }
   /**
    * 删除好友并保留历史；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code DELETE /api/v1/messages/friends/{id}}；操作标识：{@code msg004}。</p>
@@ -107,7 +110,8 @@ public class MessagingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @DeleteMapping("/friends/{id}") public ResponseEntity<?> remove(@PathVariable String id, HttpServletRequest r) { return ok(r, messages.removeFriend(user(r, "msg004", null, Map.of("id", id)), id)); }
+  @DeleteMapping("/friends/{id}") public ResponseEntity<?> remove(@PathVariable String id, HttpServletRequest r) { // 删除好友并保留历史。
+     return ok(r, messages.removeFriend(user(r, "msg004", null, Map.of("id", id)), id)); }
   /**
    * 查看收发好友申请；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code GET /api/v1/messages/requests}；操作标识：{@code msg005}。</p>
@@ -117,7 +121,8 @@ public class MessagingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @GetMapping("/requests") public ResponseEntity<?> requests(HttpServletRequest r) { return ok(r, messages.requests(user(r, "msg005", null, Map.of()))); }
+  @GetMapping("/requests") public ResponseEntity<?> requests(HttpServletRequest r) { // 查看收发好友申请。
+     return ok(r, messages.requests(user(r, "msg005", null, Map.of()))); }
   /**
    * 发送好友验证申请；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code POST /api/v1/messages/requests}；操作标识：{@code msg006}。</p>
@@ -130,7 +135,8 @@ public class MessagingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @PostMapping("/requests") public ResponseEntity<?> apply(@RequestBody JsonNode body, HttpServletRequest r) { return ok(r, messages.apply(user(r, "msg006", body, Map.of()), body)); }
+  @PostMapping("/requests") public ResponseEntity<?> apply(@RequestBody JsonNode body, HttpServletRequest r) { // 发送好友验证申请。
+     return ok(r, messages.apply(user(r, "msg006", body, Map.of()), body)); }
   /**
    * 接受或拒绝好友申请；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code POST /api/v1/messages/requests/{id}/respond}；操作标识：{@code msg007}。</p>
@@ -144,7 +150,8 @@ public class MessagingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @PostMapping("/requests/{id}/respond") public ResponseEntity<?> respond(@PathVariable String id, @RequestBody JsonNode body, HttpServletRequest r) { return ok(r, messages.respond(user(r, "msg007", body, Map.of("id", id)), id, body)); }
+  @PostMapping("/requests/{id}/respond") public ResponseEntity<?> respond(@PathVariable String id, @RequestBody JsonNode body, HttpServletRequest r) { // 接受或拒绝好友申请。
+     return ok(r, messages.respond(user(r, "msg007", body, Map.of("id", id)), id, body)); }
   /**
    * 查看最近会话及未读数；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code GET /api/v1/messages/conversations}；操作标识：{@code msg008}。</p>
@@ -154,7 +161,8 @@ public class MessagingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @GetMapping("/conversations") public ResponseEntity<?> conversations(HttpServletRequest r) { return ok(r, messages.conversations(user(r, "msg008", null, Map.of()))); }
+  @GetMapping("/conversations") public ResponseEntity<?> conversations(HttpServletRequest r) { // 查看最近会话及未读数。
+     return ok(r, messages.conversations(user(r, "msg008", null, Map.of()))); }
   /**
    * 分页读取私聊历史；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code GET /api/v1/messages/chats/{id}}；操作标识：{@code msg009}。</p>
@@ -169,7 +177,7 @@ public class MessagingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/chats/{id}") public ResponseEntity<?> history(@PathVariable String id,
-      @RequestParam(defaultValue="9223372036854775807") long before, @RequestParam(defaultValue="30") int limit, HttpServletRequest r) {
+      @RequestParam(defaultValue="9223372036854775807") long before, @RequestParam(defaultValue="30") int limit, HttpServletRequest r) { // 分页读取私聊历史。
     return ok(r, messages.history(user(r, "msg009", null, Map.of("id", id)), id, before, limit));
   }
   /**
@@ -185,7 +193,8 @@ public class MessagingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @PostMapping("/chats/{id}") public ResponseEntity<?> send(@PathVariable String id, @RequestBody JsonNode body, HttpServletRequest r) { return ok(r, messages.send(user(r, "msg010", body, Map.of("id", id)), id, body)); }
+  @PostMapping("/chats/{id}") public ResponseEntity<?> send(@PathVariable String id, @RequestBody JsonNode body, HttpServletRequest r) { // 向好友发送文字消息。
+     return ok(r, messages.send(user(r, "msg010", body, Map.of("id", id)), id, body)); }
   /**
    * 更新会话阅读位置；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code POST /api/v1/messages/chats/{id}/read}；操作标识：{@code msg011}。</p>
@@ -199,7 +208,8 @@ public class MessagingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @PostMapping("/chats/{id}/read") public ResponseEntity<?> readChat(@PathVariable String id, @RequestBody JsonNode body, HttpServletRequest r) { return ok(r, messages.readChat(user(r, "msg011", body, Map.of("id", id)), id, body)); }
+  @PostMapping("/chats/{id}/read") public ResponseEntity<?> readChat(@PathVariable String id, @RequestBody JsonNode body, HttpServletRequest r) { // 更新会话阅读位置。
+     return ok(r, messages.readChat(user(r, "msg011", body, Map.of("id", id)), id, body)); }
   /**
    * 分页查看教学通知；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code GET /api/v1/messages/notices}；操作标识：{@code msg012}。</p>
@@ -213,7 +223,8 @@ public class MessagingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/notices") public ResponseEntity<?> notices(@RequestParam(defaultValue="9223372036854775807") long before,
-      @RequestParam(defaultValue="30") int limit, HttpServletRequest r) { return ok(r, messages.notices(user(r, "msg012", null, Map.of()), before, limit)); }
+      @RequestParam(defaultValue="30") int limit, HttpServletRequest r) { // 分页查看教学通知。
+         return ok(r, messages.notices(user(r, "msg012", null, Map.of()), before, limit)); }
   /**
    * 阅读本人的教学通知；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code POST /api/v1/messages/notices/{id}/read}；操作标识：{@code msg013}。</p>
@@ -225,7 +236,8 @@ public class MessagingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @PostMapping("/notices/{id}/read") public ResponseEntity<?> readNotice(@PathVariable long id, HttpServletRequest r) { return ok(r, messages.readNotice(user(r, "msg013", null, Map.of("id", Long.toString(id))), id)); }
+  @PostMapping("/notices/{id}/read") public ResponseEntity<?> readNotice(@PathVariable long id, HttpServletRequest r) { // 阅读本人的教学通知。
+     return ok(r, messages.readNotice(user(r, "msg013", null, Map.of("id", Long.toString(id))), id)); }
   /**
    * 标记本人教学通知全部已读；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code POST /api/v1/messages/notices/read-all}；操作标识：{@code msg014}。</p>
@@ -236,5 +248,6 @@ public class MessagingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @PostMapping("/notices/read-all") public ResponseEntity<?> readAll(HttpServletRequest r) { return ok(r, messages.readAllNotices(user(r, "msg014", null, Map.of()))); }
+  @PostMapping("/notices/read-all") public ResponseEntity<?> readAll(HttpServletRequest r) { // 标记本人教学通知全部已读。
+     return ok(r, messages.readAllNotices(user(r, "msg014", null, Map.of()))); }
 }

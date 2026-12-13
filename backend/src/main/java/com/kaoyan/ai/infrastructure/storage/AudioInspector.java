@@ -26,7 +26,7 @@ public class AudioInspector {
    *
    * @param ffprobe 用于检测非 WAV 音频的 ffprobe 程序路径
    */
-  public AudioInspector(@Value("${app.ffprobe-executable:}") String ffprobe) {
+  public AudioInspector(@Value("${app.ffprobe-executable:}") String ffprobe) { // 初始化AudioInspector，保存依赖或初始数据。
     this.ffprobe = ffprobe;
   }
 
@@ -38,7 +38,7 @@ public class AudioInspector {
    * @param mime 识别或约定的媒体类型
    * @return 可解析音频的真实时长，单位秒
    */
-  public double duration(byte[] bytes, String mime) {
+  public double duration(byte[] bytes, String mime) { // 验证音频实际可解析性并取得秒数。
     if (mime.equals("audio/wav")) {
       try (AudioInputStream in = AudioSystem.getAudioInputStream(new ByteArrayInputStream(bytes))) {
         double seconds = (double) in.getFrameLength() / in.getFormat().getFrameRate();

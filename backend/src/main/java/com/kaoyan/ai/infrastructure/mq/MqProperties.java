@@ -79,7 +79,7 @@ public class MqProperties {
    *
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  public boolean isEnabled() {
+  public boolean isEnabled() { // 读取消息队列启用开关，决定是否连接代理和参与消息发布消费。
     return enabled;
   }
 
@@ -88,7 +88,7 @@ public class MqProperties {
    *
    * @param enabled 功能开关
    */
-  public void setEnabled(boolean enabled) {
+  public void setEnabled(boolean enabled) { // 设置消息队列启用开关，供配置绑定或结果映射使用。
     this.enabled = enabled;
   }
 
@@ -97,7 +97,7 @@ public class MqProperties {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String getJobExchange() {
+  public String getJobExchange() { // 读取任务交换机名称，供映射、序列化或配置使用。
     return jobExchange;
   }
 
@@ -106,7 +106,7 @@ public class MqProperties {
    *
    * @param jobExchange 后台任务交换机名称
    */
-  public void setJobExchange(String jobExchange) {
+  public void setJobExchange(String jobExchange) { // 设置任务交换机名称，供配置绑定或结果映射使用。
     this.jobExchange = jobExchange;
   }
 
@@ -115,7 +115,7 @@ public class MqProperties {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String getJobQueue() {
+  public String getJobQueue() { // 读取任务队列名称，供映射、序列化或配置使用。
     return jobQueue;
   }
 
@@ -124,7 +124,7 @@ public class MqProperties {
    *
    * @param jobQueue 后台任务队列名称
    */
-  public void setJobQueue(String jobQueue) {
+  public void setJobQueue(String jobQueue) { // 设置任务队列名称，供配置绑定或结果映射使用。
     this.jobQueue = jobQueue;
   }
 
@@ -133,7 +133,7 @@ public class MqProperties {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String getJobRoutingKey() {
+  public String getJobRoutingKey() { // 读取任务消息路由键，供映射、序列化或配置使用。
     return jobRoutingKey;
   }
 
@@ -142,7 +142,7 @@ public class MqProperties {
    *
    * @param jobRoutingKey 任务通知路由键
    */
-  public void setJobRoutingKey(String jobRoutingKey) {
+  public void setJobRoutingKey(String jobRoutingKey) { // 设置任务消息路由键，供配置绑定或结果映射使用。
     this.jobRoutingKey = jobRoutingKey;
   }
 
@@ -151,7 +151,7 @@ public class MqProperties {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String getDeadLetterExchange() {
+  public String getDeadLetterExchange() { // 读取死信交换机名称，供映射、序列化或配置使用。
     return deadLetterExchange;
   }
 
@@ -160,7 +160,7 @@ public class MqProperties {
    *
    * @param deadLetterExchange 死信交换机名称
    */
-  public void setDeadLetterExchange(String deadLetterExchange) {
+  public void setDeadLetterExchange(String deadLetterExchange) { // 设置死信交换机名称，供配置绑定或结果映射使用。
     this.deadLetterExchange = deadLetterExchange;
   }
 
@@ -169,7 +169,7 @@ public class MqProperties {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String getDeadLetterQueue() {
+  public String getDeadLetterQueue() { // 读取死信队列名称，供映射、序列化或配置使用。
     return deadLetterQueue;
   }
 
@@ -178,7 +178,7 @@ public class MqProperties {
    *
    * @param deadLetterQueue 死信队列名称
    */
-  public void setDeadLetterQueue(String deadLetterQueue) {
+  public void setDeadLetterQueue(String deadLetterQueue) { // 设置死信队列名称，供配置绑定或结果映射使用。
     this.deadLetterQueue = deadLetterQueue;
   }
 
@@ -187,7 +187,7 @@ public class MqProperties {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String getDeadLetterRoutingKey() {
+  public String getDeadLetterRoutingKey() { // 读取死信路由键，供映射、序列化或配置使用。
     return deadLetterRoutingKey;
   }
 
@@ -196,7 +196,7 @@ public class MqProperties {
    *
    * @param deadLetterRoutingKey 死信路由键
    */
-  public void setDeadLetterRoutingKey(String deadLetterRoutingKey) {
+  public void setDeadLetterRoutingKey(String deadLetterRoutingKey) { // 设置死信路由键，供配置绑定或结果映射使用。
     this.deadLetterRoutingKey = deadLetterRoutingKey;
   }
 
@@ -205,7 +205,7 @@ public class MqProperties {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String getEventExchange() {
+  public String getEventExchange() { // 读取事件广播交换机名称，供映射、序列化或配置使用。
     return eventExchange;
   }
 
@@ -214,7 +214,7 @@ public class MqProperties {
    *
    * @param eventExchange 跨实例事件交换机名称
    */
-  public void setEventExchange(String eventExchange) {
+  public void setEventExchange(String eventExchange) { // 设置事件广播交换机名称，供配置绑定或结果映射使用。
     this.eventExchange = eventExchange;
   }
 
@@ -223,7 +223,7 @@ public class MqProperties {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String getEventRoutingKey() {
+  public String getEventRoutingKey() { // 读取事件广播路由键，供映射、序列化或配置使用。
     return eventRoutingKey;
   }
 
@@ -232,7 +232,7 @@ public class MqProperties {
    *
    * @param eventRoutingKey 事件广播路由键
    */
-  public void setEventRoutingKey(String eventRoutingKey) {
+  public void setEventRoutingKey(String eventRoutingKey) { // 设置事件广播路由键，供配置绑定或结果映射使用。
     this.eventRoutingKey = eventRoutingKey;
   }
 
@@ -241,7 +241,7 @@ public class MqProperties {
    *
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    */
-  public long getSafetyScanMillis() {
+  public long getSafetyScanMillis() { // 读取数据库兜底扫描间隔毫秒数，供映射、序列化或配置使用。
     return safetyScanMillis;
   }
 
@@ -250,7 +250,7 @@ public class MqProperties {
    *
    * @param safetyScanMillis 数据库兜底扫描间隔，单位毫秒
    */
-  public void setSafetyScanMillis(long safetyScanMillis) {
+  public void setSafetyScanMillis(long safetyScanMillis) { // 设置数据库兜底扫描间隔毫秒数，供配置绑定或结果映射使用。
     this.safetyScanMillis = safetyScanMillis;
   }
 
@@ -259,14 +259,14 @@ public class MqProperties {
    *
    * @return 消费者是否可用
    */
-  public boolean isConsumerActive() {
+  public boolean isConsumerActive() { // 读取消费者是否已连接并启动。
     return consumerActive;
   }
 
   /**
    * 标记消费者已成功连接并启动，供兜底轮询降频。
    */
-  public void markConsumerActive() {
+  public void markConsumerActive() { // 标记消费者已成功连接并启动，供兜底轮询降频。
     this.consumerActive = true;
   }
 }

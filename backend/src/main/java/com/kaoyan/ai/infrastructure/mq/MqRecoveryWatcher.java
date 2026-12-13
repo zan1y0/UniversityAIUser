@@ -84,7 +84,7 @@ public class MqRecoveryWatcher {
       RabbitListenerEndpointRegistry registry,
       ChatRealtimeGateway chat,
       @Qualifier("mqEventQueue") Queue eventQueue,
-      @Value("${app.mq.readiness-check-millis:15000}") long maxDelayMillis) {
+      @Value("${app.mq.readiness-check-millis:15000}") long maxDelayMillis) { // 初始化MqRecoveryWatcher，保存依赖或初始数据。
     this.connectionFactory = connectionFactory;
     this.admin = admin;
     this.registry = registry;
@@ -97,7 +97,7 @@ public class MqRecoveryWatcher {
        *
        * @param connection 新建的连接
        */
-      @Override public void onCreate(Connection connection) {
+      @Override public void onCreate(Connection connection) { // 连接建立（含 broker 恢复后的重建）：尽快确认本实例消费者是否已经注册。
         scheduleCheck(100L);
       }
 
@@ -106,7 +106,7 @@ public class MqRecoveryWatcher {
        *
        * @param connection 已关闭的连接
        */
-      @Override public void onClose(Connection connection) {
+      @Override public void onClose(Connection connection) { // 连接断开：只有“原本已就绪”的断开才算一次新的中断，避免探测性连接关闭反复推进代数。
         if (state.ready()) {
           long epoch = state.connectionLost();
           log.warn("RabbitMQ 连接中断（epoch={}），恢复后会自动向本实例聊天连接补发同步信号", epoch);
@@ -120,18 +120,18 @@ public class MqRecoveryWatcher {
    * 应用就绪后做一次启动检查：若 MQ 早已可用，也要补发一次同步，覆盖启动前的空档。
    */
   @EventListener(ApplicationReadyEvent.class)
-  public void checkOnStartup() {
+  public void checkOnStartup() { // 应用就绪后做一次启动检查：若 MQ 早已可用，也要补发一次同步，覆盖启动前的空档。
     scheduleCheck(300L);
   }
 
   /** 合并重复调度：已有待执行的检查时不再新增。 */
-  private synchronized void scheduleCheck(long delay) {
+  private synchronized void scheduleCheck(long delay) { // 合并重复调度：已有待执行的检查时不再新增。
     if (pending != null && !pending.isDone()) return;
     pending = scheduler.schedule(this::check, Math.max(0L, delay), TimeUnit.MILLISECONDS);
   }
 
   /** 单线程执行检查，避免连接回调与退避定时器并发探测。包级可见便于单元测试直接驱动。 */
-  void check() {
+  void check() { // 单线程执行检查，避免连接回调与退避定时器并发探测。
     if (!checking.compareAndSet(false, true)) return;
     // 当前任务自身就是 pending：运行期间 isDone() 仍为 false，若不清空，失败分支的重新调度会被合并逻辑吞掉，
     // 探测就只跑一次、永远等不到 broker 恢复。
@@ -162,7 +162,7 @@ public class MqRecoveryWatcher {
   }
 
   /** 启动 broker 时可能晚于应用启动：监听容器未运行时补一次启动。 */
-  private void startConsumersIfNeeded() {
+  private void startConsumersIfNeeded() { // 启动 broker 时可能晚于应用启动：监听容器未运行时补一次启动。
     try {
       boolean stopped = registry.getListenerContainers().stream().anyMatch(container -> !container.isRunning());
       if (stopped) registry.start();
@@ -172,7 +172,7 @@ public class MqRecoveryWatcher {
   }
 
   /** 就绪条件：本实例的匿名广播队列存在且至少有一个消费者，说明绑定与监听容器都已恢复。 */
-  private boolean consumersReady() {
+  private boolean consumersReady() { // 就绪条件：本实例的匿名广播队列存在且至少有一个消费者，说明绑定与监听容器都已恢复。
     AmqpAdmin amqp = admin.getIfAvailable();
     if (amqp == null) return false;
     try {
@@ -185,7 +185,7 @@ public class MqRecoveryWatcher {
   }
 
   /** 指数退避：500ms、1s、2s、4s、8s，上限由配置决定。 */
-  private synchronized long nextDelay() {
+  private synchronized long nextDelay() { // 指数退避：500ms、1s、2s、4s、8s，上限由配置决定。
     long delay = 500L << Math.min(attempts, 5);
     attempts++;
     return Math.min(delay, maxDelayMillis);
@@ -193,7 +193,7 @@ public class MqRecoveryWatcher {
 
   /** 关闭调度线程，避免应用停止后仍在探测。 */
   @PreDestroy
-  void shutdown() {
+  void shutdown() { // 关闭调度线程，避免应用停止后仍在探测。
     scheduler.shutdownNow();
   }
 }

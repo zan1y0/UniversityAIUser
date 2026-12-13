@@ -23,7 +23,7 @@ public class PredictionResultRepository {
    *
    * @param jdbc Spring JDBC 数据库访问组件
    */
-  public PredictionResultRepository(JdbcTemplate jdbc) {
+  public PredictionResultRepository(JdbcTemplate jdbc) { // 初始化PredictionResultRepository，保存依赖或初始数据。
     this.jdbc = jdbc;
   }
 
@@ -39,7 +39,7 @@ public class PredictionResultRepository {
    * @param result 当前步骤返回的业务或模型结果
    */
   public void save(String user, String subject, String operation, String version,
-      long latency, boolean cacheHit, JsonNode result) {
+      long latency, boolean cacheHit, JsonNode result) { // 在当前事务中保存对应业务记录，保持调用方传入的用户和资源关联。
     jdbc.update("INSERT INTO kt_prediction_results "
         + "(id,user_id,subject_id,operation_id,algorithm_version,latency_ms,cache_hit,result_json) "
         + "VALUES (?,?,?,?,?,?,?,?)", UUID.randomUUID().toString(), user, subject, operation,

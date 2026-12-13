@@ -42,7 +42,7 @@ public class DailyLearningStatisticsTask {
    * @param service 每日学习统计业务服务
    * @param clock 任务专用时钟
    */
-  public DailyLearningStatisticsTask(LearningStatisticsService service, Clock clock) {
+  public DailyLearningStatisticsTask(LearningStatisticsService service, Clock clock) { // 初始化DailyLearningStatisticsTask，保存依赖或初始数据。
     this.service = service;
     this.clock = clock;
   }
@@ -56,7 +56,7 @@ public class DailyLearningStatisticsTask {
   @Scheduled(
       cron = "${app.task.learning-statistics.cron:0 0 2 * * ?}",
       zone = "${app.task.learning-statistics.zone:Asia/Shanghai}")
-  public void runDaily() {
+  public void runDaily() { // 每天按配置的 Cron 统计前一天。
     LocalDate date = service.previousDay();
     log.info(
         "每日学习统计任务开始：触发时间={}，时区={}，统计日期={}",
@@ -91,7 +91,7 @@ public class DailyLearningStatisticsTask {
    * @param date 统计日期
    * @return 本次执行结果
    */
-  public LearningStatisticsRun runForDate(LocalDate date) {
+  public LearningStatisticsRun runForDate(LocalDate date) { // 手动触发指定日期统计，供测试、运维补跑或接口调用。
     return service.run(date);
   }
 }

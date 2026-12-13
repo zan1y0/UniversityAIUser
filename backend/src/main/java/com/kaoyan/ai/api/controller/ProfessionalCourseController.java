@@ -31,7 +31,7 @@ public class ProfessionalCourseController {
    * @param files 文件存储与内容校验服务
    * @param events 持久化事件发布和 SSE 推送服务
    */
-  public ProfessionalCourseController(ApiExecutor api, FileService files, EventService events) {
+  public ProfessionalCourseController(ApiExecutor api, FileService files, EventService events) { // 初始化ProfessionalCourseController，保存依赖或初始数据。
     this.api = api;
     this.files = files;
     this.events = events;
@@ -53,7 +53,7 @@ public class ProfessionalCourseController {
   public ResponseEntity<?> op031(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 获取专业课学科配置。
     return api.execute("op031", paths, body, request);
   }
 
@@ -73,7 +73,7 @@ public class ProfessionalCourseController {
   public ResponseEntity<?> op032(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 专业课知识体系。
     return api.execute("op032", paths, body, request);
   }
 
@@ -94,7 +94,7 @@ public class ProfessionalCourseController {
   public ResponseEntity<?> op033(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 参考书章节讲解。
     return api.execute("op033", paths, body, request);
   }
 
@@ -114,7 +114,7 @@ public class ProfessionalCourseController {
   public ResponseEntity<?> op034(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 专业课历年真题。
     return api.execute("op034", paths, body, request);
   }
 
@@ -135,7 +135,7 @@ public class ProfessionalCourseController {
   public ResponseEntity<?> op035(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 专业课真题分层讲解。
     return api.execute("op035", paths, body, request);
   }
 
@@ -156,7 +156,7 @@ public class ProfessionalCourseController {
   public ResponseEntity<?> op036(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 专业课考点预测。
     return api.execute("op036", paths, body, request);
   }
 }

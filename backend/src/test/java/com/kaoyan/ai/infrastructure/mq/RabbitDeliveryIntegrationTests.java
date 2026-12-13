@@ -47,12 +47,13 @@ class RabbitDeliveryIntegrationTests {
   /**
    * 清理真实消息队列测试创建的队列、连接或消息状态。
    */
-  @BeforeEach void clean() { admin.purgeQueue(properties.getDeadLetterQueue(), false); }
+  @BeforeEach void clean() { // 清理真实消息队列测试创建的队列、连接或消息状态。
+     admin.purgeQueue(properties.getDeadLetterQueue(), false); }
 
   /**
    * 验证生产消息能被真实消费者执行。
    */
-  @Test void 生产消息能被真实消费者执行() {
+  @Test void 生产消息能被真实消费者执行() { // 验证生产消息能被真实消费者执行。
     String job = UUID.randomUUID().toString();
     publisher.onJobQueued(new JobQueued("test-user", job));
     verify(worker, timeout(8000)).executeFromQueue("test-user", job);
@@ -61,7 +62,7 @@ class RabbitDeliveryIntegrationTests {
   /**
    * 验证业务失败重试三次后进入死信队列。
    */
-  @Test void 业务失败重试三次后进入死信队列() {
+  @Test void 业务失败重试三次后进入死信队列() { // 验证业务失败重试三次后进入死信队列。
     String job = UUID.randomUUID().toString();
     doThrow(new IllegalStateException("simulated business failure")).when(worker).executeFromQueue("test-user", job);
     publisher.onJobQueued(new JobQueued("test-user", job));
@@ -73,7 +74,7 @@ class RabbitDeliveryIntegrationTests {
   /**
    * 验证广播到每个实例的独立队列。
    */
-  @Test void 广播到每个实例的独立队列() {
+  @Test void 广播到每个实例的独立队列() { // 验证广播到每个实例的独立队列。
     var second = new AnonymousQueue();
     admin.declareQueue(second);
     admin.declareBinding(BindingBuilder.bind(second).to(new TopicExchange(properties.getEventExchange()))
@@ -92,7 +93,7 @@ class RabbitDeliveryIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void 无法路由的消息会收到退回且发布确认可等待() throws Exception {
+  @Test void 无法路由的消息会收到退回且发布确认可等待() throws Exception { // 验证无法路由的消息会收到退回且发布确认可等待。
     String exchange = "test.unroutable." + UUID.randomUUID();
     admin.declareExchange(new DirectExchange(exchange));
     try {
@@ -107,7 +108,7 @@ class RabbitDeliveryIntegrationTests {
   /**
    * 验证事务回滚不广播提交后才广播。
    */
-  @Test void 事务回滚不广播提交后才广播() {
+  @Test void 事务回滚不广播提交后才广播() { // 验证事务回滚不广播提交后才广播。
     var tx = new TransactionTemplate(transactions);
     tx.executeWithoutResult(status -> {
       publisher.broadcastEvent("rollback-user", "event-rollback");

@@ -62,7 +62,7 @@ public class BehaviorRabbitProperties {
    *
    * @return true 表示启用发布与消费
    */
-  public boolean isEnabled() {
+  public boolean isEnabled() { // 读取队列启用开关。
     return enabled;
   }
 
@@ -71,7 +71,7 @@ public class BehaviorRabbitProperties {
    *
    * @param enabled 功能开关
    */
-  public void setEnabled(boolean enabled) {
+  public void setEnabled(boolean enabled) { // 设置队列启用开关，供配置绑定使用。
     this.enabled = enabled;
   }
 
@@ -80,7 +80,7 @@ public class BehaviorRabbitProperties {
    *
    * @return 交换机名称
    */
-  public String getExchange() {
+  public String getExchange() { // 读取交换机名称。
     return exchange;
   }
 
@@ -89,7 +89,7 @@ public class BehaviorRabbitProperties {
    *
    * @param exchange 交换机名称
    */
-  public void setExchange(String exchange) {
+  public void setExchange(String exchange) { // 设置交换机名称，供配置绑定使用。
     this.exchange = exchange;
   }
 
@@ -98,7 +98,7 @@ public class BehaviorRabbitProperties {
    *
    * @return 路由键
    */
-  public String getRoutingKey() {
+  public String getRoutingKey() { // 读取路由键。
     return routingKey;
   }
 
@@ -107,7 +107,7 @@ public class BehaviorRabbitProperties {
    *
    * @param routingKey 路由键
    */
-  public void setRoutingKey(String routingKey) {
+  public void setRoutingKey(String routingKey) { // 设置路由键，供配置绑定使用。
     this.routingKey = routingKey;
   }
 
@@ -116,7 +116,7 @@ public class BehaviorRabbitProperties {
    *
    * @return 队列名称
    */
-  public String getEventQueue() {
+  public String getEventQueue() { // 读取应用侧落库队列名称。
     return eventQueue;
   }
 
@@ -125,7 +125,7 @@ public class BehaviorRabbitProperties {
    *
    * @param eventQueue 队列名称
    */
-  public void setEventQueue(String eventQueue) {
+  public void setEventQueue(String eventQueue) { // 设置应用侧落库队列名称，供配置绑定使用。
     this.eventQueue = eventQueue;
   }
 
@@ -134,7 +134,7 @@ public class BehaviorRabbitProperties {
    *
    * @return 队列名称
    */
-  public String getFlinkQueue() {
+  public String getFlinkQueue() { // 读取实时计算侧队列名称。
     return flinkQueue;
   }
 
@@ -143,7 +143,7 @@ public class BehaviorRabbitProperties {
    *
    * @param flinkQueue 队列名称
    */
-  public void setFlinkQueue(String flinkQueue) {
+  public void setFlinkQueue(String flinkQueue) { // 设置实时计算侧队列名称，供配置绑定使用。
     this.flinkQueue = flinkQueue;
   }
 
@@ -152,7 +152,7 @@ public class BehaviorRabbitProperties {
    *
    * @return 死信交换机名称
    */
-  public String getDeadLetterExchange() {
+  public String getDeadLetterExchange() { // 读取死信交换机名称。
     return deadLetterExchange;
   }
 
@@ -161,7 +161,7 @@ public class BehaviorRabbitProperties {
    *
    * @param deadLetterExchange 死信交换机名称
    */
-  public void setDeadLetterExchange(String deadLetterExchange) {
+  public void setDeadLetterExchange(String deadLetterExchange) { // 设置死信交换机名称，供配置绑定使用。
     this.deadLetterExchange = deadLetterExchange;
   }
 
@@ -170,7 +170,7 @@ public class BehaviorRabbitProperties {
    *
    * @return 死信队列名称
    */
-  public String getDeadLetterQueue() {
+  public String getDeadLetterQueue() { // 读取死信队列名称。
     return deadLetterQueue;
   }
 
@@ -179,7 +179,7 @@ public class BehaviorRabbitProperties {
    *
    * @param deadLetterQueue 死信队列名称
    */
-  public void setDeadLetterQueue(String deadLetterQueue) {
+  public void setDeadLetterQueue(String deadLetterQueue) { // 设置死信队列名称，供配置绑定使用。
     this.deadLetterQueue = deadLetterQueue;
   }
 
@@ -188,7 +188,7 @@ public class BehaviorRabbitProperties {
    *
    * @return 死信路由键
    */
-  public String getDeadLetterRoutingKey() {
+  public String getDeadLetterRoutingKey() { // 读取死信路由键。
     return deadLetterRoutingKey;
   }
 
@@ -197,7 +197,7 @@ public class BehaviorRabbitProperties {
    *
    * @param deadLetterRoutingKey 死信路由键
    */
-  public void setDeadLetterRoutingKey(String deadLetterRoutingKey) {
+  public void setDeadLetterRoutingKey(String deadLetterRoutingKey) { // 设置死信路由键，供配置绑定使用。
     this.deadLetterRoutingKey = deadLetterRoutingKey;
   }
 }

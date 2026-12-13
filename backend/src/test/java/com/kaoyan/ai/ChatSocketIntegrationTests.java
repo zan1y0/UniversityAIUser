@@ -91,7 +91,7 @@ class ChatSocketIntegrationTests {
    * @param teacher 是否创建教师账号
    * @return 用户 ID
    */
-  String account(boolean teacher) {
+  String account(boolean teacher) { // 创建带指定角色的测试账号。
     String user = id(), name = "chat_" + user.substring(0, 8);
     var account = new UserAccount(user, name, name, new BCryptPasswordEncoder(4).encode(PASSWORD));
     if (teacher) users.createTeacher(account); else users.create(account);
@@ -100,7 +100,7 @@ class ChatSocketIntegrationTests {
     return user;
   }
 
-  MvcResult request(Client client, String method, String path, JsonNode body, int expected) throws Exception {
+  MvcResult request(Client client, String method, String path, JsonNode body, int expected) throws Exception { // 发起测试 HTTP 请求并返回响应。
     var req = org.springframework.test.web.servlet.request.MockMvcRequestBuilders
         .request(HttpMethod.valueOf(method), "/api/v1" + path);
     req.with(r -> { r.setRemoteAddr(client.ip); return r; });
@@ -116,11 +116,11 @@ class ChatSocketIntegrationTests {
     return result;
   }
 
-  JsonNode data(Client c, String method, String path, JsonNode body, int expected) throws Exception {
+  JsonNode data(Client c, String method, String path, JsonNode body, int expected) throws Exception { // 提取测试响应中的业务数据。
     return parse(request(c, method, path, body, expected).getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data");
   }
 
-  Client login(String user) throws Exception {
+  Client login(String user) throws Exception { // 登录测试账号并获取认证信息。
     var c = new Client();
     c.csrf = data(c, "GET", "/session/csrf", null, 200).path("token").asText();
     data(c, "POST", "/auth/login", obj("email", user + "@example.test", "password", PASSWORD), 200);
@@ -128,12 +128,12 @@ class ChatSocketIntegrationTests {
     return c;
   }
 
-  void befriend() throws Exception {
+  void befriend() throws Exception { // 为聊天测试建立双方好友关系。
     String id = data(s, "POST", "/messages/requests", obj("userId", peer, "greeting", "一起学习吧"), 200).path("id").asText();
     data(p, "POST", "/messages/requests/" + id + "/respond", obj("accept", true), 200);
   }
 
-  @BeforeEach void setup() throws Exception {
+  @BeforeEach void setup() throws Exception { // 初始化聊天连接集成测试所需数据和客户端。
     student = account(false); peer = account(false); teacher = account(true);
     s = login(student); p = login(peer); t = login(teacher);
   }
@@ -141,17 +141,19 @@ class ChatSocketIntegrationTests {
   /** 收集指定队列下发的 JSON 帧。 */
   static class Inbox implements StompFrameHandler {
     final BlockingQueue<JsonNode> items = new LinkedBlockingQueue<>();
-    @Override public Type getPayloadType(StompHeaders headers) { return JsonNode.class; }
-    @Override public void handleFrame(StompHeaders headers, Object payload) { items.add((JsonNode) payload); }
-    JsonNode poll() throws InterruptedException {
+    @Override public Type getPayloadType(StompHeaders headers) { // 返回测试订阅消息的载荷类型。
+       return JsonNode.class; }
+    @Override public void handleFrame(StompHeaders headers, Object payload) { // 接收 STOMP 帧并放入测试收件队列。
+       items.add((JsonNode) payload); }
+    JsonNode poll() throws InterruptedException { // 从测试收件队列等待并取出一条消息。
       return items.poll(8, TimeUnit.SECONDS);
     }
-    JsonNode next() throws InterruptedException {
+    JsonNode next() throws InterruptedException { // 等待并读取符合条件的下一条测试消息。
       var node = poll();
       assertNotNull(node, "等待实时推送超时");
       return node;
     }
-    JsonNode next(String type) throws InterruptedException {
+    JsonNode next(String type) throws InterruptedException { // 等待并读取符合条件的下一条测试消息。
       long until = System.currentTimeMillis() + 8000;
       while (System.currentTimeMillis() < until) {
         var node = items.poll(500, TimeUnit.MILLISECONDS);
@@ -165,7 +167,7 @@ class ChatSocketIntegrationTests {
   /** 一条已连接并完成订阅的测试连接。 */
   static class Link {
     StompSession session; Inbox messages; Inbox acks; Inbox events; Inbox presence;
-    void close() {
+    void close() { // 关闭测试聊天连接并清理资源。
       if (session != null && session.isConnected()) session.disconnect();
     }
   }
@@ -177,7 +179,7 @@ class ChatSocketIntegrationTests {
    * @return 已就绪的连接
    * @throws Exception 握手或订阅失败时抛出
    */
-  Link open(Client client) throws Exception {
+  Link open(Client client) throws Exception { // 用登录得到的 AUTH_TOKEN 作为 Bearer 凭证建立 WebSocket 连接并订阅个人队列。
     var links = new WebSocketStompClient(new StandardWebSocketClient());
     links.setMessageConverter(
         new CompositeMessageConverter(java.util.List.of(new StringMessageConverter(), new MappingJackson2MessageConverter())));
@@ -185,7 +187,8 @@ class ChatSocketIntegrationTests {
     headers.add(HttpHeaders.AUTHORIZATION, "Bearer " + client.cookie.getValue());
     var link = new Link();
     link.session = links.connectAsync("ws://127.0.0.1:" + port + "/api/v1/ws", headers, new StompSessionHandlerAdapter() {
-      @Override public void handleTransportError(StompSession session, Throwable exception) { /* 测试中由断言兜底 */ }
+      @Override public void handleTransportError(StompSession session, Throwable exception) { // 记录测试连接的传输错误。
+         /* 测试中由断言兜底 */ }
     }).get(10, TimeUnit.SECONDS);
     link.messages = subscribe(link.session, "/user/queue/messages");
     link.acks = subscribe(link.session, "/user/queue/acks");
@@ -194,20 +197,21 @@ class ChatSocketIntegrationTests {
     return link;
   }
 
-  Inbox subscribe(StompSession session, String destination) {
+  Inbox subscribe(StompSession session, String destination) { // 建立测试用户的 STOMP 消息订阅。
     var inbox = new Inbox();
     session.subscribe(destination, inbox);
     return inbox;
   }
 
-  void send(Link link, String peerId, String clientId, String content) {
+  void send(Link link, String peerId, String clientId, String content) { // 发送测试聊天消息。
     var out = new StompHeaders();
     out.setDestination("/app/chat.send");
     out.setContentType(MediaType.TEXT_PLAIN);
     link.session.send(out, "{\"peerId\":\"" + peerId + "\",\"clientId\":\"" + clientId + "\",\"content\":\"" + content + "\"}");
   }
 
-  JsonNode ack(Link link) throws InterruptedException { return link.acks.next(); }
+  JsonNode ack(Link link) throws InterruptedException { // 等待并读取测试消息的业务确认。
+     return link.acks.next(); }
 
   /**
    * 验证 A/B 双向直接收到正文，发送方其它设备同步收到同一条消息，ACK 携带数据库消息 ID，
@@ -215,7 +219,7 @@ class ChatSocketIntegrationTests {
    *
    * @throws Exception 连接或断言失败时抛出
    */
-  @Test void bothDirectionsAndMultiDeviceSync() throws Exception {
+  @Test void bothDirectionsAndMultiDeviceSync() throws Exception { // 验证 A/B 双向直接收到正文，发送方其它设备同步收到同一条消息，ACK 携带数据库消息 ID， 正文帧带发送者展示信息。
     befriend();
     var senderA = open(s);
     var senderB = open(s);          // 发送方的第二台设备
@@ -261,7 +265,7 @@ class ChatSocketIntegrationTests {
    *
    * @throws Exception 连接或断言失败时抛出
    */
-  @Test void idempotentRetryReturnsOriginalAndConflictIsRejected() throws Exception {
+  @Test void idempotentRetryReturnsOriginalAndConflictIsRejected() throws Exception { // 验证同一 clientId 重试返回原消息且不重复推送。
     befriend();
     var sender = open(s);
     var receiver = open(p);
@@ -303,7 +307,7 @@ class ChatSocketIntegrationTests {
    *
    * @throws Exception 连接或断言失败时抛出
    */
-  @Test void nonFriendSendsAndUnauthorizedSubscriptionsAreRejected() throws Exception {
+  @Test void nonFriendSendsAndUnauthorizedSubscriptionsAreRejected() throws Exception { // 验证非好友发送被拒绝（nak、不可重试），越权订阅与直接向 Broker 队列订阅会被断开连接。
     befriend();
     var sender = open(s);
     try {
@@ -342,7 +346,7 @@ class ChatSocketIntegrationTests {
    *
    * @throws Exception 连接或断言失败时抛出
    */
-  @Test void presenceAndReadEventsReachFriendsOnly() throws Exception {
+  @Test void presenceAndReadEventsReachFriendsOnly() throws Exception { // 验证好友能收到在线状态变化与已读事件，已读帧带 readerId 区分方向，在线状态只发给好友。
     befriend();
     var watcher = open(p);
     try {
@@ -385,7 +389,7 @@ class ChatSocketIntegrationTests {
    *
    * @throws Exception 连接或断言失败时抛出
    */
-  @Test void offlineMessagesAreRecoverableAfterReconnect() throws Exception {
+  @Test void offlineMessagesAreRecoverableAfterReconnect() throws Exception { // 验证离线期间提交的消息在重连后可以从数据库补拉，不依赖推送成功。
     befriend();
     var sender = open(s);
     try {
@@ -411,7 +415,7 @@ class ChatSocketIntegrationTests {
    *
    * @throws Exception 连接或断言失败时抛出
    */
-  @Test void revokedTokenIsRejectedOnExistingConnection() throws Exception {
+  @Test void revokedTokenIsRejectedOnExistingConnection() throws Exception { // 验证令牌被退出撤销后，既有连接在下一次受保护操作前就被识别并关闭，不能再发送。
     befriend();
     var sender = open(s);
     try {
@@ -436,7 +440,7 @@ class ChatSocketIntegrationTests {
    *
    * @throws Exception 连接或断言失败时抛出
    */
-  @Test void teachingNoticesArriveWithoutRabbitMq() throws Exception {
+  @Test void teachingNoticesArriveWithoutRabbitMq() throws Exception { // 验证 RabbitMQ 关闭时，教学通知仍通过提交后事件实时到达所属用户。
     var owner = open(s);
     try {
       data(s, "POST", "/teaching/teachers/" + teacher, null, 200);
@@ -454,7 +458,7 @@ class ChatSocketIntegrationTests {
    *
    * @throws Exception 样例文件读取失败时抛出
    */
-  @Test void protocolSamplesMatchBackendFrames() throws Exception {
+  @Test void protocolSamplesMatchBackendFrames() throws Exception { // 协议样例测试：前端解析器使用的真实样例必须与后端帧结构一致，避免“类型断言通过、运行时被丢弃”。
     Path samples = Path.of("..", "frontend", "tests", "unit", "fixtures", "chat-frames.json");
     Assumptions.assumeTrue(Files.exists(samples), "前端协议样例仅在完整仓库中校验：" + samples.toAbsolutePath());
     var frames = parse(Files.readString(samples));
@@ -480,7 +484,7 @@ class ChatSocketIntegrationTests {
    *
    * @throws Exception 连接或断言失败时抛出
    */
-  @Test void sixthConnectionEvictsOldestInsteadOfJoiningPresenceOnly() throws Exception {
+  @Test void sixthConnectionEvictsOldestInsteadOfJoiningPresenceOnly() throws Exception { // 验证单用户最多 5 条有效连接：第 6 条建立时按建立时间淘汰最旧连接并真正关闭底层 WebSocket， 在线状态仍为在线。
     assertEquals(5, sessionTable.maxConnections());
     var links = new java.util.ArrayList<Link>();
     try {
@@ -512,7 +516,7 @@ class ChatSocketIntegrationTests {
    *
    * @throws Exception 连接或断言失败时抛出
    */
-  @Test void concurrentConnectionsRespectLimitAtomically() throws Exception {
+  @Test void concurrentConnectionsRespectLimitAtomically() throws Exception { // 验证并发建立 6 条连接时，注册层在用户锁内原子执行上限：最终恰好 5 条有效，且只淘汰 1 条。
     var pool = java.util.concurrent.Executors.newFixedThreadPool(6);
     var ready = new java.util.concurrent.CountDownLatch(1);
     var links = new java.util.concurrent.CopyOnWriteArrayList<Link>();
@@ -553,7 +557,7 @@ class ChatSocketIntegrationTests {
    *
    * @throws Exception 连接或断言失败时抛出
    */
-  @Test void revokedRoleStopsLiveConnectionOnNextProtectedFrame() throws Exception {
+  @Test void revokedRoleStopsLiveConnectionOnNextProtectedFrame() throws Exception { // 验证连接建立后撤销角色：下一次受保护操作（SEND/SUBSCRIBE）被拒绝，连接立即关闭。
     befriend();
     var sender = open(s);
     try {
@@ -575,7 +579,7 @@ class ChatSocketIntegrationTests {
    *
    * @throws Exception 连接、断言或写文件失败时抛出
    */
-  @Test void capturedFramesMatchFrontendParserContract() throws Exception {
+  @Test void capturedFramesMatchFrontendParserContract() throws Exception { // 捕获真实后端帧并写入 target 目录，供前端解析器做一致性验证。
     befriend();
     var sender = open(s);
     var receiver = open(p);
@@ -619,7 +623,7 @@ class ChatSocketIntegrationTests {
    *
    * @throws Exception 连接或断言失败时抛出
    */
-  @Test void handshakeRequiresValidTokenAndRejectsRevokedRole() throws Exception {
+  @Test void handshakeRequiresValidTokenAndRejectsRevokedRole() throws Exception { // 验证无凭证的握手被拒绝，令牌被撤销后既有连接无法重新建立。
     var links = new WebSocketStompClient(new StandardWebSocketClient());
     links.setMessageConverter(new MappingJackson2MessageConverter());
     var error = assertThrows(Exception.class, () -> links

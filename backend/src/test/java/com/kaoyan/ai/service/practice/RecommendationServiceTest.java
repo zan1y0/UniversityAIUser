@@ -26,7 +26,7 @@ class RecommendationServiceTest {
   private String user;
 
   @BeforeEach
-  void reset() {
+  void reset() { // 清理并初始化推荐测试数据。
     user = java.util.UUID.randomUUID().toString();
     for (ObjectNode s : db.list("recommendation_state", user)) if (db.find("recommendation_state", s.path("id").asText(), user).isPresent()) db.delete("recommendation_state", s.path("id").asText(), user);
     for (ObjectNode b : db.list("recommendation_batches", user)) if (db.find("recommendation_batches", b.path("id").asText(), user).isPresent()) db.delete("recommendation_batches", b.path("id").asText(), user);
@@ -41,7 +41,7 @@ class RecommendationServiceTest {
     seedQuestion("q-m2", "v-m2", "medium", "multipleChoice");
   }
 
-  private void seedQuestion(String id, String version, String difficulty, String kind) {
+  private void seedQuestion(String id, String version, String difficulty, String kind) { // 插入推荐测试需要的题目数据。
     ObjectNode question =
         obj(
             "id", "i-" + id,
@@ -65,7 +65,7 @@ class RecommendationServiceTest {
             "year", 2026));
   }
 
-  private ObjectNode state(String level, String target, String lastAttemptId, String reason) {
+  private ObjectNode state(String level, String target, String lastAttemptId, String reason) { // 构造推荐状态测试快照。
     return obj(
         "subjectId", "sub-test",
         "knowledgeId", "leaf-test",
@@ -80,7 +80,7 @@ class RecommendationServiceTest {
   }
 
   @Test
-  void pendingWhenStateHasNotProcessedAttempt() {
+  void pendingWhenStateHasNotProcessedAttempt() { // 验证作答尚未被推荐状态处理时返回等待状态。
     db.create("recommendation_state", "rs-1", user, state("1", "easy", "att-new", "刚答错"));
     db.create("attempts", "att-old", user, obj("id", "att-old", "sessionId", "s1", "questionVersionId", "v-x", "subjectId", "sub-test", "knowledgeId", "leaf-test", "questionKind", "singleChoice", "createdAt", "2026-01-01T00:00:00Z"));
     ObjectNode result = service.recommendations(user, null, null, null, "att-old", 3);
@@ -90,7 +90,7 @@ class RecommendationServiceTest {
   }
 
   @Test
-  void excludesAttemptedAndKeepsTargetDifficulty() {
+  void excludesAttemptedAndKeepsTargetDifficulty() { // 验证推荐排除已答题并保持目标难度。
     db.create("recommendation_state", "rs-2", user, state("1", "easy", "att-1", "继续巩固基础题"));
     db.create("attempts", "att-1", user, obj("id", "att-1", "sessionId", "s1", "questionVersionId", "v-e1", "questionId", "i-q-e1", "subjectId", "sub-test", "knowledgeId", "leaf-test", "questionKind", "singleChoice", "createdAt", "2026-01-01T00:00:00Z"));
     ObjectNode result = service.recommendations(user, "sub-test", "leaf-test", "singleChoice", "att-1", 3);
@@ -100,7 +100,7 @@ class RecommendationServiceTest {
   }
 
   @Test
-  void relaxesKindWhenSameKindExhausted() {
+  void relaxesKindWhenSameKindExhausted() { // 验证同题型候选耗尽时放宽题型条件。
     db.create("recommendation_state", "rs-3", user, state("2", "medium", "att-2", "试试中等题"));
     db.create("attempts", "att-2", user, obj("id", "att-2", "sessionId", "s1", "questionVersionId", "v-e2", "subjectId", "sub-test", "knowledgeId", "leaf-test", "questionKind", "singleChoice", "createdAt", "2026-01-01T00:00:00Z"));
     ObjectNode result = service.recommendations(user, "sub-test", "leaf-test", "singleChoice", "att-2", 3);
@@ -109,7 +109,7 @@ class RecommendationServiceTest {
   }
 
   @Test
-  void newStudentGetsAtMostThreeBasicQuestions() {
+  void newStudentGetsAtMostThreeBasicQuestions() { // 验证新用户最多获得三道基础题。
     ObjectNode result = service.recommendations(user, "sub-test", null, null, null, 99);
     assertEquals("入门练习", result.path("reason").asText());
     assertEquals(3, result.path("items").size());
@@ -117,7 +117,7 @@ class RecommendationServiceTest {
   }
 
   @Test
-  void missingLeafIsTerminalAndDoesNotWaitForFlink() {
+  void missingLeafIsTerminalAndDoesNotWaitForFlink() { // 验证缺少叶子知识点时结束推荐且不等待 Flink。
     db.create("attempts", "unmapped", user, obj("id", "unmapped", "subjectId", "sub-test",
         "knowledgeId", "unknown", "questionKind", "singleChoice"));
     ObjectNode result = service.recommendations(user, "sub-test", null, null, "unmapped", 3);
@@ -127,14 +127,14 @@ class RecommendationServiceTest {
   }
 
   @Test
-  void absentTargetCandidatesDoNotBecomeUnrelatedBasicQuestions() {
+  void absentTargetCandidatesDoNotBecomeUnrelatedBasicQuestions() { // 验证目标候选缺失时不会推荐无关基础题。
     db.create("recommendation_state", "hard-state", user, state("3", "hard", "a", "困难练习"));
     ObjectNode result = service.recommendations(user, "sub-test", "leaf-test", "singleChoice", null, 3);
     assertEquals(0, result.path("items").size());
   }
 
   @Test
-  void startingEntryBatchWithoutKnowledgeLeavesKnowledgeNull() {
+  void startingEntryBatchWithoutKnowledgeLeavesKnowledgeNull() { // 验证未指定知识点的入门批次保持知识点为空。
     ObjectNode batch =
         obj(
             "id", "batch-blank",
@@ -159,7 +159,7 @@ class RecommendationServiceTest {
   }
 
   @Test
-  void replayedOrOlderSnapshotCannotOverwriteRevision() {
+  void replayedOrOlderSnapshotCannotOverwriteRevision() { // 验证重放或旧快照不能覆盖较新的推荐版本。
     var consumer = new com.kaoyan.ai.infrastructure.learning.RecommendationStateConsumer(db);
     ObjectNode newer = state("2", "medium", "a2", "升级");
     newer.put("userId", user);

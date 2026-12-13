@@ -23,7 +23,7 @@ public class IdempotencyRepository {
    *
    * @param mapper 当前组件使用的 MyBatis 映射接口
    */
-  public IdempotencyRepository(IdempotencyMapper mapper) {
+  public IdempotencyRepository(IdempotencyMapper mapper) { // 初始化IdempotencyRepository，保存依赖或初始数据。
     this.mapper = mapper;
   }
 
@@ -35,7 +35,7 @@ public class IdempotencyRepository {
    * @param key 业务键、缓存键或字段名称，按当前方法用途解释
    * @return 可选处理结果，不存在或实现不可用时返回空 Optional
    */
-  public Optional<IdempotencyEntry> find(String user, String operation, String key) {
+  public Optional<IdempotencyEntry> find(String user, String operation, String key) { // 按本仓储约定的用户、资源或业务键查询记录，不存在时返回可选空结果。
     return Optional.ofNullable(mapper.find(user, operation, key));
   }
 
@@ -50,7 +50,7 @@ public class IdempotencyRepository {
    * @param response 当前 HTTP 响应，用于返回状态、响应头或认证 Cookie
    */
   public void save(
-      String user, String operation, String key, String fingerprint, int status, String response) {
+      String user, String operation, String key, String fingerprint, int status, String response) { // 在当前事务中保存对应业务记录，保持调用方传入的用户和资源关联。
     mapper.insert(user, operation, key, fingerprint, status, response);
   }
 
@@ -61,7 +61,7 @@ public class IdempotencyRepository {
    * @param operation 业务操作标识
    * @param key 业务键、缓存键或字段名称，按当前方法用途解释
    */
-  public void delete(String user, String operation, String key) {
+  public void delete(String user, String operation, String key) { // 按用户和业务键删除对应记录，具体 SQL 与归属限制由对应 Mapper 执行。
     mapper.delete(user, operation, key);
   }
 }

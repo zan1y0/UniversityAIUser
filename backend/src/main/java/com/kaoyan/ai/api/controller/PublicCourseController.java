@@ -31,7 +31,7 @@ public class PublicCourseController {
    * @param files 文件存储与内容校验服务
    * @param events 持久化事件发布和 SSE 推送服务
    */
-  public PublicCourseController(ApiExecutor api, FileService files, EventService events) {
+  public PublicCourseController(ApiExecutor api, FileService files, EventService events) { // 初始化PublicCourseController，保存依赖或初始数据。
     this.api = api;
     this.files = files;
     this.events = events;
@@ -53,7 +53,7 @@ public class PublicCourseController {
   public ResponseEntity<?> op025(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 公共课知识体系。
     return api.execute("op025", paths, body, request);
   }
 
@@ -74,7 +74,7 @@ public class PublicCourseController {
   public ResponseEntity<?> op026(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 分层讲解知识点。
     return api.execute("op026", paths, body, request);
   }
 
@@ -94,7 +94,7 @@ public class PublicCourseController {
   public ResponseEntity<?> op027(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 高频易错及背诵考点。
     return api.execute("op027", paths, body, request);
   }
 
@@ -115,7 +115,7 @@ public class PublicCourseController {
   public ResponseEntity<?> op028(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 英语词汇长难句作文辅导。
     return api.execute("op028", paths, body, request);
   }
 
@@ -136,7 +136,7 @@ public class PublicCourseController {
   public ResponseEntity<?> op029(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 政治大纲预测背诵时政辅导。
     return api.execute("op029", paths, body, request);
   }
 
@@ -157,7 +157,7 @@ public class PublicCourseController {
   public ResponseEntity<?> op030(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 数学推导题型与解题指导。
     return api.execute("op030", paths, body, request);
   }
 }

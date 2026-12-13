@@ -17,7 +17,7 @@ public class ApiException extends RuntimeException {
    * @param code 业务错误码或待验证编码
    * @param message 对外或日志使用的错误说明
    */
-  public ApiException(int status, String code, String message) {
+  public ApiException(int status, String code, String message) { // 初始化ApiException，保存依赖或初始数据。
     super(message);
     this.status = status;
     this.code = code;
@@ -28,7 +28,7 @@ public class ApiException extends RuntimeException {
    *
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    */
-  public int status() {
+  public int status() { // 返回业务异常对应的 HTTP 状态码，供全局异常处理器设置响应状态。
     return status;
   }
 
@@ -37,7 +37,7 @@ public class ApiException extends RuntimeException {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String code() {
+  public String code() { // 返回可由客户端识别的业务错误码。
     return code;
   }
 
@@ -46,7 +46,7 @@ public class ApiException extends RuntimeException {
    *
    * @return 处理得到的 {@code ApiException} 对象，供调用链后续步骤使用
    */
-  public static ApiException missing() {
+  public static ApiException missing() { // 创建资源不存在异常，用于不存在或不属于当前用户的资源访问。
     return new ApiException(404, "RESOURCE_NOT_FOUND", "资源不存在或不属于当前用户");
   }
 
@@ -56,7 +56,7 @@ public class ApiException extends RuntimeException {
    * @param message 对外或日志使用的错误说明
    * @return 处理得到的 {@code ApiException} 对象，供调用链后续步骤使用
    */
-  public static ApiException state(String message) {
+  public static ApiException state(String message) { // 创建当前资源状态不允许执行操作的业务异常。
     return new ApiException(409, "INVALID_STATE", message);
   }
 }

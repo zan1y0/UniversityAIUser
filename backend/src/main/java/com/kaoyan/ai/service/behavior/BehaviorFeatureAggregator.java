@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 public class BehaviorFeatureAggregator {
   private final RecordRepository db;
 
-  public BehaviorFeatureAggregator(RecordRepository db) {
+  public BehaviorFeatureAggregator(RecordRepository db) { // 初始化BehaviorFeatureAggregator，保存依赖或初始数据。
     this.db = db;
   }
 
@@ -30,7 +30,7 @@ public class BehaviorFeatureAggregator {
   @Scheduled(
       fixedDelayString = "${app.analytics.feature.interval-ms:60000}",
       initialDelayString = "${app.analytics.feature.initial-delay-ms:30000}")
-  public void refresh() {
+  public void refresh() { // 按固定间隔刷新全部用户的行为特征。
     for (String uid : db.userIds()) {
       List<ObjectNode> events = db.list("behavior_events", uid);
       if (events.isEmpty()) continue;
@@ -42,7 +42,7 @@ public class BehaviorFeatureAggregator {
     }
   }
 
-  private void upsert(String id, String owner, ObjectNode payload) {
+  private void upsert(String id, String owner, ObjectNode payload) { // 汇总并新增或更新用户行为特征快照。
     if (db.find("behavior_features", id, owner).isPresent())
       db.replace("behavior_features", id, owner, payload);
     else db.create("behavior_features", id, owner, payload);

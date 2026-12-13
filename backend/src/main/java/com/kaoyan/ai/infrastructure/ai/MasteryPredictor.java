@@ -16,17 +16,17 @@ public interface MasteryPredictor {
    * @param input 预测或择校规则的完整输入
    * @return 可选处理结果，不存在或实现不可用时返回空 Optional
    */
-  Optional<JsonNode> predict(JsonNode input);
+  Optional<JsonNode> predict(JsonNode input); // 依据约定输入返回可选掌握度预测。
   /**
    * 提供实现的模型或规则版本，用于结果来源追踪。
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  String version();
+  String version(); // 提供实现的模型或规则版本，用于结果来源追踪。
   /**
    * 说明实现当前是否启用或具备可调用条件。
    *
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  boolean enabled();
+  boolean enabled(); // 说明实现当前是否启用或具备可调用条件。
 }

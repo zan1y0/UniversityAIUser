@@ -44,7 +44,7 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
   private final String base;
   private final String authorization;
 
-  public ElasticsearchHttpGateway(ElasticsearchProperties props) {
+  public ElasticsearchHttpGateway(ElasticsearchProperties props) { // 初始化ElasticsearchHttpGateway，保存依赖或初始数据。
     this.props = props;
     this.base = props.getUrl().replaceAll("/+$", "");
     this.authorization = basicAuth(props.getUsername(), props.getPassword());
@@ -56,7 +56,7 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
   }
 
   @Override
-  public boolean ready() {
+  public boolean ready() { // 检查搜索索引或别名是否可供查询。
     if (!clusterReady()) return false;
     try {
       return request(
@@ -73,7 +73,7 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
   }
 
   @Override
-  public boolean clusterReady() {
+  public boolean clusterReady() { // 检查 Elasticsearch 集群是否可访问。
     try {
       JsonNode health =
           request(
@@ -90,7 +90,7 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
   }
 
   @Override
-  public ProgramSearchResult search(ProgramSearchQuery query) {
+  public ProgramSearchResult search(ProgramSearchQuery query) { // 按关键词和筛选条件检索院校专业并返回分页结果。
     ObjectNode body = Jsons.MAPPER.createObjectNode();
     int from = (query.page() - 1) * query.pageSize();
     body.put("from", from);
@@ -150,7 +150,7 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
   }
 
   @Override
-  public void createIndex(String index) {
+  public void createIndex(String index) { // 创建院校专业索引并设置字段映射。
     request(
         "PUT",
         "/" + safeName(index),
@@ -160,17 +160,17 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
   }
 
   @Override
-  public void deleteIndex(String index) {
+  public void deleteIndex(String index) { // 删除指定搜索索引。
     request("DELETE", "/" + safeName(index), null, props.getRequestTimeoutMs(), true);
   }
 
   @Override
-  public boolean indexExists(String index) {
+  public boolean indexExists(String index) { // 判断指定搜索索引是否存在。
     return request("GET", "/" + safeName(index), null, props.getRequestTimeoutMs(), true) != null;
   }
 
   @Override
-  public int bulk(String index, List<ProgramDocument> upserts, List<String> deletes) {
+  public int bulk(String index, List<ProgramDocument> upserts, List<String> deletes) { // 批量写入或删除专业文档并核对执行结果。
     if ((upserts == null || upserts.isEmpty()) && (deletes == null || deletes.isEmpty())) return 0;
     StringBuilder payload = new StringBuilder();
     int total = 0;
@@ -221,19 +221,19 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
   }
 
   @Override
-  public void refresh(String index) {
+  public void refresh(String index) { // 刷新索引使已写入的文档可被检索。
     request("POST", "/" + safeName(index) + "/_refresh", null, props.getRequestTimeoutMs(), false);
   }
 
   @Override
-  public long count(String index) {
+  public long count(String index) { // 查询指定索引的文档数量。
     JsonNode response =
         request("GET", "/" + safeName(index) + "/_count", null, props.getRequestTimeoutMs(), false);
     return response == null ? 0 : response.path("count").asLong();
   }
 
   @Override
-  public void swapAlias(String alias, String newIndex) {
+  public void swapAlias(String alias, String newIndex) { // 原子切换专业搜索别名指向的索引。
     String aliasName = safeName(alias);
     JsonNode current =
         request("GET", "/_alias/" + aliasName, null, props.getRequestTimeoutMs(), true);
@@ -255,13 +255,13 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
   }
 
   @Override
-  public boolean aliasPointsTo(String alias, String index) {
+  public boolean aliasPointsTo(String alias, String index) { // 检查搜索别名是否指向指定索引。
     JsonNode current =
         request("GET", "/_alias/" + safeName(alias), null, props.getRequestTimeoutMs(), true);
     return current != null && current.has(safeName(index));
   }
 
-  private ObjectNode scoreFilter(double score) {
+  private ObjectNode scoreFilter(double score) { // 构造分数筛选条件。
     ObjectNode filter = Jsons.MAPPER.createObjectNode();
     ObjectNode bool = filter.putObject("bool");
     ArrayNode should = bool.putArray("should");
@@ -271,13 +271,13 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
     return filter;
   }
 
-  private static ObjectNode term(String field, Object value) {
+  private static ObjectNode term(String field, Object value) { // 构造字段精确匹配条件。
     ObjectNode node = Jsons.MAPPER.createObjectNode();
     node.putObject("term").set(field, Jsons.MAPPER.valueToTree(value));
     return node;
   }
 
-  private static ObjectNode wildcard(String field, String value) {
+  private static ObjectNode wildcard(String field, String value) { // 构造字段通配符匹配条件。
     ObjectNode params = Jsons.MAPPER.createObjectNode();
     params.put("value", "*" + escapeWildcard(value) + "*");
     params.put("case_insensitive", true);
@@ -287,12 +287,12 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
   }
 
   /** 用户输入的 *、? 与反斜杠按字面匹配，避免被当作通配符放大查询。 */
-  private static String escapeWildcard(String value) {
+  private static String escapeWildcard(String value) { // 用户输入的 *、? 与反斜杠按字面匹配，避免被当作通配符放大查询。
     return value.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?");
   }
 
   private JsonNode request(
-      String method, String path, Object body, int timeoutMs, boolean allowNotFound) {
+      String method, String path, Object body, int timeoutMs, boolean allowNotFound) { // 向 Elasticsearch 发送 HTTP 请求并处理响应。
     try {
       HttpRequest.Builder builder =
           HttpRequest.newBuilder(URI.create(base + path))
@@ -331,7 +331,7 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
     }
   }
 
-  private SSLContext sslContext() {
+  private SSLContext sslContext() { // 根据证书配置创建 HTTPS 安全上下文。
     if (!base.startsWith("https://")) return null;
     try {
       if (props.getCaCert() == null || props.getCaCert().isBlank()) return SSLContext.getDefault();
@@ -359,13 +359,13 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
     }
   }
 
-  private static String basicAuth(String username, String password) {
+  private static String basicAuth(String username, String password) { // 生成 Elasticsearch HTTP 基本认证凭证。
     if (username == null || username.isBlank()) return null;
     String raw = username + ":" + (password == null ? "" : password);
     return "Basic " + Base64.getEncoder().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
   }
 
-  private static String safeName(String name) {
+  private static String safeName(String name) { // 校验索引或别名名称以安全构造请求路径。
     if (name == null || !name.matches("[a-z0-9][a-z0-9._-]{0,254}")) {
       throw new IllegalArgumentException("非法的 Elasticsearch 索引或别名");
     }

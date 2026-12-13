@@ -48,7 +48,7 @@ class KnowledgeTracingIntegrationTests {
    *
    * @return 处理得到的 {@code HttpServer} 对象，供调用链后续步骤使用
    */
-  static HttpServer startServer() {
+  static HttpServer startServer() { // 启动本地 HTTP 模型测试服务，准备可控的模型响应。
     try {
       var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
       server.createContext("/v1/mastery", exchange -> {
@@ -73,7 +73,7 @@ class KnowledgeTracingIntegrationTests {
    * @param registry 监听容器注册表或动态配置注册器
    */
   @DynamicPropertySource
-  static void properties(DynamicPropertyRegistry registry) {
+  static void properties(DynamicPropertyRegistry registry) { // 向测试上下文登记动态服务地址和数据库等配置。
     registry.add("ai.kt.base-url", () -> "http://127.0.0.1:" + server.getAddress().getPort());
   }
 
@@ -93,7 +93,7 @@ class KnowledgeTracingIntegrationTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  JsonNode call(String method, String path, JsonNode body, int expected) throws Exception {
+  JsonNode call(String method, String path, JsonNode body, int expected) throws Exception { // 统一执行测试 HTTP 请求，携带当前客户端状态并解析响应。
     var builder = request(HttpMethod.valueOf(method), "/api/v1" + path);
     if (session != null) builder.session(session);
     if (csrf != null) builder.header("X-CSRF-Token", csrf);
@@ -107,7 +107,8 @@ class KnowledgeTracingIntegrationTests {
   /**
    * 关闭本地 HTTP 测试服务，释放端口和处理线程。
    */
-  @AfterAll static void stopServer() { server.stop(0); }
+  @AfterAll static void stopServer() { // 关闭本地 HTTP 测试服务，释放端口和处理线程。
+     server.stop(0); }
 
   /**
    * 验证真实模型调用后关闭服务仍保持旧接口响应契约，并记录预测审计。
@@ -115,7 +116,7 @@ class KnowledgeTracingIntegrationTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @Test
-  void realHttpBlendThenClosedServicePreserves200LegacyContractAndAuditsResults() throws Exception {
+  void realHttpBlendThenClosedServicePreserves200LegacyContractAndAuditsResults() throws Exception { // 验证真实模型调用后关闭服务仍保持旧接口响应契约，并记录预测审计。
     csrf = call("GET", "/session/csrf", null, 200).path("token").asText();
     call("POST", "/session/login", obj("email", "student@example.test", "password", "LocalStudy2026!"), 200);
     // 用测试数据库中的真实格式记录建立样本，模型数值只由上面的 HTTP 测试替身提供。

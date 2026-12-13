@@ -22,26 +22,26 @@ public final class BehaviorEventCatalog {
   }
 
   public record Spec(Kind kind, double min, double max, int maxLength) {
-    static Spec text(int maxLength) {
+    static Spec text(int maxLength) { // 定义文本类型的行为事件属性。
       return new Spec(Kind.TEXT, 0, 0, maxLength);
     }
 
-    static Spec bool() {
+    static Spec bool() { // 定义布尔类型的行为事件属性。
       return new Spec(Kind.BOOL, 0, 0, 0);
     }
 
-    static Spec number(double min, double max) {
+    static Spec number(double min, double max) { // 定义数值类型的行为事件属性。
       return new Spec(Kind.NUMBER, min, max, 0);
     }
 
-    static Spec array() {
+    static Spec array() { // 定义数组类型的行为事件属性。
       return new Spec(Kind.ARRAY, 0, 0, 0);
     }
   }
 
   private static final Map<String, Map<String, Spec>> EVENTS = new HashMap<>();
 
-  private static void event(String name, Object... pairs) {
+  private static void event(String name, Object... pairs) { // 定义行为事件名称及其允许的属性。
     Map<String, Spec> props = new LinkedHashMap<>();
     for (int i = 0; i < pairs.length; i += 2)
       props.put(pairs[i].toString(), (Spec) pairs[i + 1]);
@@ -125,7 +125,8 @@ public final class BehaviorEventCatalog {
     event("slow_request", "op", Spec.text(32), "durationMs", Spec.number(3000, 120000));
   }
 
-  private BehaviorEventCatalog() {}
+  private BehaviorEventCatalog() { // 限制工具类实例化。
+  }
 
   /**
    * 判断事件名是否在字典内。
@@ -133,7 +134,7 @@ public final class BehaviorEventCatalog {
    * @param name 事件名
    * @return 在字典内返回 true
    */
-  public static boolean known(String name) {
+  public static boolean known(String name) { // 判断事件名是否在字典内。
     return name != null && EVENTS.containsKey(name);
   }
 
@@ -142,7 +143,7 @@ public final class BehaviorEventCatalog {
    *
    * @return 不可变事件名集合
    */
-  public static Set<String> names() {
+  public static Set<String> names() { // 返回全部合法事件名，供文档与测试使用。
     return Collections.unmodifiableSet(EVENTS.keySet());
   }
 
@@ -153,7 +154,7 @@ public final class BehaviorEventCatalog {
    * @param props 客户端提交的属性
    * @return 清洗结果，dropped 记录被丢弃的字段数
    */
-  public static Sanitized sanitize(String name, JsonNode props) {
+  public static Sanitized sanitize(String name, JsonNode props) { // 按事件白名单清洗属性：未知字段与类型不符的字段被丢弃。
     ObjectNode out = obj();
     int dropped = 0;
     Map<String, Spec> allowed = EVENTS.getOrDefault(name, Map.of());
@@ -178,7 +179,7 @@ public final class BehaviorEventCatalog {
     return new Sanitized(out, dropped);
   }
 
-  private static boolean fits(Spec spec, JsonNode v) {
+  private static boolean fits(Spec spec, JsonNode v) { // 判断行为属性值是否符合声明的类型。
     return switch (spec.kind()) {
       case TEXT -> v.isTextual() && v.asText().length() <= spec.maxLength();
       case BOOL -> v.isBoolean();
@@ -193,7 +194,7 @@ public final class BehaviorEventCatalog {
    * @param page 站内路由 path
    * @return 模块号
    */
-  public static String moduleOf(String page) {
+  public static String moduleOf(String page) { // 依据路由推断模块号，无法判断时返回 null。
     if (page == null) return null;
     if (page.startsWith("/practice")) return "M06";
     if (page.startsWith("/qa")) return "M05";

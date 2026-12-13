@@ -40,7 +40,7 @@ public abstract class NormalizeCatalogPrograms extends BaseJavaMigration {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @Override
-  public void migrate(Context context) throws Exception {
+  public void migrate(Context context) throws Exception { // 在 Flyway 提供的数据库连接上执行当前版本的数据迁移，保持迁移中的关联关系。
     Connection db = context.getConnection();
     boolean h2 = db.getMetaData().getDatabaseProductName().equals("H2");
     ObjectMapper json = new ObjectMapper();

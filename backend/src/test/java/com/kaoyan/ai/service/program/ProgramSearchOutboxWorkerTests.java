@@ -30,7 +30,7 @@ class ProgramSearchOutboxWorkerTests {
 
   @BeforeEach
   @SuppressWarnings("unchecked")
-  void setUp() {
+  void setUp() { // 初始化当前测试用例的依赖和模拟数据。
     var dataSource =
         new DriverManagerDataSource(
             "jdbc:h2:mem:outbox-" + UUID.randomUUID() + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
@@ -60,7 +60,7 @@ class ProgramSearchOutboxWorkerTests {
   }
 
   @Test
-  void reReadsCurrentPublicPayloadAndDeletesNonPublicProgram() {
+  void reReadsCurrentPublicPayloadAndDeletesNonPublicProgram() { // 验证同步读取当前公开数据并删除已非公开的专业文档。
     jdbc.update(
         "INSERT INTO programs (id, owner_id, payload) VALUES (?, 'public', ?)",
         "p1",
@@ -86,7 +86,7 @@ class ProgramSearchOutboxWorkerTests {
   }
 
   @Test
-  void maintenanceModeLeavesEventsPending() {
+  void maintenanceModeLeavesEventsPending() { // 验证维护模式下同步事件保持待处理状态。
     jdbc.update("UPDATE program_search_sync_state SET maintenance = 1 WHERE id = 1");
     jdbc.update("INSERT INTO program_search_outbox (program_id) VALUES ('p1')");
 
@@ -100,7 +100,7 @@ class ProgramSearchOutboxWorkerTests {
   }
 
   @Test
-  void failedBulkBacksOffAndRecordsError() {
+  void failedBulkBacksOffAndRecordsError() { // 验证批量同步失败后退避重试并记录错误。
     jdbc.update("INSERT INTO program_search_outbox (program_id) VALUES ('p1')");
     doThrow(new RuntimeException("cluster down"))
         .when(gateway)

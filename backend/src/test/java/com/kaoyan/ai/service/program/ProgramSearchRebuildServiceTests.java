@@ -28,7 +28,7 @@ class ProgramSearchRebuildServiceTests {
 
   @BeforeEach
   @SuppressWarnings("unchecked")
-  void setUp() throws Exception {
+  void setUp() throws Exception { // 初始化当前测试用例的依赖和模拟数据。
     jdbc = mock(JdbcTemplate.class);
     dataSource = mock(DataSource.class);
     connection = mock(Connection.class);
@@ -57,7 +57,7 @@ class ProgramSearchRebuildServiceTests {
   }
 
   @Test
-  void createFailureDoesNotDeleteAnIndexItDidNotCreate() {
+  void createFailureDoesNotDeleteAnIndexItDidNotCreate() { // 验证创建索引失败后不会删除非本次创建的索引。
     doThrow(new IllegalStateException("index already exists"))
         .when(gateway)
         .createIndex(anyString());
@@ -69,7 +69,7 @@ class ProgramSearchRebuildServiceTests {
   }
 
   @Test
-  void lockAndReleaseUseTheSameJdbcConnection() throws Exception {
+  void lockAndReleaseUseTheSameJdbcConnection() throws Exception { // 验证加锁和释放锁使用同一 JDBC 连接。
     doThrow(new IllegalStateException("stop after lock"))
         .when(gateway)
         .createIndex(anyString());
@@ -82,7 +82,7 @@ class ProgramSearchRebuildServiceTests {
   }
 
   @Test
-  void aliasCommittedButResponseLostIsTreatedAsSuccess() {
+  void aliasCommittedButResponseLostIsTreatedAsSuccess() { // 验证别名已切换但响应丢失时仍按成功处理。
     when(jdbc.queryForObject(anyString(), eq(Long.class), any())).thenReturn(1L);
     when(gateway.count(anyString())).thenReturn(1L);
     doThrow(new IllegalStateException("read timed out"))
@@ -97,7 +97,7 @@ class ProgramSearchRebuildServiceTests {
   }
 
   @Test
-  void failedSwapDeletesNewIndexOnlyWhenAliasConfirmedNotPointing() {
+  void failedSwapDeletesNewIndexOnlyWhenAliasConfirmedNotPointing() { // 验证切换失败时仅在确认别名未指向新索引后删除它。
     when(jdbc.queryForObject(anyString(), eq(Long.class), any())).thenReturn(1L);
     when(gateway.count(anyString())).thenReturn(1L);
     doThrow(new IllegalStateException("rejected"))
@@ -111,7 +111,7 @@ class ProgramSearchRebuildServiceTests {
   }
 
   @Test
-  void unknownAliasStateKeepsNewIndexForManualRecovery() {
+  void unknownAliasStateKeepsNewIndexForManualRecovery() { // 验证别名状态未知时保留新索引供恢复。
     when(jdbc.queryForObject(anyString(), eq(Long.class), any())).thenReturn(1L);
     when(gateway.count(anyString())).thenReturn(1L);
     doThrow(new IllegalStateException("rejected"))
@@ -126,7 +126,7 @@ class ProgramSearchRebuildServiceTests {
   }
 
   @Test
-  void refusesSecondRebuildWhenLockIsHeldByAnotherSession() throws Exception {
+  void refusesSecondRebuildWhenLockIsHeldByAnotherSession() throws Exception { // 验证其他会话持锁时拒绝再次重建。
     when(connection.prepareStatement(anyString()))
         .thenAnswer(
             invocation -> {

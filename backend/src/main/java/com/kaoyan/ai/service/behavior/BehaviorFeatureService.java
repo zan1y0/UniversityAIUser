@@ -23,7 +23,7 @@ public class BehaviorFeatureService {
 
   private final RecordRepository db;
 
-  public BehaviorFeatureService(RecordRepository db) {
+  public BehaviorFeatureService(RecordRepository db) { // 初始化BehaviorFeatureService，保存依赖或初始数据。
     this.db = db;
   }
 
@@ -36,7 +36,7 @@ public class BehaviorFeatureService {
    * @param window 窗口 realtime 或 7d
    * @return 特征快照
    */
-  public ObjectNode feature(String viewer, String role, String target, String window) {
+  public ObjectNode feature(String viewer, String role, String target, String window) { // 查询单个用户的特征快照。
     String uid = resolve(viewer, target);
     allow(viewer, role, uid);
     return snapshot(uid, window);
@@ -51,7 +51,7 @@ public class BehaviorFeatureService {
    * @param minConfidence 置信度下限
    * @return 标签结果
    */
-  public ObjectNode tags(String viewer, String role, String target, double minConfidence) {
+  public ObjectNode tags(String viewer, String role, String target, double minConfidence) { // 查询画像标签。
     ObjectNode feature = feature(viewer, role, target, "7d");
     ArrayNode filtered = arr();
     for (JsonNode tag : feature.path("tags"))
@@ -71,7 +71,7 @@ public class BehaviorFeatureService {
    * @param target 目标用户
    * @return 指标结果
    */
-  public ObjectNode metrics(String viewer, String role, String target) {
+  public ObjectNode metrics(String viewer, String role, String target) { // 查询数值指标。
     ObjectNode feature = feature(viewer, role, target, "realtime");
     ObjectNode data = obj();
     data.put("userId", feature.path("userId").asText());
@@ -89,7 +89,7 @@ public class BehaviorFeatureService {
    * @param body 包含 userIds 与 window
    * @return 批量结果
    */
-  public ObjectNode batch(String viewer, String role, JsonNode body) {
+  public ObjectNode batch(String viewer, String role, JsonNode body) { // 批量查询特征。
     JsonNode ids = body == null ? null : body.path("userIds");
     if (ids == null || !ids.isArray() || ids.isEmpty())
       throw new ApiException(400, "INVALID_REQUEST", "userIds 不能为空");
@@ -127,7 +127,7 @@ public class BehaviorFeatureService {
    * @param before 游标时间
    * @return 时间线
    */
-  public ObjectNode timeline(String viewer, String role, String target, int limit, String before) {
+  public ObjectNode timeline(String viewer, String role, String target, int limit, String before) { // 查询脱敏行为时间线。
     String uid = resolve(viewer, target);
     if (!viewer.equals(uid) && !"ADMIN".equals(role))
       throw new ApiException(403, "FORBIDDEN", "只能查看本人的行为时间线");
@@ -180,34 +180,34 @@ public class BehaviorFeatureService {
    * @param feature 特征快照
    * @return 距计算时间的秒数
    */
-  public long freshness(ObjectNode feature) {
+  public long freshness(ObjectNode feature) { // 计算特征新鲜度秒数。
     Instant at = parseInstant(feature.path("computedAt").asText(""));
     return at == null ? 0 : Math.max(0, Duration.between(at, Instant.now()).getSeconds());
   }
 
-  private ObjectNode snapshot(String uid, String window) {
+  private ObjectNode snapshot(String uid, String window) { // 查询指定用户和时间窗口的行为特征快照。
     String normalized = normalize(window);
     return db
         .find("behavior_features", uid + ":" + normalized, uid)
         .orElseThrow(() -> new ApiException(404, "FEATURE_NOT_READY", "该用户暂无行为特征数据"));
   }
 
-  private String resolve(String viewer, String target) {
+  private String resolve(String viewer, String target) { // 将当前用户别名或空目标解析为实际用户标识。
     if (target == null || target.isBlank() || "me".equals(target)) return viewer;
     return target;
   }
 
-  private void allow(String viewer, String role, String uid) {
+  private void allow(String viewer, String role, String uid) { // 校验查看权限，仅允许本人或管理员访问行为特征。
     if (viewer.equals(uid)) return;
     if ("ADMIN".equals(role)) return;
     throw new ApiException(403, "FORBIDDEN", "只能查看本人的行为特征");
   }
 
-  private String normalize(String window) {
+  private String normalize(String window) { // 将不支持的行为统计窗口归一为实时窗口。
     return WINDOWS.contains(window) ? window : "realtime";
   }
 
-  private String summary(ObjectNode event) {
+  private String summary(ObjectNode event) { // 将行为事件转换为便于阅读的中文摘要。
     String name = event.path("name").asText("");
     JsonNode props = event.path("props");
     return switch (name) {
@@ -231,7 +231,7 @@ public class BehaviorFeatureService {
     };
   }
 
-  private Instant parseInstant(String value) {
+  private Instant parseInstant(String value) { // 解析行为事件的时间字符串。
     try {
       return value == null || value.isBlank() ? null : Instant.parse(value);
     } catch (Exception error) {

@@ -29,7 +29,7 @@ public interface EmailChallengeMapper {
    * @param scope 验证挑战的作用域
    * @return SQL 查询或写入的返回值（{@code Challenge}）；未匹配时的空值由调用方按业务处理
    */
-  Challenge find(@Param("purpose") String purpose, @Param("email") String email, @Param("scope") String scope);
+  Challenge find(@Param("purpose") String purpose, @Param("email") String email, @Param("scope") String scope); // 查询email_challenges记录。
   /**
    * 删除email_challenges记录。
    *
@@ -37,7 +37,7 @@ public interface EmailChallengeMapper {
    * @param email 待查询、注册、验证或变更的邮箱
    * @param scope 验证挑战的作用域
    */
-  void remove(@Param("purpose") String purpose, @Param("email") String email, @Param("scope") String scope);
+  void remove(@Param("purpose") String purpose, @Param("email") String email, @Param("scope") String scope); // 删除email_challenges记录。
   /**
    * 写入email_challenges记录。SQL 绑定条件或写入字段包含 purpose、email、scope、digest、expires。
    *
@@ -48,7 +48,7 @@ public interface EmailChallengeMapper {
    * @param expires 令牌、邀请或记录的到期时刻
    */
   void add(@Param("purpose") String purpose, @Param("email") String email, @Param("scope") String scope,
-      @Param("digest") String digest, @Param("expires") Timestamp expires);
+      @Param("digest") String digest, @Param("expires") Timestamp expires); // 写入email_challenges记录。
   /**
    * 更新email_challenges记录。
    *
@@ -56,7 +56,7 @@ public interface EmailChallengeMapper {
    * @param email 待查询、注册、验证或变更的邮箱
    * @param scope 验证挑战的作用域
    */
-  void fail(@Param("purpose") String purpose, @Param("email") String email, @Param("scope") String scope);
+  void fail(@Param("purpose") String purpose, @Param("email") String email, @Param("scope") String scope); // 更新email_challenges记录。
   /**
    * 查询email_send_quota记录。
    *
@@ -65,7 +65,7 @@ public interface EmailChallengeMapper {
    * @param start 时间区间起点或分页起始位置
    * @return SQL 条件匹配的记录数量或计数结果
    */
-  Integer count(@Param("key") String key, @Param("period") int period, @Param("start") long start);
+  Integer count(@Param("key") String key, @Param("period") int period, @Param("start") long start); // 查询email_send_quota记录。
   /**
    * 写入email_send_quota记录。SQL 绑定条件或写入字段包含 key、period、start。
    *
@@ -73,7 +73,7 @@ public interface EmailChallengeMapper {
    * @param period 统计或时间窗口范围
    * @param start 时间区间起点或分页起始位置
    */
-  void createBucket(@Param("key") String key, @Param("period") int period, @Param("start") long start);
+  void createBucket(@Param("key") String key, @Param("period") int period, @Param("start") long start); // 写入email_send_quota记录。
   /**
    * 更新email_send_quota记录。
    *
@@ -81,7 +81,7 @@ public interface EmailChallengeMapper {
    * @param period 统计或时间窗口范围
    * @param start 时间区间起点或分页起始位置
    */
-  void increment(@Param("key") String key, @Param("period") int period, @Param("start") long start);
+  void increment(@Param("key") String key, @Param("period") int period, @Param("start") long start); // 更新email_send_quota记录。
   /**
    * 更新email_send_quota记录。SQL 绑定条件或写入字段包含 value。
    *
@@ -91,17 +91,17 @@ public interface EmailChallengeMapper {
    * @param value 待校验、转换或保存的值
    */
   void setCount(@Param("key") String key, @Param("period") int period, @Param("start") long start,
-      @Param("value") int value);
+      @Param("value") int value); // 更新email_send_quota记录。
   /**
    * 删除email_send_quota记录。SQL 绑定条件或写入字段包含 cutoff。
    *
    * @param cutoff 查询或有效性判断的时间截点
    */
-  void cleanQuota(long cutoff);
+  void cleanQuota(long cutoff); // 删除email_send_quota记录。
   /**
    * 删除email_challenges记录。SQL 绑定条件或写入字段包含 cutoff。
    *
    * @param cutoff 查询或有效性判断的时间截点
    */
-  void cleanChallenges(Timestamp cutoff);
+  void cleanChallenges(Timestamp cutoff); // 删除email_challenges记录。
 }

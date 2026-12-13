@@ -15,5 +15,5 @@ public interface AccountMail {
    * @param subject 学习科目标识
    * @param body 请求正文或待写入的业务 JSON
    */
-  void send(String address, String subject, String body);
+  void send(String address, String subject, String body); // 向指定邮箱发送账号业务邮件，由实现决定 SMTP 投递方式，并把失败交给业务层处理。
 }

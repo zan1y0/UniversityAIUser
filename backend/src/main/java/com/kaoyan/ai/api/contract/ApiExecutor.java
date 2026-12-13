@@ -46,7 +46,7 @@ public class ApiExecutor {
       SessionService sessions,
       RecordRepository db,
       DomainDispatcher domain,
-      IdempotencyRepository idempotency) {
+      IdempotencyRepository idempotency) { // 初始化ApiExecutor，保存依赖或初始数据。
     this.contract = contract;
     this.sessions = sessions;
     this.db = db;
@@ -67,7 +67,7 @@ public class ApiExecutor {
    */
   @Transactional
   public ResponseEntity<?> execute(
-      String op, Map<String, String> paths, JsonNode body, HttpServletRequest r) {
+      String op, Map<String, String> paths, JsonNode body, HttpServletRequest r) { // 按操作契约校验请求和查询参数，取得当前用户后调用领域分派器，并处理幂等记录及响应校验封装。
     if (body == null) body = com.fasterxml.jackson.databind.node.NullNode.instance;
     contract.request(op, body, paths, r);
     ObjectNode query = contract.query(op, r);
@@ -127,7 +127,7 @@ public class ApiExecutor {
    * @param n 待规范化的 JSON 节点
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private JsonNode canonical(JsonNode n) {
+  private JsonNode canonical(JsonNode n) { // 递归按字段名排序 JSON 对象并处理数组，形成稳定表示，供请求指纹比较使用。
     if (n.isObject()) {
       ObjectNode out = obj();
       TreeMap<String, JsonNode> fields = new TreeMap<>();

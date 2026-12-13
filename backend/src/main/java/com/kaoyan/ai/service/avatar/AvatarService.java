@@ -34,7 +34,7 @@ public class AvatarService {
    */
   public AvatarService(
       RecordRepository db,
-      @Value("${app.public-base-url:http://127.0.0.1:8080}") String publicBaseUrl) {
+      @Value("${app.public-base-url:http://127.0.0.1:8080}") String publicBaseUrl) { // 初始化AvatarService，保存依赖或初始数据。
     this.db = db;
     this.publicBaseUrl = publicBaseUrl.endsWith("/") ? publicBaseUrl.substring(0, publicBaseUrl.length() - 1) : publicBaseUrl;
   }
@@ -46,7 +46,7 @@ public class AvatarService {
    * @param user 当前用户或记录所属用户的 ID
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private ObjectNode defaultSettings(String table, String user) {
+  private ObjectNode defaultSettings(String table, String user) { // 构造导学助手默认设置，供用户尚未保存偏好时使用。
     var old = db.find(table, user, user);
     if (old.isPresent()) return old.get();
     ObjectNode n =
@@ -72,7 +72,7 @@ public class AvatarService {
    * @param user 当前用户或记录所属用户的 ID
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String studyMode(String user) {
+  public String studyMode(String user) { // 读取当前用户学习模式，未设置时使用约定默认值。
     return defaultSettings("avatar_preferences", user).path("mode").asText("gentle");
   }
 
@@ -83,7 +83,7 @@ public class AvatarService {
    * @param user 当前用户或记录所属用户的 ID
    * @param mode 学习模式或处理模式
    */
-  public void saveStudyMode(String user, String mode) {
+  public void saveStudyMode(String user, String mode) { // 更新当前用户的学习模式设置，供助手及督促服务共享。
     ObjectNode value = defaultSettings("avatar_preferences", user);
     if (value.path("mode").asText().equals(mode) &&
         db.find("avatar_preferences", user, user).isPresent()) return;
@@ -99,7 +99,7 @@ public class AvatarService {
    * @param value 待校验、转换或保存的值
    * @param version 调用方期望的资源版本或当前认证版本，供并发或登录有效性检查
    */
-  private void saveSettings(String table, String user, ObjectNode value, int version) {
+  private void saveSettings(String table, String user, ObjectNode value, int version) { // 持久化导学助手偏好，维护用户归属和资源版本。
     value.put("version", version + 1);
     if (db.find(table, user, user).isPresent()) db.update(table, user, user, value, version);
     else db.create(table, user, user, value);
@@ -112,7 +112,7 @@ public class AvatarService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode execute(String op, DomainContext c) {
+  public JsonNode execute(String op, DomainContext c) { // 根据操作标识分派本领域请求，校验相应输入和资源状态后返回对应业务结果。
     return switch (op) {
       case "op011" ->
           obj(

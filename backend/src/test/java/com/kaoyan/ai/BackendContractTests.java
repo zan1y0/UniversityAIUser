@@ -56,7 +56,7 @@ class BackendContractTests {
    * @param info 当前任务或用户的状态信息
    */
   @BeforeEach
-  void before(TestInfo info) {
+  void before(TestInfo info) { // 在测试执行前准备账号、模拟服务或数据库初始状态。
     System.out.println("业务验证开始：" + info.getDisplayName());
   }
 
@@ -66,7 +66,7 @@ class BackendContractTests {
    * @param info 当前任务或用户的状态信息
    */
   @AfterEach
-  void after(TestInfo info) {
+  void after(TestInfo info) { // 在测试执行后清理创建的资源，避免影响其他用例。
     System.out.println("业务验证结束：" + info.getDisplayName());
   }
 
@@ -98,7 +98,7 @@ class BackendContractTests {
    * @return 处理得到的 {@code Client} 对象，供调用链后续步骤使用
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  Client login(String name) throws Exception {
+  Client login(String name) throws Exception { // 执行测试登录并保存会话、Cookie 和 CSRF 等客户端状态。
     Client c = new Client();
     c.login = name;
     call(c, "GET", "/session/csrf", null, null, 200);
@@ -128,7 +128,7 @@ class BackendContractTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   JsonNode call(Client c, String method, String path, JsonNode body, String key, int expected)
-      throws Exception {
+      throws Exception { // 统一执行测试 HTTP 请求，携带当前客户端状态并解析响应。
     return call(c, method, path, body, key, expected, true);
   }
 
@@ -147,7 +147,7 @@ class BackendContractTests {
    */
   JsonNode call(
       Client c, String method, String path, JsonNode body, String key, int expected, boolean csrf)
-      throws Exception {
+      throws Exception { // 统一执行测试 HTTP 请求，携带当前客户端状态并解析响应。
     MockHttpServletRequestBuilder b =
         request(HttpMethod.valueOf(method), java.net.URI.create(PREFIX + path));
     b.with(request -> { request.setRemoteAddr(c.source); return request; });
@@ -200,7 +200,7 @@ class BackendContractTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  JsonNode write(Client c, String path, JsonNode body, int status) throws Exception {
+  JsonNode write(Client c, String path, JsonNode body, int status) throws Exception { // 构造带测试会话、CSRF 和请求正文的写操作，并取得响应。
     String key =
         body.has("requestId")
             ? body.path("requestId").asText()
@@ -217,7 +217,7 @@ class BackendContractTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  JsonNode job(Client c, JsonNode accepted, boolean success) throws Exception {
+  JsonNode job(Client c, JsonNode accepted, boolean success) throws Exception { // 轮询或读取测试后台任务，供异步流程断言使用。
     String jid = accepted.path("jobId").asText();
     long until = System.currentTimeMillis() + 12000;
     JsonNode current = null;
@@ -244,7 +244,7 @@ class BackendContractTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  JsonNode newPractice(Client c) throws Exception {
+  JsonNode newPractice(Client c) throws Exception { // 创建测试练习会话，返回后续提交和判分需要的数据。
     return write(
         c,
         "/practice/sessions",
@@ -259,7 +259,7 @@ class BackendContractTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  JsonNode newPlan(Client c) throws Exception {
+  JsonNode newPlan(Client c) throws Exception { // 创建测试学习计划，供确认、调整和任务完成用例使用。
     JsonNode p = call(c, "GET", "/profile", null, null, 200);
     JsonNode accepted =
         write(
@@ -285,7 +285,7 @@ class BackendContractTests {
    */
   @Test
   @Order(1)
-  void loginCsrfAndOwnership() throws Exception {
+  void loginCsrfAndOwnership() throws Exception { // 验证登录、CSRF 和个人资源归属校验共同生效。
     Client c = new Client();
     call(c, "GET", "/profile", null, null, 401);
     call(c, "GET", "/session/csrf", null, null, 200);
@@ -333,7 +333,7 @@ class BackendContractTests {
    */
   @Test
   @Order(2)
-  void contractStrictValidationAndVersions() throws Exception {
+  void contractStrictValidationAndVersions() throws Exception { // 验证接口严格校验输入字段及资源版本，拒绝不合约定的请求。
     Client c = login("student");
     JsonNode p = call(c, "GET", "/profile", null, null, 200);
     ObjectNode body =
@@ -398,7 +398,7 @@ class BackendContractTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @Test
-  void importedCatalogReturnsFirstPageAndPreservesOriginalDirectory() throws Exception {
+  void importedCatalogReturnsFirstPageAndPreservesOriginalDirectory() throws Exception { // 验证导入目录按页返回，并保留原始目录证据。
     Client c = login("student");
     JsonNode page = call(c, "GET", "/schools/programs?year=2026&page=1", null, null, 200);
     assertEquals(20, page.path("items").size());
@@ -420,7 +420,7 @@ class BackendContractTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @Test
-  void schoolOptionsRecommendationAndComparisonUseSameEvidence() throws Exception {
+  void schoolOptionsRecommendationAndComparisonUseSameEvidence() throws Exception { // 验证择校筛选条件、推荐及对比使用一致的数据证据。
     Client c = login("student");
     JsonNode options = call(c, "GET", "/schools/options?year=2026", null, null, 200);
     assertEquals(2026, options.path("selectedYear").asInt());
@@ -457,7 +457,7 @@ class BackendContractTests {
    */
   @Test
   @Order(3)
-  void catalogsSchoolsAndNoInventedProbability() throws Exception {
+  void catalogsSchoolsAndNoInventedProbability() throws Exception { // 验证院校目录响应使用已有数据，不生成无依据的概率。
     Client c = login("student");
     JsonNode list =
         call(c, "GET", "/schools/programs?year=2027&page=1&pageSize=10", null, null, 200);
@@ -558,7 +558,7 @@ class BackendContractTests {
    */
   @Test
   @Order(4)
-  void publicProfessionalCoursesAndUnconfiguredModels() throws Exception {
+  void publicProfessionalCoursesAndUnconfiguredModels() throws Exception { // 验证课程查询正常工作，未配置模型时明确报告不可用。
     Client c = login("student");
     JsonNode tree =
         call(
@@ -668,7 +668,7 @@ class BackendContractTests {
    */
   @Test
   @Order(5)
-  void avatarModesCheckinAndReminders() throws Exception {
+  void avatarModesCheckinAndReminders() throws Exception { // 验证助手模式、每日打卡和提醒状态按约定处理。
     Client c = login("student");
     call(c, "GET", "/avatar/assets", null, null, 200);
     JsonNode prefs = call(c, "GET", "/avatar/preferences", null, null, 200);
@@ -695,7 +695,7 @@ class BackendContractTests {
    */
   @Test
   @Order(6)
-  void practiceGradingWrongItemsAndIdempotency() throws Exception {
+  void practiceGradingWrongItemsAndIdempotency() throws Exception { // 验证练习评分、错题维护和重复提交幂等行为正确。
     Client c = login("student");
     JsonNode session = newPractice(c);
     assertFalse(session.toString().contains("correctAnswer"));
@@ -787,7 +787,7 @@ class BackendContractTests {
    */
   @Test
   @Order(7)
-  void planDraftConfirmCompletionAdjustment() throws Exception {
+  void planDraftConfirmCompletionAdjustment() throws Exception { // 验证学习计划草稿、确认、任务完成和调整流程衔接正确。
     Client c = login("student");
     JsonNode p = newPlan(c);
     String pid = p.path("id").asText();
@@ -847,7 +847,7 @@ class BackendContractTests {
    */
   @Test
   @Order(8)
-  void mockExamSaveResumeSubmitScoreRankAndEstimate() throws Exception {
+  void mockExamSaveResumeSubmitScoreRankAndEstimate() throws Exception { // 验证模拟考试保存恢复、交卷、成绩、排名及估分流程正确。
     Client c = login("student");
     call(c, "GET", "/mock-exams/papers?subject=math&examType=math1&year=2027", null, null, 200);
     JsonNode s =
@@ -947,7 +947,7 @@ class BackendContractTests {
    */
   @Test
   @Order(9)
-  void qaVersionFailureCancellationAndFilePrivacy() throws Exception {
+  void qaVersionFailureCancellationAndFilePrivacy() throws Exception { // 验证答疑版本、失败取消状态及文件私有访问约束生效。
     Client c = login("student");
     byte[] bytes =
         Base64.getDecoder()
@@ -1024,7 +1024,7 @@ class BackendContractTests {
    */
   @Test
   @Order(10)
-  void interviewAndUnavailableScoring() throws Exception {
+  void interviewAndUnavailableScoring() throws Exception { // 验证面试流程可推进，评分服务不可用时返回明确状态。
     Client c = login("student");
     JsonNode i =
         write(
@@ -1077,7 +1077,7 @@ class BackendContractTests {
    */
   @Test
   @Order(11)
-  void analyticsOverlapWeeklyReportAndNoZeroSampleRate() throws Exception {
+  void analyticsOverlapWeeklyReportAndNoZeroSampleRate() throws Exception { // 验证学习区间重叠统计、周报和无样本比例按约定处理。
     Client c = login("student");
     Instant end = Instant.now().minusSeconds(60), start = end.minusSeconds(1800);
     String event = id();
@@ -1145,7 +1145,7 @@ class BackendContractTests {
    */
   @Test
   @Order(12)
-  void newsFollowVersionsNotificationAndEventStream() throws Exception {
+  void newsFollowVersionsNotificationAndEventStream() throws Exception { // 验证通知关注、版本、提醒和事件订阅保持一致。
     Client c = login("student");
     JsonNode notices = call(c, "GET", "/news/notices?year=2027", null, null, 200);
     String nid = notices.path("items").path(0).path("id").asText();
@@ -1184,7 +1184,7 @@ class BackendContractTests {
    */
   @Test
   @Order(13)
-  void concurrentIdempotentCreationCreatesOnlyOneSession() throws Exception {
+  void concurrentIdempotentCreationCreatesOnlyOneSession() throws Exception { // 验证并发重复创建请求只产生一个业务会话。
     Client a = login("student"), b = login("student");
     String key = id();
     JsonNode request =
@@ -1227,7 +1227,7 @@ class BackendContractTests {
    */
   @Test
   @Order(14)
-  void cancelledQaCannotPublishLateCompletedResult() throws Exception {
+  void cancelledQaCannotPublishLateCompletedResult() throws Exception { // 验证已取消答疑不能被迟到的模型结果改成完成。
     Client c = login("student");
     new org.springframework.transaction.support.TransactionTemplate(transactionManager)
         .executeWithoutResult(
@@ -1275,7 +1275,7 @@ class BackendContractTests {
    */
   @Test
   @Order(15)
-  void serverDeadlineClosesExamWithoutBrowser() throws Exception {
+  void serverDeadlineClosesExamWithoutBrowser() throws Exception { // 验证浏览器关闭后服务端仍会按截止时间关闭考试。
     Client c = login("student");
     JsonNode session =
         write(c, "/mock-exams/sessions", obj("paperVersionId", PV, "requestId", id()), 201);
@@ -1297,7 +1297,7 @@ class BackendContractTests {
    */
   @Test
   @Order(16)
-  void multipartPurposeMagicAndSizeAreValidated() throws Exception {
+  void multipartPurposeMagicAndSizeAreValidated() throws Exception { // 验证上传用途、实际文件头和大小限制都参与校验。
     Client c = login("student");
     MockMultipartFile fake =
         new MockMultipartFile("file", "fake.png", "image/png", "not a png document".getBytes());
@@ -1330,7 +1330,7 @@ class BackendContractTests {
    */
   @Test
   @Order(17)
-  void wavDurationPurposeUploadAndDownload() throws Exception {
+  void wavDurationPurposeUploadAndDownload() throws Exception { // 验证WAV 时长、上传用途及下载归属按约定处理。
     Client c = login("student");
     java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
     byte[] pcm = new byte[16000];
@@ -1367,7 +1367,7 @@ class BackendContractTests {
    */
   @Test
   @Order(20)
-  void recommendationAndPreferenceContractsKeepStudentOwnership() throws Exception {
+  void recommendationAndPreferenceContractsKeepStudentOwnership() throws Exception { // 汇总或保存测试验证结果，供交付记录检查使用。
     Client student = login("student2");
     String query = "?subjectId=30000000-0000-4000-8000-000000000003"
         + "&knowledgeId=92000000-0000-4000-8000-000000000001&kind=singleChoice";
@@ -1397,7 +1397,7 @@ class BackendContractTests {
   }
 
   @AfterAll
-  static void report() throws Exception {
+  static void report() throws Exception { // 汇总并输出后端契约测试报告。
     Files.createDirectories(Path.of("target/verification"));
     Files.writeString(Path.of("target/verification/backend-http-cases.json"), LOG.toPrettyString());
   }

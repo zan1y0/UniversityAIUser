@@ -32,7 +32,7 @@ public class JobQueueListener {
    *
    * @param worker 后台任务统一执行器
    */
-  public JobQueueListener(JobWorker worker) {
+  public JobQueueListener(JobWorker worker) { // 初始化JobQueueListener，保存依赖或初始数据。
     this.worker = worker;
   }
 
@@ -42,7 +42,7 @@ public class JobQueueListener {
    * @param message 对外或日志使用的错误说明
    */
   @RabbitListener(queues = "${app.mq.job-queue:kaoyan.job.queue}")
-  public void onJobQueued(JobQueued message) {
+  public void onJobQueued(JobQueued message) { // 接收队列任务通知并交给统一任务执行器，执行处理完成后再返回。
     log.info("收到任务投递消息：job={} user={}", message.jobId(), message.userId());
     worker.executeFromQueue(message.userId(), message.jobId());
   }

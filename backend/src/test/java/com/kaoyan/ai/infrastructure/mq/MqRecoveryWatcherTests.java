@@ -35,13 +35,13 @@ class MqRecoveryWatcherTests {
 
   /** 每个用例后停止探测线程，避免测试之间互相干扰。 */
   @AfterEach
-  void tearDown() {
+  void tearDown() { // 每个用例后停止探测线程，避免测试之间互相干扰。
     if (watcher != null) watcher.shutdown();
   }
 
   /** 消费者未就绪时应持续退避重试，恢复后补发一次同步信号。 */
   @Test
-  void failedProbeKeepsRetryingUntilConsumersRecover() {
+  void failedProbeKeepsRetryingUntilConsumersRecover() { // 消费者未就绪时应持续退避重试，恢复后补发一次同步信号。
     AmqpAdmin admin = mock(AmqpAdmin.class);
     when(admin.getQueueInfo("test.queue"))
         .thenThrow(new IllegalStateException("broker down"))
@@ -57,7 +57,7 @@ class MqRecoveryWatcherTests {
 
   /** 连接事件重复触发检查时，同一纪元只补发一次；后续检查不得重复通知。 */
   @Test
-  void duplicateChecksInSameEpochBroadcastOnlyOnce() {
+  void duplicateChecksInSameEpochBroadcastOnlyOnce() { // 连接事件重复触发检查时，同一纪元只补发一次。
     AmqpAdmin admin = mock(AmqpAdmin.class);
     when(admin.getQueueInfo("test.queue")).thenReturn(new QueueInformation("test.queue", 0, 1));
     ChatRealtimeGateway chat = mock(ChatRealtimeGateway.class);
@@ -72,7 +72,7 @@ class MqRecoveryWatcherTests {
   }
 
   /** 构造监视器：连接工厂与监听注册表只做最小桩，避免真正连接 broker。 */
-  private MqRecoveryWatcher watcher(AmqpAdmin admin, ChatRealtimeGateway chat, long maxDelay) {
+  private MqRecoveryWatcher watcher(AmqpAdmin admin, ChatRealtimeGateway chat, long maxDelay) { // 构造监视器：连接工厂与监听注册表只做最小桩，避免真正连接 broker。
     ConnectionFactory connectionFactory = mock(ConnectionFactory.class);
     Queue queue = mock(Queue.class);
     when(queue.getName()).thenReturn("test.queue");

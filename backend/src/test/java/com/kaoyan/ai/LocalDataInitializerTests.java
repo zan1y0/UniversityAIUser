@@ -20,7 +20,7 @@ class LocalDataInitializerTests {
    * 验证缺少本地密码时在创建示例账号前停止。
    */
   @Test
-  void missingOrBlankPasswordStopsBeforeCreatingAccounts() {
+  void missingOrBlankPasswordStopsBeforeCreatingAccounts() { // 验证缺少本地密码时在创建示例账号前停止。
     for (String password : new String[] {"", "  \t"}) {
       var records = mock(RecordRepository.class);
       var accounts = mock(UserAccountRepository.class);
@@ -40,7 +40,7 @@ class LocalDataInitializerTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @Test
-  void existingAccountDoesNotRequireOrOverwritePassword() throws Exception {
+  void existingAccountDoesNotRequireOrOverwritePassword() throws Exception { // 验证已存在账号不会要求重新配置或覆盖原密码。
     var records = mock(RecordRepository.class);
     var accounts = mock(UserAccountRepository.class);
     when(accounts.existsById(LocalDataInitializer.USER)).thenReturn(true);
@@ -57,7 +57,7 @@ class LocalDataInitializerTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @Test
-  void disabledSeedingDoesNotRequirePassword() throws Exception {
+  void disabledSeedingDoesNotRequirePassword() throws Exception { // 验证关闭种子初始化时不要求配置本地账号密码。
     var records = mock(RecordRepository.class);
     var accounts = mock(UserAccountRepository.class);
 

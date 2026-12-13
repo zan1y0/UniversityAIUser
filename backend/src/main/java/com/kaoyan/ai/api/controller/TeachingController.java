@@ -40,7 +40,7 @@ public class TeachingController {
    * @param sessions 请求身份和会话辅助服务
    * @param contract OpenAPI 契约注册及校验组件
    */
-  public TeachingController(TeachingService teaching,SessionService sessions,ContractRegistry contract) {
+  public TeachingController(TeachingService teaching,SessionService sessions,ContractRegistry contract) { // 初始化TeachingController，保存依赖或初始数据。
     this.teaching=teaching;this.sessions=sessions;this.contract=contract;
   }
   /**
@@ -52,7 +52,7 @@ public class TeachingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String validate(String op,JsonNode body,Map<String,String> path,HttpServletRequest r) {
+  private String validate(String op,JsonNode body,Map<String,String> path,HttpServletRequest r) { // 按对应 OpenAPI 操作校验请求数据，确保字段类型与约束符合接口约定。
     contract.request(op,body==null?com.fasterxml.jackson.databind.node.NullNode.instance:body,path,r);
     contract.query(op,r);return sessions.user(r);
   }
@@ -64,7 +64,7 @@ public class TeachingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  private ResponseEntity<?> result(String op,JsonNode data,HttpServletRequest r) {
+  private ResponseEntity<?> result(String op,JsonNode data,HttpServletRequest r) { // 校验业务结果并封装统一 HTTP 响应，补充操作状态和请求追踪标识。
     var result=obj("code","OK","message","操作成功","data",data,"traceId",r.getAttribute("traceId"));
     contract.response(op,result);return ResponseEntity.status(contract.status(op)).body(result);
   }
@@ -78,7 +78,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/teacher/students")
-  public ResponseEntity<?> students(HttpServletRequest r) {
+  public ResponseEntity<?> students(HttpServletRequest r) { // 查询指导学生。
     String user=validate("op087",null,Map.of(),r);return result("op087",teaching.students(user),r);
   }
   /**
@@ -93,7 +93,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/teacher/students/{id}/summary")
-  public ResponseEntity<?> summary(@PathVariable String id,HttpServletRequest r) {
+  public ResponseEntity<?> summary(@PathVariable String id,HttpServletRequest r) { // 读取授权学习概况。
     String user=validate("op088",null,Map.of("id",id),r);return result("op088",teaching.summary(user,id),r);
   }
   /**
@@ -106,7 +106,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/teacher/tasks")
-  public ResponseEntity<?> teacherTasks(HttpServletRequest r) {
+  public ResponseEntity<?> teacherTasks(HttpServletRequest r) { // 老师查询教学任务。
     String user=validate("op089",null,Map.of(),r);return result("op089",teaching.teacherTasks(user),r);
   }
   /**
@@ -122,7 +122,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/api/v1/teacher/tasks")
-  public ResponseEntity<?> create(@RequestBody JsonNode body,HttpServletRequest r) {
+  public ResponseEntity<?> create(@RequestBody JsonNode body,HttpServletRequest r) { // 老师布置教学任务。
     String user=validate("op090",body,Map.of(),r);return result("op090",teaching.create(user,body),r);
   }
   /**
@@ -139,7 +139,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PatchMapping("/api/v1/teacher/tasks/{id}/cancel")
-  public ResponseEntity<?> cancel(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest r) {
+  public ResponseEntity<?> cancel(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest r) { // 老师取消自己的任务。
     String user=validate("op091",body,Map.of("id",id),r);return result("op091",teaching.cancel(user,id,body.path("version").asInt()),r);
   }
   /**
@@ -152,7 +152,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/teaching/teachers")
-  public ResponseEntity<?> teachers(HttpServletRequest r) {
+  public ResponseEntity<?> teachers(HttpServletRequest r) { // 学生查询指导老师。
     String user=validate("op092",null,Map.of(),r);return result("op092",teaching.teachers(user),r);
   }
   /**
@@ -167,7 +167,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/api/v1/teaching/teachers/{id}")
-  public ResponseEntity<?> connect(@PathVariable String id,HttpServletRequest r) {
+  public ResponseEntity<?> connect(@PathVariable String id,HttpServletRequest r) { // 学生授权指导关系。
     String user=validate("op093",null,Map.of("id",id),r);return result("op093",teaching.connect(user,id,true),r);
   }
   /**
@@ -182,7 +182,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @DeleteMapping("/api/v1/teaching/teachers/{id}")
-  public ResponseEntity<?> disconnect(@PathVariable String id,HttpServletRequest r) {
+  public ResponseEntity<?> disconnect(@PathVariable String id,HttpServletRequest r) { // 学生撤销指导关系。
     String user=validate("op094",null,Map.of("id",id),r);return result("op094",teaching.connect(user,id,false),r);
   }
   /**
@@ -195,7 +195,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/teaching/tasks")
-  public ResponseEntity<?> studentTasks(HttpServletRequest r) {
+  public ResponseEntity<?> studentTasks(HttpServletRequest r) { // 学生查询自己的任务。
     String user=validate("op095",null,Map.of(),r);return result("op095",teaching.studentTasks(user),r);
   }
   /**
@@ -212,7 +212,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PatchMapping("/api/v1/teaching/tasks/{id}/complete")
-  public ResponseEntity<?> complete(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest r) {
+  public ResponseEntity<?> complete(@PathVariable String id,@RequestBody JsonNode body,HttpServletRequest r) { // 学生完成自己的任务。
     String user=validate("op096",body,Map.of("id",id),r);return result("op096",teaching.complete(user,id,body.path("version").asInt()),r);
   }
 
@@ -226,7 +226,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/teacher/classes")
-  public ResponseEntity<?> teacherClasses(HttpServletRequest r) {
+  public ResponseEntity<?> teacherClasses(HttpServletRequest r) { // 查询自己的班级。
     String user = validate("op101", null, Map.of(), r);
     return result("op101", teaching.teacherClasses(user), r);
   }
@@ -244,7 +244,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/api/v1/teacher/classes")
-  public ResponseEntity<?> createClass(@RequestBody JsonNode body, HttpServletRequest r) {
+  public ResponseEntity<?> createClass(@RequestBody JsonNode body, HttpServletRequest r) { // 创建班级。
     String user = validate("op102", body, Map.of(), r);
     return result("op102", teaching.createClass(user, body), r);
   }
@@ -259,7 +259,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/teaching/classes")
-  public ResponseEntity<?> studentClasses(HttpServletRequest r) {
+  public ResponseEntity<?> studentClasses(HttpServletRequest r) { // 查询已加入班级。
     String user = validate("op103", null, Map.of(), r);
     return result("op103", teaching.studentClasses(user), r);
   }
@@ -277,7 +277,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/api/v1/teaching/classes/join")
-  public ResponseEntity<?> joinClass(@RequestBody JsonNode body, HttpServletRequest r) {
+  public ResponseEntity<?> joinClass(@RequestBody JsonNode body, HttpServletRequest r) { // 按班级编号加入。
     String user = validate("op104", body, Map.of(), r);
     return result("op104", teaching.joinClass(user, body.path("code").asText()), r);
   }
@@ -296,7 +296,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/api/v1/teaching/tasks/{id}/submission")
-  public ResponseEntity<?> submit(@PathVariable String id, @RequestBody JsonNode body, HttpServletRequest r) {
+  public ResponseEntity<?> submit(@PathVariable String id, @RequestBody JsonNode body, HttpServletRequest r) { // 提交文本作业。
     String user = validate("op105", body, Map.of("id", id), r);
     return result("op105", teaching.submit(user, id, body), r);
   }
@@ -315,7 +315,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PatchMapping("/api/v1/teacher/tasks/{id}/grade")
-  public ResponseEntity<?> grade(@PathVariable String id, @RequestBody JsonNode body, HttpServletRequest r) {
+  public ResponseEntity<?> grade(@PathVariable String id, @RequestBody JsonNode body, HttpServletRequest r) { // 批改作业并给分。
     String user = validate("op106", body, Map.of("id", id), r);
     return result("op106", teaching.grade(user, id, body), r);
   }
@@ -332,7 +332,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @DeleteMapping("/api/v1/teaching/classes/{id}")
-  public ResponseEntity<?> leaveClass(@PathVariable String id, HttpServletRequest r) {
+  public ResponseEntity<?> leaveClass(@PathVariable String id, HttpServletRequest r) { // 退出班级。
     String user = validate("op107", null, Map.of("id", id), r);
     return result("op107", teaching.leaveClass(user, id), r);
   }
@@ -351,7 +351,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/api/v1/teacher/classes/{id}/tasks")
-  public ResponseEntity<?> publishToClass(@PathVariable String id, @RequestBody JsonNode body, HttpServletRequest r) {
+  public ResponseEntity<?> publishToClass(@PathVariable String id, @RequestBody JsonNode body, HttpServletRequest r) { // 向班级成员布置任务。
     String user = validate("op108", body, Map.of("id", id), r);
     return result("op108", teaching.publishToClass(user, id, body), r);
   }
@@ -368,7 +368,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/teacher/classes/{id}/students")
-  public ResponseEntity<?> classRoster(@PathVariable String id, HttpServletRequest r) {
+  public ResponseEntity<?> classRoster(@PathVariable String id, HttpServletRequest r) { // 查看本人班级成员。
     String user = validate("op109", null, Map.of("id", id), r);
     return result("op109", teaching.classRoster(user, id), r);
   }
@@ -386,7 +386,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/api/v1/teacher/tasks/publish")
-  public ResponseEntity<?> publishBatch(@RequestBody JsonNode body, HttpServletRequest r) {
+  public ResponseEntity<?> publishBatch(@RequestBody JsonNode body, HttpServletRequest r) { // 向多个班级及选定学生发布同一教学任务。
     String user = validate("op110", body, Map.of(), r);
     return result("op110", teaching.publishBatch(user, body), r);
   }
@@ -411,7 +411,7 @@ public class TeachingController {
   @PostMapping("/api/v1/teaching/tasks/{id}/submission/attachment")
   public ResponseEntity<?> submitAttachment(@PathVariable String id, @RequestParam(defaultValue = "") String version,
       @RequestParam(defaultValue = "") String content, @RequestParam(required = false) MultipartFile file, HttpServletRequest r)
-      throws IOException {
+      throws IOException { // 提交带附件的作业。
     contract.request("op111", com.fasterxml.jackson.databind.node.NullNode.instance, Map.of("id", id), r);
     int taskVersion;
     try {
@@ -435,7 +435,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/teaching/tasks/{id}/submission/attachment")
-  public ResponseEntity<byte[]> studentAttachment(@PathVariable String id, HttpServletRequest r) {
+  public ResponseEntity<byte[]> studentAttachment(@PathVariable String id, HttpServletRequest r) { // 以当前学生身份校验教学任务与附件访问权，并返回作业附件下载响应。
     return attachment("op112", id, false, r);
   }
 
@@ -451,7 +451,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/teacher/tasks/{id}/submission/attachment")
-  public ResponseEntity<byte[]> teacherAttachment(@PathVariable String id, HttpServletRequest r) {
+  public ResponseEntity<byte[]> teacherAttachment(@PathVariable String id, HttpServletRequest r) { // 以当前老师身份校验教学任务及指导关系，返回其可访问的作业附件下载响应。
     return attachment("op113", id, true, r);
   }
 
@@ -469,7 +469,7 @@ public class TeachingController {
    */
   @GetMapping("/api/v1/teaching/tasks/{id}/attachments/{attachmentId}")
   public ResponseEntity<byte[]> taskAttachment(@PathVariable String id, @PathVariable String attachmentId,
-      HttpServletRequest r) {
+      HttpServletRequest r) { // 下载老师随任务下发的作业附件。
     String user = validate("op907", null, Map.of("id", id, "attachmentId", attachmentId), r);
     var file = teaching.taskAttachment(user, id, attachmentId);
     MediaType type;
@@ -491,7 +491,7 @@ public class TeachingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  private ResponseEntity<byte[]> attachment(String operation, String id, boolean teacher, HttpServletRequest r) {
+  private ResponseEntity<byte[]> attachment(String operation, String id, boolean teacher, HttpServletRequest r) { // 将已通过教学归属校验的附件构造成下载响应，设置文件名与内容类型等响应头。
     String user = validate(operation, null, Map.of("id", id), r);
     var file = teaching.downloadAttachment(user, id, teacher);
     return ResponseEntity.ok().cacheControl(CacheControl.noStore())

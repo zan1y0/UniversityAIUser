@@ -32,7 +32,7 @@ public class TrainingSequenceService {
    * @param db 业务持久化访问组件
    * @param metadata 作答、文件或任务元数据
    */
-  public TrainingSequenceService(RecordRepository db, AttemptMetadata metadata) {
+  public TrainingSequenceService(RecordRepository db, AttemptMetadata metadata) { // 初始化TrainingSequenceService，保存依赖或初始数据。
     this.db = db;
     this.metadata = metadata;
   }
@@ -43,7 +43,7 @@ public class TrainingSequenceService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode export(DomainContext c) {
+  public ObjectNode export(DomainContext c) { // 按请求的科目、时间等条件导出当前用户训练序列，供模型或联调使用。
     Instant now = Instant.now();
     Instant cutoff = c.query().hasNonNull("asOf") ? instant(c.q("asOf")) : now;
     require(cutoff != null && !cutoff.isAfter(now), "导出截止时间必须是有效的历史 UTC 时间");
@@ -61,7 +61,7 @@ public class TrainingSequenceService {
    * @param cutoff 查询或有效性判断的时间截点
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  public List<ObjectNode> sequence(String user, String subject, Instant cutoff) {
+  public List<ObjectNode> sequence(String user, String subject, Instant cutoff) { // 按用户、科目及截止时间汇集有效历史作答，生成有序训练证据列表。
     List<ObjectNode> rows = new ArrayList<>();
     var snapshots = metadata.snapshots(user);
     String studentKey = db.fingerprint(obj("trainingStudent", user));
@@ -135,7 +135,7 @@ public class TrainingSequenceService {
    */
   private ObjectNode row(JsonNode attempt, JsonNode snapshot, String studentKey, String source,
       String session, String question, String eventId, int seq, Instant submittedAt,
-      Instant scoredAt, String status) {
+      Instant scoredAt, String status) { // 将单条作答及题目快照转换为规范化训练行。
     ArrayNode flags = arr();
     JsonNode duration = AttemptMetadata.duration(attempt.path("durationMs"));
     if (duration == null && attempt.hasNonNull("durationMs")) flags.add("invalid_duration");
@@ -170,7 +170,7 @@ public class TrainingSequenceService {
    * @param subject 学习科目标识
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  private boolean matchesSubject(JsonNode snapshot, String subject) {
+  private boolean matchesSubject(JsonNode snapshot, String subject) { // 检查作答或题目是否属于所请求的科目。
     return subject.isEmpty() || subject.equals(snapshot.path("subjectId").asText());
   }
 
@@ -180,7 +180,7 @@ public class TrainingSequenceService {
    * @param value 待校验、转换或保存的值
    * @return 处理得到的 {@code Instant} 对象，供调用链后续步骤使用
    */
-  private static Instant instant(String value) {
+  private static Instant instant(String value) { // 解析训练记录时间，供有效时间筛选及排序使用。
     try {
       return Instant.parse(value);
     } catch (DateTimeParseException e) {

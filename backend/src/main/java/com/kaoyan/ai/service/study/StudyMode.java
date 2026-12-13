@@ -26,7 +26,7 @@ enum StudyMode {
    * @param action 当前学习模式对应的任务动作编码
    * @param minutes 专注或学习时长，单位分钟
    */
-  StudyMode(int delay, String action, int minutes) {
+  StudyMode(int delay, String action, int minutes) { // 初始化StudyMode，保存依赖或初始数据。
     this.delay = delay;
     this.action = action;
     this.minutes = minutes;
@@ -39,7 +39,7 @@ enum StudyMode {
    * @param value 待校验、转换或保存的值
    * @return 处理得到的 {@code StudyMode} 对象，供调用链后续步骤使用
    */
-  static StudyMode parse(String value) {
+  static StudyMode parse(String value) { // 将文本解析为允许的学习模式，非法取值返回 422 输入错误。
     try {
       return valueOf(value);
     } catch (IllegalArgumentException e) {
@@ -56,7 +56,7 @@ enum StudyMode {
    * @param secondSent 是否已经发送第二轮提醒
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    */
-  int round(Instant scheduled, Instant now, Instant first, boolean secondSent) {
+  int round(Instant scheduled, Instant now, Instant first, boolean secondSent) { // 按模式延迟、计划时间和前次提醒状态计算是否需要发送当前轮次提醒。
     if (first == null) return now.isBefore(scheduled.plusSeconds(delay * 60L)) ? 0 : 1;
     Instant followup = scheduled.plusSeconds(300);
     return this == STRICT && !secondSent && first.isBefore(followup) && !now.isBefore(followup)
@@ -71,7 +71,7 @@ enum StudyMode {
    * @param step 可以立即开始的任务步骤建议
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  String reminder(String title, String localTime, String step) {
+  String reminder(String title, String localTime, String step) { // 根据学霸、温柔或严管模式生成对应提醒文案和开始建议。
     return switch (this) {
       case SCHOLAR -> "接下来学「" + title + "」。先确定一个可验收的小目标。";
       case GENTLE -> "「" + title + "」可以从一小步开始：" + step + "。先试 5 分钟。";

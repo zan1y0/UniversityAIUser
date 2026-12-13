@@ -23,7 +23,7 @@ public record DomainContext(String user, Map<String, String> paths, JsonNode que
    * @param name 当前操作使用的字段名、模型名或展示名称
    * @return 对应名称的路径参数值
    */
-  public String path(String name) {
+  public String path(String name) { // 按名称读取路径参数，供资源 ID 等业务定位使用。
     return paths.get(name);
   }
 
@@ -33,7 +33,7 @@ public record DomainContext(String user, Map<String, String> paths, JsonNode que
    * @param name 当前操作使用的字段名、模型名或展示名称
    * @return 对应查询参数的文本值
    */
-  public String q(String name) {
+  public String q(String name) { // 按名称读取查询参数文本，供筛选和分页条件使用。
     return query.path(name).asText();
   }
 
@@ -43,7 +43,7 @@ public record DomainContext(String user, Map<String, String> paths, JsonNode que
    * @param name 当前操作使用的字段名、模型名或展示名称
    * @return 对应请求正文字段的文本值
    */
-  public String b(String name) {
+  public String b(String name) { // 按名称读取请求正文中的文本字段，供业务输入处理使用。
     return body.path(name).asText();
   }
 
@@ -53,7 +53,7 @@ public record DomainContext(String user, Map<String, String> paths, JsonNode que
    * @param name 当前操作使用的字段名、模型名或展示名称
    * @return 解析后的整数查询参数，未提供时返回调用方指定的默认值
    */
-  public int integer(String name) {
+  public int integer(String name) { // 按名称读取整数查询参数，缺少时使用调用方提供的默认值。
     return body.path(name).asInt();
   }
 }

@@ -31,7 +31,7 @@ public class InterviewController {
    * @param files 文件存储与内容校验服务
    * @param events 持久化事件发布和 SSE 推送服务
    */
-  public InterviewController(ApiExecutor api, FileService files, EventService events) {
+  public InterviewController(ApiExecutor api, FileService files, EventService events) { // 初始化InterviewController，保存依赖或初始数据。
     this.api = api;
     this.files = files;
     this.events = events;
@@ -54,7 +54,7 @@ public class InterviewController {
   public ResponseEntity<?> op065(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 创建专业英语压力复试。
     return api.execute("op065", paths, body, request);
   }
 
@@ -75,7 +75,7 @@ public class InterviewController {
   public ResponseEntity<?> op066(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 提交复试回答并生成追问。
     return api.execute("op066", paths, body, request);
   }
 
@@ -96,7 +96,7 @@ public class InterviewController {
   public ResponseEntity<?> op067(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 结束复试并生成总结。
     return api.execute("op067", paths, body, request);
   }
 
@@ -116,7 +116,7 @@ public class InterviewController {
   public ResponseEntity<?> op068(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 查询复试总结。
     return api.execute("op068", paths, body, request);
   }
 
@@ -137,7 +137,7 @@ public class InterviewController {
   public ResponseEntity<?> op069(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 自我介绍批改。
     return api.execute("op069", paths, body, request);
   }
 
@@ -157,7 +157,7 @@ public class InterviewController {
   public ResponseEntity<?> op070(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 查询复试礼仪与流程。
     return api.execute("op070", paths, body, request);
   }
 }

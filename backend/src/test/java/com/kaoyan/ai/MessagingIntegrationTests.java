@@ -69,7 +69,7 @@ class MessagingIntegrationTests {
    * @param teacher 老师用户 ID，参与教学归属和师生关系检查
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  String account(boolean teacher) {
+  String account(boolean teacher) { // 创建或查找单个测试账号并设置所需角色或口令。
     String user=id(), name="msg_"+user.substring(0,8);
     var account=new UserAccount(user,name,name,new BCryptPasswordEncoder(4).encode(PASSWORD));
     if (teacher) users.createTeacher(account); else users.create(account);
@@ -88,7 +88,7 @@ class MessagingIntegrationTests {
    * @return 处理得到的 {@code MvcResult} 对象，供调用链后续步骤使用
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  MvcResult request(Client client, String method, String path, JsonNode body, int expected) throws Exception {
+  MvcResult request(Client client, String method, String path, JsonNode body, int expected) throws Exception { // 创建携带测试用户身份、CSRF 及正文的 HTTP 请求。
     var req=org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(HttpMethod.valueOf(method),"/api/v1"+path);
     req.with(r -> { r.setRemoteAddr(client.ip); return r; });
     if(client.session!=null) req.session(client.session);
@@ -112,7 +112,7 @@ class MessagingIntegrationTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  JsonNode data(Client c,String method,String path,JsonNode body,int expected) throws Exception {
+  JsonNode data(Client c,String method,String path,JsonNode body,int expected) throws Exception { // 解析统一响应中的业务数据节点，供测试断言使用。
     return parse(request(c,method,path,body,expected).getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data");
   }
   /**
@@ -122,7 +122,7 @@ class MessagingIntegrationTests {
    * @return 处理得到的 {@code Client} 对象，供调用链后续步骤使用
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  Client login(String user) throws Exception {
+  Client login(String user) throws Exception { // 执行测试登录并保存会话、Cookie 和 CSRF 等客户端状态。
     var c=new Client();
     c.csrf=data(c,"GET","/session/csrf",null,200).path("token").asText();
     data(c,"POST","/auth/login",obj("email",user+"@example.test","password",PASSWORD),200);
@@ -134,7 +134,7 @@ class MessagingIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @BeforeEach void setup() throws Exception {
+  @BeforeEach void setup() throws Exception { // 准备当前测试所需的账号、模拟依赖和初始业务数据。
     student=account(false);peer=account(false);teacher=account(true);outsider=account(false);
     s=login(student);p=login(peer);t=login(teacher);o=login(outsider);
   }
@@ -146,7 +146,7 @@ class MessagingIntegrationTests {
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  String apply(Client c,String target) throws Exception {
+  String apply(Client c,String target) throws Exception { // 为测试双方发送好友申请，准备好友验证流程。
     return data(c,"POST","/messages/requests",obj("userId",target,"greeting","一起学习吧"),200).path("id").asText();
   }
   /**
@@ -154,7 +154,7 @@ class MessagingIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  void befriend() throws Exception {
+  void befriend() throws Exception { // 在测试中发起并接受好友申请，建立聊天前置关系。
     String id=apply(s,peer);data(p,"POST","/messages/requests/"+id+"/respond",obj("accept",true),200);
   }
   /**
@@ -167,7 +167,7 @@ class MessagingIntegrationTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  JsonNode send(Client c,String peer,String client,String content) throws Exception {
+  JsonNode send(Client c,String peer,String client,String content) throws Exception { // 发送带客户端幂等键的测试聊天消息。
     return data(c,"POST","/messages/chats/"+peer,obj("clientId",client,"content",content),200);
   }
   /**
@@ -177,14 +177,15 @@ class MessagingIntegrationTests {
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  long unread(Client c) throws Exception { return data(c,"GET","/messages/overview",null,200).path("unreadChats").asLong(); }
+  long unread(Client c) throws Exception { // 读取测试用户未读数量，用于消息读游标断言。
+     return data(c,"GET","/messages/overview",null,200).path("unreadChats").asLong(); }
 
   /**
    * 验证好友关系需接收方确认，解除后保留聊天历史。
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void friendshipRequiresRecipientVerificationAndKeepsHistoryAfterRemoval() throws Exception {
+  @Test void friendshipRequiresRecipientVerificationAndKeepsHistoryAfterRemoval() throws Exception { // 验证好友关系需接收方确认，解除后保留聊天历史。
     request(s,"POST","/messages/chats/"+peer,obj("clientId",id(),"content","陌生消息"),403);
     String request=apply(s,peer);
     assertEquals(request,apply(s,peer));
@@ -210,7 +211,7 @@ class MessagingIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void messagesArePersistentIdempotentPagedAndReadOnlyThroughDisplayedCursor() throws Exception {
+  @Test void messagesArePersistentIdempotentPagedAndReadOnlyThroughDisplayedCursor() throws Exception { // 验证聊天持久化、幂等和分页生效，已读只能推进到实际展示的消息。
     befriend();
     String client=id();var first=send(s,peer,client,"你好 😊\n一起复习");
     assertEquals(first,send(s,peer,client,"你好 😊\n一起复习"));
@@ -237,7 +238,7 @@ class MessagingIntegrationTests {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  JsonNode assign(boolean submission) throws Exception {
+  JsonNode assign(boolean submission) throws Exception { // 为测试用户调整角色，验证现有凭证和订阅失效。
     data(s,"POST","/teaching/teachers/"+teacher,null,200);
     return data(t,"POST","/teacher/tasks",obj("studentId",student,"title","数学专项练习","description","完成并提交",
         "deadline",Instant.now().plusSeconds(3600).toString(),"requiresSubmission",submission),201);
@@ -247,7 +248,7 @@ class MessagingIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void teachingNoticesCoverAssignmentSubmissionAndGradingWithoutFriendship() throws Exception {
+  @Test void teachingNoticesCoverAssignmentSubmissionAndGradingWithoutFriendship() throws Exception { // 验证发布、提交和批改可产生教学通知，且不依赖双方好友关系。
     var task=assign(true);String taskId=task.path("id").asText();
     var assigned=data(s,"GET","/messages/notices",null,200).path("items").get(0);
     assertEquals("task.assigned",assigned.path("kind").asText());
@@ -274,7 +275,7 @@ class MessagingIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void completionAndCancellationAlsoNotifyOtherParty() throws Exception {
+  @Test void completionAndCancellationAlsoNotifyOtherParty() throws Exception { // 验证教学任务完成和取消都会通知另一方。
     var completed=assign(false);
     data(s,"PATCH","/teaching/tasks/"+completed.path("id").asText()+"/complete",obj("version",1),200);
     assertEquals("task.completed",data(t,"GET","/messages/notices",null,200).path("items").get(0).path("kind").asText());
@@ -287,7 +288,7 @@ class MessagingIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void searchDoesNotExposeEmailAndValidationAndAuthenticationAreEnforced() throws Exception {
+  @Test void searchDoesNotExposeEmailAndValidationAndAuthenticationAreEnforced() throws Exception { // 验证搜索结果不暴露邮箱，输入和认证检查仍生效。
     var found=data(s,"GET","/messages/users?q="+teacher+"@example.test",null,200).path("items");
     assertEquals(teacher,found.get(0).path("id").asText());assertFalse(found.get(0).has("email"));
     assertEquals(0,data(s,"GET","/messages/users?q=msg_",null,200).path("items").size());

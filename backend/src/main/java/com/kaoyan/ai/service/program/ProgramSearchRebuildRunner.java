@@ -24,13 +24,13 @@ public class ProgramSearchRebuildRunner implements ApplicationRunner {
   private final ElasticsearchProperties props;
 
   public ProgramSearchRebuildRunner(
-      ObjectProvider<ProgramSearchRebuildService> rebuilds, ElasticsearchProperties props) {
+      ObjectProvider<ProgramSearchRebuildService> rebuilds, ElasticsearchProperties props) { // 初始化ProgramSearchRebuildRunner，保存依赖或初始数据。
     this.rebuilds = rebuilds;
     this.props = props;
   }
 
   @Override
-  public void run(ApplicationArguments args) {
+  public void run(ApplicationArguments args) { // 按启动配置执行院校专业搜索索引重建。
     ProgramSearchRebuildService service = rebuilds.getIfAvailable();
     if (service == null) {
       log.error("索引重建已请求，但 Elasticsearch 未启用");

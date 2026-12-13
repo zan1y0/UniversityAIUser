@@ -20,5 +20,6 @@ class KaoyanAiApplicationTests {
    * 验证Spring Boot 应用上下文能够完成依赖装配。
    */
   @Test
-  void contextLoads() {}
+  void contextLoads() { // 验证Spring Boot 应用上下文能够完成依赖装配。
+  }
 }

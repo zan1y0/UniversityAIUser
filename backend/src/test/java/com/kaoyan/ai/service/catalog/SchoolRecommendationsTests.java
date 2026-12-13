@@ -24,7 +24,8 @@ class SchoolRecommendationsTests {
    *
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private ObjectNode input() { return obj("undergraduateMajor", "计算机技术", "year", 2026,
+  private ObjectNode input() { // 构造择校推荐或模型推理的测试输入条件。
+     return obj("undergraduateMajor", "计算机技术", "year", 2026,
       "estimatedScore", 350, "difficulty", "medium"); }
   /**
    * 构造测试业务记录或训练行，明确输入字段和边界值。
@@ -36,7 +37,7 @@ class SchoolRecommendationsTests {
    * @param math 用户数学考试要求
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private ObjectNode row(String school, int year, Double score, String mode, String math) {
+  private ObjectNode row(String school, int year, Double score, String mode, String math) { // 构造测试业务记录或训练行，明确输入字段和边界值。
     String id = UUID.randomUUID().toString();
     ObjectNode row = obj("id", id, "schoolName", school, "programName", "085404 计算机技术 · 001 计算机学院",
         "major", "计算机技术", "region", "江苏", "year", year, "difficulty", "medium", "scoreLine", score,
@@ -51,7 +52,7 @@ class SchoolRecommendationsTests {
   /**
    * 验证历史中位数相同时参考稳定性，并给出有证据的风险解释。
    */
-  @Test void equalMedianUsesHistoryStabilityAndExplainsActualRisks() {
+  @Test void equalMedianUsesHistoryStabilityAndExplainsActualRisks() { // 验证历史中位数相同时参考稳定性，并给出有证据的风险解释。
     row("稳定院校", 2024, 338.0, "全日制", "302 数学（二）");
     row("稳定院校", 2025, 342.0, "全日制", "302 数学（二）");
     row("稳定院校", 2026, null, "全日制", "302 数学（二）");
@@ -71,7 +72,7 @@ class SchoolRecommendationsTests {
   /**
    * 验证仅按已知数学及学习形式筛选，并排除特殊考试类型。
    */
-  @Test void filtersOnlyKnownMathAndStudyModeAndExcludesSpecialExams() {
+  @Test void filtersOnlyKnownMathAndStudyModeAndExcludesSpecialExams() { // 验证仅按已知数学及学习形式筛选，并排除特殊考试类型。
     var valid = row("全日制数二", 2026, 330.0, "全日制", "302 数学（二）");
     row("非全日制数二", 2026, 330.0, "非全日制", "302 数学（二）");
     row("全日制数一", 2026, 330.0, "全日制", "301 数学（一）");
@@ -88,7 +89,7 @@ class SchoolRecommendationsTests {
   /**
    * 验证缺失数据保持未知，分页不丢失候选专业。
    */
-  @Test void missingDataStaysUnknownAndPaginationPreservesAllCandidates() {
+  @Test void missingDataStaysUnknownAndPaginationPreservesAllCandidates() { // 验证缺失数据保持未知，分页不丢失候选专业。
     for (int i = 0; i < 23; i++) row("缺线院校"+i, 2026, null, "全日制", "302 数学（二）");
     var result = SchoolRecommendations.recommend(input().put("page", 3).put("pageSize", 10), rows, originals);
     assertEquals(23, result.path("total").asInt());
@@ -103,7 +104,7 @@ class SchoolRecommendationsTests {
   /**
    * 验证口径不兼容的历史和未知年份不作为虚假参考。
    */
-  @Test void incompatibleHistoryAndUnknownYearNeverSupplyFalseReference() {
+  @Test void incompatibleHistoryAndUnknownYearNeverSupplyFalseReference() { // 验证口径不兼容的历史和未知年份不作为虚假参考。
     row("同校", 2025, 350.0, "非全日制", "302 数学（二）");
     row("同校", 2024, 340.0, "全日制", "301 数学（一）");
     var current = row("同校", 2026, null, "全日制", "302 数学（二）");
@@ -116,7 +117,7 @@ class SchoolRecommendationsTests {
   /**
    * 验证修改分数会重新计算风险，并尊重 300 分等总分口径。
    */
-  @Test void scoreUpdatesRecomputeRiskAndRespect300PointScale() {
+  @Test void scoreUpdatesRecomputeRiskAndRespect300PointScale() { // 验证修改分数会重新计算风险，并尊重 300 分等总分口径。
     var current = row("普通专业", 2026, 340.0, "全日制", "302 数学（二）");
     assertEquals("highRisk", SchoolRecommendations.analyze(input().put("estimatedScore", 320), current, rows, originals).path("tier").asText());
     assertEquals("safety", SchoolRecommendations.analyze(input().put("estimatedScore", 370), current, rows, originals).path("tier").asText());

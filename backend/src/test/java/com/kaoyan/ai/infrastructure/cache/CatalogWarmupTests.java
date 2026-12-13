@@ -24,7 +24,7 @@ class CatalogWarmupTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @SuppressWarnings("unchecked")
-  @Test void 长时间预热自动续租完成后按持有者释放() throws Exception {
+  @Test void 长时间预热自动续租完成后按持有者释放() throws Exception { // 验证长时间预热自动续租完成后按持有者释放。
     var cache = mock(CatalogCache.class);
     var queries = mock(QueryCacheInterceptor.class);
     var sessions = (ObjectProvider<SqlSessionFactory>) mock(ObjectProvider.class);
@@ -49,7 +49,7 @@ class CatalogWarmupTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @SuppressWarnings("unchecked")
-  @Test void 失去锁后停止后续预热表() throws Exception {
+  @Test void 失去锁后停止后续预热表() throws Exception { // 验证失去锁后停止后续预热表。
     var cache = mock(CatalogCache.class);
     var queries = mock(QueryCacheInterceptor.class);
     var sessions = (ObjectProvider<SqlSessionFactory>) mock(ObjectProvider.class);

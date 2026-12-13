@@ -72,7 +72,7 @@ class MybatisMysqlIntegrationTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @Test
-  void actualMysqlReadsExistingRowsWithoutChangingTheirContents() throws Exception {
+  void actualMysqlReadsExistingRowsWithoutChangingTheirContents() throws Exception { // 验证真实 MySQL 读取不会改写既有业务行。
     try (var connection = dataSource.getConnection()) {
       assertEquals("MySQL", connection.getMetaData().getDatabaseProductName());
       System.out.println("MyBatis MySQL connection verified: database=" + connection.getCatalog()
@@ -97,7 +97,7 @@ class MybatisMysqlIntegrationTests {
    * 验证真实 MySQL 下读写、归属、乐观锁、生成键与回滚正确。
    */
   @Test
-  void actualMysqlCrudOwnershipOptimisticLockGeneratedKeysAndRollback() {
+  void actualMysqlCrudOwnershipOptimisticLockGeneratedKeysAndRollback() { // 验证真实 MySQL 下读写、归属、乐观锁、生成键与回滚正确。
     String user = id(), other = id(), resource = id(), token = id(), key = id();
     var tx = new TransactionTemplate(transactionManager);
     tx.executeWithoutResult(status -> {
@@ -155,7 +155,7 @@ class MybatisMysqlIntegrationTests {
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private String digest(List<AggregateRecord> rows) throws Exception {
+  private String digest(List<AggregateRecord> rows) throws Exception { // 计算测试数据摘要，用于比较数据库记录是否被改写。
     var digest = MessageDigest.getInstance("SHA-256");
     for (var row : rows) digest.update(row.toString().getBytes(StandardCharsets.UTF_8));
     return HexFormat.of().formatHex(digest.digest());

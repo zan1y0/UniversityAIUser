@@ -29,7 +29,7 @@ public class MessagingService {
    * @param db 业务持久化访问组件
    * @param events 领域信号发布器；实时通道只在事务提交后消费，回滚不会推送成功事件
    */
-  public MessagingService(MessagingMapper db, ApplicationEventPublisher events) {
+  public MessagingService(MessagingMapper db, ApplicationEventPublisher events) { // 初始化MessagingService，保存依赖或初始数据。
     this.db = db;
     this.events = events;
   }
@@ -39,7 +39,7 @@ public class MessagingService {
    * @param valid 已通过输入或结果校验的数据
    * @param message 对外或日志使用的错误说明
    */
-  private void invalid(boolean valid, String message) {
+  private void invalid(boolean valid, String message) { // 生成消息业务输入错误，供字段校验及非法操作统一返回。
     if (!valid) throw new ApiException(422, "VALIDATION_FAILED", message);
   }
   /**
@@ -51,7 +51,7 @@ public class MessagingService {
    * @param required 该字段是否必填
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String text(JsonNode body, String field, int max, boolean required) {
+  private String text(JsonNode body, String field, int max, boolean required) { // 读取并校验消息字段的文本类型、长度和必填条件。
     invalid(body.path(field).isTextual() || (!required && !body.has(field)), "字段格式不正确：" + field);
     String value = body.path(field).asText("").trim();
     invalid(value.length() <= max && (!required || !value.isEmpty()), "请输入有效内容：" + field + "，最多" + max + "字");
@@ -65,7 +65,7 @@ public class MessagingService {
    * @param requireEnabled 是否要求目标账号处于可用状态
    * @return 处理得到的 {@code String[]} 对象，供调用链后续步骤使用
    */
-  private String[] lockPair(String user, String peer, boolean requireEnabled) {
+  private String[] lockPair(String user, String peer, boolean requireEnabled) { // 按固定顺序锁定两个用户，减少并发好友和聊天操作的锁顺序冲突。
     invalid(!user.equals(peer), "不能对自己执行此操作");
     var pair = new String[] {user, peer}; Arrays.sort(pair);
     for (String id : pair) if (db.lockUser(id) == null) throw ApiException.missing();
@@ -79,7 +79,7 @@ public class MessagingService {
    * @param peer 聊天对方用户 ID
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  private boolean friends(String user, String peer) {
+  private boolean friends(String user, String peer) { // 检查两个用户是否已有好友关系，或返回当前用户好友列表，具体由参数重载区分。
     return user.compareTo(peer) < 0 ? db.friends(user, peer) > 0 : db.friends(peer, user) > 0;
   }
   /**
@@ -88,7 +88,7 @@ public class MessagingService {
    * @param user 当前用户或记录所属用户的 ID
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode overview(String user) {
+  public JsonNode overview(String user) { // 汇总当前用户未读聊天、未读通知和好友请求等概览状态。
     long chats = db.unreadChats(user), notices = db.unreadNotices(user), requests = db.pending(user);
     String revision = db.latestChat(user) + ":" + db.latestNotice(user) + ":" + db.requestRevision(user)
         + ":" + db.readRevision(user) + ":" + db.friendsOf(user).stream().map(Person::id).sorted().toList()
@@ -102,7 +102,7 @@ public class MessagingService {
    * @param query 查询条件或查询参数 JSON
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode search(String user, String query) {
+  public JsonNode search(String user, String query) { // 按输入检索可联系账号，限制结果范围并避免返回邮箱等不应展示的信息。
     String q = query.trim().toLowerCase(Locale.ROOT);
     invalid(q.length() >= 3 && q.length() <= 254, "请输入完整的用户 ID 或邮箱");
     return obj("items", db.search(user, q).stream().map(p -> obj("id", p.id(), "displayName", p.displayName(),
@@ -114,14 +114,16 @@ public class MessagingService {
    * @param user 当前用户或记录所属用户的 ID
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode friends(String user) { return obj("items", db.friendsOf(user)); }
+  public JsonNode friends(String user) { // 检查两个用户是否已有好友关系，或返回当前用户好友列表，具体由参数重载区分。
+     return obj("items", db.friendsOf(user)); }
   /**
    * 读取当前用户相关的好友请求及状态。
    *
    * @param user 当前用户或记录所属用户的 ID
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode requests(String user) { return obj("items", db.requests(user)); }
+  public JsonNode requests(String user) { // 读取当前用户相关的好友请求及状态。
+     return obj("items", db.requests(user)); }
 
   /**
    * 校验接收者及留言，在用户配对锁内创建或重新发起好友申请。
@@ -132,7 +134,7 @@ public class MessagingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @Transactional
-  public JsonNode apply(String user, JsonNode body) {
+  public JsonNode apply(String user, JsonNode body) { // 校验接收者及留言，在用户配对锁内创建或重新发起好友申请。
     String peer = text(body, "userId", 36, true), greeting = text(body, "greeting", 200, false);
     var pair = lockPair(user, peer, true);
     if (friends(user, peer)) throw ApiException.state("你们已经是好友");
@@ -158,7 +160,7 @@ public class MessagingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @Transactional
-  public JsonNode respond(String user, String id, JsonNode body) {
+  public JsonNode respond(String user, String id, JsonNode body) { // 仅允许接收方处理待确认好友请求，接受时建立好友关系并保存请求状态。
     invalid(body.path("accept").isBoolean(), "accept 必须是布尔值");
     var request = db.request(id);
     if (request == null || !request.recipientId().equals(user)) throw ApiException.missing();
@@ -182,7 +184,7 @@ public class MessagingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @Transactional
-  public JsonNode removeFriend(String user, String peer) {
+  public JsonNode removeFriend(String user, String peer) { // 在配对锁内移除好友关系，保留已有聊天历史供双方按权限查询。
     var pair = lockPair(user, peer, false);
     db.removeFriend(pair[0], pair[1]);
     events.publishEvent(new MessagingSignals.Friend(user, peer, "removed"));
@@ -195,7 +197,8 @@ public class MessagingService {
    * @param user 当前用户或记录所属用户的 ID
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode conversations(String user) { return obj("items", db.conversations(user)); }
+  public JsonNode conversations(String user) { // 返回当前用户的会话摘要及未读数量。
+     return obj("items", db.conversations(user)); }
   /**
    * 按双方身份、消息游标和条数上限读取聊天历史，阻止跨会话读取。
    *
@@ -205,7 +208,7 @@ public class MessagingService {
    * @param limit 允许返回的最大条数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode history(String user, String peer, long before, int limit) {
+  public JsonNode history(String user, String peer, long before, int limit) { // 按双方身份、消息游标和条数上限读取聊天历史，阻止跨会话读取。
     int size = pageSize(limit); invalid(before > 0, "历史消息游标无效");
     // 允许删除好友后查看双方已有历史，但不能以任意用户 ID 枚举账户资料。
     var rows = db.history(user, peer, before, size + 1);
@@ -228,7 +231,7 @@ public class MessagingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @Transactional
-  public JsonNode send(String user, String peer, JsonNode body) {
+  public JsonNode send(String user, String peer, JsonNode body) { // 校验好友关系及消息内容，以客户端消息标识保证发送幂等后持久化聊天记录。
     return sendOutcome(user, peer, body).message();
   }
   /**
@@ -244,7 +247,7 @@ public class MessagingService {
    * @return 消息正文及其是否首次写入；幂等重试时 created 为 false
    */
   @Transactional
-  public SendOutcome sendOutcome(String user, String peer, JsonNode body) {
+  public SendOutcome sendOutcome(String user, String peer, JsonNode body) { // 校验好友关系及消息内容，以客户端消息标识保证发送幂等后持久化聊天记录。
     String content = text(body, "content", 2000, true), client = text(body, "clientId", 36, true);
     invalid(client.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"), "clientId 必须为 UUID");
     lockPair(user, peer, true);
@@ -270,7 +273,7 @@ public class MessagingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @Transactional
-  public JsonNode readChat(String user, String peer, JsonNode body) {
+  public JsonNode readChat(String user, String peer, JsonNode body) { // 检查客户端展示过的消息游标属于当前会话，再单调推进已读位置。
     invalid(body.path("lastReadId").canConvertToLong() && body.path("lastReadId").isIntegralNumber(), "阅读位置无效");
     long id = body.path("lastReadId").asLong();
     lockPair(user, peer, false);
@@ -290,7 +293,7 @@ public class MessagingService {
    * @param limit 允许返回的最大条数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode notices(String user, long before, int limit) {
+  public JsonNode notices(String user, long before, int limit) { // 按当前用户及游标读取教学通知，并受分页上限约束。
     int size = pageSize(limit); invalid(before > 0, "通知游标无效");
     var rows = db.notices(user, before, size + 1);
     return obj("items", rows.subList(0, Math.min(rows.size(), size)), "hasMore", rows.size() > size);
@@ -301,7 +304,8 @@ public class MessagingService {
    * @param limit 允许返回的最大条数
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    */
-  private int pageSize(int limit) { invalid(limit >= 1 && limit <= 100, "每页数量必须为 1～100"); return limit; }
+  private int pageSize(int limit) { // 校验并限制消息分页大小，避免单次返回过多记录。
+     invalid(limit >= 1 && limit <= 100, "每页数量必须为 1～100"); return limit; }
   /**
    * 仅更新当前用户拥有的单条通知已读状态。
    * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
@@ -311,7 +315,7 @@ public class MessagingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @Transactional
-  public JsonNode readNotice(String user, long id) {
+  public JsonNode readNotice(String user, long id) { // 仅更新当前用户拥有的单条通知已读状态。
     if (db.ownsNotice(user, id) == 0) throw ApiException.missing();
     db.readNotice(user, id);
     events.publishEvent(new MessagingSignals.Notice(user, id, "read"));
@@ -325,7 +329,7 @@ public class MessagingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @Transactional
-  public JsonNode readAllNotices(String user) {
+  public JsonNode readAllNotices(String user) { // 将当前用户尚未读取的教学通知统一标记为已读。
     db.readAllNotices(user);
     events.publishEvent(new MessagingSignals.Notice(user, 0L, "readAll"));
     return obj("read", true);
@@ -345,7 +349,7 @@ public class MessagingService {
    * @param content 聊天、作业或通知的正文内容
    */
   @Transactional
-  public void notifyTask(String owner, String actor, String task, String kind, String title, String content) {
+  public void notifyTask(String owner, String actor, String task, String kind, String title, String content) { // 在教学写入事务中创建任务相关通知，使用事件标识防止重复通知。
     db.notifyTask(owner, actor, task, kind, title, content.length() > 2000 ? content.substring(0, 2000) : content, now());
     // 通知 ID 由数据库生成但 Mapper 不返回；前端收到事件只需刷新未读，因此这里用 0 表示“有新通知”。
     events.publishEvent(new MessagingSignals.Notice(owner, 0L, kind));

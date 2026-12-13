@@ -49,7 +49,7 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
       @Value("${ai.kt.base-url:}") String baseUrl,
       @Value("${ai.kt.timeout-ms:800}") int timeout,
       @Value("${ai.kt.model-version:kt-gkt-v1}") String version,
-      @Value("${ai.kt.previous-model-version:}") String previousVersion) {
+      @Value("${ai.kt.previous-model-version:}") String previousVersion) { // 初始化HttpMasteryPredictor，保存依赖或初始数据。
     this(jdbc, enabled, version, previousVersion, enabled ? connect(baseUrl, timeout) : null);
   }
 
@@ -63,7 +63,7 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
    * @param client 客户端生成的消息幂等标识
    */
   HttpMasteryPredictor(JdbcTemplate jdbc, boolean enabled, String version, String previousVersion,
-      RestClient client) {
+      RestClient client) { // 初始化HttpMasteryPredictor，保存依赖或初始数据。
     this.jdbc = jdbc;
     this.version = version;
     this.previousVersion = previousVersion;
@@ -78,7 +78,7 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
    * @param timeout 调用或等待允许的时间上限
    * @return 处理得到的 {@code RestClient} 对象，供调用链后续步骤使用
    */
-  private static RestClient connect(String baseUrl, int timeout) {
+  private static RestClient connect(String baseUrl, int timeout) { // 按连接配置构建 HTTP 客户端，为外部模型调用设置连接相关约束。
     try {
       URI url = URI.create(baseUrl);
       if (url.getHost() != null && ("http".equals(url.getScheme()) || "https".equals(url.getScheme()))) {
@@ -101,7 +101,7 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
    * @return 可选处理结果，不存在或实现不可用时返回空 Optional
    */
   @Override
-  public Optional<JsonNode> predict(JsonNode input) {
+  public Optional<JsonNode> predict(JsonNode input) { // 按模型协议提交掌握度输入，检查响应结构和版本，异常或不合格结果按不可用返回供上层降级。
     if (client == null) return Optional.empty();
     try {
       JsonNode output = client.post().uri("/v1/mastery").contentType(MediaType.APPLICATION_JSON)
@@ -125,7 +125,7 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
   @Override
-  public String version() {
+  public String version() { // 返回配置的模型版本标识，供预测结果、缓存和审计引用。
     return version;
   }
 
@@ -135,7 +135,7 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
   @Override
-  public boolean enabled() {
+  public boolean enabled() { // 判断外部掌握度服务是否已配置并启用。
     return enabled;
   }
 
@@ -145,7 +145,7 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
    * @param args 程序启动参数
    */
   @Override
-  public void run(ApplicationArguments args) {
+  public void run(ApplicationArguments args) { // 应用启动后登记当前模型信息，为预测及审计提供模型版本记录。
     if (!enabled) return;
     register(previousVersion);
     register(version);
@@ -156,7 +156,7 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
    *
    * @param algorithmVersion 模型或算法版本标识
    */
-  private void register(String algorithmVersion) {
+  private void register(String algorithmVersion) { // 将配置的知识追踪模型版本信息登记到持久化存储。
     if (algorithmVersion.isBlank()) return;
     try {
       jdbc.update("INSERT INTO kt_model_versions (algorithm_version) VALUES (?)", algorithmVersion);

@@ -56,7 +56,7 @@ class EmailSecurityTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @BeforeEach void setup() throws Exception {
+  @BeforeEach void setup() throws Exception { // 准备当前测试所需的账号、模拟依赖和初始业务数据。
     doAnswer(call -> {
       String email = call.getArgument(0);
       String content = call.getArgument(2);
@@ -88,7 +88,7 @@ class EmailSecurityTests {
    * @param into 用于收集结果的目标集合或对象
    * @param email 待查询、注册、验证或变更的邮箱
    */
-  private void extract(String pattern, String value, ConcurrentHashMap<String,String> into, String email) {
+  private void extract(String pattern, String value, ConcurrentHashMap<String,String> into, String email) { // 从模拟邮件或响应文本中提取验证码、邀请令牌等测试数据。
     var matcher = Pattern.compile(pattern).matcher(value);
     if (matcher.find()) into.put(email,matcher.group());
   }
@@ -112,7 +112,7 @@ class EmailSecurityTests {
      * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
      * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
      */
-    JsonNode call(String method, String route, JsonNode body, int expected) throws Exception {
+    JsonNode call(String method, String route, JsonNode body, int expected) throws Exception { // 统一执行测试 HTTP 请求，携带当前客户端状态并解析响应。
       var result = perform(method, route, body);
       int status = result.getResponse().getStatus();
       String response = result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
@@ -128,7 +128,7 @@ class EmailSecurityTests {
      * @return 处理得到的 {@code org.springframework.test.web.servlet.MvcResult} 对象，供调用链后续步骤使用
      * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
      */
-    org.springframework.test.web.servlet.MvcResult perform(String method, String route, JsonNode body) throws Exception {
+    org.springframework.test.web.servlet.MvcResult perform(String method, String route, JsonNode body) throws Exception { // 使用 MockMvc 执行已构造请求，更新测试客户端认证和响应状态。
       var request = request(HttpMethod.valueOf(method),"/api/v1" + route)
           .with(r -> { r.setRemoteAddr(source); return r; });
       if (session != null) request.session(session);
@@ -146,7 +146,8 @@ class EmailSecurityTests {
      *
      * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
      */
-    void csrf() throws Exception { csrf = call("GET","/session/csrf",null,200).path("token").asText(); }
+    void csrf() throws Exception { // 获取并保存测试客户端的 CSRF 令牌，供后续写请求复用。
+       csrf = call("GET","/session/csrf",null,200).path("token").asText(); }
     /**
      * 执行测试登录并保存会话、Cookie 和 CSRF 等客户端状态。
      *
@@ -155,7 +156,7 @@ class EmailSecurityTests {
      * @param legacy 是否按历史兼容结构执行
      * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
      */
-    void login(String email, String password, boolean legacy) throws Exception {
+    void login(String email, String password, boolean legacy) throws Exception { // 执行测试登录并保存会话、Cookie 和 CSRF 等客户端状态。
       csrf();
       call("POST",legacy ? "/session/login" : "/auth/login",obj("email",email,"password",password),200);
       csrf();
@@ -167,7 +168,8 @@ class EmailSecurityTests {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String mailbox() { return "test-" + id() + "@example.test"; }
+  private String mailbox() { // 为测试生成独立邮箱地址，避免唯一约束冲突。
+     return "test-" + id() + "@example.test"; }
 
   /**
    * 构造满足注册契约的邮箱、验证码、口令和协议确认数据。
@@ -176,7 +178,7 @@ class EmailSecurityTests {
    * @param code 业务错误码或待验证编码
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private JsonNode registration(String email, String code) {
+  private JsonNode registration(String email, String code) { // 构造满足注册契约的邮箱、验证码、口令和协议确认数据。
     return obj("email",email,"code",code,"password",PASSWORD,"confirmPassword",PASSWORD,
         "displayName","学生","acceptedTerms",true);
   }
@@ -188,7 +190,7 @@ class EmailSecurityTests {
    * @return 处理得到的 {@code Client} 对象，供调用链后续步骤使用
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private Client student(String email) throws Exception {
+  private Client student(String email) throws Exception { // 创建或获取测试学生账号及其认证客户端。
     var client = new Client();
     client.csrf();
     client.call("POST","/auth/email/code",obj("purpose","REGISTER","email",email),202);
@@ -202,7 +204,7 @@ class EmailSecurityTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void registersOnlyStudentsAndRejectsDuplicateConcurrentSubmission() throws Exception {
+  @Test void registersOnlyStudentsAndRejectsDuplicateConcurrentSubmission() throws Exception { // 验证普通注册只授予学生角色，并发重复注册被唯一约束保护。
     String email = mailbox();
     var first = new Client(); var second = new Client();
     first.csrf(); second.csrf();
@@ -234,7 +236,7 @@ class EmailSecurityTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void resetsPasswordAndRevokesJwtSessionAndEventSubscription() throws Exception {
+  @Test void resetsPasswordAndRevokesJwtSessionAndEventSubscription() throws Exception { // 验证重置密码后旧 JWT、兼容会话及事件订阅失效。
     String email = mailbox();
     Client jwt = student(email);
     Client session = new Client();
@@ -269,7 +271,7 @@ class EmailSecurityTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void rejectsExpiredAndExhaustedResetChallenges() throws Exception {
+  @Test void rejectsExpiredAndExhaustedResetChallenges() throws Exception { // 验证过期或尝试次数耗尽的密码重置挑战被拒绝。
     String email = mailbox();
     student(email);
     Client client = new Client(); client.csrf();
@@ -297,7 +299,7 @@ class EmailSecurityTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void changesVerifiedEmailAndRevokesOldCredentials() throws Exception {
+  @Test void changesVerifiedEmailAndRevokesOldCredentials() throws Exception { // 验证验证新邮箱后更改账号邮箱，并撤销旧凭证。
     String before = mailbox(), after = mailbox();
     Client current = student(before);
     String user = users.byEmail(before).id();
@@ -321,7 +323,7 @@ class EmailSecurityTests {
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    * @throws InterruptedException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  private String awaitCode(String email) throws InterruptedException {
+  private String awaitCode(String email) throws InterruptedException { // 等待模拟邮件投递并提取验证码，供异步邮件流程断言使用。
     for (int n=0; n<100 && !codes.containsKey(email); n++) Thread.sleep(20);
     assertNotNull(codes.get(email));
     return codes.get(email);
@@ -332,7 +334,7 @@ class EmailSecurityTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void legacyBindingPreservesIdAndPrivateRecordsWithoutMergingEmails() throws Exception {
+  @Test void legacyBindingPreservesIdAndPrivateRecordsWithoutMergingEmails() throws Exception { // 验证历史邮箱绑定保留用户 ID 和私有记录，不合并不同邮箱账号。
     Client operator = new Client(); operator.login(ADMIN,PASSWORD,false);
     String id = id(), other = id(), resource = id(), email = mailbox();
     String hash = new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4).encode(PASSWORD);
@@ -367,7 +369,7 @@ class EmailSecurityTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void rejectsExpiredAndRevokedInvitationsAndReportsMailFailure() throws Exception {
+  @Test void rejectsExpiredAndRevokedInvitationsAndReportsMailFailure() throws Exception { // 验证过期或撤销邀请被拒绝，邮件失败有明确反馈。
     Client operator = new Client(); operator.login(ADMIN,PASSWORD,false);
     Client publicUser = new Client(); publicUser.csrf();
     String email = mailbox();
@@ -398,7 +400,7 @@ class EmailSecurityTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void revokesPermissionFromExistingTokenAndStopsEventDelivery() throws Exception {
+  @Test void revokesPermissionFromExistingTokenAndStopsEventDelivery() throws Exception { // 验证角色权限变更对已有令牌生效，失权订阅停止推送。
     Client operator = new Client(); operator.login(ADMIN,PASSWORD,false);
     Client student = student(mailbox());
     var stream = student.perform("GET","/events",null);
@@ -429,7 +431,7 @@ class EmailSecurityTests {
    * @param user 当前用户或记录所属用户的 ID
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String publishFor(String user) {
+  private String publishFor(String user) { // 为目标用户写入或发布测试事件，验证订阅权限和推送行为。
     String task = id();
     eventService.publish(user,"teaching.task.assigned",task,1,obj("taskId",task));
     return task;
@@ -440,7 +442,7 @@ class EmailSecurityTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void issuesTeacherInvitationAndRejectsReuseAndUnprivilegedCalls() throws Exception {
+  @Test void issuesTeacherInvitationAndRejectsReuseAndUnprivilegedCalls() throws Exception { // 验证教师邀请可正常激活，但不能重复使用或由无权限账号发放。
     Client operator = new Client(); operator.login(ADMIN,PASSWORD,false);
     String email = mailbox();
     var teacher = obj("email",email,"displayName","指导老师","reason","测试教师开通");
@@ -471,7 +473,7 @@ class EmailSecurityTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void preventsLastAdministratorLossAndRevokesDisabledAccounts() throws Exception {
+  @Test void preventsLastAdministratorLossAndRevokesDisabledAccounts() throws Exception { // 验证禁止移除最后有效管理员，停用账号后旧会话失效。
     Client operator = new Client(); operator.login(ADMIN,PASSWORD,false);
     String adminId = users.byEmail(ADMIN).id();
     operator.call("POST","/admin/users/" + adminId + "/disable",obj("reason","安全测试"),409);
@@ -503,6 +505,7 @@ class EmailSecurityTests {
     /**
      * 关闭测试执行器或资源，停止测试创建的后台处理。
      */
-    @Override public void close() { executor.shutdownNow(); }
+    @Override public void close() { // 关闭测试执行器或资源，停止测试创建的后台处理。
+       executor.shutdownNow(); }
   }
 }

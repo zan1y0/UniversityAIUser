@@ -51,59 +51,59 @@ public class LearningStatisticsProperties {
    */
   private long staleRunMinutes = 60L;
 
-  public boolean isEnabled() {
+  public boolean isEnabled() { // 读取启用状态。
     return enabled;
   }
 
-  public void setEnabled(boolean enabled) {
+  public void setEnabled(boolean enabled) { // 设置启用状态。
     this.enabled = enabled;
   }
 
-  public String getCron() {
+  public String getCron() { // 读取统计任务的 Cron 表达式。
     return cron;
   }
 
-  public void setCron(String cron) {
+  public void setCron(String cron) { // 设置统计任务的 Cron 表达式。
     this.cron = cron;
   }
 
-  public String getZone() {
+  public String getZone() { // 读取统计时区。
     return zone;
   }
 
-  public void setZone(String zone) {
+  public void setZone(String zone) { // 设置统计时区。
     this.zone = zone;
   }
 
-  public int getBatchSize() {
+  public int getBatchSize() { // 读取每批处理数量。
     return batchSize;
   }
 
-  public void setBatchSize(int batchSize) {
+  public void setBatchSize(int batchSize) { // 设置每批处理数量。
     this.batchSize = batchSize;
   }
 
-  public int getRetryAttempts() {
+  public int getRetryAttempts() { // 读取统计任务重试次数。
     return retryAttempts;
   }
 
-  public void setRetryAttempts(int retryAttempts) {
+  public void setRetryAttempts(int retryAttempts) { // 设置统计任务重试次数。
     this.retryAttempts = retryAttempts;
   }
 
-  public long getRetryBackoffMillis() {
+  public long getRetryBackoffMillis() { // 读取重试等待毫秒数。
     return retryBackoffMillis;
   }
 
-  public void setRetryBackoffMillis(long retryBackoffMillis) {
+  public void setRetryBackoffMillis(long retryBackoffMillis) { // 设置重试等待毫秒数。
     this.retryBackoffMillis = retryBackoffMillis;
   }
 
-  public long getStaleRunMinutes() {
+  public long getStaleRunMinutes() { // 读取运行记录判定为过期的分钟数。
     return staleRunMinutes;
   }
 
-  public void setStaleRunMinutes(long staleRunMinutes) {
+  public void setStaleRunMinutes(long staleRunMinutes) { // 设置运行记录判定为过期的分钟数。
     this.staleRunMinutes = staleRunMinutes;
   }
 }

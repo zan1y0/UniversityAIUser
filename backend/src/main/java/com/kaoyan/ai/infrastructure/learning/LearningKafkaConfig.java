@@ -45,7 +45,7 @@ public class LearningKafkaConfig {
   /** 学习行为 Topic：显式 delete + 3 天保留。 */
   @Bean
   @ConditionalOnProperty(name = "app.learning.kafka.enabled", havingValue = "true")
-  public NewTopic learningBehaviorTopic() {
+  public NewTopic learningBehaviorTopic() { // 学习行为 Topic：显式 delete + 3 天保留。
     Map<String, String> configs = new HashMap<>();
     configs.put("cleanup.policy", "delete");
     configs.put("retention.ms", Long.toString(retentionMs));
@@ -55,7 +55,7 @@ public class LearningKafkaConfig {
   /** Flink 推荐依据 Topic：只保存可重放的状态快照，同样 3 天保留。 */
   @Bean
   @ConditionalOnProperty(name = "app.learning.kafka.enabled", havingValue = "true")
-  public NewTopic recommendationStateTopic() {
+  public NewTopic recommendationStateTopic() { // Flink 推荐依据 Topic：只保存可重放的状态快照，同样 3 天保留。
     Map<String, String> configs = new HashMap<>();
     configs.put("cleanup.policy", "delete");
     configs.put("retention.ms", Long.toString(retentionMs));
@@ -63,7 +63,7 @@ public class LearningKafkaConfig {
   }
 
   @Bean
-  public KafkaAdmin kafkaAdmin() {
+  public KafkaAdmin kafkaAdmin() { // 创建用于管理学习事件主题的 Kafka 管理组件。
     Map<String, Object> configs = new HashMap<>();
     configs.put(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap);
     configs.put(AdminClientConfig.REQUEST_TIMEOUT_MS_CONFIG, 5000);
@@ -75,7 +75,7 @@ public class LearningKafkaConfig {
 
   @Bean
   @ConditionalOnProperty(name = "app.learning.kafka.enabled", havingValue = "true")
-  public ProducerFactory<String, String> learningProducerFactory() {
+  public ProducerFactory<String, String> learningProducerFactory() { // 创建学习事件的 Kafka 生产者工厂。
     Map<String, Object> configs = new HashMap<>();
     configs.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap);
     configs.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
@@ -91,13 +91,13 @@ public class LearningKafkaConfig {
   @Bean
   @ConditionalOnProperty(name = "app.learning.kafka.enabled", havingValue = "true")
   public KafkaTemplate<String, String> learningKafkaTemplate(
-      ProducerFactory<String, String> learningProducerFactory) {
+      ProducerFactory<String, String> learningProducerFactory) { // 创建用于发送学习事件的 Kafka 模板。
     return new KafkaTemplate<>(learningProducerFactory);
   }
 
   @Bean
   public ConsumerFactory<String, String> learningConsumerFactory(
-      @Value("${app.learning.kafka.group-id:kaoyan-learning-api}") String groupId) {
+      @Value("${app.learning.kafka.group-id:kaoyan-learning-api}") String groupId) { // 创建学习推荐状态的 Kafka 消费者工厂。
     Map<String, Object> configs = new HashMap<>();
     configs.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap);
     configs.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
@@ -110,7 +110,7 @@ public class LearningKafkaConfig {
 
   @Bean
   public ConcurrentKafkaListenerContainerFactory<String, String> learningKafkaListenerContainerFactory(
-      ConsumerFactory<String, String> learningConsumerFactory) {
+      ConsumerFactory<String, String> learningConsumerFactory) { // 创建学习推荐状态监听容器工厂。
     ConcurrentKafkaListenerContainerFactory<String, String> factory =
         new ConcurrentKafkaListenerContainerFactory<>();
     factory.setConsumerFactory(learningConsumerFactory);
@@ -134,7 +134,7 @@ public class LearningKafkaConfig {
         KafkaAdmin admin,
         @Value("${app.learning.kafka.topic:" + DEFAULT_TOPIC + "}") String topic,
         @Value("${app.learning.kafka.state-topic:" + DEFAULT_STATE_TOPIC + "}") String stateTopic,
-        @Value("${app.learning.kafka.retention-ms:259200000}") String retentionMs) {
+        @Value("${app.learning.kafka.retention-ms:259200000}") String retentionMs) { // 初始化TopicRetentionEnforcer，保存依赖或初始数据。
       this.admin = admin;
       this.topic = topic;
       this.stateTopic = stateTopic;
@@ -142,7 +142,7 @@ public class LearningKafkaConfig {
     }
 
     @Override
-    public void run(ApplicationArguments args) {
+    public void run(ApplicationArguments args) { // 在启动时应用 Kafka 主题保留策略。
       try (AdminClient client = AdminClient.create(admin.getConfigurationProperties())) {
         for (String name : List.of(topic, stateTopic)) {
           Config config =

@@ -45,7 +45,7 @@ public class ModelGateway {
       @Value("${ai.llm.vision-model:}") String vision,
       @Value("${ai.llm.audio-model:}") String audio,
       @Value("${ai.llm.timeout-seconds:45}") int timeout,
-      ContractRegistry contract) {
+      ContractRegistry contract) { // 初始化ModelGateway，保存依赖或初始数据。
     this.base = base;
     this.key = key;
     this.model = model;
@@ -60,14 +60,14 @@ public class ModelGateway {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String version() {
+  public String version() { // 返回配置的模型版本或名称，供异步任务和结果审计记录。
     return model;
   }
 
   /**
    * 检查模型服务地址和凭据等必要配置，未接入时明确报告能力不可用。
    */
-  public void ready() {
+  public void ready() { // 检查模型服务地址和凭据等必要配置，未接入时明确报告能力不可用。
     if (base.isBlank() || key.isBlank() || model.isBlank())
       throw new ApiException(
           503,
@@ -82,7 +82,7 @@ public class ModelGateway {
    * @param prompt 提交给模型的业务提示词
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode structured(String schemaName, String prompt) {
+  public JsonNode structured(String schemaName, String prompt) { // 使用业务 Schema 提交文本及可选图片给模型，并校验结构化响应是否符合约定。
     return structured(schemaName, prompt, null, null);
   }
 
@@ -96,7 +96,7 @@ public class ModelGateway {
    * @param image 图片实际字节内容
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode structured(String schemaName, String prompt, String imageMime, byte[] image) {
+  public JsonNode structured(String schemaName, String prompt, String imageMime, byte[] image) { // 使用业务 Schema 提交文本及可选图片给模型，并校验结构化响应是否符合约定。
     ready();
     String selected = image == null ? model : vision;
     if (selected.isBlank())
@@ -156,7 +156,7 @@ public class ModelGateway {
    * @param raw 模型返回并被解析成 JSON 的对象
    * @return 只包含契约声明字段的对象
    */
-  JsonNode normalize(String schemaName, JsonNode raw) {
+  JsonNode normalize(String schemaName, JsonNode raw) { // 按契约结构整理模型输出：去掉契约未声明的字段、把类型对齐、补齐恒等字段与空数组。
     JsonNode schema = contract.schema(schemaName);
     JsonNode props = schema.path("properties");
     if (!raw.isObject() || !props.isObject()) return raw;
@@ -193,7 +193,7 @@ public class ModelGateway {
    * @param sources 模型返回的来源数组
    * @return 校验通过的来源数组
    */
-  private ArrayNode sanitizeSources(JsonNode sources) {
+  private ArrayNode sanitizeSources(JsonNode sources) { // 逐条校验模型给出的来源：链接必须是带协议的有效 URI，时间必须是 UTC ISO 8601（以 Z 结尾）。
     ArrayNode valid = arr();
     if (!sources.isArray()) return valid;
     for (JsonNode item : sources) {
@@ -217,7 +217,7 @@ public class ModelGateway {
    * @param text 待校验的链接
    * @return 是否可通过 URI 解析
    */
-  private boolean isAbsoluteUri(String text) {
+  private boolean isAbsoluteUri(String text) { // 判断字符串是否为带协议的有效 URI，供来源链接校验使用。
     try {
       return URI.create(text).getScheme() != null;
     } catch (IllegalArgumentException e) {
@@ -232,7 +232,7 @@ public class ModelGateway {
    * @param raw 模型返回的对象
    * @return 仅含声明字段的对象
    */
-  private JsonNode normalizeObject(JsonNode schema, JsonNode raw) {
+  private JsonNode normalizeObject(JsonNode schema, JsonNode raw) { // 按对象定义裁剪字段，只保留契约声明的属性并递归对齐类型。
     JsonNode props = schema.path("properties");
     if (!raw.isObject() || !props.isObject()) return raw;
     ObjectNode out = obj();
@@ -266,7 +266,7 @@ public class ModelGateway {
    * @param value 模型返回的原始值
    * @return 与字段定义一致的值
    */
-  private JsonNode normalizeValue(JsonNode def, JsonNode value) {
+  private JsonNode normalizeValue(JsonNode def, JsonNode value) { // 按字段定义把单个值转换成声明类型，数组字段支持把单个值包装成数组。
     if (def.has("const")) return def.get("const");
     String type = def.path("type").asText();
     switch (type) {
@@ -317,7 +317,7 @@ public class ModelGateway {
    * @param prompt 提交给模型的业务提示词
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode withSchema(String schemaName, String prompt) {
+  public JsonNode withSchema(String schemaName, String prompt) { // 按业务模型定义准备模型需要的结构化输出约束。
     String schema = contract.schema(schemaName).toString();
     return structured(
         schemaName,
@@ -333,7 +333,7 @@ public class ModelGateway {
    * @param bytes 实际文件二进制内容
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode recognize(String schemaName, String prompt, String mime, byte[] bytes) {
+  public JsonNode recognize(String schemaName, String prompt, String mime, byte[] bytes) { // 提交图片识别请求并取得识别内容，供图像答疑等业务使用。
     return structured(
         schemaName, "输出格式：" + contract.schema(schemaName) + "\n" + prompt, mime, bytes);
   }
@@ -347,7 +347,7 @@ public class ModelGateway {
    * @param filename 传递给模型或客户端的文件名称
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String transcribe(byte[] bytes, String mime, String filename) {
+  public String transcribe(byte[] bytes, String mime, String filename) { // 提交音频转写请求，返回可用于后续问答或面试处理的文本。
     ready();
     if (audio.isBlank())
       throw new ApiException(503, "DEPENDENCY_UNAVAILABLE", "尚未配置音频转写模型 AI_AUDIO_MODEL");
@@ -389,7 +389,7 @@ public class ModelGateway {
    * @param data 当前流程的业务数据
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private JsonNode sendJson(String path, JsonNode data) {
+  private JsonNode sendJson(String path, JsonNode data) { // 发送 JSON 模型请求并解析 JSON 响应，集中处理 HTTP 和响应格式错误。
     return send(
         path,
         "application/json",
@@ -405,7 +405,7 @@ public class ModelGateway {
    * @param data 当前流程的业务数据
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private JsonNode send(String path, String contentType, byte[] data) {
+  private JsonNode send(String path, String contentType, byte[] data) { // 执行底层模型 HTTP 请求，统一认证头、超时及非成功响应处理。
     try {
       URI uri = URI.create(base.replaceAll("/+$", "") + "/" + path);
       require(Set.of("http", "https").contains(uri.getScheme()), "模型地址必须使用 HTTP 或 HTTPS");

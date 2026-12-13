@@ -62,7 +62,7 @@ class LearningStatisticsServiceTests {
   @Autowired private Clock clock;
 
   @Test
-  void bindsCronAndZoneFromConfiguration() {
+  void bindsCronAndZoneFromConfiguration() { // 验证统计调度表达式和时区正确绑定。
     assertEquals("0 0 2 * * ?", properties.getCron());
     assertEquals("Asia/Shanghai", properties.getZone());
     assertEquals(ZoneId.of("Asia/Shanghai"), clock.getZone());
@@ -70,7 +70,7 @@ class LearningStatisticsServiceTests {
   }
 
   @Test
-  void aggregatesRealRecordsForPreviousDayAndIsIdempotent() {
+  void aggregatesRealRecordsForPreviousDayAndIsIdempotent() { // 验证前一日真实学习记录聚合及重复执行的幂等性。
     LocalDate date = TODAY.minusDays(1);
     String user = newUser();
 
@@ -126,7 +126,7 @@ class LearningStatisticsServiceTests {
   }
 
   @Test
-  void handlesZeroAnswerUserAndKeepsAccuracyPrecision() {
+  void handlesZeroAnswerUserAndKeepsAccuracyPrecision() { // 验证零作答用户统计和正确率精度。
     LocalDate date = TODAY.minusDays(2);
     String studyOnly = newUser();
     insertStudyEvent(studyOnly, "s1", at(date, 10, 0), at(date, 10, 30));
@@ -162,7 +162,7 @@ class LearningStatisticsServiceTests {
   }
 
   @Test
-  void marksFailedRunWhenOneUserDataIsInvalidAndAllowsRerun() {
+  void marksFailedRunWhenOneUserDataIsInvalidAndAllowsRerun() { // 验证无效用户数据使统计标记失败且允许重跑。
     LocalDate date = TODAY.minusDays(3);
     String good = newUser();
     insertAttempt(good, "ok", at(date, 10, 0), true);
@@ -206,7 +206,7 @@ class LearningStatisticsServiceTests {
   }
 
   @Test
-  void skipsFreshRunningRunAndTakesOverStaleRunningRun() {
+  void skipsFreshRunningRunAndTakesOverStaleRunningRun() { // 验证跳过仍在运行的任务并接管过期任务。
     LocalDate date = TODAY.minusDays(4);
     mapper.insertRun(LearningStatisticsService.TASK_NAME, date, "other-instance-token");
 
@@ -227,13 +227,13 @@ class LearningStatisticsServiceTests {
     assertEquals("SUCCESS", mapper.findRunStatus(LearningStatisticsService.TASK_NAME, date));
   }
 
-  private String newUser() {
+  private String newUser() { // 创建学习统计使用的测试用户。
     String id = UUID.randomUUID().toString();
     users.insert(new UserAccount(id, "stats_" + id.substring(0, 8), "统计测试用户", "{noop}"));
     return id;
   }
 
-  private void insertAttempt(String userId, String suffix, Instant createdAt, Boolean correct) {
+  private void insertAttempt(String userId, String suffix, Instant createdAt, Boolean correct) { // 插入指定时间的测试作答记录。
     ObjectNode payload =
         Jsons.obj(
             "id",
@@ -255,7 +255,7 @@ class LearningStatisticsServiceTests {
         Timestamp.from(createdAt));
   }
 
-  private void insertStudyEvent(String userId, String suffix, Instant start, Instant end) {
+  private void insertStudyEvent(String userId, String suffix, Instant start, Instant end) { // 插入指定时间的测试学习行为事件。
     ObjectNode event =
         Jsons.obj(
             "eventId",
@@ -285,16 +285,16 @@ class LearningStatisticsServiceTests {
         createdAt);
   }
 
-  private static Instant at(LocalDate date, int hour, int minute) {
+  private static Instant at(LocalDate date, int hour, int minute) { // 将测试日期和时间转换为时间点。
     return date.atTime(hour, minute).atZone(ZONE).toInstant();
   }
 
-  private int countRows(String sql, Object... args) {
+  private int countRows(String sql, Object... args) { // 查询测试表中的记录数量。
     Integer count = jdbc.queryForObject(sql, Integer.class, args);
     return count == null ? 0 : count;
   }
 
-  private static void assertDecimal(String expected, BigDecimal actual) {
+  private static void assertDecimal(String expected, BigDecimal actual) { // 校验统计小数值与预期一致。
     assertNotNull(actual, "统计值不能为空");
     assertEquals(0, new BigDecimal(expected).compareTo(actual), "期望 " + expected + "，实际 " + actual);
   }

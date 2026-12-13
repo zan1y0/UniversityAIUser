@@ -31,7 +31,7 @@ public class SchoolController {
    * @param files 文件存储与内容校验服务
    * @param events 持久化事件发布和 SSE 推送服务
    */
-  public SchoolController(ApiExecutor api, FileService files, EventService events) {
+  public SchoolController(ApiExecutor api, FileService files, EventService events) { // 初始化SchoolController，保存依赖或初始数据。
     this.api = api;
     this.files = files;
     this.events = events;
@@ -51,7 +51,7 @@ public class SchoolController {
    */
   @GetMapping("/api/v1/schools/options")
   public ResponseEntity<?> options(@PathVariable Map<String, String> paths,
-      @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
+      @RequestBody(required = false) JsonNode body, HttpServletRequest request) { // 获取可用择校年份和筛选项。
     return api.execute("schoolOptions", paths, body, request);
   }
 
@@ -71,7 +71,7 @@ public class SchoolController {
   public ResponseEntity<?> op019(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 分页查询院校专业。
     return api.execute("op019", paths, body, request);
   }
 
@@ -92,7 +92,7 @@ public class SchoolController {
   public ResponseEntity<?> op020(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 推荐院校专业。
     return api.execute("op020", paths, body, request);
   }
 
@@ -112,7 +112,7 @@ public class SchoolController {
   public ResponseEntity<?> op021(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 查询院校历史指标。
     return api.execute("op021", paths, body, request);
   }
 
@@ -133,7 +133,7 @@ public class SchoolController {
   public ResponseEntity<?> op022(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 对比二至四个院校专业。
     return api.execute("op022", paths, body, request);
   }
 
@@ -154,7 +154,7 @@ public class SchoolController {
   public ResponseEntity<?> op023(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 评估录取概率与风险。
     return api.execute("op023", paths, body, request);
   }
 
@@ -174,7 +174,7 @@ public class SchoolController {
   public ResponseEntity<?> op024(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 获取本人择校评估。
     return api.execute("op024", paths, body, request);
   }
 }

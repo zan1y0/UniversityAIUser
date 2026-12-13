@@ -28,7 +28,7 @@ public class BehaviorController {
   private final BehaviorFeatureService features;
 
   public BehaviorController(
-      SessionService sessions, BehaviorIngestService ingest, BehaviorFeatureService features) {
+      SessionService sessions, BehaviorIngestService ingest, BehaviorFeatureService features) { // 初始化BehaviorController，保存依赖或初始数据。
     this.sessions = sessions;
     this.ingest = ingest;
     this.features = features;
@@ -43,7 +43,7 @@ public class BehaviorController {
    */
   @PostMapping("/api/v1/analytics/behavior-events")
   public ResponseEntity<?> ingest(
-      @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
+      @RequestBody(required = false) JsonNode body, HttpServletRequest request) { // 批量上报行为事件，写入消息队列或直接落库。
     String user = sessions.user(request);
     return ResponseEntity.status(202).body(envelope(request, ingest.ingest(user, body)));
   }
@@ -60,7 +60,7 @@ public class BehaviorController {
   public ResponseEntity<?> feature(
       @PathVariable String userId,
       @RequestParam(defaultValue = "realtime") String window,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 查询单个用户特征快照。
     ObjectNode data =
         features.feature(sessions.user(request), sessions.role(request), userId, window);
     return withFreshness(request, data, features.freshness(data));
@@ -78,7 +78,7 @@ public class BehaviorController {
   public ResponseEntity<?> tags(
       @PathVariable String userId,
       @RequestParam(defaultValue = "0.6") double minConfidence,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 查询画像标签。
     ObjectNode data =
         features.tags(sessions.user(request), sessions.role(request), userId, minConfidence);
     return ResponseEntity.ok()
@@ -95,7 +95,7 @@ public class BehaviorController {
    */
   @PostMapping("/api/v1/analytics/behavior/features/query")
   public ResponseEntity<?> batch(
-      @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
+      @RequestBody(required = false) JsonNode body, HttpServletRequest request) { // 批量查询特征。
     ObjectNode data =
         features.batch(sessions.user(request), sessions.role(request), body);
     return ResponseEntity.ok()
@@ -112,7 +112,7 @@ public class BehaviorController {
    */
   @GetMapping("/api/v1/analytics/behavior/metrics/{userId}")
   public ResponseEntity<?> metrics(
-      @PathVariable String userId, HttpServletRequest request) {
+      @PathVariable String userId, HttpServletRequest request) { // 查询数值指标。
     ObjectNode data =
         features.metrics(sessions.user(request), sessions.role(request), userId);
     return withFreshness(request, data, features.freshness(data));
@@ -132,7 +132,7 @@ public class BehaviorController {
       @PathVariable String userId,
       @RequestParam(defaultValue = "50") int limit,
       @RequestParam(required = false) String before,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 查询脱敏行为时间线。
     ObjectNode data =
         features.timeline(
             sessions.user(request), sessions.role(request), userId, limit, before);
@@ -142,14 +142,14 @@ public class BehaviorController {
   }
 
   private ResponseEntity<?> withFreshness(
-      HttpServletRequest request, ObjectNode data, long freshness) {
+      HttpServletRequest request, ObjectNode data, long freshness) { // 为行为分析结果附加数据新鲜度信息。
     return ResponseEntity.ok()
         .header("X-Data-Origin", DATA_ORIGIN)
         .header("X-Feature-Freshness", String.valueOf(freshness))
         .body(envelope(request, data));
   }
 
-  private ObjectNode envelope(HttpServletRequest request, JsonNode data) {
+  private ObjectNode envelope(HttpServletRequest request, JsonNode data) { // 将业务数据封装为包含追踪标识的统一响应。
     return obj(
         "code",
         "OK",

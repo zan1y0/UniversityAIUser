@@ -19,7 +19,8 @@ public final class TeachingNotice {
   /**
    * 创建TeachingNotice实例，完成默认初始化；工具类的私有构造用于限制外部实例化。
    */
-  private TeachingNotice() {}
+  private TeachingNotice() { // 限制工具类实例化。
+  }
 
   /**
    * 构造或提取业务展示标题，供任务和通知视图共用。
@@ -27,7 +28,7 @@ public final class TeachingNotice {
    * @param title 任务、通知或页面标题
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public static String title(String title) {
+  public static String title(String title) { // 构造或提取业务展示标题，供任务和通知视图共用。
     return "新教学任务：" + title;
   }
 
@@ -39,7 +40,7 @@ public final class TeachingNotice {
    * @param deadline 任务或考试截止时间
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public static String content(String className, String classCode, String deadline) {
+  public static String content(String className, String classCode, String deadline) { // 根据班级名称、班级码及截止时间构造教学通知正文。
     String recipient = className == null ? "分配对象：个人" : "班级：" + className + "（" + classCode + "）";
     return recipient + "\n截止时间：" + TIME.format(Instant.parse(deadline)) + "（北京时间）";
   }

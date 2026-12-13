@@ -31,7 +31,7 @@ public class PracticeController {
    * @param files 文件存储与内容校验服务
    * @param events 持久化事件发布和 SSE 推送服务
    */
-  public PracticeController(ApiExecutor api, FileService files, EventService events) {
+  public PracticeController(ApiExecutor api, FileService files, EventService events) { // 初始化PracticeController，保存依赖或初始数据。
     this.api = api;
     this.files = files;
     this.events = events;
@@ -54,7 +54,7 @@ public class PracticeController {
   public ResponseEntity<?> op043(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 创建日练周测专项训练。
     return api.execute("op043", paths, body, request);
   }
 
@@ -74,7 +74,7 @@ public class PracticeController {
   public ResponseEntity<?> op044(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 获取本人练习试题。
     return api.execute("op044", paths, body, request);
   }
 
@@ -95,7 +95,7 @@ public class PracticeController {
   public ResponseEntity<?> op045(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 提交单题作答与批改。
     return api.execute("op045", paths, body, request);
   }
 
@@ -115,7 +115,7 @@ public class PracticeController {
   public ResponseEntity<?> op046(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 分页查询本人错题。
     return api.execute("op046", paths, body, request);
   }
 
@@ -135,7 +135,7 @@ public class PracticeController {
   public ResponseEntity<?> op047(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 分页查询错题作答历史。
     return api.execute("op047", paths, body, request);
   }
 
@@ -155,7 +155,7 @@ public class PracticeController {
   public ResponseEntity<?> op048(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 获取同类专项试题。
     return api.execute("op048", paths, body, request);
   }
 
@@ -175,7 +175,7 @@ public class PracticeController {
   public ResponseEntity<?> op049(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 知识点掌握进度。
     return api.execute("op049", paths, body, request);
   }
 
@@ -195,7 +195,7 @@ public class PracticeController {
   public ResponseEntity<?> op142(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 移出错题本。
     return api.execute("op142", paths, body, request);
   }
 
@@ -215,7 +215,7 @@ public class PracticeController {
   public ResponseEntity<?> op143(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 从错题本重新作答。
     return api.execute("op143", paths, body, request);
   }
 
@@ -233,7 +233,7 @@ public class PracticeController {
   public ResponseEntity<?> op144(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 获取 Flink 驱动的同类题推荐组。
     return api.execute("op144", paths, body, request);
   }
 
@@ -250,7 +250,7 @@ public class PracticeController {
   public ResponseEntity<?> op145(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 查询本次作答的推荐是否已被 Flink 处理。
     return api.execute("op145", paths, body, request);
   }
 
@@ -267,7 +267,7 @@ public class PracticeController {
   public ResponseEntity<?> op146(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 记录推荐曝光、点击或关闭。
     return api.execute("op146", paths, body, request);
   }
 
@@ -283,7 +283,7 @@ public class PracticeController {
   public ResponseEntity<?> op147(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 将一次推荐组变成可作答的练习会话。
     return api.execute("op147", paths, body, request);
   }
 }

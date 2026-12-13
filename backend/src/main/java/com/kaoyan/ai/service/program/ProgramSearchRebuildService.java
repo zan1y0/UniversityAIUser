@@ -51,7 +51,7 @@ public class ProgramSearchRebuildService {
       JdbcTemplate jdbc,
       DataSource dataSource,
       ElasticsearchProperties props,
-      ObjectProvider<ProgramSearchGateway> gateways) {
+      ObjectProvider<ProgramSearchGateway> gateways) { // 初始化ProgramSearchRebuildService，保存依赖或初始数据。
     this.jdbc = jdbc;
     this.dataSource = dataSource;
     this.props = props;
@@ -63,7 +63,7 @@ public class ProgramSearchRebuildService {
    * 避免把另一实例正在执行的重建误判为中断。
    */
   @PostConstruct
-  public void recoverStaleMaintenance() {
+  public void recoverStaleMaintenance() { // 启动时清理上次进程中断遗留的 maintenance=1。
     try (Connection connection = dataSource.getConnection()) {
       if (!acquireLock(connection)) {
         log.info("检测到正在运行的重建任务，保留 maintenance 标记");
@@ -91,7 +91,7 @@ public class ProgramSearchRebuildService {
    *
    * @return 重建结果
    */
-  public RebuildResult rebuild() {
+  public RebuildResult rebuild() { // 执行一次全量重建。
     ProgramSearchGateway gateway = gateways.getIfAvailable();
     if (gateway == null) throw new IllegalStateException("Elasticsearch 未启用");
     if (!gateway.clusterReady()) throw new IllegalStateException("Elasticsearch 集群不可用");
@@ -123,7 +123,7 @@ public class ProgramSearchRebuildService {
     }
   }
 
-  private RebuildResult rebuildLocked(ProgramSearchGateway gateway) {
+  private RebuildResult rebuildLocked(ProgramSearchGateway gateway) { // 持锁重建专业索引，校验文档数量后切换别名并清理资源。
     String index = newIndexName();
     boolean created = false;
     boolean swapped = false;
@@ -204,14 +204,14 @@ public class ProgramSearchRebuildService {
     }
   }
 
-  private String newIndexName() {
+  private String newIndexName() { // 生成包含时间和随机后缀的唯一专业索引名称。
     String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
     String timestamp =
         LocalDateTime.now(ZoneId.of("Asia/Shanghai")).format(INDEX_TIME);
     return props.getIndexPrefix() + timestamp + "-" + suffix;
   }
 
-  private AliasState aliasState(ProgramSearchGateway gateway, String index) {
+  private AliasState aliasState(ProgramSearchGateway gateway, String index) { // 查询别名是否指向新索引，查询失败时返回未知状态。
     try {
       return gateway.aliasPointsTo(props.getIndexAlias(), index)
           ? AliasState.POINTS_TO
@@ -222,14 +222,14 @@ public class ProgramSearchRebuildService {
     }
   }
 
-  private void setMaintenance(int value) {
+  private void setMaintenance(int value) { // 更新搜索同步维护状态以协调索引重建。
     int updated =
         jdbc.update("UPDATE program_search_sync_state SET maintenance = ? WHERE id = 1", value);
     if (updated == 0) throw new IllegalStateException("同步状态表缺少 id=1 记录");
   }
 
   /** 加锁与释放必须使用同一个 JDBC 会话；调用方负责关闭连接。 */
-  private boolean acquireLock(Connection connection) throws SQLException {
+  private boolean acquireLock(Connection connection) throws SQLException { // 加锁与释放必须使用同一个 JDBC 会话。
     try (PreparedStatement statement =
         connection.prepareStatement("SELECT GET_LOCK(?, 0)")) {
       statement.setString(1, LOCK_NAME);
@@ -239,7 +239,7 @@ public class ProgramSearchRebuildService {
     }
   }
 
-  private void releaseLock(Connection connection) {
+  private void releaseLock(Connection connection) { // 使用原 JDBC 连接释放索引重建锁。
     try (PreparedStatement statement =
         connection.prepareStatement("SELECT RELEASE_LOCK(?)")) {
       statement.setString(1, LOCK_NAME);

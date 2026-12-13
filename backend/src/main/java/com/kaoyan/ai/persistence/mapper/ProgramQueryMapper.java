@@ -17,28 +17,28 @@ public interface ProgramQueryMapper {
    *
    * @return 与 SQL 条件匹配的结果列表，无匹配记录时为空列表
    */
-  List<Integer> years();
+  List<Integer> years(); // 查询programs记录。
   /**
    * 查询programs记录。SQL 绑定条件或写入字段包含 year。
    *
    * @param year 目录或历史证据所属年份
    * @return 与 SQL 条件匹配的结果列表，无匹配记录时为空列表
    */
-  List<String> regions(@Param("year") int year);
+  List<String> regions(@Param("year") int year); // 查询programs记录。
   /**
    * 查询programs记录。SQL 绑定条件或写入字段包含 year。
    *
    * @param year 目录或历史证据所属年份
    * @return 与 SQL 条件匹配的结果列表，无匹配记录时为空列表
    */
-  List<String> majors(@Param("year") int year);
+  List<String> majors(@Param("year") int year); // 查询programs记录。
   /**
    * 查询当前年份下出现过的学校名称，供个人主页「先选学校、再选专业」使用。
    *
    * @param year 目录或历史证据所属年份
    * @return 去重并按名称排序的学校列表
    */
-  List<String> schools(@Param("year") int year);
+  List<String> schools(@Param("year") int year); // 查询当前年份下出现过的学校名称，供个人主页「先选学校、再选专业」使用。
   /**
    * 查询programs、program_catalog_archive记录。SQL 绑定条件或写入字段包含 fromYear、year、major、region、code。
    *
@@ -52,7 +52,7 @@ public interface ProgramQueryMapper {
   List<com.kaoyan.ai.persistence.entity.ProgramCatalogRow> recommendationRows(
       @Param("fromYear") int fromYear, @Param("year") int year,
       @Param("majors") List<String> majors, @Param("codes") List<String> codes,
-      @Param("regions") List<String> regions);
+      @Param("regions") List<String> regions); // 查询programs、program_catalog_archive记录。
 
   /**
    * 默认年份取目录条数最多的年份，避免只有几条记录的新年份成为默认筛选。
@@ -60,7 +60,7 @@ public interface ProgramQueryMapper {
    *
    * @return SQL 条件匹配的记录数量或计数结果
    */
-  Integer dominantYear();
+  Integer dominantYear(); // 默认年份取目录条数最多的年份，避免只有几条记录的新年份成为默认筛选。
   /**
    * 查询programs记录。
    *
@@ -74,7 +74,7 @@ public interface ProgramQueryMapper {
    */
   long count(@Param("year") int year, @Param("major") String major,
       @Param("region") String region, @Param("difficulty") String difficulty,
-      @Param("score") Double score, @Param("school") String school);
+      @Param("score") Double score, @Param("school") String school); // 查询programs记录。
 
   /**
    * 查询programs记录。SQL 绑定条件或写入字段包含 limit、offset。通过 SQL 限制结果数量或执行分页。
@@ -91,5 +91,5 @@ public interface ProgramQueryMapper {
   List<String> page(@Param("year") int year, @Param("major") String major,
       @Param("region") String region, @Param("difficulty") String difficulty,
       @Param("score") Double score, @Param("school") String school,
-      @Param("offset") long offset, @Param("limit") int limit);
+      @Param("offset") long offset, @Param("limit") int limit); // 查询programs记录。
 }

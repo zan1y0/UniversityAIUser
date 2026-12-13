@@ -29,7 +29,7 @@ class ProgramSearchServiceTests {
       new ProgramSearchService(repository, props, gateways);
 
   @Test
-  void blankKeywordNeverTouchesElasticsearch() {
+  void blankKeywordNeverTouchesElasticsearch() { // 验证空关键词查询不调用 Elasticsearch。
     ObjectNode expected = Jsons.obj("items", Jsons.arr(), "total", 0);
     when(repository.search(any())).thenReturn(expected);
 
@@ -40,7 +40,7 @@ class ProgramSearchServiceTests {
   }
 
   @Test
-  void keywordOverLimitRejectedBeforeDependencyCheck() {
+  void keywordOverLimitRejectedBeforeDependencyCheck() { // 验证超长关键词在检查搜索依赖前被拒绝。
     ApiException error =
         assertThrows(
             ApiException.class,
@@ -50,7 +50,7 @@ class ProgramSearchServiceTests {
   }
 
   @Test
-  void disabledElasticsearchReturnsDependencyUnavailable() {
+  void disabledElasticsearchReturnsDependencyUnavailable() { // 验证未启用搜索时返回依赖不可用错误。
     ApiException error =
         assertThrows(ApiException.class, () -> service.search(Jsons.parse("{\"keyword\":\"计算机\"}")));
     assertEquals(503, error.status());
@@ -58,7 +58,7 @@ class ProgramSearchServiceTests {
   }
 
   @Test
-  void searchPassesOriginalFiltersAndReturnsProgramPageShape() {
+  void searchPassesOriginalFiltersAndReturnsProgramPageShape() { // 验证搜索保留原筛选条件并返回专业分页结构。
     props.setEnabled(true);
     ProgramSearchGateway gateway = mock(ProgramSearchGateway.class);
     when(gateways.getIfAvailable()).thenReturn(gateway);
@@ -94,7 +94,7 @@ class ProgramSearchServiceTests {
   }
 
   @Test
-  void pageBeyondMaxResultWindowRejected() {
+  void pageBeyondMaxResultWindowRejected() { // 验证拒绝超过最大结果窗口的分页请求。
     props.setEnabled(true);
     props.setMaxResultWindow(100);
     when(gateways.getIfAvailable()).thenReturn(mock(ProgramSearchGateway.class));

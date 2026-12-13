@@ -30,7 +30,7 @@ public class JobRecovery {
    * @param db 业务持久化访问组件
    * @param events 持久化事件发布和 SSE 推送服务
    */
-  public JobRecovery(RecordRepository db, EventService events) {
+  public JobRecovery(RecordRepository db, EventService events) { // 初始化JobRecovery，保存依赖或初始数据。
     this.db = db;
     this.events = events;
   }
@@ -41,7 +41,7 @@ public class JobRecovery {
    */
   @EventListener(ApplicationReadyEvent.class)
   @Transactional
-  public void recover() {
+  public void recover() { // 恢复应用重启前未结束的后台任务，避免状态永久停留在运行中。
     for (var row :
         db.scan("jobs", "user", "job")) {
       ObjectNode job = (ObjectNode) row.get("job");

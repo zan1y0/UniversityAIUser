@@ -41,7 +41,7 @@ public class ProgramSearchOutboxWorker {
       JdbcTemplate jdbc,
       ElasticsearchProperties props,
       ObjectProvider<ProgramSearchGateway> gateways,
-      TransactionTemplate transactions) {
+      TransactionTemplate transactions) { // 初始化ProgramSearchOutboxWorker，保存依赖或初始数据。
     this.jdbc = jdbc;
     this.props = props;
     this.gateways = gateways;
@@ -50,7 +50,7 @@ public class ProgramSearchOutboxWorker {
 
   /** 定时补发；只有同步开关和 ES 开关同时打开才实际访问 Elasticsearch。 */
   @Scheduled(fixedDelayString = "${app.elasticsearch.sync.interval-ms:1000}")
-  public void relay() {
+  public void relay() { // 定时补发。
     if (!props.isEnabled() || !props.getSync().isEnabled()) return;
     ProgramSearchGateway gateway = gateways.getIfAvailable();
     if (gateway == null) return;
@@ -60,7 +60,7 @@ public class ProgramSearchOutboxWorker {
     }
   }
 
-  private Integer drainOnce(ProgramSearchGateway gateway) {
+  private Integer drainOnce(ProgramSearchGateway gateway) { // 在事务中处理一批待同步专业变更，批量更新搜索索引。
     try {
       return transactions.execute(
           status -> {
@@ -109,7 +109,7 @@ public class ProgramSearchOutboxWorker {
     }
   }
 
-  private Map<String, String> currentPublicPayloads(Iterable<String> ids) {
+  private Map<String, String> currentPublicPayloads(Iterable<String> ids) { // 批量读取专业当前的公开数据，避免使用过期事件载荷。
     List<String> list = new ArrayList<>();
     for (String id : ids) list.add(id);
     if (list.isEmpty()) return Map.of();
@@ -127,7 +127,7 @@ public class ProgramSearchOutboxWorker {
     return out;
   }
 
-  private void markDone(List<Long> eventIds) {
+  private void markDone(List<Long> eventIds) { // 将已成功同步的专业变更事件标记为完成。
     String placeholders = String.join(",", java.util.Collections.nCopies(eventIds.size(), "?"));
     jdbc.update(
         "UPDATE program_search_outbox SET status = 'DONE', last_error = NULL WHERE id IN ("
@@ -137,7 +137,7 @@ public class ProgramSearchOutboxWorker {
   }
 
   /** 单条事件独立退避，达到上限后标记 FAILED，保留 last_error 供排查。 */
-  private void markFailed(Map<Long, Integer> attempts, RuntimeException error) {
+  private void markFailed(Map<Long, Integer> attempts, RuntimeException error) { // 单条事件独立退避，达到上限后标记 FAILED，保留 last_error 供排查。
     String message =
         error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
     if (message.length() > 480) message = message.substring(0, 480);
@@ -167,7 +167,7 @@ public class ProgramSearchOutboxWorker {
 
   /** 删除七天前已完成事件，避免 outbox 无限增长；失败不影响同步。 */
   @Scheduled(fixedDelayString = "${app.elasticsearch.sync.cleanup-interval-ms:600000}")
-  public void cleanup() {
+  public void cleanup() { // 删除七天前已完成事件，避免 outbox 无限增长。
     try {
       jdbc.update(
           "DELETE FROM program_search_outbox WHERE status = 'DONE' "

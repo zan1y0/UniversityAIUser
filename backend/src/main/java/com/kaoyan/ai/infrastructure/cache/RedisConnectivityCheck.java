@@ -37,7 +37,7 @@ public class RedisConnectivityCheck implements ApplicationRunner {
    * @param cache Redis 查询缓存组件
    * @param properties 已绑定的 Redis 或服务连接配置
    */
-  public RedisConnectivityCheck(RedisCache cache, RedisProperties properties) {
+  public RedisConnectivityCheck(RedisCache cache, RedisProperties properties) { // 初始化RedisConnectivityCheck，保存依赖或初始数据。
     this.cache = cache;
     this.properties = properties;
   }
@@ -48,7 +48,7 @@ public class RedisConnectivityCheck implements ApplicationRunner {
    * @param args 程序启动参数
    */
   @Override
-  public void run(ApplicationArguments args) {
+  public void run(ApplicationArguments args) { // 在启用缓存时检查 Redis 连接与实际读写，成功记录地址，失败只告警并允许应用继续启动。
     String address = properties.getHost() + ":" + properties.getPort();
     try {
       log.info("Redis 连接成功：{}，PING={}，读写校验通过", address, probe());
@@ -66,7 +66,7 @@ public class RedisConnectivityCheck implements ApplicationRunner {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String probe() {
+  private String probe() { // 写入、读回并删除一个短期探测键，确认不只是端口可连。
     String token = Long.toString(System.nanoTime());
     // 每次探测使用独立键：多实例同时启动时共用固定键会互相覆盖，导致“写入后读取不一致”的误报。
     String key = PROBE_KEY + ":" + token;
@@ -86,7 +86,7 @@ public class RedisConnectivityCheck implements ApplicationRunner {
    * @param ex 待记录和归因的异常
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private static String rootMessage(Throwable ex) {
+  private static String rootMessage(Throwable ex) { // 沿异常因果链定位根因，生成便于日志排查的简明错误描述。
     Throwable root = ex;
     while (root.getCause() != null && root.getCause() != root) root = root.getCause();
     String message = root.getMessage();

@@ -41,7 +41,7 @@ public class SupportController {
    * @param auth 邮箱注册登录业务服务
    * @param jwt JWT 与刷新会话管理服务
    */
-  public SupportController(ApiExecutor api, FileService files, EventService events, EmailAuthService auth, JwtService jwt) {
+  public SupportController(ApiExecutor api, FileService files, EventService events, EmailAuthService auth, JwtService jwt) { // 初始化SupportController，保存依赖或初始数据。
     this.api = api;
     this.files = files;
     this.events = events;
@@ -64,7 +64,7 @@ public class SupportController {
   public ResponseEntity<?> op001(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 获取 CSRF 令牌。
     return api.execute("op001", paths, body, request);
   }
 
@@ -86,7 +86,7 @@ public class SupportController {
   public ResponseEntity<?> op002(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request, HttpServletResponse response) {
+      HttpServletRequest request, HttpServletResponse response) { // 旧版 Session 登录（兼容）。
     return ResponseEntity.ok(obj("code", "OK", "message", "操作成功",
         "data", auth.login(body, request, response, true), "traceId", request.getAttribute("traceId")));
   }
@@ -108,7 +108,7 @@ public class SupportController {
   public ResponseEntity<?> op003(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request, HttpServletResponse response) {
+      HttpServletRequest request, HttpServletResponse response) { // 旧版 Session 退出（兼容）。
     jwt.revoke(request, response);
     return api.execute("op003", paths, body, request);
   }
@@ -128,7 +128,7 @@ public class SupportController {
   public ResponseEntity<?> op004(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 获取本人备考档案。
     return api.execute("op004", paths, body, request);
   }
 
@@ -149,7 +149,7 @@ public class SupportController {
   public ResponseEntity<?> op005(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 替换本人备考档案。
     return api.execute("op005", paths, body, request);
   }
 
@@ -168,7 +168,7 @@ public class SupportController {
    */
   @PostMapping("/api/v1/files")
   public ResponseEntity<?> op006(
-      @RequestParam MultipartFile file, @RequestParam String purpose, HttpServletRequest request) {
+      @RequestParam MultipartFile file, @RequestParam String purpose, HttpServletRequest request) { // 上传私有图片或音频。
     return files.upload(file, purpose, request);
   }
 
@@ -187,7 +187,7 @@ public class SupportController {
    */
   @PostMapping("/api/v1/avatar/attachments")
   public ResponseEntity<?> uploadChatAttachment(@RequestParam MultipartFile file, HttpServletRequest request)
-      throws java.io.IOException {
+      throws java.io.IOException { // 接收聊天附件文件并交给文件服务校验类型、大小和用户归属，返回上传结果。
     return files.uploadChatAttachment(file, request);
   }
 
@@ -203,7 +203,7 @@ public class SupportController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/files/{id}")
-  public ResponseEntity<?> op007(@PathVariable String id, HttpServletRequest request) {
+  public ResponseEntity<?> op007(@PathVariable String id, HttpServletRequest request) { // 下载本人私有附件。
     return files.download(id, request);
   }
 
@@ -223,7 +223,7 @@ public class SupportController {
   public ResponseEntity<?> op008(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 删除本人附件。
     return api.execute("op008", paths, body, request);
   }
 
@@ -243,7 +243,7 @@ public class SupportController {
   public ResponseEntity<?> op009(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 查询本人异步任务及类型化结果。
     return api.execute("op009", paths, body, request);
   }
 
@@ -259,7 +259,7 @@ public class SupportController {
    */
   @GetMapping("/api/v1/events")
   public org.springframework.web.servlet.mvc.method.annotation.SseEmitter op010(
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 订阅本人 SSE 事件。
     return events.subscribe(request);
   }
 }

@@ -53,7 +53,7 @@ public class LocalDataInitializer implements ApplicationRunner {
       RecordRepository db,
       @Value("${app.seed-local:false}") boolean seed,
       @Value("${app.local-student-password:}") String studentPassword,
-      UserAccountRepository accounts, com.kaoyan.ai.persistence.mapper.IdentityMapper identities) {
+      UserAccountRepository accounts, com.kaoyan.ai.persistence.mapper.IdentityMapper identities) { // 初始化LocalDataInitializer，保存依赖或初始数据。
     this.db = db;
     this.seed = seed;
     this.studentPassword = studentPassword;
@@ -70,7 +70,7 @@ public class LocalDataInitializer implements ApplicationRunner {
    */
   @Override
   @Transactional
-  public void run(ApplicationArguments args) throws Exception {
+  public void run(ApplicationArguments args) throws Exception { // 执行应用启动阶段的初始化或连接探测流程，具体行为由当前组件职责决定。
     if (!seed) return;
     if (accounts.existsById(USER)) return;
     if (studentPassword.isBlank()) {
@@ -359,7 +359,7 @@ public class LocalDataInitializer implements ApplicationRunner {
    * @param login 测试或初始化账号的登录名
    * @param display 账号或结果显示文本
    */
-  private void account(String uid, String login, String display) {
+  private void account(String uid, String login, String display) { // 检查本地示例账号是否存在，仅在需要新建时校验初始化密码，保留已有账号及口令。
     accounts.create(
         new UserAccount(
             uid, login, display, new BCryptPasswordEncoder(12).encode(studentPassword)));

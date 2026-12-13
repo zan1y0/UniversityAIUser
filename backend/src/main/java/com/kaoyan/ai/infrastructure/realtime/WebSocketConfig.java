@@ -1,3 +1,6 @@
+/**
+ * 文件说明：站内消息的 WebSocket + STOMP 配置。
+ */
 package com.kaoyan.ai.infrastructure.realtime;
 
 import java.util.Arrays;
@@ -38,7 +41,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
    */
   public WebSocketConfig(ChatHandshakeInterceptor handshake, ChatInboundInterceptor inbound,
       ChatSessions sessions, @Value("${app.cors.allowed-origins}") String origins,
-      @Value("${app.realtime.heartbeat-ms:10000}") long heartbeatMs) {
+      @Value("${app.realtime.heartbeat-ms:10000}") long heartbeatMs) { // 初始化WebSocketConfig，保存依赖或初始数据。
     this.handshake = handshake;
     this.inbound = inbound;
     this.sessions = sessions;
@@ -47,7 +50,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
   }
 
   @Override
-  public void registerStompEndpoints(StompEndpointRegistry registry) {
+  public void registerStompEndpoints(StompEndpointRegistry registry) { // 注册 WebSocket 连接端点、来源白名单和握手认证拦截器。
     var endpoint = registry.addEndpoint("/api/v1/ws");
     String[] allowed = Arrays.stream(origins.split(",")).map(String::trim).filter(s -> !s.isEmpty())
         .toArray(String[]::new);
@@ -56,7 +59,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
   }
 
   @Override
-  public void configureMessageBroker(MessageBrokerRegistry registry) {
+  public void configureMessageBroker(MessageBrokerRegistry registry) { // 配置内存消息代理、心跳及应用和用户目的地前缀。
     registry.enableSimpleBroker("/queue")
         .setHeartbeatValue(new long[] {heartbeatMs, heartbeatMs})
         .setTaskScheduler(chatBrokerScheduler());
@@ -65,13 +68,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
   }
 
   @Override
-  public void configureClientInboundChannel(ChannelRegistration registration) {
+  public void configureClientInboundChannel(ChannelRegistration registration) { // 配置 STOMP 入站认证拦截器和处理线程池。
     registration.interceptors(inbound);
     registration.taskExecutor().corePoolSize(2).maxPoolSize(16).queueCapacity(2000);
   }
 
   @Override
-  public void configureWebSocketTransport(WebSocketTransportRegistration registration) {
+  public void configureWebSocketTransport(WebSocketTransportRegistration registration) { // 设置消息大小、发送缓冲及超时限制，并跟踪底层连接。
     registration.setMessageSizeLimit(64 * 1024)
         .setSendBufferSizeLimit(512 * 1024)
         .setSendTimeLimit(20_000)
@@ -84,7 +87,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
    * @return 专用调度器
    */
   @Bean(name = "chatBrokerScheduler")
-  public ThreadPoolTaskScheduler chatBrokerScheduler() {
+  public ThreadPoolTaskScheduler chatBrokerScheduler() { // 供 Broker 心跳使用的调度器。
     var scheduler = new ThreadPoolTaskScheduler();
     scheduler.setPoolSize(2);
     scheduler.setThreadNamePrefix("chat-broker-");

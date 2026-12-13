@@ -31,7 +31,7 @@ public class BehaviorEventConsumer {
    *
    * @param db 聚合表仓储
    */
-  public BehaviorEventConsumer(RecordRepository db) {
+  public BehaviorEventConsumer(RecordRepository db) { // 初始化BehaviorEventConsumer，保存依赖或初始数据。
     this.db = db;
   }
 
@@ -43,7 +43,7 @@ public class BehaviorEventConsumer {
   @RabbitListener(
       queues = "${app.analytics.rabbit.event-queue:kaoyan.behavior.events}",
       autoStartup = "${app.analytics.rabbit.enabled:false}")
-  public void onMessage(String json) {
+  public void onMessage(String json) { // 消费单条行为事件并落库。
     try {
       ObjectNode event = (ObjectNode) parse(json);
       String user = event.path("userId").asText("");

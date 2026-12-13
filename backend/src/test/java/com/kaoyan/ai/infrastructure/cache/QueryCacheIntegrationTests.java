@@ -37,7 +37,7 @@ class QueryCacheIntegrationTests {
   /**
    * 检查真实 Redis 是否可用，不具备外部条件时跳过相关集成用例。
    */
-  @BeforeEach void requireRedis() {
+  @BeforeEach void requireRedis() { // 检查真实 Redis 是否可用，不具备外部条件时跳过相关集成用例。
     boolean available;
     try { available = "PONG".equals(redis.ping()); } catch (Exception e) { available = false; }
     Assumptions.assumeTrue(available, "需要真实 Redis");
@@ -46,7 +46,7 @@ class QueryCacheIntegrationTests {
   /**
    * 验证真实缓存命中用户隔离和提交失效。
    */
-  @Test void 真实缓存命中用户隔离和提交失效() {
+  @Test void 真实缓存命中用户隔离和提交失效() { // 验证真实缓存命中用户隔离和提交失效。
     String id = UUID.randomUUID().toString();
     records.create("profiles", id, "alice", obj("id", id, "version", 1, "name", "Alice"));
     String bobId = UUID.randomUUID().toString();
@@ -66,7 +66,7 @@ class QueryCacheIntegrationTests {
   /**
    * 验证写事务读到自身修改但回滚不污染缓存。
    */
-  @Test void 写事务读到自身修改但回滚不污染缓存() {
+  @Test void 写事务读到自身修改但回滚不污染缓存() { // 验证写事务读到自身修改但回滚不污染缓存。
     String id = UUID.randomUUID().toString();
     records.create("profiles", id, "owner", obj("id", id, "version", 1, "name", "Before"));
     assertEquals("Before", records.get("profiles", id, "owner").path("name").asText());
@@ -83,7 +83,7 @@ class QueryCacheIntegrationTests {
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void 预热键与实际查询键一致() throws Exception {
+  @Test void 预热键与实际查询键一致() throws Exception { // 验证预热键与实际查询键一致。
     String id = UUID.randomUUID().toString();
     records.create("notices", id, "public", obj("id", id, "version", 1, "title", "Warm"));
     assertTrue(queries.warmTable("notices", () -> records.list("notices", "public"), sessions.getConfiguration()) >= 2);

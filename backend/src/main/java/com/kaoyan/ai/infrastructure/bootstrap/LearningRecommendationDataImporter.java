@@ -29,14 +29,14 @@ public class LearningRecommendationDataImporter implements ApplicationRunner {
   public LearningRecommendationDataImporter(
       JdbcTemplate jdbc,
       @Value("${app.seed-learning-recommendation-script:db/demo/learning-recommendation-demo.sql}")
-          String location) {
+          String location) { // 初始化LearningRecommendationDataImporter，保存依赖或初始数据。
     this.jdbc = jdbc;
     this.location = location;
   }
 
   @Override
   @Transactional
-  public void run(ApplicationArguments args) {
+  public void run(ApplicationArguments args) { // 读取配置的 SQL 资源并导入学习推荐演示数据。
     try {
       String sql =
           new String(

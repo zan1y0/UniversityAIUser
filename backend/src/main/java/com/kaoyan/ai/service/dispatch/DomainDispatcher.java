@@ -91,7 +91,7 @@ public class DomainDispatcher {
       RecordRepository db,
       JobService jobs,
       FileService files,
-      ModelGateway model) {
+      ModelGateway model) { // 初始化DomainDispatcher，保存依赖或初始数据。
     this.profiles = profiles;
     this.catalog = catalog;
     this.avatar = avatar;
@@ -117,7 +117,7 @@ public class DomainDispatcher {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode execute(String op, DomainContext c) {
+  public JsonNode execute(String op, DomainContext c) { // 根据操作标识分派本领域请求，校验相应输入和资源状态后返回对应业务结果。
     if (op.equals("schoolOptions")) return catalog.execute(op, c);
     if (ASYNC.contains(op)) return enqueue(op, c);
     int n = Integer.parseInt(op.substring(2));
@@ -162,7 +162,7 @@ public class DomainDispatcher {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private JsonNode enqueue(String op, DomainContext c) {
+  private JsonNode enqueue(String op, DomainContext c) { // 按操作及资源创建后台模型任务，把需要异步执行的输入交给任务服务持久化。
     String kind, resource = null;
     switch (op) {
       case "op014" -> {
@@ -287,7 +287,7 @@ public class DomainDispatcher {
    * @param op OpenAPI operationId，用于定位契约和业务分支
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  public boolean requiresModel(String op) {
+  public boolean requiresModel(String op) { // 检查当前操作是否属于模型参与的异步操作集合，供执行流程分流。
     return Set.of(
             "op014", "op026", "op028", "op029", "op030", "op033", "op035", "op038", "op039",
             "op061", "op066", "op067", "op069")
@@ -302,7 +302,7 @@ public class DomainDispatcher {
    * @param result 当前步骤返回的业务或模型结果
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode persistModelResult(String op, DomainContext c, JsonNode result) {
+  public JsonNode persistModelResult(String op, DomainContext c, JsonNode result) { // 根据操作类型将模型结果写回对应业务资源，并关联任务、版本及后续事件。
     if (op.equals("op061")) return exams.saveResult(c.user(), c.path("id"), (ObjectNode) result);
     if (op.equals("op038")) db.create("recognitions", result.path("id").asText(), c.user(), result);
     if (op.equals("op039")) {
@@ -337,7 +337,7 @@ public class DomainDispatcher {
    * @param job 持久化后台任务记录
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public JsonNode complete(String op, DomainContext c, JsonNode job) {
+  public JsonNode complete(String op, DomainContext c, JsonNode job) { // 根据异步操作标识执行计划生成、考试评分或其他任务完成分支，把结果保存到对应用户资源并返回完成数据。
     return switch (op) {
       case "op050" -> plans.generate(c, null);
       case "op054" -> plans.adjustment(c);
@@ -588,7 +588,7 @@ public class DomainDispatcher {
     };
   }
 
-  private static String abbreviate(String text, int max) {
+  private static String abbreviate(String text, int max) { // 缩短过长文本以控制输出长度。
     return text.length() <= max ? text : text.substring(0, max) + "…";
   }
 
@@ -600,7 +600,7 @@ public class DomainDispatcher {
    * @param knowledgeId 知识点标识
    * @param context 课程资料上下文，与主讲解使用同一份输入
    */
-  private void generatePointNotes(String knowledgeId, String context) {
+  private void generatePointNotes(String knowledgeId, String context) { // 为公共课知识点生成「高频考点 / 易错点 / 背诵点」三条速记并写入目录缓存，供考点列表在讲解生成后复用。
     try {
       JsonNode notes =
           model.withSchema(

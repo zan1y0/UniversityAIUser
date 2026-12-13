@@ -67,7 +67,7 @@ public class JobWorker {
       EventService events,
       ContractRegistry contract,
       PlatformTransactionManager manager,
-      MqProperties mq) {
+      MqProperties mq) { // 初始化JobWorker，保存依赖或初始数据。
     this.db = db;
     this.domain = domain;
     this.events = events;
@@ -81,7 +81,7 @@ public class JobWorker {
    * <p>调度触发：{@code fixedDelay = 500}。</p>
    */
   @Scheduled(fixedDelay = 500)
-  public void poll() {
+  public void poll() { // 定期读取数据库中待执行任务并分派执行，作为消息队列关闭或故障时的兜底入口。
     long now = System.currentTimeMillis();
     // MQ 消费者已连上 broker 后任务由消费者立即触发，轮询降级为兜底（默认 30 秒扫一次）；
     // broker 不可用或消费者未启动时保持 500ms 高频扫描，不能让任务停在 queued。
@@ -112,7 +112,7 @@ public class JobWorker {
    * @param user 当前用户或记录所属用户的 ID
    * @param jid 后台任务 ID
    */
-  public void dispatch(String user, String jid) {
+  public void dispatch(String user, String jid) { // 任务执行的唯一入口：轮询和 MQ 消费者都走这里。
     if (active.size() >= 2) {
       log.info("任务线程池已满，job={} 留给下一次兜底扫描", jid);
       return;
@@ -142,7 +142,7 @@ public class JobWorker {
    * @param user 当前用户或记录所属用户的 ID
    * @param jid 后台任务 ID
    */
-  public void executeFromQueue(String user, String jid) {
+  public void executeFromQueue(String user, String jid) { // MQ 消费线程等待业务事务完成后才返回，容器据此 ACK。
     try { slots.acquire(); }
     catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException("消费被中断", e); }
     if (!active.add(jid)) { slots.release(); return; }
@@ -157,7 +157,7 @@ public class JobWorker {
    * @param jid 后台任务 ID
    * @param mqDelivery 是否由 MQ 入口同步等待任务执行
    */
-  private void run(String user, String jid, boolean mqDelivery) {
+  private void run(String user, String jid, boolean mqDelivery) { // 通过数据库状态和版本抢占任务，执行模型或业务处理，保存完成或失败状态并发布事件。
     Boolean started =
         tx.execute(
             s -> {
@@ -304,7 +304,7 @@ public class JobWorker {
    * 应用停止时关闭后台任务执行线程池，避免线程资源泄漏。
    */
   @jakarta.annotation.PreDestroy
-  public void shutdown() {
+  public void shutdown() { // 应用停止时关闭后台任务执行线程池，避免线程资源泄漏。
     executor.shutdownNow();
   }
 }

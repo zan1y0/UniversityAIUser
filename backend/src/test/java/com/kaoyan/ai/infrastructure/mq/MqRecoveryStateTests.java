@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 class MqRecoveryStateTests {
 
   @Test
-  void initialReadinessNotifiesExactlyOnce() {
+  void initialReadinessNotifiesExactlyOnce() { // 验证首次就绪仅触发一次通知。
     MqRecoveryState state = new MqRecoveryState();
     assertFalse(state.ready(), "初始状态应为未就绪，等待首次探测");
     assertEquals(0L, state.epoch());
@@ -29,7 +29,7 @@ class MqRecoveryStateTests {
   }
 
   @Test
-  void reconnectionAfterLossNotifiesAgainOnce() {
+  void reconnectionAfterLossNotifiesAgainOnce() { // 验证断线重连后仅再次通知一次。
     MqRecoveryState state = new MqRecoveryState();
     assertTrue(state.markReady(0));
 
@@ -42,7 +42,7 @@ class MqRecoveryStateTests {
   }
 
   @Test
-  void staleReadinessCheckFromBeforeLossIsIgnored() {
+  void staleReadinessCheckFromBeforeLossIsIgnored() { // 验证忽略断线前遗留的就绪检查结果。
     MqRecoveryState state = new MqRecoveryState();
     assertTrue(state.markReady(0));
 
@@ -56,7 +56,7 @@ class MqRecoveryStateTests {
   }
 
   @Test
-  void consecutiveOutagesEachNotifyOnce() {
+  void consecutiveOutagesEachNotifyOnce() { // 验证连续多次故障恢复各通知一次。
     MqRecoveryState state = new MqRecoveryState();
     assertTrue(state.markReady(0));
     for (int round = 1; round <= 2; round++) {
@@ -68,7 +68,7 @@ class MqRecoveryStateTests {
   }
 
   @Test
-  void readinessSummaryIsStableWhenRepeatedlyChecked() {
+  void readinessSummaryIsStableWhenRepeatedlyChecked() { // 验证重复就绪检查返回稳定结果。
     MqRecoveryState state = new MqRecoveryState();
     for (int i = 0; i < 5; i++) assertFalse(state.ready());
     assertTrue(state.markReady(state.epoch()));

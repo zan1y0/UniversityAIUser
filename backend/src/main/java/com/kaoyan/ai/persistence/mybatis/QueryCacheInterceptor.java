@@ -49,7 +49,7 @@ public class QueryCacheInterceptor implements Interceptor {
    * @param events 持久化事件发布和 SSE 推送服务
    */
   public QueryCacheInterceptor(CatalogCache cache, ObjectMapper json,
-      @Value("${spring.datasource.url:default}") String database, org.springframework.context.ApplicationEventPublisher events) {
+      @Value("${spring.datasource.url:default}") String database, org.springframework.context.ApplicationEventPublisher events) { // 初始化QueryCacheInterceptor，保存依赖或初始数据。
     this.cache = cache;
     this.events = events;
     this.json = json;
@@ -64,7 +64,7 @@ public class QueryCacheInterceptor implements Interceptor {
    * @throws Throwable 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @Override
-  public Object intercept(Invocation invocation) throws Throwable {
+  public Object intercept(Invocation invocation) throws Throwable { // 拦截 Mapper 查询和写入：合适的读请求先查 Redis，未命中回填。
     var args = invocation.getArgs();
     var statement = (MappedStatement) args[0];
     if (invocation.getMethod().getName().equals("update")) {
@@ -108,7 +108,8 @@ public class QueryCacheInterceptor implements Interceptor {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  public String warmupLockKey() { return namespace + "warmup:lock"; }
+  public String warmupLockKey() { // 返回当前数据库查询命名空间下的预热锁键，隔离不同数据源的预热任务。
+     return namespace + "warmup:lock"; }
 
   /**
    * 预热直接回源，再按真正的 Mapper 查询键批量填充，避免逐条查询。
@@ -121,7 +122,7 @@ public class QueryCacheInterceptor implements Interceptor {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   public int warmTable(String table, java.util.function.Supplier<java.util.List<com.fasterxml.jackson.databind.node.ObjectNode>> loader,
-      org.apache.ibatis.session.Configuration configuration) throws Exception {
+      org.apache.ibatis.session.Configuration configuration) throws Exception { // 预热直接回源，再按真正的 Mapper 查询键批量填充，避免逐条查询。
     return warmTable(table, loader, configuration, () -> true);
   }
 
@@ -136,7 +137,7 @@ public class QueryCacheInterceptor implements Interceptor {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   public int warmTable(String table, java.util.function.Supplier<java.util.List<com.fasterxml.jackson.databind.node.ObjectNode>> loader,
-      org.apache.ibatis.session.Configuration configuration, java.util.function.BooleanSupplier owned) throws Exception {
+      org.apache.ibatis.session.Configuration configuration, java.util.function.BooleanSupplier owned) throws Exception { // 绕过查询缓存批量读取公开表，为真实 Mapper 列表和单条查询生成一致的缓存键，并在确认持锁后批量写入。
     var revision = cache.queryRevision(namespace);
     if (revision.isEmpty()) throw new IllegalStateException("Redis 暂不可用");
     java.util.List<com.fasterxml.jackson.databind.node.ObjectNode> rows;
@@ -169,7 +170,7 @@ public class QueryCacheInterceptor implements Interceptor {
    * @param revision 当前查询缓存版本
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String warmKey(Executor executor, MappedStatement statement, Object parameters, String revision) {
+  private String warmKey(Executor executor, MappedStatement statement, Object parameters, String revision) { // 按 Mapper、绑定 SQL、参数和查询版本计算预热键，使预热结果可被普通查询命中。
     return namespace + revision + ":" + digest(executor.createCacheKey(statement, parameters, RowBounds.DEFAULT,
         statement.getBoundSql(parameters)).toString());
   }
@@ -179,7 +180,7 @@ public class QueryCacheInterceptor implements Interceptor {
    *
    * @return 处理得到的 {@code java.util.Optional<String>} 对象，供调用链后续步骤使用
    */
-  private java.util.Optional<String> revisionForRead() {
+  private java.util.Optional<String> revisionForRead() { // 取得本次读使用的缓存版本，并在事务首次查询后固定版本，避免旧数据库快照污染新版本缓存。
     if (!TransactionSynchronizationManager.isSynchronizationActive()) return cache.queryRevision(namespace);
     for (var synchronization : TransactionSynchronizationManager.getSynchronizations())
       if (synchronization instanceof ReadVersion read) return read.revision;
@@ -203,7 +204,8 @@ public class QueryCacheInterceptor implements Interceptor {
     /**
      * 数据库事务成功提交后执行通知或缓存失效动作，回滚时不触发。
      */
-    @Override public void afterCommit() { changed(); }
+    @Override public void afterCommit() { // 数据库事务成功提交后执行通知或缓存失效动作，回滚时不触发。
+       changed(); }
   }
 
   /**
@@ -211,7 +213,7 @@ public class QueryCacheInterceptor implements Interceptor {
    *
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  private boolean dirty() {
+  private boolean dirty() { // 判断当前事务是否已登记业务写入失效回调，用于避免重复登记和读取旧缓存。
     return TransactionSynchronizationManager.isSynchronizationActive()
         && TransactionSynchronizationManager.getSynchronizations().stream().anyMatch(Invalidation.class::isInstance);
   }
@@ -219,7 +221,7 @@ public class QueryCacheInterceptor implements Interceptor {
   /**
    * 切换 Redis 查询版本并发布业务数据变更事件，触发消息订阅刷新。
    */
-  private void changed() {
+  private void changed() { // 切换 Redis 查询版本并发布业务数据变更事件，触发消息订阅刷新。
     cache.invalidateQueries(namespace);
     events.publishEvent(new BusinessDataChanged());
   }
@@ -231,7 +233,7 @@ public class QueryCacheInterceptor implements Interceptor {
    * @param sql 待检查或执行的 SQL 文本
    * @return 语句不涉及被排除的认证、权限、锁和调度数据时为 true
    */
-  static boolean cacheable(String id, String sql) {
+  static boolean cacheable(String id, String sql) { // 排除身份认证、权限、幂等、任务调度和行锁等必须实时查询的 SQL 与 Mapper。
     return !id.matches(".*(Auth|Identity|Rbac|UserAccount|Permission|Role|Idempotency|EventOutbox|Email|Verification).*" )
         && !sql.matches("(?s).*\\b(for\\s+update|for\\s+share|jobs|job_commands|event_outbox|idempotency_keys|password_hash|refresh_tokens|email_verification_codes)\\b.*");
   }
@@ -241,7 +243,7 @@ public class QueryCacheInterceptor implements Interceptor {
    *
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  private boolean readContext() {
+  private boolean readContext() { // 根据事务是否只读、是否已有写入及 HTTP 请求场景决定能否参与读缓存。
     if (!TransactionSynchronizationManager.isActualTransactionActive()) return true;
     if (dirty()) return false;
     if (TransactionSynchronizationManager.isCurrentTransactionReadOnly()) return true;
@@ -257,7 +259,7 @@ public class QueryCacheInterceptor implements Interceptor {
    * @param value 待校验、转换或保存的值
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  static String digest(String value) {
+  static String digest(String value) { // 计算 SHA-256 十六进制摘要，压缩数据源和 MyBatis 查询缓存键的字符串表示。
     try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); }
     catch (Exception e) { throw new IllegalStateException(e); }
   }

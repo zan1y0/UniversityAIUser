@@ -29,7 +29,7 @@ public class AttemptMetadata {
    *
    * @param db 业务持久化访问组件
    */
-  public AttemptMetadata(RecordRepository db) {
+  public AttemptMetadata(RecordRepository db) { // 初始化AttemptMetadata，保存依赖或初始数据。
     this.db = db;
   }
 
@@ -39,7 +39,7 @@ public class AttemptMetadata {
    * @param answer 用户提交的答案
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  public static boolean hasAnswer(JsonNode answer) {
+  public static boolean hasAnswer(JsonNode answer) { // 判断作答结构是否包含有效答案，区分空作答与实际提交。
     return switch (answer.path("kind").asText()) {
       case "text" -> !answer.path("content").asText().isBlank();
       case "multipleChoice" -> answer.path("optionIds").isArray() && !answer.path("optionIds").isEmpty();
@@ -55,7 +55,7 @@ public class AttemptMetadata {
    * @param value 待校验、转换或保存的值
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public static JsonNode duration(JsonNode value) {
+  public static JsonNode duration(JsonNode value) { // 检查作答时长节点的类型及可用值，返回规范化时长信息。
     return value.isIntegralNumber() && value.canConvertToInt()
         && value.asInt() >= 0 && value.asInt() <= MAX_DURATION_MS ? value : null;
   }
@@ -66,7 +66,7 @@ public class AttemptMetadata {
    * @param target 操作目标、接收对象或目标 JSON 节点
    * @param question 题目数据或评分快照
    */
-  public void copyQuestionMetadata(ObjectNode target, JsonNode question) {
+  public void copyQuestionMetadata(ObjectNode target, JsonNode question) { // 将题目知识点、版本等训练证据字段复制到目标作答记录。
     for (String field : FIELDS) target.set(field, question.get(field));
     if (!target.hasNonNull("difficultyGrade"))
       target.set("difficultyGrade", CatalogService.difficultyGrade(question.path("difficulty").asText()));
@@ -78,7 +78,7 @@ public class AttemptMetadata {
    * @param user 当前用户或记录所属用户的 ID
    * @return 处理得到的 {@code Snapshots} 对象，供调用链后续步骤使用
    */
-  public Snapshots snapshots(String user) {
+  public Snapshots snapshots(String user) { // 建立题目快照解析上下文，供批量作答元数据补全复用。
     return new Snapshots(user);
   }
 
@@ -95,7 +95,7 @@ public class AttemptMetadata {
      *
      * @param user 当前用户或记录所属用户的 ID
      */
-    private Snapshots(String user) {
+    private Snapshots(String user) { // 限制工具类实例化。
       this.user = user;
     }
 
@@ -105,7 +105,7 @@ public class AttemptMetadata {
      * @param attempt 用户作答记录
      * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
      */
-    public JsonNode resolve(ObjectNode attempt) {
+    public JsonNode resolve(ObjectNode attempt) { // 按题目标识或版本查找对应快照，避免训练证据误关联到新版本题目。
       if (attempt.hasNonNull("knowledgeId") && attempt.hasNonNull("subjectId")) return attempt;
       String version = attempt.path("questionVersionId").asText();
       JsonNode session = sessions.computeIfAbsent(attempt.path("sessionId").asText(),

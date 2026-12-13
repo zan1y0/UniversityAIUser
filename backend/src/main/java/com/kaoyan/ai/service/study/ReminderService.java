@@ -29,7 +29,7 @@ public class ReminderService {
    * @param manager Spring 事务管理器，用于以编程方式建立数据库事务边界
    */
   public ReminderService(
-      RecordRepository db, StudySupervisionService supervision, PlatformTransactionManager manager) {
+      RecordRepository db, StudySupervisionService supervision, PlatformTransactionManager manager) { // 初始化ReminderService，保存依赖或初始数据。
     this.db = db;
     this.supervision = supervision;
     this.tx = new TransactionTemplate(manager);
@@ -40,7 +40,7 @@ public class ReminderService {
    * <p>调度触发：{@code fixedDelay = 60000}。</p>
    */
   @Scheduled(fixedDelay = 60000)
-  public void remind() {
+  public void remind() { // 定时检查用户提醒条件和学习状态，生成符合时间和去重规则的提醒。
     for (var row : db.scan("plans", "user", "plan")) {
       var plan = row.path("plan");
       if (!plan.path("status").asText().equals("active")) continue;

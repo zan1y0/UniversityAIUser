@@ -74,14 +74,16 @@ final class SchoolRecommendations {
      *
      * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
      */
-    int year() { return data.path("year").asInt(); }
+    int year() { // 取得候选专业记录的目录年份，供历史对齐和筛选使用。
+       return data.path("year").asInt(); }
 
     /**
      * 读取候选专业可用分数线数值，供风险评估使用。
      *
      * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
      */
-    JsonNode scoreLine() { return data.path("scoreLine"); }
+    JsonNode scoreLine() { // 读取候选专业可用分数线数值，供风险评估使用。
+       return data.path("scoreLine"); }
   }
 
   /**
@@ -112,7 +114,8 @@ final class SchoolRecommendations {
   /**
    * 创建SchoolRecommendations实例，完成默认初始化；工具类的私有构造用于限制外部实例化。
    */
-  private SchoolRecommendations() {}
+  private SchoolRecommendations() { // 限制工具类实例化。
+  }
 
   /**
    * 根据用户本科专业及目标条件推导允许检索的候选专业名称。
@@ -120,7 +123,7 @@ final class SchoolRecommendations {
    * @param input 预测或择校规则的完整输入
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  static List<String> candidateMajors(JsonNode input) {
+  static List<String> candidateMajors(JsonNode input) { // 根据用户本科专业及目标条件推导允许检索的候选专业名称。
     return List.of(majorName(input.path("targetMajor").asText(input.path("undergraduateMajor").asText())));
   }
 
@@ -130,7 +133,7 @@ final class SchoolRecommendations {
    * @param input 预测或择校规则的完整输入
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  static List<String> candidateCodes(JsonNode input) {
+  static List<String> candidateCodes(JsonNode input) { // 根据专业关联规则生成候选专业代码范围，缩小数据库检索集合。
     String target = majorName(input.path("targetMajor").asText());
     if (!target.isEmpty()) return target.matches("[0-9]{4}[0-9a-z]{0,2}") ? List.of(target) : List.of();
     return new ArrayList<>(RELATED_CODES.getOrDefault(majorName(input.path("undergraduateMajor").asText()), Set.of()));
@@ -141,7 +144,7 @@ final class SchoolRecommendations {
    * @param input 预测或择校规则的完整输入
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  static List<String> candidateRegions(JsonNode input) {
+  static List<String> candidateRegions(JsonNode input) { // 规范化用户地区偏好并生成候选地区集合。
     List<String> regions = new ArrayList<>();
     input.path("regions").forEach(value -> regions.add(regionName(value.asText())));
     return regions;
@@ -155,7 +158,7 @@ final class SchoolRecommendations {
    * @param originals 按院校专业标识索引的原始目录证据
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  static ObjectNode recommend(JsonNode input, List<ObjectNode> records, Map<String, JsonNode> originals) {
+  static ObjectNode recommend(JsonNode input, List<ObjectNode> records, Map<String, JsonNode> originals) { // 筛选匹配报考条件的目录，结合历史证据评估风险并分页返回推荐及解释。
     String undergraduate = majorName(input.path("undergraduateMajor").asText());
     String target = majorName(input.path("targetMajor").asText());
     require(!undergraduate.isEmpty(), "请填写本科专业");
@@ -225,7 +228,7 @@ final class SchoolRecommendations {
    * @param originals 按院校专业标识索引的原始目录证据
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  static ObjectNode analyze(JsonNode input, ObjectNode data, List<ObjectNode> records, Map<String, JsonNode> originals) {
+  static ObjectNode analyze(JsonNode input, ObjectNode data, List<ObjectNode> records, Map<String, JsonNode> originals) { // 对单个候选专业对齐历史口径、检查缺失数据并生成推荐评估信息。
     Program current = program(data, originals.getOrDefault(data.path("id").asText(), data));
     List<Program> history = records.stream().map(row -> program(row, originals.getOrDefault(row.path("id").asText(), row)))
         .filter(row -> row.year() < current.year() && row.year() >= current.year() - HISTORY_YEARS
@@ -244,7 +247,7 @@ final class SchoolRecommendations {
    * @param majorMatch 专业匹配规则结果
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  private static ObjectNode describe(JsonNode input, Program program, List<Program> history, int majorMatch) {
+  private static ObjectNode describe(JsonNode input, Program program, List<Program> history, int majorMatch) { // 将候选专业及评估结果转换为可展示的推荐说明。
     Assessment a = assess(program, history, input.path("estimatedScore"));
     List<Program> samples = a.samples();
     Double volatility = samples.size() < 2 ? null : samples.stream().mapToDouble(p -> p.scoreLine().asDouble()).max().orElseThrow()
@@ -313,28 +316,31 @@ final class SchoolRecommendations {
    * @param value 待校验、转换或保存的值
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    */
-  private static double round(double value) { return Math.round(value * 10) / 10.0; }
+  private static double round(double value) { // 按业务需要对数值做展示精度处理。
+     return Math.round(value * 10) / 10.0; }
   /**
    * 从 JSON 中提取可用数值，供分数与比例等规则计算。
    *
    * @param value 待校验、转换或保存的值
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private static String number(double value) { return String.format(Locale.ROOT, "%.1f", value).replaceAll("\\.0$", ""); }
+  private static String number(double value) { // 从 JSON 中提取可用数值，供分数与比例等规则计算。
+     return String.format(Locale.ROOT, "%.1f", value).replaceAll("\\.0$", ""); }
   /**
    * 将缺失或不可用值转换为明确的可空表示，避免伪造默认数据。
    *
    * @param value 待校验、转换或保存的值
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private static String nullable(String value) { return value.isBlank() ? null : value; }
+  private static String nullable(String value) { // 将缺失或不可用值转换为明确的可空表示，避免伪造默认数据。
+     return value.isBlank() ? null : value; }
   /**
    * 读取并核对分数满分口径，避免直接比较不同总分制的分数。
    *
    * @param p 当前候选专业或 JSON 数据
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    */
-  private static Integer scale(Program p) {
+  private static Integer scale(Program p) { // 读取并核对分数满分口径，避免直接比较不同总分制的分数。
     if (hasSubjectCode(p.subjects(), "199") || p.key().code().startsWith("125")) return 300;
     if (!p.subjects().isEmpty()) return 500;
     return null;
@@ -346,7 +352,7 @@ final class SchoolRecommendations {
    * @param preference 用户地区、数学等报考偏好
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  private static boolean matchesMath(String subjects, String preference) {
+  private static boolean matchesMath(String subjects, String preference) { // 根据明确的考试科目信息匹配数学要求，未知科目不推断为已满足。
     return switch (preference) {
       case "math1" -> hasSubjectCode(subjects, "301") || subjects.contains("数学(一)");
       case "math2" -> hasSubjectCode(subjects, "302") || subjects.contains("数学(二)");
@@ -361,7 +367,7 @@ final class SchoolRecommendations {
    * @param code 业务错误码或待验证编码
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  private static boolean hasSubjectCode(String subjects, String code) {
+  private static boolean hasSubjectCode(String subjects, String code) { // 检查考试科目文本中是否包含指定科目代码。
     return Pattern.compile("(?<![0-9])" + code + "(?![0-9])").matcher(subjects).find();
   }
 
@@ -373,7 +379,7 @@ final class SchoolRecommendations {
    * @param estimatedScore 用户预计考试分数
    * @return 处理得到的 {@code Assessment} 对象，供调用链后续步骤使用
    */
-  private static Assessment assess(Program program, List<Program> history, JsonNode estimatedScore) {
+  private static Assessment assess(Program program, List<Program> history, JsonNode estimatedScore) { // 结合用户成绩、可比较历史分数及稳定性生成冲稳保风险判断和解释。
     // For a year with several published lines at the same scope, use the highest line.
     Map<Integer, Program> byYear = new TreeMap<>();
     for (Program row : history) {
@@ -408,7 +414,7 @@ final class SchoolRecommendations {
    * @param original 原始导入证据或修改前数据
    * @return 处理得到的 {@code Program} 对象，供调用链后续步骤使用
    */
-  private static Program program(ObjectNode data, JsonNode original) {
+  private static Program program(ObjectNode data, JsonNode original) { // 解析目录聚合字段及原始证据，生成内部推荐候选对象。
     String title = Normalizer.normalize(data.path("programName").asText(), Normalizer.Form.NFKC).strip();
     var titleParts = PROGRAM_TITLE.matcher(title);
     boolean codedTitle = titleParts.matches();
@@ -428,7 +434,7 @@ final class SchoolRecommendations {
    * @param key 业务键、缓存键或字段名称，按当前方法用途解释
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  private static boolean hasIdentity(ProgramKey key) {
+  private static boolean hasIdentity(ProgramKey key) { // 检查目录记录是否具备可以跨年份匹配的关键身份字段。
     return !key.school().isEmpty() && !key.code().isEmpty() && !key.department().isEmpty();
   }
 
@@ -440,7 +446,7 @@ final class SchoolRecommendations {
    * @param target 操作目标、接收对象或目标 JSON 节点
    * @return 本方法计算、读取或保存后返回的数值；单位和含义见方法说明
    */
-  private static int matchMajor(Program program, String undergraduate, String target) {
+  private static int matchMajor(Program program, String undergraduate, String target) { // 比较规范化专业名称或代码与候选条件的匹配关系。
     String programMajor = majorName(program.data().path("major").asText());
     String code = program.key().code();
     if (!target.isEmpty()) return target.equals(programMajor) || target.equalsIgnoreCase(code)
@@ -460,7 +466,7 @@ final class SchoolRecommendations {
    * @param value 待校验、转换或保存的值
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private static String majorName(String value) {
+  private static String majorName(String value) { // 从目录字段或标题中提取规范专业名称。
     String name = normalize(value);
     return switch (name) {
       case "计算机", "计科" -> "计算机科学与技术";
@@ -475,7 +481,7 @@ final class SchoolRecommendations {
    * @param value 待校验、转换或保存的值
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private static String regionName(String value) {
+  private static String regionName(String value) { // 统一地区名称并去除约定行政区后缀，供地区匹配使用。
     return REGION_SUFFIX.matcher(normalize(value)).replaceFirst("");
   }
 
@@ -485,7 +491,7 @@ final class SchoolRecommendations {
    * @param value 待校验、转换或保存的值
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private static String normalize(String value) {
+  private static String normalize(String value) { // 规范化 Unicode、空白及相关文本格式，减少同义格式导致的匹配偏差。
     return Normalizer.normalize(value, Normalizer.Form.NFKC).replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
   }
 }

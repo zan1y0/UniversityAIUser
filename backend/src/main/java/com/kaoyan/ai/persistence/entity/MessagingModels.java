@@ -10,7 +10,8 @@ public final class MessagingModels {
   /**
    * 创建MessagingModels实例，完成默认初始化；工具类的私有构造用于限制外部实例化。
    */
-  private MessagingModels() {}
+  private MessagingModels() { // 限制工具类实例化。
+  }
   /**
    * 消息联系人查询结果，仅携带联系展示所需的身份字段。
    * <p>数据约定：这是不可变数据载体，构造后通过同名访问器读取各字段；业务校验由构造器或使用方负责。</p>

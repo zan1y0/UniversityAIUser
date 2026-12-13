@@ -25,7 +25,7 @@ public class UserAccountRepository {
    * @param mapper 当前组件使用的 MyBatis 映射接口
    * @param roles 用户角色持久化或角色集合
    */
-  public UserAccountRepository(UserAccountMapper mapper, com.kaoyan.ai.persistence.mapper.RbacMapper roles) {
+  public UserAccountRepository(UserAccountMapper mapper, com.kaoyan.ai.persistence.mapper.RbacMapper roles) { // 初始化UserAccountRepository，保存依赖或初始数据。
     this.mapper = mapper;
     this.roles = roles;
   }
@@ -36,7 +36,7 @@ public class UserAccountRepository {
    * @param loginName 账号登录名
    * @return 可选处理结果，不存在或实现不可用时返回空 Optional
    */
-  public Optional<UserAccount> findByLoginName(String loginName) {
+  public Optional<UserAccount> findByLoginName(String loginName) { // 按普通账号登录名检索账号，找不到时返回空结果。
     return Optional.ofNullable(mapper.findByLoginName(loginName));
   }
 
@@ -46,7 +46,7 @@ public class UserAccountRepository {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return 对应检查是否满足；true 表示满足，false 表示不满足
    */
-  public boolean existsById(String id) {
+  public boolean existsById(String id) { // 检查指定用户标识在账号表中是否存在。
     return mapper.countById(id) > 0;
   }
 
@@ -56,7 +56,7 @@ public class UserAccountRepository {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return 可选处理结果，不存在或实现不可用时返回空 Optional
    */
-  public Optional<UserAccount> findById(String id) {
+  public Optional<UserAccount> findById(String id) { // 按用户标识查询普通账号，返回持久化账号信息。
     return Optional.ofNullable(mapper.findById(id));
   }
 
@@ -66,7 +66,7 @@ public class UserAccountRepository {
    * @param loginName 账号登录名
    * @return 可选处理结果，不存在或实现不可用时返回空 Optional
    */
-  public Optional<UserAccount> findTeacherByLoginName(String loginName) {
+  public Optional<UserAccount> findTeacherByLoginName(String loginName) { // 按旧教师登录名查询对应账号，供历史教师认证兼容。
     return Optional.ofNullable(mapper.findTeacherByLoginName(loginName));
   }
 
@@ -76,7 +76,7 @@ public class UserAccountRepository {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @return 可选处理结果，不存在或实现不可用时返回空 Optional
    */
-  public Optional<UserAccount> findTeacherById(String id) {
+  public Optional<UserAccount> findTeacherById(String id) { // 按用户标识查询旧教师账号信息，供历史账号处理使用。
     return Optional.ofNullable(mapper.findTeacherById(id));
   }
 
@@ -86,7 +86,7 @@ public class UserAccountRepository {
    * @param account 从数据库读取的账号记录
    */
   @org.springframework.transaction.annotation.Transactional
-  public void createTeacher(UserAccount account) {
+  public void createTeacher(UserAccount account) { // 创建教师账号及相应角色或旧教师凭据记录，供兼容账号初始化使用。
     // The common row is the identity referenced by sessions, profiles and business records.
     mapper.insert(new UserAccount(account.id(), "teacher:" + account.id(), account.displayName(), "!TEACHER_LOGIN_ONLY"));
     mapper.insertTeacherCredentials(account);
@@ -99,7 +99,7 @@ public class UserAccountRepository {
    * @param account 从数据库读取的账号记录
    */
   @org.springframework.transaction.annotation.Transactional
-  public void create(UserAccount account) {
+  public void create(UserAccount account) { // 创建本仓储管理的业务记录，具体关联关系由当前实现维护。
     mapper.insert(account);
     roles.grant(account.id(), "STUDENT");
   }

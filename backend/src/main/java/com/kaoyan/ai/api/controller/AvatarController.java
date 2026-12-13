@@ -31,7 +31,7 @@ public class AvatarController {
    * @param files 文件存储与内容校验服务
    * @param events 持久化事件发布和 SSE 推送服务
    */
-  public AvatarController(ApiExecutor api, FileService files, EventService events) {
+  public AvatarController(ApiExecutor api, FileService files, EventService events) { // 初始化AvatarController，保存依赖或初始数据。
     this.api = api;
     this.files = files;
     this.events = events;
@@ -53,7 +53,7 @@ public class AvatarController {
   public ResponseEntity<?> op011(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 获取数字人形象与动作素材。
     return api.execute("op011", paths, body, request);
   }
 
@@ -72,7 +72,7 @@ public class AvatarController {
   public ResponseEntity<?> op012(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 获取数字人偏好。
     return api.execute("op012", paths, body, request);
   }
 
@@ -93,7 +93,7 @@ public class AvatarController {
   public ResponseEntity<?> op013(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 更新形象模式声音与提醒时间。
     return api.execute("op013", paths, body, request);
   }
 
@@ -114,7 +114,7 @@ public class AvatarController {
   public ResponseEntity<?> op014(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 文字或语音互动。
     return api.execute("op014", paths, body, request);
   }
 
@@ -135,7 +135,7 @@ public class AvatarController {
   public ResponseEntity<?> op015(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 每日打卡。
     return api.execute("op015", paths, body, request);
   }
 
@@ -155,7 +155,7 @@ public class AvatarController {
   public ResponseEntity<?> op016(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 获取督学状态与鼓励。
     return api.execute("op016", paths, body, request);
   }
 
@@ -174,7 +174,7 @@ public class AvatarController {
   public ResponseEntity<?> op017(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 获取督学提醒设置。
     return api.execute("op017", paths, body, request);
   }
 
@@ -195,7 +195,7 @@ public class AvatarController {
   public ResponseEntity<?> op018(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
-      HttpServletRequest request) {
+      HttpServletRequest request) { // 更新督学提醒设置。
     return api.execute("op018", paths, body, request);
   }
 }

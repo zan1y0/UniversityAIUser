@@ -64,7 +64,7 @@ public class JwtService {
       @Value("${server.servlet.session.cookie.secure:false}") boolean secure,
       @Value("${app.jwt.ttl-seconds:900}") long ttl,
       @Value("${app.jwt.refresh-ttl-seconds:604800}") long refreshTtl,
-      @Value("${app.jwt.idle-timeout-seconds:1800}") long idleTimeout) {
+      @Value("${app.jwt.idle-timeout-seconds:1800}") long idleTimeout) { // 初始化JwtService，保存依赖或初始数据。
     this.tokens = tokens;
     this.secure = secure;
     this.ttl = ttl;
@@ -100,7 +100,7 @@ public class JwtService {
    * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 请求携带的访问令牌；没有认证头和认证 Cookie 时为空 Optional
    */
-  public Optional<String> token(HttpServletRequest request) {
+  public Optional<String> token(HttpServletRequest request) { // 优先读取 Authorization Bearer 请求头，否则读取 AUTH_TOKEN Cookie。
     String authorization = request.getHeader("Authorization");
     if (authorization != null) {
       if (!authorization.startsWith("Bearer ") || authorization.length() <= 7) throw invalid();
@@ -118,7 +118,7 @@ public class JwtService {
    * @param token 访问凭证、随机邀请或锁持有者令牌，按流程使用
    * @return 已通过签名、声明、期限和数据库会话有效性检查的 JWT
    */
-  public Jwt verify(String token) {
+  public Jwt verify(String token) { // 验证 JWT 签名、颁发者、受众和时间字段，并检查数据库中的令牌会话仍有效，防止使用已撤销凭证。
     try {
       Jwt jwt = decoder.decode(token);
       Instant now = Instant.now();
@@ -138,7 +138,8 @@ public class JwtService {
    * @param user 当前用户或记录所属用户的 ID
    * @param response 当前 HTTP 响应，用于写入状态、响应头、Cookie 或正文
    */
-  public void issue(String user, HttpServletResponse response) { issue(user, "STUDENT", response); }
+  public void issue(String user, HttpServletResponse response) { // 为用户及当前角色创建访问令牌和随机刷新凭证，保存会话记录并通过 Cookie 交付浏览器。
+     issue(user, "STUDENT", response); }
 
   /**
    * 为用户及当前角色创建访问令牌和随机刷新凭证，保存会话记录并通过 Cookie 交付浏览器。
@@ -147,7 +148,7 @@ public class JwtService {
    * @param role 角色编码，例如 STUDENT、TEACHER 或 ADMIN
    * @param response 当前 HTTP 响应，用于写入状态、响应头、Cookie 或正文
    */
-  public void issue(String user, String role, HttpServletResponse response) {
+  public void issue(String user, String role, HttpServletResponse response) { // 为用户及当前角色创建访问令牌和随机刷新凭证，保存会话记录并通过 Cookie 交付浏览器。
     issue(user, role, 0, response);
   }
 
@@ -159,7 +160,7 @@ public class JwtService {
    * @param version 调用方期望的资源版本或当前认证版本，供并发或登录有效性检查
    * @param response 当前 HTTP 响应，用于写入状态、响应头、Cookie 或正文
    */
-  public void issue(String user, String role, long version, HttpServletResponse response) {
+  public void issue(String user, String role, long version, HttpServletResponse response) { // 为用户及当前角色创建访问令牌和随机刷新凭证，保存会话记录并通过 Cookie 交付浏览器。
     Instant now = Instant.now(), expires = now.plusSeconds(ttl);
     String jti = UUID.randomUUID().toString();
     String refresh = newRefresh();
@@ -180,7 +181,7 @@ public class JwtService {
    * @param now 本次处理采用的当前时刻
    * @param response 当前 HTTP 响应，用于写入状态、响应头、Cookie 或正文
    */
-  private void deliver(TokenSession row, String refresh, Instant expires, Instant now, HttpServletResponse response) {
+  private void deliver(TokenSession row, String refresh, Instant expires, Instant now, HttpServletResponse response) { // 依据数据库会话生成包含用户、activeRole、authVersion 和 jti 的 JWT，写入访问与刷新 Cookie。
     JwtClaimsSet claims = JwtClaimsSet.builder().issuer(ISSUER).subject(row.userId())
         .claim("activeRole", row.activeRole()).claim("authVersion", row.authVersion())
         .audience(List.of("university-ai-web")).issuedAt(now).expiresAt(expires).id(row.tokenId()).build();
@@ -197,7 +198,7 @@ public class JwtService {
    *
    * @param jwt JWT 与刷新会话管理服务
    */
-  public void touch(Jwt jwt) {
+  public void touch(Jwt jwt) { // 只由普通认证请求更新。
     Instant now = Instant.now();
     if (tokens.touch(jwt.getId(), jwt.getSubject(), Timestamp.from(now), cutoff(now)) != 1) throw invalid();
   }
@@ -210,7 +211,7 @@ public class JwtService {
    * @param response 当前 HTTP 响应，用于写入状态、响应头、Cookie 或正文
    */
   @Transactional(noRollbackFor = ApiException.class)
-  public void refresh(HttpServletRequest request, HttpServletResponse response) {
+  public void refresh(HttpServletRequest request, HttpServletResponse response) { // 校验刷新摘要、账号版本、绝对期限和空闲期限，在事务内轮换访问及刷新凭证并检测旧刷新令牌重用。
     String hash = refreshHash(request).orElseThrow(this::invalid);
     TokenSession candidate = tokens.byRefresh(hash);
     if (candidate == null) { rejectReuse(hash); throw invalid(); }
@@ -241,7 +242,7 @@ public class JwtService {
    *
    * @param hash 已计算的口令或令牌摘要
    */
-  private void rejectReuse(String hash) {
+  private void rejectReuse(String hash) { // 查询已使用刷新摘要所属会话族，发现重用时撤销整个会话族，阻止旧凭证继续刷新。
     String family = tokens.usedFamily(hash);
     if (family != null) tokens.revokeFamily(family);
   }
@@ -252,7 +253,7 @@ public class JwtService {
    * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @param response 当前 HTTP 响应，用于写入状态、响应头、Cookie 或正文
    */
-  public void revoke(HttpServletRequest request, HttpServletResponse response) {
+  public void revoke(HttpServletRequest request, HttpServletResponse response) { // 撤销当前请求对应的令牌会话，并清除浏览器上的认证 Cookie。
     revokeActive(request);
     clear(response);
   }
@@ -262,7 +263,7 @@ public class JwtService {
    *
    * @param response 当前 HTTP 响应，用于写入状态、响应头、Cookie 或正文
    */
-  public void clear(HttpServletResponse response) {
+  public void clear(HttpServletResponse response) { // 写入过期 Cookie，清除浏览器访问令牌和刷新令牌。
     response.addHeader("Set-Cookie", cookie(COOKIE, "", 0));
     response.addHeader("Set-Cookie", cookie(REFRESH_COOKIE, "", 0));
   }
@@ -272,7 +273,7 @@ public class JwtService {
    *
    * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    */
-  public void revokeActive(HttpServletRequest request) {
+  public void revokeActive(HttpServletRequest request) { // 根据请求中的刷新或访问凭证撤销当前数据库会话，供退出和重新建立身份使用。
     refreshHash(request).ifPresent(hash -> {
       TokenSession row = tokens.byRefresh(hash);
       if (row != null) tokens.revokeFamily(row.familyId());
@@ -294,7 +295,7 @@ public class JwtService {
    * @param age Cookie 有效秒数
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String cookie(String name, String value, long age) {
+  private String cookie(String name, String value, long age) { // 按配置构造认证 Cookie，设置路径、有效期及 HttpOnly、Secure、SameSite 等属性。
     return ResponseCookie.from(name, value).path("/api/v1").httpOnly(true)
         .secure(secure).sameSite("Lax").maxAge(Duration.ofSeconds(age)).build().toString();
   }
@@ -305,7 +306,7 @@ public class JwtService {
    * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 刷新 Cookie 的摘要；未携带刷新 Cookie 时为空 Optional
    */
-  private Optional<String> refreshHash(HttpServletRequest request) {
+  private Optional<String> refreshHash(HttpServletRequest request) { // 读取刷新 Cookie 并计算摘要，数据库比对使用摘要而非浏览器持有的原始刷新凭证。
     if (request.getCookies() != null)
       for (Cookie cookie : request.getCookies())
         if (REFRESH_COOKIE.equals(cookie.getName()) && cookie.getValue().matches("[A-Za-z0-9_-]{43}"))
@@ -318,7 +319,7 @@ public class JwtService {
    *
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private String newRefresh() {
+  private String newRefresh() { // 使用安全随机数生成新的刷新凭证，供会话签发和刷新轮换使用。
     byte[] bytes = new byte[32];
     random.nextBytes(bytes);
     return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -330,7 +331,7 @@ public class JwtService {
    * @param value 待校验、转换或保存的值
    * @return 本方法生成或读取的字符串，具体为方法说明中的标识、文本、凭证或摘要
    */
-  private static String digest(String value) {
+  private static String digest(String value) { // 对凭证计算 SHA-256 摘要，避免将刷新凭证原文保存到数据库。
     try {
       return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
           .digest(value.getBytes(StandardCharsets.US_ASCII)));
@@ -343,12 +344,14 @@ public class JwtService {
    * @param now 本次处理采用的当前时刻
    * @return 处理得到的 {@code Timestamp} 对象，供调用链后续步骤使用
    */
-  private Timestamp cutoff(Instant now) { return Timestamp.from(now.minusSeconds(idleTimeout)); }
+  private Timestamp cutoff(Instant now) { // 根据当前时间和空闲超时配置计算有效会话的最早活跃时间。
+     return Timestamp.from(now.minusSeconds(idleTimeout)); }
 
   /**
    * 构造登录凭证失效的业务异常，统一认证失败时的状态码和错误信息。
    *
    * @return 处理得到的 {@code ApiException} 对象，供调用链后续步骤使用
    */
-  private ApiException invalid() { return new ApiException(401, "UNAUTHENTICATED", "登录已过期或凭证无效，请重新登录"); }
+  private ApiException invalid() { // 构造登录凭证失效的业务异常，统一认证失败时的状态码和错误信息。
+     return new ApiException(401, "UNAUTHENTICATED", "登录已过期或凭证无效，请重新登录"); }
 }

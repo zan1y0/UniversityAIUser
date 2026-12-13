@@ -29,7 +29,7 @@ public class AdminInitializer implements ApplicationRunner {
    * @param name 当前操作使用的字段名、模型名或展示名称
    */
   AdminInitializer(AdminAccounts accounts, @Value("${BOOTSTRAP_ADMIN_EMAIL:}") String email,
-      @Value("${BOOTSTRAP_ADMIN_PASSWORD:}") String password, @Value("${BOOTSTRAP_ADMIN_NAME:管理员}") String name) {
+      @Value("${BOOTSTRAP_ADMIN_PASSWORD:}") String password, @Value("${BOOTSTRAP_ADMIN_NAME:管理员}") String name) { // 初始化AdminInitializer，保存依赖或初始数据。
     this.accounts = accounts;
     this.email = email;
     this.password = password;
@@ -41,7 +41,7 @@ public class AdminInitializer implements ApplicationRunner {
    *
    * @param args 程序启动参数
    */
-  @Override public void run(ApplicationArguments args) {
+  @Override public void run(ApplicationArguments args) { // 执行应用启动阶段的初始化或连接探测流程，具体行为由当前组件职责决定。
     if (email.isBlank() && password.isBlank()) return;
     if (email.isBlank() || password.isBlank()) throw new IllegalStateException("管理员初始化配置不完整");
     accounts.bootstrap(email, password, name);

@@ -19,7 +19,7 @@ public class KaoyanAiApplication {
    *
    * @param args 程序启动参数
    */
-  public static void main(String[] args) {
+  public static void main(String[] args) { // 启动当前程序入口并将命令行参数交给应用启动流程。
     SpringApplication.run(KaoyanAiApplication.class, args);
   }
 }

@@ -21,7 +21,7 @@ class RbacMysqlIntegrationTests extends RbacIntegrationTests {
    * 确认配置了真实 MySQL 测试环境，不满足条件时跳过相关集成用例。
    */
   @org.junit.jupiter.api.BeforeEach
-  void requireRealMysqlConfiguration() {
+  void requireRealMysqlConfiguration() { // 确认配置了真实 MySQL 测试环境，不满足条件时跳过相关集成用例。
     org.junit.jupiter.api.Assertions.assertEquals("com.mysql.cj.jdbc.Driver",environment.getProperty("spring.datasource.driver-class-name"));
     org.junit.jupiter.api.Assertions.assertTrue(environment.getProperty("spring.datasource.url","").startsWith("jdbc:mysql:"));
   }

@@ -38,7 +38,7 @@ public class LearningEventOutbox {
       JdbcTemplate jdbc,
       ObjectProvider<KafkaTemplate<String, String>> templateProvider,
       @Value("${app.learning.kafka.topic:" + LearningKafkaConfig.DEFAULT_TOPIC + "}") String topic,
-      @Value("${app.learning.kafka.enabled:false}") boolean enabled) {
+      @Value("${app.learning.kafka.enabled:false}") boolean enabled) { // 初始化LearningEventOutbox，保存依赖或初始数据。
     this.jdbc = jdbc;
     this.templateProvider = templateProvider;
     this.topic = topic;
@@ -47,7 +47,7 @@ public class LearningEventOutbox {
 
   /** 在调用方事务内写入待发送事件；id 使用业务事件 ID，重复调用保持幂等。 */
   @Transactional
-  public void enqueue(String user, String eventType, ObjectNode payload) {
+  public void enqueue(String user, String eventType, ObjectNode payload) { // 在调用方事务内写入待发送事件。
     String id = payload.path("eventId").asText();
     if (id.isBlank()) id = UUID.randomUUID().toString();
     Integer exists =
@@ -66,7 +66,7 @@ public class LearningEventOutbox {
 
   /** 后台补发：每次取 50 条，失败指数退避，最长 60 秒。 */
   @Scheduled(fixedDelayString = "${app.learning.kafka.relay-interval-ms:2000}")
-  public void relay() {
+  public void relay() { // 后台补发：每次取 50 条，失败指数退避，最长 60 秒。
     if (!enabled) return;
     KafkaTemplate<String, String> template = templateProvider.getIfAvailable();
     if (template == null) return;
@@ -99,13 +99,13 @@ public class LearningEventOutbox {
     }
   }
 
-  private static String truncate(String value) {
+  private static String truncate(String value) { // 截断过长的错误信息以便保存。
     if (value == null) return null;
     return value.length() > 480 ? value.substring(0, 480) : value;
   }
 
   /** 测试与运维查询用：返回待发送数量。 */
-  public int pending() {
+  public int pending() { // 测试与运维查询用：返回待发送数量。
     Integer n =
         jdbc.queryForObject(
             "SELECT COUNT(*) FROM learning_outbox WHERE status = 'PENDING'", Integer.class);
@@ -113,7 +113,7 @@ public class LearningEventOutbox {
   }
 
   /** 测试辅助：读取事件 JSON。 */
-  public JsonNode payload(String id) {
+  public JsonNode payload(String id) { // 测试辅助：读取事件 JSON。
     List<String> rows =
         jdbc.queryForList(
             "SELECT payload FROM learning_outbox WHERE id = ?", String.class, id);

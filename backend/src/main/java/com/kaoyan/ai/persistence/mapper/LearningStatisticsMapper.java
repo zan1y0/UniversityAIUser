@@ -33,7 +33,7 @@ public interface LearningStatisticsMapper {
       @Param("from") Timestamp from,
       @Param("to") Timestamp to,
       @Param("after") String after,
-      @Param("limit") int limit);
+      @Param("limit") int limit); // 分页查询指定日期前后（放宽一天）有答题或学习记录的用户，按 owner_id 升序返回。
 
   /**
    * 批量查询一批用户一段时间内答题记录的原始 JSON，避免逐用户查询造成 N+1。
@@ -46,7 +46,7 @@ public interface LearningStatisticsMapper {
   List<OwnerPayload> findAttemptPayloads(
       @Param("owners") List<String> owners,
       @Param("from") Timestamp from,
-      @Param("to") Timestamp to);
+      @Param("to") Timestamp to); // 批量查询一批用户一段时间内答题记录的原始 JSON，避免逐用户查询造成 N+1。
 
   /**
    * 批量查询一批用户一段时间内学习事件记录的原始 JSON。
@@ -59,7 +59,7 @@ public interface LearningStatisticsMapper {
   List<OwnerPayload> findStudyEventPayloads(
       @Param("owners") List<String> owners,
       @Param("from") Timestamp from,
-      @Param("to") Timestamp to);
+      @Param("to") Timestamp to); // 批量查询一批用户一段时间内学习事件记录的原始 JSON。
 
   /**
    * 尝试创建一条 RUNNING 的执行记录；主键冲突说明该日期已被其他执行者占用。
@@ -72,7 +72,7 @@ public interface LearningStatisticsMapper {
   int insertRun(
       @Param("taskName") String taskName,
       @Param("runDate") LocalDate runDate,
-      @Param("runToken") String runToken);
+      @Param("runToken") String runToken); // 尝试创建一条 RUNNING 的执行记录。
 
   /**
    * 重试执行时接管失败记录，或接管超过阈值仍为 RUNNING 的僵死记录。
@@ -87,7 +87,7 @@ public interface LearningStatisticsMapper {
       @Param("taskName") String taskName,
       @Param("runDate") LocalDate runDate,
       @Param("runToken") String runToken,
-      @Param("staleBefore") Timestamp staleBefore);
+      @Param("staleBefore") Timestamp staleBefore); // 重试执行时接管失败记录，或接管超过阈值仍为 RUNNING 的僵死记录。
 
   /**
    * 写入执行结果；只有令牌匹配时才允许更新，防止过期执行覆盖新执行的状态。
@@ -110,7 +110,7 @@ public interface LearningStatisticsMapper {
       @Param("processed") int processed,
       @Param("succeeded") int succeeded,
       @Param("failed") int failed,
-      @Param("failureReason") String failureReason);
+      @Param("failureReason") String failureReason); // 写入执行结果。
 
   /**
    * 查询指定日期的执行状态。
@@ -119,7 +119,7 @@ public interface LearningStatisticsMapper {
    * @param runDate 统计日期
    * @return RUNNING / SUCCESS / FAILED；无记录时为 null
    */
-  String findRunStatus(@Param("taskName") String taskName, @Param("runDate") LocalDate runDate);
+  String findRunStatus(@Param("taskName") String taskName, @Param("runDate") LocalDate runDate); // 查询指定日期的执行状态。
 
   /**
    * 查询某用户某天的统计结果。
@@ -129,7 +129,7 @@ public interface LearningStatisticsMapper {
    * @return 统计结果；不存在时为 null
    */
   DailyLearningStatistics findByUserAndDate(
-      @Param("userId") String userId, @Param("statisticsDate") LocalDate statisticsDate);
+      @Param("userId") String userId, @Param("statisticsDate") LocalDate statisticsDate); // 查询某用户某天的统计结果。
 
   /**
    * 按 (user_id, statistics_date) 幂等写入统计结果：存在则覆盖指标，不累加。
@@ -137,5 +137,5 @@ public interface LearningStatisticsMapper {
    * @param statistics 统计结果
    * @return 受影响行数
    */
-  int upsert(DailyLearningStatistics statistics);
+  int upsert(DailyLearningStatistics statistics); // 按 (user_id, statistics_date) 幂等写入统计结果：存在则覆盖指标，不累加。
 }
