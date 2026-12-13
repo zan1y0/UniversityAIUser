@@ -99,7 +99,8 @@ def main():
         'version': spec['info']['version'], 'paths': len(spec['paths']),
         'operations': len(ids), 'schemas': len(schemas), 'examplesValidated': examples,
         'negativeCases': len(negatives), 'businessModules': sum(k.startswith('M') for k in modules),
-        'sha256': hashlib.sha256(source.read_bytes()).hexdigest(),
+        # 按统一的 LF 文本计算摘要，避免 Git 在 Windows/Linux 的换行转换造成报告漂移。
+        'sha256': hashlib.sha256(source.read_text(encoding='utf-8').encode('utf-8')).hexdigest(),
         'status': 'contract_validated_routes_matched', 'moduleOperations': dict(modules),
         'note': '路由一致和文档校验不代表所有业务、外部模型及 MySQL 已通过真实联调。',
     }
