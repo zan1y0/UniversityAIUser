@@ -70,6 +70,21 @@ public class MqProperties {
   private long safetyScanMillis = 30_000L;
 
   /**
+   * 队列深度与死信量的采样间隔（毫秒），也是健康检查明细的刷新周期。
+   */
+  private long monitorIntervalMillis = 30_000L;
+
+  /**
+   * 任务队列深度告警阈值：达到后记录告警日志，提示扩容消费者或排查慢任务。
+   */
+  private int alertDepth = 100;
+
+  /**
+   * 死信队列告警阈值：默认 0，出现第一条死信即告警；死信不做自动重投，需人工处理。
+   */
+  private int alertDlqDepth = 0;
+
+  /**
    * 消费者是否已经连上 broker 并启动；broker 不可用时保持 false，任务退回高频数据库轮询。
    */
   private volatile boolean consumerActive = false;
@@ -252,6 +267,60 @@ public class MqProperties {
    */
   public void setSafetyScanMillis(long safetyScanMillis) { // 设置数据库兜底扫描间隔毫秒数，供配置绑定或结果映射使用。
     this.safetyScanMillis = safetyScanMillis;
+  }
+
+  /**
+   * 读取队列深度采样间隔，供映射、序列化或配置使用。
+   *
+   * @return 采样间隔，单位毫秒
+   */
+  public long getMonitorIntervalMillis() { // 读取队列深度采样间隔。
+    return monitorIntervalMillis;
+  }
+
+  /**
+   * 设置队列深度采样间隔，供配置绑定使用。
+   *
+   * @param monitorIntervalMillis 采样间隔，单位毫秒
+   */
+  public void setMonitorIntervalMillis(long monitorIntervalMillis) { // 设置队列深度采样间隔。
+    this.monitorIntervalMillis = monitorIntervalMillis;
+  }
+
+  /**
+   * 读取任务队列深度告警阈值。
+   *
+   * @return 队列中允许的待消费消息数上限
+   */
+  public int getAlertDepth() { // 读取任务队列深度告警阈值。
+    return alertDepth;
+  }
+
+  /**
+   * 设置任务队列深度告警阈值。
+   *
+   * @param alertDepth 队列中允许的待消费消息数上限
+   */
+  public void setAlertDepth(int alertDepth) { // 设置任务队列深度告警阈值。
+    this.alertDepth = alertDepth;
+  }
+
+  /**
+   * 读取死信队列告警阈值。
+   *
+   * @return 死信允许的条数上限，0 表示出现死信即告警
+   */
+  public int getAlertDlqDepth() { // 读取死信队列告警阈值。
+    return alertDlqDepth;
+  }
+
+  /**
+   * 设置死信队列告警阈值。
+   *
+   * @param alertDlqDepth 死信允许的条数上限，0 表示出现死信即告警
+   */
+  public void setAlertDlqDepth(int alertDlqDepth) { // 设置死信队列告警阈值。
+    this.alertDlqDepth = alertDlqDepth;
   }
 
   /**

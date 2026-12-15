@@ -87,6 +87,9 @@ public class SecurityConfiguration {
         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC,jakarta.servlet.DispatcherType.ERROR).permitAll()
         .requestMatchers(HttpMethod.OPTIONS,"/**").permitAll()
         .requestMatchers(SessionFilter.PUBLIC.toArray(String[]::new)).permitAll()
+        // 健康探针匿名可达（只含状态，不含明细）；指标与健康明细仅管理员，避免队列深度与失败原因外泄。
+        .requestMatchers("/actuator/health","/actuator/health/**").permitAll()
+        .requestMatchers("/actuator/**").hasRole("ADMIN")
         .requestMatchers("/api/v1/auth/me","/api/v1/auth/logout","/api/v1/auth/workspace",
           "/api/v1/auth/email/change","/api/v1/auth/email/change-code","/api/v1/session/logout").authenticated()
         .requestMatchers("/api/v1/profile").hasRole("STUDENT")
