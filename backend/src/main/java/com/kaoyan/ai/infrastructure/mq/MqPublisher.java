@@ -110,7 +110,8 @@ public class MqPublisher {
     RabbitTemplate rabbit = template.getIfAvailable();
     if (rabbit == null) return;
     try {
-      CorrelationData correlation = new CorrelationData(UUID.randomUUID().toString());
+      // 关联 id 带上业务说明：broker 未确认时，监视器与日志能直接看出是哪类消息没落盘。
+      CorrelationData correlation = new CorrelationData(UUID.randomUUID() + "|" + what);
       correlation.getFuture().orTimeout(10, java.util.concurrent.TimeUnit.SECONDS).whenComplete((confirm, failure) -> {
         if (failure != null || !confirm.isAck() || correlation.getReturned() != null)
           log.warn("MQ 发布未确认或被退回：{}，由数据库轮询兜底", what);

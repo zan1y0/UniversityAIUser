@@ -93,9 +93,16 @@ function nearBottom() {
   const el = stream.value;
   return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 90;
 }
+// 记录用户是否主动离开底部：历史/刷新请求在途时用户已向上翻阅，完成后就不再强制拉回底部。
+let awayFromBottom = false;
 async function bottom() {
   await nextTick();
+  awayFromBottom = false;
   stream.value?.scrollTo({ top: stream.value.scrollHeight });
+}
+function onStreamScroll() {
+  awayFromBottom = !nearBottom();
+  readDisplayed().catch((f) => (error.value = describe(f)));
 }
 async function readDisplayed() {
   // 等视图把新消息渲染进 DOM、自动滚动完成后再判断“已展示到可读范围”。
@@ -138,7 +145,7 @@ async function loadChat(older = false, scroll = false) {
   await nextTick();
   if (older && stream.value)
     stream.value.scrollTop = oldTop + stream.value.scrollHeight - oldHeight;
-  else if (scroll) await bottom();
+  else if (scroll && !awayFromBottom) await bottom();
   await readDisplayed();
 }
 async function refresh() {
@@ -184,6 +191,7 @@ async function openChat(person: Person) {
   draft.value = '';
   peerReadId.value = 0;
   isFriend.value = friends.value.some((f) => f.id === person.id);
+  awayFromBottom = false;
   error.value = '';
   loading.value = true;
   try {
@@ -518,8 +526,12 @@ onUnmounted(() => {
       <div v-if="inbox.roleRevoked" class="message-error" role="alert">
         当前角色暂不可使用站内消息，切换角色后会自动恢复实时连接。
       </div>
+      <div v-if="inbox.linkBlocked" class="message-error" role="alert">
+        实时通道被反向代理拦截：{{ inbox.linkBlocked }}。消息仍可通过列表刷新读取，代理补上
+        Upgrade/Connection 转发后会自动恢复。
+      </div>
       <p
-        v-if="panel === 'chat' && !inbox.connected && !inbox.roleRevoked"
+        v-if="panel === 'chat' && !inbox.connected && !inbox.roleRevoked && !inbox.linkBlocked"
         class="loading-text"
         role="status"
       >
@@ -573,7 +585,7 @@ onUnmounted(() => {
             class="chat-stream"
             role="log"
             aria-label="聊天记录"
-            @scroll="readDisplayed().catch((f) => (error = describe(f)))"
+            @scroll="onStreamScroll"
           >
             <button v-if="historyMore" class="history-button" :disabled="busy" @click="moreHistory">
               加载更早的消息

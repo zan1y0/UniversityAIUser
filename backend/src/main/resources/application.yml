@@ -93,6 +93,17 @@ springdoc:
     enabled: true
   swagger-ui:
     url: /contract/openapi.json
+# 指标与健康检查：队列深度、死信量和发布确认计数由 Micrometer 暴露给 Prometheus；
+# 健康明细只对管理员可见，容器探针仍可用匿名请求读取状态。
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+      roles: ADMIN
 app:
   # 用户行为采集：消息队列开关与特征计算引擎。
   analytics:
@@ -154,6 +165,12 @@ app:
     safety-scan-millis: ${APP_MQ_SAFETY_SCAN_MILLIS:30000}
     # 启动时连不上 broker，之后每隔这么久重试一次（毫秒）
     probe-interval-millis: ${APP_MQ_PROBE_INTERVAL_MILLIS:60000}
+    # 队列深度采样间隔（毫秒）；同一周期决定 /actuator/health 里 mqQueues 明细的刷新频率
+    monitor-interval-millis: ${APP_MQ_MONITOR_INTERVAL_MILLIS:30000}
+    # 任务队列堆积告警阈值：达到即记录告警日志，提示扩容消费者或排查慢任务
+    alert-depth: ${APP_MQ_ALERT_DEPTH:100}
+    # 死信告警阈值：默认 0，出现第一条死信即告警；死信不自动重投，需人工处理
+    alert-dlq-depth: ${APP_MQ_ALERT_DLQ_DEPTH:0}
   # 账号邮件业务配置：发件人、验证码摘要密钥及邀请激活链接站点地址。
   account-mail:
     from: ${APP_MAIL_FROM:}
