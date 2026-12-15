@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { teaching } from '../api/teaching';
+import { downloadStoredFile } from '../api/download';
+import { uploadFile } from '../api/upload';
+import { useTransfersStore } from '../stores/transfers';
 import type { TeachingTask, TeachingTaskAttachment } from '../api/generated';
 import { useAppStore } from '../stores/app';
 
@@ -9,6 +12,9 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ updated: [task: TeachingTask] }>();
 const app = useAppStore();
+const transfers = useTransfersStore();
+const CHUNK_THRESHOLD = 8 * 1024 * 1024;
+const MAX_ATTACHMENT_BYTES = 300 * 1024 * 1024;
 const editing = ref(false);
 const busy = ref(false);
 const answer = ref('');
@@ -43,12 +49,21 @@ function saveHomework() {
       emit('updated', await teaching.grade(id, version, score.value, feedback.value.trim()));
       app.notify('成绩已发布');
     } else {
-      if (!answer.value.trim() && !file.value) throw new Error('请输入作业内容或选择一个附件');
-      if (file.value && (file.value.size === 0 || file.value.size > 10 * 1024 * 1024))
-        throw new Error('附件不能为空且不能超过 10 MiB');
-      const result = file.value
-        ? await teaching.submitAttachment(id, version, answer.value.trim(), file.value)
-        : await teaching.submit(id, version, answer.value.trim());
+      const picked = file.value;
+      if (!answer.value.trim() && !picked) throw new Error('请输入作业内容或选择一个附件');
+      if (picked && (picked.size === 0 || picked.size > MAX_ATTACHMENT_BYTES))
+        throw new Error('附件不能为空且不能超过 300 MiB');
+      const content = answer.value.trim();
+      let result;
+      if (!picked) result = await teaching.submit(id, version, content);
+      else if (picked.size <= CHUNK_THRESHOLD)
+        result = await teaching.submitAttachment(id, version, content, picked);
+      else {
+        // 大附件先走分片上传（带进度、可续传），再用 fileId 交给作业接口引用。
+        const stored = await transfers.upload(picked.name, ({ signal, report }) =>
+          uploadFile(picked, { purpose: 'attachment', signal, onProgress: report }));
+        result = await teaching.submitAttachment(id, version, content, { fileId: stored.id });
+      }
       emit('updated', result);
       app.notify('作业已提交');
     }
@@ -60,29 +75,18 @@ function download() {
   return run(async () => {
     const metadata = props.task.submission?.attachment;
     if (!metadata) return;
-    const blob = await teaching.downloadAttachment(props.task.id, props.teacher);
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = metadata.fileName;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const operation = props.teacher ? 'op113' : 'op112';
+    await transfers.download(metadata.fileName, ({ signal, report }) =>
+      downloadStoredFile(operation, { path: { id: props.task.id } },
+        { name: metadata.fileName, signal, onProgress: report }));
   });
 }
 
 function downloadTaskFile(item: TeachingTaskAttachment) {
   return run(async () => {
-    const blob = await teaching.downloadTaskAttachment(props.task.id, item.id);
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = item.fileName;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    await transfers.download(item.fileName, ({ signal, report }) =>
+      downloadStoredFile('op907', { path: { id: props.task.id, attachmentId: item.id } },
+        { name: item.fileName, signal, onProgress: report }));
   });
 }
 
@@ -145,7 +149,7 @@ function transition() {
       </template>
       <template v-else>
         <label>作业内容<textarea v-model="answer" maxlength="5000" rows="5" :disabled="busy"></textarea></label>
-        <label>作业附件（一个文件或图片，最大 10 MiB）
+        <label>作业附件（一个文件或图片，最大 300 MiB，超过 8 MiB 自动分片）
           <input type="file" :disabled="busy" @change="file = ($event.target as HTMLInputElement).files?.[0]" />
         </label>
       </template>

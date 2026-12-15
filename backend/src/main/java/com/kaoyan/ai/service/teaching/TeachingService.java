@@ -8,6 +8,7 @@ import static com.kaoyan.ai.common.Jsons.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kaoyan.ai.common.ApiException;
+import com.kaoyan.ai.infrastructure.storage.StorageBackend;
 import com.kaoyan.ai.persistence.entity.TaskAttachment;
 import com.kaoyan.ai.persistence.entity.TaskAttachmentFile;
 import com.kaoyan.ai.persistence.entity.TeachingClass;
@@ -40,14 +41,30 @@ import org.springframework.web.multipart.MultipartFile;
 public class TeachingService {
   private static final int MAX_TASK_ATTACHMENTS = 3;
   private static final int MAX_TASK_ATTACHMENT_BYTES = 2 * 1024 * 1024;
+  /** 表单直传的作业附件上限。 */
+  private static final long MAX_DIRECT_SUBMISSION_BYTES = 10L * 1024 * 1024;
+  /** 经分片上传引用的作业附件上限，与分片会话总量一致。 */
+  private static final long MAX_SUBMISSION_BYTES = 300L * 1024 * 1024;
   /**
-   * 作业附件下载结果，组合文件名称及实际二进制内容。
-   * <p>数据约定：这是不可变数据载体，构造后通过同名访问器读取各字段；业务校验由构造器或使用方负责。</p>
+   * 作业附件下载结果，组合文件名称、存储键及存量行里的实际二进制内容。
+   * <p>数据约定：storageKey 非空时从存储后端流式读取，bytes 只用于迁移前的历史行。</p>
    *
    * @param fileName 附件下载时展示的文件名
-   * @param bytes 实际文件二进制内容
+   * @param storageKey 存储键，历史行为空
+   * @param bytes 历史行里的文件字节，存储行为空数组
    */
-  public record SubmissionFile(String fileName, byte[] bytes) {}
+  public record SubmissionFile(String fileName, String storageKey, byte[] bytes) {}
+  /**
+   * 任务附件下载结果，组合文件名、内容类型、存储键与存量字节。
+   * <p>数据约定：storageKey 非空时从存储后端流式读取，bytes 只用于迁移前的历史行。</p>
+   *
+   * @param fileName 附件下载时展示的文件名
+   * @param contentType 附件内容类型
+   * @param storageKey 存储键，历史行为空
+   * @param bytes 历史行里的文件字节，存储行为空数组
+   */
+  public record TaskAttachmentDownload(String fileName, String contentType, String storageKey,
+      byte[] bytes) {}
   /**
    * 一次教学发布的共享上下文，供批量任务关联同一发布和创建时间。
    * <p>数据约定：这是不可变数据载体，构造后通过同名访问器读取各字段；业务校验由构造器或使用方负责。</p>
@@ -62,13 +79,14 @@ public class TeachingService {
    */
   private record Publication(String id, String title, String description, String deadline, String createdAt,
       boolean requiresSubmission, String assignment) {}
-  private record TaskAttachmentInput(String fileName, String contentType, byte[] content) {}
+  private record TaskAttachmentInput(String fileName, String contentType, byte[] content, String fileId) {}
   private final TeachingMapper mapper;
   private final RecordRepository records;
   private final AnalyticsService analytics;
   private final PermissionService permissions;
   private final EventService events;
   private final MessagingService messages;
+  private final StorageBackend storage;
 
   /**
    * 创建TeachingService实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
@@ -79,12 +97,15 @@ public class TeachingService {
    * @param permissions 角色权限服务或待处理权限集合
    * @param events 持久化事件发布和 SSE 推送服务
    * @param messages 站内消息业务服务
+   * @param storage 二进制存储后端，教学附件不再写库
    */
   public TeachingService(TeachingMapper mapper, RecordRepository records,
-      AnalyticsService analytics, PermissionService permissions, EventService events, MessagingService messages) { // 初始化TeachingService，保存依赖或初始数据。
+      AnalyticsService analytics, PermissionService permissions, EventService events,
+      MessagingService messages, StorageBackend storage) { // 初始化TeachingService，保存依赖或初始数据。
     this.mapper=mapper; this.records=records; this.analytics=analytics; this.permissions=permissions;
     this.events = events;
     this.messages = messages;
+    this.storage = storage;
   }
 
   /**
@@ -203,6 +224,7 @@ public class TeachingService {
    * <p>业务拒绝：CLASS_CODE_EXISTS：该班级编号已被使用。</p>
    *
    * @param teacher 老师用户 ID，参与教学归属和师生关系检查
+   * @param teacher 老师用户 ID，用于校验 fileId 是否属于本人
    * @param body 请求正文或待写入的业务 JSON
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
@@ -434,13 +456,31 @@ public class TeachingService {
     require(deadline.isAfter(Instant.now()), "截止时间必须晚于当前时间");
     String assignment = body.path("assignment").asText("").trim();
     require(assignment.length() <= 5000, "作业内容不能超过 5000 字");
-    var attachments = attachmentInputs(body);
+    var attachments = attachmentInputs(teacher, body);
     var publication = new Publication(id(), title, body.path("description").asText().trim(), deadline.toString(),
         now(), body.path("requiresSubmission").asBoolean(), assignment.isEmpty() ? null : assignment);
     mapper.insertPublication(publication.id(), teacher, publication.createdAt(), publication.assignment());
-    for (var attachment : attachments)
-      mapper.insertTaskAttachment(id(), publication.id(), attachment.fileName(), attachment.contentType(),
-          attachment.content().length, attachment.content());
+    for (var attachment : attachments) {
+      // 附件统一落存储，库里只留键与小字段：Base64 直接写，fileId 则从已上传文件复制一份。
+      String attachmentId = id();
+      String storageKey = "teaching/tasks/" + attachmentId;
+      int size = attachment.content().length;
+      try {
+        if (attachment.fileId() == null) {
+          storage.put(storageKey, attachment.content());
+        } else {
+          var meta = records.get("files", attachment.fileId(), teacher);
+          try (var input = storage.open(attachment.fileId())) {
+            storage.put(storageKey, input);
+          }
+          size = (int) meta.path("sizeBytes").asLong();
+        }
+      } catch (IOException e) {
+        throw new ApiException(500, "INTERNAL_ERROR", "附件保存失败");
+      }
+      mapper.insertTaskAttachment(attachmentId, publication.id(), attachment.fileName(),
+          attachment.contentType(), size, new byte[0], storageKey);
+    }
     return publication;
   }
 
@@ -451,7 +491,7 @@ public class TeachingService {
    * @param body 请求正文或待写入的业务 JSON
    * @return 已解码的附件列表，未携带附件时为空列表
    */
-  private List<TaskAttachmentInput> attachmentInputs(JsonNode body) { // 解析发布请求里的作业附件，校验数量、文件名与大小，并把 Base64 内容解码为字节。
+  private List<TaskAttachmentInput> attachmentInputs(String teacher, JsonNode body) { // 解析发布请求里的作业附件：fileId 走引用，其余按 Base64 解码并校验大小。
     var node = body.path("attachments");
     if (!node.isArray() || node.isEmpty()) return List.of();
     require(node.size() <= MAX_TASK_ATTACHMENTS, "作业附件最多 " + MAX_TASK_ATTACHMENTS + " 个");
@@ -461,12 +501,21 @@ public class TeachingService {
       require(!fileName.isEmpty() && fileName.length() <= 255, "附件文件名不合法");
       String contentType = item.path("contentType").asText("").trim();
       require(!contentType.isEmpty() && contentType.length() <= 120, "附件类型不合法");
+      String fileId = item.path("fileId").asText("").trim();
+      if (!fileId.isEmpty()) {
+        // 已上传过的文件走引用，不占请求体，体量上限与分片上传一致。
+        var meta = records.get("files", fileId, teacher);
+        long bytes = meta.path("sizeBytes").asLong();
+        require(bytes > 0 && bytes <= MAX_SUBMISSION_BYTES, "单个附件不能超过 300 MiB");
+        inputs.add(new TaskAttachmentInput(fileName, contentType, new byte[0], fileId));
+        continue;
+      }
       byte[] content;
       try { content = Base64.getDecoder().decode(item.path("data").asText("")); }
       catch (IllegalArgumentException e) { throw new ApiException(400, "INVALID_REQUEST", "附件内容无法解码"); }
       require(content.length > 0, "附件不能为空");
       require(content.length <= MAX_TASK_ATTACHMENT_BYTES, "单个附件不能超过 2 MiB");
-      inputs.add(new TaskAttachmentInput(fileName, contentType, content));
+      inputs.add(new TaskAttachmentInput(fileName, contentType, content, null));
     }
     return inputs;
   }
@@ -562,23 +611,59 @@ public class TeachingService {
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @param version 调用方期望的资源版本或当前认证版本，供并发或登录有效性检查
    * @param content 聊天、作业或通知的正文内容
-   * @param file 上传的文件对象
+   * @param file 上传的文件对象；大文件请改用 fileId
+   * @param fileId 已通过分片上传或单次上传得到、属于当前学生的文件 ID
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws IOException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @Transactional(isolation = Isolation.READ_COMMITTED)
   @PreAuthorize("hasAuthority('student:task:submit')")
-  public JsonNode submitAttachment(String student, String id, int version, String content, MultipartFile file) throws IOException { // 校验学生任务权限及附件约束，读取文件字节并保存带附件的作业提交。
+  public JsonNode submitAttachment(String student, String id, int version, String content, MultipartFile file,
+      String fileId) throws IOException { // 校验学生任务权限及附件约束，把附件写存储后登记带附件的作业提交。
     var task = owned(id, student, false);
     require(version > 0 && content.length() <= 5000, "作业版本或正文长度不正确");
-    require(!file.isEmpty() && file.getSize() <= 10 * 1024 * 1024, "附件不能为空且不能超过 10 MiB");
-    String name = Objects.toString(file.getOriginalFilename(), "").replace('\\', '/');
-    name = name.substring(name.lastIndexOf('/') + 1).replaceAll("\\p{Cntrl}", "").trim();
+    // 附件统一落到教学目录：库里只留存储键，file_content 存空字节以兼容 NOT NULL 的历史表结构。
+    String storageKey = "teaching/submissions/" + id;
+    String name;
+    int size;
+    if (file != null && !file.isEmpty()) {
+      // 表单直传仍限 10 MiB；更大的文件由前端先走分片上传，再用 fileId 引用。
+      require(file.getSize() <= MAX_DIRECT_SUBMISSION_BYTES, "附件不能为空且不能超过 10 MiB");
+      name = safeName(file.getOriginalFilename());
+      size = (int) file.getSize();
+      try (var input = file.getInputStream()) {
+        storage.put(storageKey, input);
+      }
+    } else if (fileId != null && !fileId.isBlank()) {
+      var meta = records.get("files", fileId, student);
+      long bytes = meta.path("sizeBytes").asLong();
+      require(bytes > 0 && bytes <= MAX_SUBMISSION_BYTES, "附件不能为空且不能超过 300 MiB");
+      String original = meta.path("originalName").asText("");
+      name = safeName(original.isBlank() ? fileId : original);
+      size = (int) bytes;
+      // 复制而不是引用：学生之后删掉自己的文件记录也不会让作业附件失效。
+      try (var input = storage.open(fileId)) {
+        storage.put(storageKey, input);
+      }
+    } else {
+      throw new ApiException(400, "INVALID_REQUEST", "请选择作业附件");
+    }
     require(!name.isBlank() && name.length() <= 255 && !name.equals(".") && !name.equals(".."), "附件名称无效");
-    byte[] bytes = file.getBytes();
     saveSubmission(task, version, content.trim());
-    mapper.insertAttachment(id, name, bytes.length, bytes);
+    mapper.insertAttachment(id, name, size, new byte[0], storageKey);
     return view(mapper.task(id));
+  }
+
+  /**
+   * 去掉路径与控制字符后返回可安全回显的文件名。
+   *
+   * @param raw 客户端提交的原始文件名
+   * @return 清洗后的文件名，可能为空串
+   */
+  private String safeName(String raw) { // 清洗客户端文件名。
+    String name = Objects.toString(raw, "").replace('\\', '/');
+    name = name.substring(name.lastIndexOf('/') + 1).replaceAll("\\p{Cntrl}", "").trim();
+    return name;
   }
 
   /**
@@ -607,12 +692,15 @@ public class TeachingService {
    */
   @Transactional(readOnly = true)
   @PreAuthorize("hasAnyAuthority('teacher:task:read', 'student:task:read')")
-  public SubmissionFile downloadAttachment(String user, String id, boolean teacher) { // 先核对任务及附件访问权限，再取得文件元信息和字节，供老师或学生下载。
+  public SubmissionFile downloadAttachment(String user, String id, boolean teacher) { // 先核对任务及附件访问权限，再取得文件元信息和读取入口，供老师或学生下载。
     var task = taskForOwner(id, user, teacher);
     requireAccess(task);
     var metadata = mapper.attachment(id);
     if (metadata == null) throw ApiException.missing();
-    return new SubmissionFile(metadata.fileName(), mapper.attachmentContent(id).bytes());
+    String storageKey = mapper.attachmentStorageKey(id);
+    // 历史行没有存储键，只能继续读库里的字节；新行返回空数组，由控制器流式读取。
+    byte[] legacy = storageKey == null ? mapper.attachmentContent(id).bytes() : new byte[0];
+    return new SubmissionFile(metadata.fileName(), storageKey, legacy);
   }
 
   /**
@@ -751,7 +839,7 @@ public class TeachingService {
    * @param attachmentId 附件 ID
    * @return 附件文件名、内容类型与字节内容
    */
-  public TaskAttachmentFile taskAttachment(String user, String taskId, String attachmentId) { // 校验任务归属后读取老师随任务下发的附件内容。
+  public TaskAttachmentDownload taskAttachment(String user, String taskId, String attachmentId) { // 校验任务归属后返回老师随任务下发附件的读取入口。
     var task = mapper.task(taskId);
     if (task == null) throw ApiException.missing();
     boolean teacher = task.teacherId().equals(user);
@@ -761,6 +849,8 @@ public class TeachingService {
     if (!owned) throw ApiException.missing();
     var file = mapper.taskAttachmentFile(attachmentId);
     if (file == null) throw ApiException.missing();
-    return file;
+    String storageKey = mapper.taskAttachmentStorageKey(attachmentId);
+    byte[] legacy = storageKey == null ? file.bytes() : new byte[0];
+    return new TaskAttachmentDownload(file.fileName(), file.contentType(), storageKey, legacy);
   }
 }

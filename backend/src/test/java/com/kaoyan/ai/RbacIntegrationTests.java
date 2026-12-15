@@ -356,6 +356,95 @@ class RbacIntegrationTests {
     assertEquals("答案.pdf", submission.path("attachment").path("fileName").asText());
     assertArrayEquals(bytes, request(t, "GET", "/teacher" + attachment, null, 200).getResponse().getContentAsByteArray());
     assertArrayEquals(bytes, request(s, "GET", "/teaching" + attachment, null, 200).getResponse().getContentAsByteArray());
+    // 附件已搬到存储后端：Range 必须走 206 + Content-Range，断点续传才有依据。
+    var ranged = mvc.perform(get("/api/v1/teacher" + attachment).session(t.session).cookie(t.cookie)
+        .header("Range", "bytes=0-3")).andReturn();
+    assertEquals(206, ranged.getResponse().getStatus());
+    assertEquals("bytes 0-3/" + bytes.length, ranged.getResponse().getHeader("Content-Range"));
+    assertArrayEquals(java.util.Arrays.copyOf(bytes, 4), ranged.getResponse().getContentAsByteArray());
+    var outOfRange = mvc.perform(get("/api/v1/teacher" + attachment).session(t.session).cookie(t.cookie)
+        .header("Range", "bytes=9999-")).andReturn();
+    assertEquals(416, outOfRange.getResponse().getStatus());
+    assertEquals("bytes */" + bytes.length, outOfRange.getResponse().getHeader("Content-Range"));
+    // 大附件路径：另发一条作业，先用分片上传拿到 fileId，再按 fileId 提交，下载字节必须完全一致。
+    var bulkBatch = obj("title", "大附件作业", "description", "请提交大附件",
+        "deadline", Instant.now().plusSeconds(3600).toString(), "requiresSubmission", true,
+        "classes", arr(obj("classId", classA, "studentIds", arr(student))));
+    assertEquals(1, data(t, "POST", "/teacher/tasks/publish", bulkBatch, 201).path("assignedCount").asInt());
+    String bulkTaskId = "";
+    for (JsonNode item : data(s, "GET", "/teaching/tasks", null, 200).path("items")) {
+      if ("大附件作业".equals(item.path("title").asText())) bulkTaskId = item.path("id").asText();
+    }
+    assertFalse(bulkTaskId.isEmpty());
+    byte[] bulk = new byte[2 * 1024 * 1024 + 13];
+    for (int i = 0; i < bulk.length; i++) bulk[i] = (byte) (i * 31 + 7);
+    var opened = mvc.perform(post("/api/v1/files/uploads").contentType(MediaType.APPLICATION_JSON)
+        .content(obj("fileName", "大附件.zip", "mimeType", "application/zip", "sizeBytes", bulk.length,
+            "purpose", "attachment", "chunkSize", 8388608).toString())
+        .session(s.session).cookie(s.cookie).header("X-CSRF-Token", s.csrf)).andReturn();
+    assertEquals(201, opened.getResponse().getStatus(),
+        opened.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    String uploadId = parse(opened.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data")
+        .path("id").asText();
+    var part = mvc.perform(put("/api/v1/files/uploads/" + uploadId + "/parts/0")
+        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bulk)
+        .session(s.session).cookie(s.cookie).header("X-CSRF-Token", s.csrf)).andReturn();
+    assertEquals(200, part.getResponse().getStatus(), part.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    var completed = mvc.perform(post("/api/v1/files/uploads/" + uploadId + "/complete")
+        .session(s.session).cookie(s.cookie).header("X-CSRF-Token", s.csrf)).andReturn();
+    assertEquals(201, completed.getResponse().getStatus(),
+        completed.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    String fileId = parse(completed.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data").path("id").asText();
+    String bulkAttachment = "/tasks/" + bulkTaskId + "/submission/attachment";
+    // file 与 fileId 都不给，服务端必须拒绝。
+    var missing = mvc.perform(multipart("/api/v1/teaching" + bulkAttachment).param("version", "1")
+        .session(s.session).cookie(s.cookie).header("X-CSRF-Token", s.csrf)).andReturn();
+    assertEquals(400, missing.getResponse().getStatus());
+    var referenced = mvc.perform(multipart("/api/v1/teaching" + bulkAttachment).param("version", "1")
+        .param("fileId", fileId).session(s.session).cookie(s.cookie).header("X-CSRF-Token", s.csrf)).andReturn();
+    assertEquals(201, referenced.getResponse().getStatus(),
+        referenced.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    var bulkSubmission = parse(referenced.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data")
+        .path("submission");
+    assertEquals("大附件.zip", bulkSubmission.path("attachment").path("fileName").asText());
+    assertEquals(bulk.length, bulkSubmission.path("attachment").path("sizeBytes").asInt());
+    assertArrayEquals(bulk, request(t, "GET", "/teacher" + bulkAttachment, null, 200).getResponse().getContentAsByteArray());
+    // 任务附件也可以引用已上传文件：老老师分片传完再发布，学生下载到的字节必须一致。
+    byte[] taskBulk = new byte[1024 * 1024 + 17];
+    for (int i = 0; i < taskBulk.length; i++) taskBulk[i] = (byte) (255 - (i % 251));
+    var taskOpen = mvc.perform(post("/api/v1/files/uploads").contentType(MediaType.APPLICATION_JSON)
+        .content(obj("fileName", "资料包.zip", "mimeType", "application/zip", "sizeBytes", taskBulk.length,
+            "purpose", "attachment", "chunkSize", 8388608).toString())
+        .session(t.session).cookie(t.cookie).header("X-CSRF-Token", t.csrf)).andReturn();
+    assertEquals(201, taskOpen.getResponse().getStatus(),
+        taskOpen.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    String taskUploadId = parse(taskOpen.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data")
+        .path("id").asText();
+    assertEquals(200, mvc.perform(put("/api/v1/files/uploads/" + taskUploadId + "/parts/0")
+        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(taskBulk)
+        .session(t.session).cookie(t.cookie).header("X-CSRF-Token", t.csrf)).andReturn().getResponse().getStatus());
+    var taskDone = mvc.perform(post("/api/v1/files/uploads/" + taskUploadId + "/complete")
+        .session(t.session).cookie(t.cookie).header("X-CSRF-Token", t.csrf)).andReturn();
+    assertEquals(201, taskDone.getResponse().getStatus(),
+        taskDone.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    String taskFileId = parse(taskDone.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data")
+        .path("id").asText();
+    var withAttachment = obj("title", "带资料的作业", "description", "下载资料后作答",
+        "deadline", Instant.now().plusSeconds(3600).toString(), "requiresSubmission", false,
+        "classes", arr(obj("classId", classA, "studentIds", arr(student))),
+        "attachments", arr(obj("fileName", "资料包.zip", "contentType", "application/zip", "fileId", taskFileId)));
+    assertEquals(1, data(t, "POST", "/teacher/tasks/publish", withAttachment, 201).path("assignedCount").asInt());
+    JsonNode attachedTask = null;
+    for (JsonNode item : data(s, "GET", "/teaching/tasks", null, 200).path("items")) {
+      if ("带资料的作业".equals(item.path("title").asText())) attachedTask = item;
+    }
+    assertNotNull(attachedTask);
+    JsonNode attachmentMeta = attachedTask.path("attachments").path(0);
+    assertEquals("资料包.zip", attachmentMeta.path("fileName").asText());
+    assertEquals(taskBulk.length, attachmentMeta.path("sizeBytes").asInt());
+    String attachmentPath = "/teaching/tasks/" + attachedTask.path("id").asText() + "/attachments/"
+        + attachmentMeta.path("id").asText();
+    assertArrayEquals(taskBulk, request(s, "GET", attachmentPath, null, 200).getResponse().getContentAsByteArray());
     request(o, "GET", "/teaching" + attachment, null, 404);
     request(unrelatedTeacher, "GET", "/teacher" + attachment, null, 404);
     assertEquals(97, data(t, "PATCH", "/teacher/tasks/" + taskId + "/grade",

@@ -8,23 +8,12 @@ export interface Input {
   query?: Record<string, unknown>;
   body?: unknown;
 }
-export async function execute<K extends OperationId>(
-  id: K,
-  input: Operations[K]['input'],
-  options?: { signal?: AbortSignal; key?: string },
-): Promise<Operations[K]['output']>;
-export async function execute(
-  id: OperationId,
-  input: Input,
-  options?: { signal?: AbortSignal; key?: string },
-): Promise<unknown>;
-export async function execute(
-  id: OperationId,
-  input: Input,
-  options: { signal?: AbortSignal; key?: string } = {},
-): Promise<unknown> {
+/**
+ * 按契约校验入参并拼出请求路径。fetch / XHR / 流式下载三种传输层共用同一份校验。
+ * skipBodyCheck 给原始字节请求（例如分片 PUT）用：契约里 body 是字符串，实际传的是 Blob。
+ */
+export function prepare(id: OperationId, input: Input, options: { skipBodyCheck?: boolean } = {}) {
   const op = operations[id]!;
-  if (op.idempotent && !options.key) throw new ApiError('缺少操作去重凭证', 'INVALID_REQUEST');
   for (const where of ['path', 'query'] as const) {
     for (const field of Object.keys(input[where] || {}))
       if (!op.parameters.some((p) => p.in === where && p.name === field))
@@ -42,8 +31,28 @@ export async function execute(
     if (p.in === 'path') path = path.replace(`{${p.name}}`, encodeURIComponent(String(value)));
     else query.set(p.name, Array.isArray(value) ? value.join(',') : String(value));
   }
-  if (op.body && !op.multipart) assertSchema(op.body, input.body);
+  if (!options.skipBodyCheck && op.body && !op.multipart) assertSchema(op.body, input.body);
   if (query.size) path += `?${query}`;
+  return { op, path };
+}
+export async function execute<K extends OperationId>(
+  id: K,
+  input: Operations[K]['input'],
+  options?: { signal?: AbortSignal; key?: string },
+): Promise<Operations[K]['output']>;
+export async function execute(
+  id: OperationId,
+  input: Input,
+  options?: { signal?: AbortSignal; key?: string },
+): Promise<unknown>;
+export async function execute(
+  id: OperationId,
+  input: Input,
+  options: { signal?: AbortSignal; key?: string } = {},
+): Promise<unknown> {
+  const op = operations[id]!;
+  if (op.idempotent && !options.key) throw new ApiError('缺少操作去重凭证', 'INVALID_REQUEST');
+  const { path } = prepare(id, input);
   return request(path, {
     method: op.method,
     body: input.body,

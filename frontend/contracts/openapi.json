@@ -1482,7 +1482,7 @@
           "00 通用技术接口"
         ],
         "summary": "下载本人私有附件",
-        "description": "正式契约 v1.1.0；数据来源与授权由服务端验证。",
+        "description": "原始文件流；非 JSON 包装。支持单段 Range 分段（206 + Content-Range）、ETag/If-None-Match 缓存协商（命中 304）、区间越界 416；开启 X-Accel 时后端只返回响应头，字节由 Nginx 直发。",
         "security": [
           {
             "JwtCookie": []
@@ -1509,6 +1509,30 @@
               ]
             },
             "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "单段字节区间；多段区间按整文件返回",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "文本"
+            },
+            "example": "bytes=0-1048575"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "上次响应返回的 ETag；命中返回 304 且无响应体",
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "description": "文本"
+            },
+            "example": "\"11111111-1111-4111-8111-111111111111-1024\""
           }
         ],
         "responses": {
@@ -1556,6 +1580,12 @@
                   "type": "string",
                   "format": "binary"
                 }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             },
             "headers": {
@@ -1571,6 +1601,161 @@
                   "minLength": 1,
                   "maxLength": 512,
                   "description": "文本"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string",
+                  "const": "bytes"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 128,
+                  "description": "文本"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Range 命中的分段内容",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/mpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/webm": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/ogg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 64,
+                  "description": "文本"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "description": "文本"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string",
+                  "const": "bytes"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 128,
+                  "description": "文本"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "ETag 命中，文件未修改；无响应体",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 128,
+                  "description": "文本"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "请求区间越界；无响应体",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 64,
+                  "description": "文本"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string",
+                  "const": "bytes"
                 }
               }
             }
@@ -25029,6 +25214,30 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "单段字节区间；多段区间按整文件返回",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "文本"
+            },
+            "example": "bytes=0-1048575"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "上次响应返回的 ETag；命中返回 304 且无响应体",
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "description": "文本"
+            },
+            "example": "\"11111111-1111-4111-8111-111111111111-1024\""
           }
         ],
         "responses": {
@@ -25039,6 +25248,99 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Range 命中的分段内容",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 64,
+                  "description": "文本"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "description": "文本"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string",
+                  "const": "bytes"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 128,
+                  "description": "文本"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "ETag 命中，文件未修改；无响应体",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 128,
+                  "description": "文本"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "请求区间越界；无响应体",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 64,
+                  "description": "文本"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string",
+                  "const": "bytes"
                 }
               }
             }
@@ -25144,6 +25446,30 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "单段字节区间；多段区间按整文件返回",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "文本"
+            },
+            "example": "bytes=0-1048575"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "上次响应返回的 ETag；命中返回 304 且无响应体",
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "description": "文本"
+            },
+            "example": "\"11111111-1111-4111-8111-111111111111-1024\""
           }
         ],
         "responses": {
@@ -25154,6 +25480,99 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Range 命中的分段内容",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 64,
+                  "description": "文本"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "description": "文本"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string",
+                  "const": "bytes"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 128,
+                  "description": "文本"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "ETag 命中，文件未修改；无响应体",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 128,
+                  "description": "文本"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "请求区间越界；无响应体",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 64,
+                  "description": "文本"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string",
+                  "const": "bytes"
                 }
               }
             }
@@ -30754,6 +31173,30 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "单段字节区间；多段区间按整文件返回",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "文本"
+            },
+            "example": "bytes=0-1048575"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "上次响应返回的 ETag；命中返回 304 且无响应体",
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "description": "文本"
+            },
+            "example": "\"11111111-1111-4111-8111-111111111111-1024\""
           }
         ],
         "responses": {
@@ -30764,6 +31207,99 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Range 命中的分段内容",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 64,
+                  "description": "文本"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "description": "文本"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string",
+                  "const": "bytes"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 128,
+                  "description": "文本"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "ETag 命中，文件未修改；无响应体",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 128,
+                  "description": "文本"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "请求区间越界；无响应体",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 64,
+                  "description": "文本"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string",
+                  "const": "bytes"
                 }
               }
             }
@@ -32721,6 +33257,1303 @@
           }
         }
       }
+    },
+    "/api/v1/files/uploads": {
+      "post": {
+        "operationId": "op908",
+        "tags": [
+          "00 通用技术接口"
+        ],
+        "summary": "创建分片上传会话",
+        "description": "单文件上限 300MiB；chunkSize 会被夹到 1-8MiB；给出 sha256 且本人已有同内容文件时直接返回 status=completed 与 fileId（秒传）；会话 24 小时过期。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "文本"
+            },
+            "description": "从 GET /session/csrf 获取；登录也须携带。",
+            "example": "example-value"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadSessionInput"
+              },
+              "example": {
+                "fileName": "复试真题.pdf",
+                "mimeType": "application/pdf",
+                "sizeBytes": 262144000,
+                "purpose": "attachment",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "chunkSize": 5242880
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "上传会话已创建",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response908"
+                },
+                "example": {
+                  "code": "OK",
+                  "message": "上传会话已创建",
+                  "data": {
+                    "id": "11111111-1111-4111-8111-111111111111",
+                    "status": "open",
+                    "fileName": "复试真题.pdf",
+                    "mimeType": "application/pdf",
+                    "purpose": "attachment",
+                    "sizeBytes": 262144000,
+                    "chunkSize": 5242880,
+                    "totalParts": 50,
+                    "receivedParts": [
+                      0,
+                      1,
+                      2
+                    ],
+                    "fileId": null,
+                    "expiresAt": "2026-12-16T08:00:00Z"
+                  },
+                  "traceId": "trace-example"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED,INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                },
+                "example": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN,CSRF_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error403"
+                },
+                "example": {
+                  "code": "FORBIDDEN",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                },
+                "example": {
+                  "code": "RESOURCE_NOT_FOUND",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VERSION_CONFLICT,INVALID_STATE,IDEMPOTENCY_MISMATCH,PLAN_NOT_DRAFT,EXAM_CLOSED,ACCOUNT_EXISTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error409"
+                },
+                "example": {
+                  "code": "VERSION_CONFLICT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED,INSUFFICIENT_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error422"
+                },
+                "example": {
+                  "code": "VALIDATION_FAILED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error429"
+                },
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "重试等待秒数",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
+                },
+                "example": {
+                  "code": "INTERNAL_ERROR",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DEPENDENCY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                },
+                "example": {
+                  "code": "DEPENDENCY_UNAVAILABLE",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "PROVIDER_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error504"
+                },
+                "example": {
+                  "code": "PROVIDER_TIMEOUT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files/uploads/{uploadId}/parts/{index}": {
+      "put": {
+        "operationId": "op909",
+        "tags": [
+          "00 通用技术接口"
+        ],
+        "summary": "上传一个分片",
+        "description": "请求正文是 application/octet-stream 原始字节，长度必须等于会话约定的该片长度；重复上传同一序号会覆盖，便于失败重试与断点续传。响应返回最新已收与缺失分片。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "description": "上传会话 UUID；只能访问本人会话",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID",
+              "examples": [
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "description": "分片序号，从 0 开始，必须小于 totalParts",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 299
+            },
+            "example": 0
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "文本"
+            },
+            "description": "从 GET /session/csrf 获取；登录也须携带。",
+            "example": "example-value"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "分片已接收",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response909"
+                },
+                "example": {
+                  "code": "OK",
+                  "message": "分片已接收",
+                  "data": {
+                    "uploadId": "11111111-1111-4111-8111-111111111111",
+                    "index": 3,
+                    "sizeBytes": 5242880,
+                    "receivedParts": [
+                      0,
+                      1,
+                      2,
+                      3
+                    ],
+                    "missingParts": [
+                      4,
+                      5
+                    ]
+                  },
+                  "traceId": "trace-example"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED,INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                },
+                "example": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN,CSRF_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error403"
+                },
+                "example": {
+                  "code": "FORBIDDEN",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                },
+                "example": {
+                  "code": "RESOURCE_NOT_FOUND",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VERSION_CONFLICT,INVALID_STATE,IDEMPOTENCY_MISMATCH,PLAN_NOT_DRAFT,EXAM_CLOSED,ACCOUNT_EXISTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error409"
+                },
+                "example": {
+                  "code": "VERSION_CONFLICT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED,INSUFFICIENT_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error422"
+                },
+                "example": {
+                  "code": "VALIDATION_FAILED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error429"
+                },
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "重试等待秒数",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
+                },
+                "example": {
+                  "code": "INTERNAL_ERROR",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DEPENDENCY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                },
+                "example": {
+                  "code": "DEPENDENCY_UNAVAILABLE",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "PROVIDER_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error504"
+                },
+                "example": {
+                  "code": "PROVIDER_TIMEOUT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files/uploads/{uploadId}": {
+      "get": {
+        "operationId": "op910",
+        "tags": [
+          "00 通用技术接口"
+        ],
+        "summary": "查询分片上传进度",
+        "description": "返回已收与缺失分片序号；status=completed 时 receivedParts 为空数组，fileId 指向已生成的文件。前端据此续传。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "description": "上传会话 UUID；只能访问本人会话",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID",
+              "examples": [
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "上传会话状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response910"
+                },
+                "example": {
+                  "code": "OK",
+                  "message": "上传会话状态",
+                  "data": {
+                    "id": "11111111-1111-4111-8111-111111111111",
+                    "status": "open",
+                    "fileName": "复试真题.pdf",
+                    "mimeType": "application/pdf",
+                    "purpose": "attachment",
+                    "sizeBytes": 262144000,
+                    "chunkSize": 5242880,
+                    "totalParts": 50,
+                    "receivedParts": [
+                      0,
+                      1,
+                      2
+                    ],
+                    "fileId": null,
+                    "expiresAt": "2026-12-16T08:00:00Z"
+                  },
+                  "traceId": "trace-example"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED,INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                },
+                "example": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN,CSRF_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error403"
+                },
+                "example": {
+                  "code": "FORBIDDEN",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                },
+                "example": {
+                  "code": "RESOURCE_NOT_FOUND",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VERSION_CONFLICT,INVALID_STATE,IDEMPOTENCY_MISMATCH,PLAN_NOT_DRAFT,EXAM_CLOSED,ACCOUNT_EXISTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error409"
+                },
+                "example": {
+                  "code": "VERSION_CONFLICT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED,INSUFFICIENT_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error422"
+                },
+                "example": {
+                  "code": "VALIDATION_FAILED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error429"
+                },
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "重试等待秒数",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
+                },
+                "example": {
+                  "code": "INTERNAL_ERROR",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DEPENDENCY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                },
+                "example": {
+                  "code": "DEPENDENCY_UNAVAILABLE",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "PROVIDER_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error504"
+                },
+                "example": {
+                  "code": "PROVIDER_TIMEOUT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "op912",
+        "tags": [
+          "00 通用技术接口"
+        ],
+        "summary": "取消分片上传会话",
+        "description": "删除已写入的分片与会话记录；已合并的文件不受影响。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "description": "上传会话 UUID；只能访问本人会话",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID",
+              "examples": [
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "文本"
+            },
+            "description": "从 GET /session/csrf 获取；登录也须携带。",
+            "example": "example-value"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "成功，无响应体"
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED,INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                },
+                "example": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN,CSRF_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error403"
+                },
+                "example": {
+                  "code": "FORBIDDEN",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                },
+                "example": {
+                  "code": "RESOURCE_NOT_FOUND",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VERSION_CONFLICT,INVALID_STATE,IDEMPOTENCY_MISMATCH,PLAN_NOT_DRAFT,EXAM_CLOSED,ACCOUNT_EXISTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error409"
+                },
+                "example": {
+                  "code": "VERSION_CONFLICT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED,INSUFFICIENT_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error422"
+                },
+                "example": {
+                  "code": "VALIDATION_FAILED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error429"
+                },
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "重试等待秒数",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
+                },
+                "example": {
+                  "code": "INTERNAL_ERROR",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DEPENDENCY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                },
+                "example": {
+                  "code": "DEPENDENCY_UNAVAILABLE",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "PROVIDER_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error504"
+                },
+                "example": {
+                  "code": "PROVIDER_TIMEOUT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files/uploads/{uploadId}/complete": {
+      "post": {
+        "operationId": "op911",
+        "tags": [
+          "00 通用技术接口"
+        ],
+        "summary": "合并分片并登记文件",
+        "description": "缺片返回 409；合并后核对总长度，客户端给出 sha256 时校验整文件摘要，媒体用途还会按魔数复核 MIME；重复调用返回已合并结果。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "description": "上传会话 UUID；只能访问本人会话",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID",
+              "examples": [
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "文本"
+            },
+            "description": "从 GET /session/csrf 获取；登录也须携带。",
+            "example": "example-value"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "文件已合并",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response911"
+                },
+                "example": {
+                  "code": "OK",
+                  "message": "文件已合并",
+                  "data": {
+                    "id": "22222222-2222-4222-8222-222222222222",
+                    "purpose": "attachment",
+                    "mimeType": "application/pdf",
+                    "sizeBytes": 262144000,
+                    "originalName": "复试真题.pdf",
+                    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "createdAt": "2026-12-15T08:00:00Z"
+                  },
+                  "traceId": "trace-example"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED,INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                },
+                "example": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN,CSRF_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error403"
+                },
+                "example": {
+                  "code": "FORBIDDEN",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                },
+                "example": {
+                  "code": "RESOURCE_NOT_FOUND",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VERSION_CONFLICT,INVALID_STATE,IDEMPOTENCY_MISMATCH,PLAN_NOT_DRAFT,EXAM_CLOSED,ACCOUNT_EXISTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error409"
+                },
+                "example": {
+                  "code": "VERSION_CONFLICT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED,INSUFFICIENT_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error422"
+                },
+                "example": {
+                  "code": "VALIDATION_FAILED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error429"
+                },
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "重试等待秒数",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
+                },
+                "example": {
+                  "code": "INTERNAL_ERROR",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DEPENDENCY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                },
+                "example": {
+                  "code": "DEPENDENCY_UNAVAILABLE",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "PROVIDER_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error504"
+                },
+                "example": {
+                  "code": "PROVIDER_TIMEOUT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -33106,22 +34939,16 @@
             "enum": [
               "qaImage",
               "avatarAudio",
-              "interviewAudio"
+              "interviewAudio",
+              "attachment"
             ],
             "description": "固定枚举；区分大小写"
           },
           "mimeType": {
             "type": "string",
-            "enum": [
-              "image/jpeg",
-              "image/png",
-              "image/webp",
-              "audio/wav",
-              "audio/mpeg",
-              "audio/webm",
-              "audio/ogg"
-            ],
-            "description": "固定枚举；区分大小写"
+            "minLength": 3,
+            "maxLength": 100,
+            "description": "IETF MIME 类型；图片与音频仍是白名单，attachment 用途允许任意合法类型"
           },
           "sizeBytes": {
             "type": "integer",
@@ -33141,6 +34968,20 @@
               }
             ],
             "description": "无可用数据时明确返回 null"
+          },
+          "originalName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "文本"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "客户端原始文件名，已去除路径分隔符与控制字符；历史数据可能为 null"
           },
           "createdAt": {
             "type": "string",
@@ -33174,9 +35015,10 @@
             "enum": [
               "qaImage",
               "avatarAudio",
-              "interviewAudio"
+              "interviewAudio",
+              "attachment"
             ],
-            "description": "固定枚举；区分大小写"
+            "description": "固定枚举；区分大小写；attachment 用于教学附件"
           }
         },
         "required": [
@@ -45970,14 +47812,20 @@
           },
           "file": {
             "type": "string",
-            "format": "binary"
+            "format": "binary",
+            "description": "表单直传的附件，最大 10 MiB；与 fileId 二选一"
+          },
+          "fileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "已上传文件的 ID（分片上传或单次上传得到），与 file 二选一，最大 300 MiB"
           }
         },
         "required": [
-          "version",
-          "file"
+          "version"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "作业附件提交：file 与 fileId 二选一，服务端只接受其一。"
       },
       "op109Response": {
         "type": "object",
@@ -48894,15 +50742,21 @@
           "data": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 2796204
+            "maxLength": 2796204,
+            "description": "Base64 内容，最大 2 MiB；与 fileId 二选一"
+          },
+          "fileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "已上传文件的 ID，与 data 二选一，最大 300 MiB"
           }
         },
         "required": [
           "fileName",
-          "contentType",
-          "data"
+          "contentType"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "任务附件：data 与 fileId 二选一。"
       },
       "TeachingTaskAttachment": {
         "type": "object",
@@ -49977,6 +51831,425 @@
           },
           "data": {
             "$ref": "#/components/schemas/QuestionPreferences"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "UploadSessionInput": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "客户端原始文件名，仅用于回显与下载命名"
+          },
+          "mimeType": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 100,
+            "pattern": "^[a-z0-9.+-]+/[a-z0-9.+-]+$",
+            "description": "声明的 MIME 类型；媒体用途会在合并后按真实内容复核"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 314572800,
+            "description": "文件总字节数，上限 300MiB"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "qaImage",
+              "avatarAudio",
+              "interviewAudio",
+              "attachment"
+            ],
+            "description": "固定枚举；attachment 为通用附件，不做魔数限制"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "整文件 SHA-256 小写十六进制"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "可选；提供时用于秒传命中与合并后摘要校验"
+          },
+          "chunkSize": {
+            "type": "integer",
+            "minimum": 1048576,
+            "maximum": 8388608,
+            "description": "期望分片大小；服务端会夹到 1-8MiB 并按总长度收窄"
+          }
+        },
+        "required": [
+          "fileName",
+          "mimeType",
+          "sizeBytes",
+          "purpose"
+        ],
+        "additionalProperties": false
+      },
+      "UploadSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "公开资源 UUID；禁止数字 ID",
+            "examples": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "completed",
+              "cancelled"
+            ],
+            "description": "固定枚举；completed 时可带 fileId 直接使用"
+          },
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "清洗后的文件名"
+          },
+          "mimeType": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 100,
+            "description": "声明的 MIME 类型"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "qaImage",
+              "avatarAudio",
+              "interviewAudio",
+              "attachment"
+            ],
+            "description": "固定枚举；区分大小写"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 314572800
+          },
+          "chunkSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8388608
+          },
+          "totalParts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "receivedParts": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 299
+            },
+            "minItems": 0,
+            "maxItems": 300,
+            "description": "已落盘的分片序号，升序；已完成会话返回空数组"
+          },
+          "fileId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "公开资源 UUID；禁止数字 ID",
+                "examples": [
+                  "11111111-1111-4111-8111-111111111111"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "合并完成后的文件 UUID；未完成时为 null"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "UTC ISO 8601，必须以 Z 结尾；过期会话在下次创建时清理"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "fileName",
+          "mimeType",
+          "purpose",
+          "sizeBytes",
+          "chunkSize",
+          "totalParts",
+          "receivedParts",
+          "fileId",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "UploadPartAck": {
+        "type": "object",
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "公开资源 UUID；禁止数字 ID",
+            "examples": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 299
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8388608,
+            "description": "本片实际字节数"
+          },
+          "receivedParts": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 299
+            },
+            "minItems": 0,
+            "maxItems": 300
+          },
+          "missingParts": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 299
+            },
+            "minItems": 0,
+            "maxItems": 300
+          }
+        },
+        "required": [
+          "uploadId",
+          "index",
+          "sizeBytes",
+          "receivedParts",
+          "missingParts"
+        ],
+        "additionalProperties": false
+      },
+      "ChunkedFile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "公开资源 UUID；禁止数字 ID",
+            "examples": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "qaImage",
+              "avatarAudio",
+              "interviewAudio",
+              "attachment"
+            ],
+            "description": "固定枚举；区分大小写"
+          },
+          "mimeType": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 100,
+            "description": "最终登记的 MIME 类型"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 314572800
+          },
+          "originalName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "文本"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "客户端原始文件名；缺失时为 null"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "整文件 SHA-256 小写十六进制"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "合并后实际摘要；未要求校验时为 null"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "UTC ISO 8601，必须以 Z 结尾"
+          }
+        },
+        "required": [
+          "id",
+          "purpose",
+          "mimeType",
+          "sizeBytes",
+          "originalName",
+          "sha256",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "Response908": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/UploadSession"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response909": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/UploadPartAck"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response910": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/UploadSession"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response911": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ChunkedFile"
           },
           "traceId": {
             "type": "string",

@@ -110,11 +110,19 @@ public class SecurityConfiguration {
         .requestMatchers("/api/v1/avatar/**","/api/v1/schools/**","/api/v1/public-courses/**",
           "/api/v1/professional-courses/**","/api/v1/qa/**","/api/v1/practice/**","/api/v1/plans/**",
           "/api/v1/mock-exams/**","/api/v1/interviews/**","/api/v1/analytics/study-events","/api/v1/news/**",
-          "/api/v1/study-mode","/api/v1/study-supervision/**","/api/v1/files/**","/api/v1/jobs/**",
+          "/api/v1/study-mode","/api/v1/study-supervision/**","/api/v1/jobs/**",
           "/api/v1/events").access((authentication, context) ->
             new org.springframework.security.authorization.AuthorizationDecision(
                 authentication.get().getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_STUDENT"))
                 && authentication.get().getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("student:study:use"))))
+        // 老师也要能上传任务附件：学生保持 student:study:use 约束，老师凭 TEACHER 角色即可。
+        .requestMatchers("/api/v1/files/**").access((authentication, context) -> {
+          var authorities = authentication.get().getAuthorities();
+          boolean teacher = authorities.stream().anyMatch(a -> a.getAuthority().equals("ROLE_TEACHER"));
+          boolean student = authorities.stream().anyMatch(a -> a.getAuthority().equals("ROLE_STUDENT"))
+              && authorities.stream().anyMatch(a -> a.getAuthority().equals("student:study:use"));
+          return new org.springframework.security.authorization.AuthorizationDecision(teacher || student);
+        })
         .requestMatchers("/api/v1/**").denyAll()
         .anyRequest().permitAll())
       .addFilterBefore(new SessionFilter(jwt,permissions),CsrfFilter.class);

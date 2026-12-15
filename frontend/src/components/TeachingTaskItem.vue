@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { teaching } from '../api/teaching';
+import { downloadStoredFile } from '../api/download';
+import { useTransfersStore } from '../stores/transfers';
 import type { TeachingTask } from '../api/generated';
 
 const props = defineProps<{ task: TeachingTask; studentName?: string; className?: string }>();
 const emit = defineEmits<{ updated: [task: TeachingTask] }>();
 
+const transfers = useTransfersStore();
 const editing = ref(false);
 const score = ref<number | ''>('');
 const feedback = ref('');
@@ -84,15 +87,9 @@ function download() {
   return run(async () => {
     const metadata = props.task.submission?.attachment;
     if (!metadata) return;
-    const blob = await teaching.downloadAttachment(props.task.id, true);
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = metadata.fileName;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    await transfers.download(metadata.fileName, ({ signal, report }) =>
+      downloadStoredFile('op113', { path: { id: props.task.id } },
+        { name: metadata.fileName, signal, onProgress: report }));
   });
 }
 </script>

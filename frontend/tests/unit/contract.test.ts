@@ -14,8 +14,8 @@ afterEach(() => {
   clearCsrf();
 });
 describe('正式接口契约边界', () => {
-it('覆盖172个接口与11个业务模块，包含推荐、题目偏好、行为采集及教学附件', () => {
-    expect(Object.keys(operations)).toHaveLength(172);
+it('覆盖177个接口与11个业务模块，包含推荐、题目偏好、行为采集、教学附件及分片上传', () => {
+    expect(Object.keys(operations)).toHaveLength(177);
     expect(operations.op144?.path).toBe('/api/v1/practice/recommendations');
     expect(operations.op907?.path).toBe('/api/v1/teaching/tasks/{id}/attachments/{attachmentId}');
     expect(operations.questionPreferencesGet?.method).toBe('GET');

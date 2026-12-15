@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { execute, waitJob } from '../api/contract';
+import { uploadFile } from '../api/upload';
 import { ApiError } from '../api/client';
 import type { Conversation, QaMessage, QaMessageInput, Subject } from '../api/generated';
 import { useAppStore } from '../stores/app';
+import { useTransfersStore } from '../stores/transfers';
 import { useSpeech } from '../composables/useSpeech';
 import AppIcon from '../components/AppIcon.vue';
 import { apiDiscipline } from '../domain/majors';
 
 const app = useAppStore();
+const transfers = useTransfersStore();
 const choice = computed(() => app.major);
 const programId = computed(() => choice.value?.programId ?? '');
 const discipline = computed(() => apiDiscipline(choice.value?.discipline ?? '计算机'));
@@ -132,10 +135,12 @@ async function recognizeAndAsk() {
   recognizing.value = true;
   fileError.value = '';
   try {
-    const form = new FormData();
-    form.append('file', file.value);
-    form.append('purpose', 'qaImage');
-    const uploaded = await execute('op006', { body: form }, { key: crypto.randomUUID() });
+    const uploaded = await transfers.upload(
+      filename.value || file.value.name || '题目图片',
+      ({ signal, report }) =>
+        uploadFile(file.value!, { purpose: 'qaImage', signal, onProgress: report }),
+      controller.value.signal,
+    );
     const accepted = await execute(
       'op038',
       {

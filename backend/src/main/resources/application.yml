@@ -79,6 +79,13 @@ spring:
 server:
   address: 127.0.0.1
   port: ${SERVER_PORT:8080}
+  # 大文件下载采用同步流式写出，一个下载占一个工作线程；线程数与连接数要能撑住并发下载，否则会出现排队等连接。
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:200}
+      min-spare: 10
+    max-connections: ${TOMCAT_MAX_CONNECTIONS:8192}
+    accept-count: 200
   servlet:
     # HTTP Session 与会话 Cookie 设置，供 CSRF 和兼容会话使用；JWT 会话另由数据库管理。
     session:
@@ -176,6 +183,10 @@ app:
     refresh-ttl-seconds: ${APP_JWT_REFRESH_TTL_SECONDS:604800}
     idle-timeout-seconds: ${APP_JWT_IDLE_TIMEOUT_SECONDS:1800}
   files-directory: ${APP_FILES_DIRECTORY:.local-data/private-files}
+  # 文件下载通道：开启 X-Accel 后后端只返回响应头，字节由 Nginx 直发（Range、ETag、断点续传交给 Nginx）。
+  # 直连后端调试（不经 Nginx）时必须保持 false，否则响应体为空、浏览器拿不到文件。
+  files:
+    x-accel-enabled: ${APP_FILES_X_ACCEL_ENABLED:false}
   # 服务对外可访问的基地址，用于拼装头像静态资源等绝对 URL（契约要求 uri 为绝对地址）。
   public-base-url: ${APP_PUBLIC_BASE_URL:http://127.0.0.1:${server.port:8080}}
   seed-local: false

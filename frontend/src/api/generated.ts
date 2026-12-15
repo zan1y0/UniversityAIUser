@@ -7,8 +7,8 @@ export type Profile = { "user": CurrentUser; "undergraduateMajor": string; "targ
 export type ProfileInput = { "undergraduateMajor": string; "targetProgramId": (string) | (null); "targetDate": (string) | (null); "dailyMinutes": number; "timezone": "Asia/Shanghai"; "baseline": (Baseline)[]; "version": number };
 export type Csrf = { "token": string; "headerName": "X-CSRF-Token" };
 export type LoginInput = { "email": string; "password": string };
-export type File = { "id": string; "purpose": "qaImage" | "avatarAudio" | "interviewAudio"; "mimeType": "image/jpeg" | "image/png" | "image/webp" | "audio/wav" | "audio/mpeg" | "audio/webm" | "audio/ogg"; "sizeBytes": number; "durationSeconds": (number) | (null); "createdAt": string };
-export type FileInput = { "file": string; "purpose": "qaImage" | "avatarAudio" | "interviewAudio" };
+export type File = { "id": string; "purpose": "qaImage" | "avatarAudio" | "interviewAudio" | "attachment"; "mimeType": string; "sizeBytes": number; "durationSeconds": (number) | (null); "originalName"?: (string) | (null); "createdAt": string };
+export type FileInput = { "file": string; "purpose": "qaImage" | "avatarAudio" | "interviewAudio" | "attachment" };
 export type Option = { "id": string; "text": string };
 export type Question = { "id": string; "versionId": string; "subjectId": string; "knowledgeId": string; "kind": "singleChoice" | "multipleChoice" | "text" | "numeric"; "stem": string; "options": (Option)[]; "difficulty": "easy" | "medium" | "hard"; "maxScore": number; "sources": (Source)[]; "knowledgeVersion"?: (number) | (null); "difficultyGrade"?: ("easy" | "medium" | "hard") | (null) };
 export type Answer = ({ "kind": "singleChoice"; "optionId": string }) | ({ "kind": "multipleChoice"; "optionIds": (string)[] }) | ({ "kind": "text"; "content": string }) | ({ "kind": "numeric"; "value": string });
@@ -279,7 +279,7 @@ export type EventTeachingTaskAssigned = { "eventId": string; "type": "teaching.t
 export type TeachingAttachment = { "fileName": string; "sizeBytes": number };
 export type TeachingPublishClassTarget = { "classId": string; "studentIds"?: (string)[] };
 export type TeachingBatchInput = { "title": string; "description": string; "assignment"?: string | null; "attachments"?: (TeachingTaskAttachmentInput)[]; "deadline": string; "requiresSubmission"?: boolean; "classes"?: (TeachingPublishClassTarget)[]; "studentIds"?: (string)[] };
-export type TeachingAttachmentSubmissionInput = { "version": number; "content"?: string; "file": string };
+export type TeachingAttachmentSubmissionInput = { "version": number; "content"?: string; "file"?: string; "fileId"?: string };
 export type op109Response = { "code": "OK"; "message": string; "data": TeacherStudentList; "traceId": string };
 export type op110Response = { "code": "OK"; "message": string; "data": TeachingClassPublishResult; "traceId": string };
 export type op111Response = { "code": "OK"; "message": string; "data": TeachingTask; "traceId": string };
@@ -368,7 +368,7 @@ export type SchoolOptions = { "years": (number)[]; "selectedYear": (number) | (n
 export type ResponseSchoolOptions = { "code": "OK"; "message": string; "data": SchoolOptions; "traceId": string };
 export type Response142 = { "code": "OK"; "message": string; "data": WrongItem; "traceId": string };
 export type Response143 = { "code": "OK"; "message": string; "data": PracticeSession; "traceId": string };
-export type TeachingTaskAttachmentInput = { "fileName": string; "contentType": string; "data": string };
+export type TeachingTaskAttachmentInput = { "fileName": string; "contentType": string; "data"?: string; "fileId"?: string };
 export type TeachingTaskAttachment = { "id": string; "fileName": string; "contentType": string; "sizeBytes": number };
 export type BehaviorEventInput = { "eventId": string; "name": string; "page": string; "module"?: string; "occurredAt": string; "props"?: {  }; "itemId"?: string; "itemType"?: string; "source"?: string; "recommendationId"?: string; "attemptId"?: string; "subjectId"?: string; "knowledgeId"?: string; "kind"?: string; "difficulty"?: string };
 export type BehaviorEventBatch = { "sessionId": string; "appVersion": string; "sentAt"?: string; "events": (BehaviorEventInput)[] };
@@ -396,6 +396,14 @@ export type RecommendationStartResponse = { "code": "OK"; "message": string; "da
 export type QuestionPreferences = { "liked": boolean; "favorite": boolean; "version"?: number; "questionVersionId"?: string };
 export type QuestionPreferenceInput = { "action": "liked" | "favorite"; "value": boolean; "sessionId"?: string };
 export type QuestionPreferencesResponse = { "code": "OK"; "message": string; "data": QuestionPreferences; "traceId": string };
+export type UploadSessionInput = { "fileName": string; "mimeType": string; "sizeBytes": number; "purpose": "qaImage" | "avatarAudio" | "interviewAudio" | "attachment"; "sha256"?: (string) | (null); "chunkSize"?: number };
+export type UploadSession = { "id": string; "status": "open" | "completed" | "cancelled"; "fileName": string; "mimeType": string; "purpose": "qaImage" | "avatarAudio" | "interviewAudio" | "attachment"; "sizeBytes": number; "chunkSize": number; "totalParts": number; "receivedParts": (number)[]; "fileId": (string) | (null); "expiresAt": string };
+export type UploadPartAck = { "uploadId": string; "index": number; "sizeBytes": number; "receivedParts": (number)[]; "missingParts": (number)[] };
+export type ChunkedFile = { "id": string; "purpose": "qaImage" | "avatarAudio" | "interviewAudio" | "attachment"; "mimeType": string; "sizeBytes": number; "originalName": (string) | (null); "sha256": (string) | (null); "createdAt": string };
+export type Response908 = { "code": "OK"; "message": string; "data": UploadSession; "traceId": string };
+export type Response909 = { "code": "OK"; "message": string; "data": UploadPartAck; "traceId": string };
+export type Response910 = { "code": "OK"; "message": string; "data": UploadSession; "traceId": string };
+export type Response911 = { "code": "OK"; "message": string; "data": ChunkedFile; "traceId": string };
 export interface Operations {
   op001: { input: {  }; output: Csrf };
   op002: { input: { body: LoginInput }; output: AuthIdentity };
@@ -569,4 +577,9 @@ export interface Operations {
   op906: { input: { path: { "userId": string }; query?: { "limit"?: number; "before"?: string } }; output: BehaviorTimeline };
   questionPreferencesGet: { input: { path: { "id": string } }; output: QuestionPreferences };
   questionPreferencesPut: { input: { path: { "id": string }; body: QuestionPreferenceInput }; output: QuestionPreferences };
+  op908: { input: { body: UploadSessionInput }; output: UploadSession };
+  op909: { input: { path: { "uploadId": string; "index": number }; body: string }; output: UploadPartAck };
+  op910: { input: { path: { "uploadId": string } }; output: UploadSession };
+  op912: { input: { path: { "uploadId": string } }; output: undefined };
+  op911: { input: { path: { "uploadId": string } }; output: ChunkedFile };
 }
