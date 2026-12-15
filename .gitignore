@@ -23,6 +23,8 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 *.log
+# 后端 logback 滚动日志目录（LOG_PATH 默认值）
+logs/
 
 # 本机凭据、证书和私钥（可提交空值的 .env.example 模板）
 **/mysql-local.properties

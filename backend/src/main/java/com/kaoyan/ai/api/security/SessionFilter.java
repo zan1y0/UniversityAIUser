@@ -10,6 +10,7 @@ import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.util.*;
+import org.slf4j.MDC;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -55,7 +56,10 @@ public class SessionFilter extends OncePerRequestFilter {
    * @throws IOException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   protected void doFilterInternal(HttpServletRequest r,HttpServletResponse w,FilterChain chain) throws ServletException,IOException { // 跳过公开接口和 OPTIONS。
-    r.setAttribute("traceId",id());
+    String traceId=id();
+    r.setAttribute("traceId",traceId);
+    // 写入 MDC 后，本次请求内的每条日志都会带同一个 traceId；线程归还前必须清理，否则线程复用会串号。
+    MDC.put("traceId",traceId);
     boolean publicRoute = PUBLIC.contains(path(r));
     try {
       if(path(r).startsWith("/api/v1/") && !publicRoute && !r.getMethod().equals("OPTIONS")) {
@@ -86,5 +90,6 @@ public class SessionFilter extends OncePerRequestFilter {
       }
       chain.doFilter(r,w);
     } catch(ApiException e) { SecurityErrors.write(r,w,e.status(),e.code(),e.getMessage()); }
+    finally { MDC.remove("traceId"); }
   }
 }
