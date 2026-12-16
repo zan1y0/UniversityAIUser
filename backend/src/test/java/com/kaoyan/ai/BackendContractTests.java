@@ -55,6 +55,67 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     },
     mergeMode = org.springframework.test.context.TestExecutionListeners.MergeMode.REPLACE_DEFAULTS)
 class BackendContractTests {
+  @Test
+  void categoryKnowledgeIsSharedAcrossMajorsSchoolsAndYears() throws Exception {
+    Client client = login("student");
+    JsonNode expected = call(client, "GET", "/professional-courses/subjects?discipline=computer", null, null, 200);
+    assertEquals(7, expected.path("items").size());
+    String[] names = {"人工智能", "软件工程", "计算机科学与技术"};
+    for (int index = 0; index < names.length; index++) {
+      String id = UUID.randomUUID().toString();
+      ObjectNode record = db.publicGet("programs", PROGRAM).deepCopy();
+      record.put("id", id).put("schoolName", "类别共享测试大学" + index)
+          .put("major", names[index]).put("programName", names[index]).put("year", 2024 + index * 3);
+      db.create("programs", id, "public", record);
+      ObjectNode input = ((ObjectNode) call(client, "GET", "/profile", null, null, 200)).deepCopy();
+      input.remove(List.of("user", "activePlanId"));
+      input.put("targetProgramId", id);
+      call(client, "PUT", "/profile", input, null, 200);
+      JsonNode actual = call(client, "GET", "/professional-courses/subjects?discipline=computer&programId="
+          + id + "&year=" + (2024 + index * 3), null, null, 200);
+      assertEquals(expected, actual);
+      assertEquals(id, db.get("profiles", USER, USER).path("targetProgramId").asText());
+    }
+    String shared = expected.path("items").get(0).path("id").asText();
+    JsonNode knowledge = call(client, "GET", "/professional-courses/knowledge?subjectId=" + shared, null, null, 200);
+    assertEquals("discipline", knowledge.path("scope").asText());
+    assertFalse(knowledge.has("year"));
+    assertFalse(knowledge.path("nodes").isEmpty());
+    JsonNode medicine = call(client, "GET", "/professional-courses/subjects?discipline=medicine", null, null, 200);
+    assertEquals(5, medicine.path("items").size());
+    medicine.path("items").forEach(item -> assertNotEquals(shared, item.path("id").asText()));
+  }
+  @Test
+  void searchMajorCanBeSavedAsTargetAndRestoredAfterLogin() throws Exception {
+    Client client = login("student");
+    JsonNode detail = call(client, "GET", "/schools/programs/" + PROGRAM, null, null, 200);
+    assertEquals("MAJOR", detail.path("bizType").asText());
+    assertEquals(PROGRAM, detail.path("data").path("id").asText());
+    ObjectNode input = ((ObjectNode) call(client, "GET", "/profile", null, null, 200)).deepCopy();
+    input.remove(List.of("user", "activePlanId"));
+    input.put("targetProgramId", PROGRAM);
+    call(client, "PUT", "/profile", input, null, 200);
+    assertEquals(PROGRAM, db.get("profiles", USER, USER).path("targetProgramId").asText());
+    call(client, "POST", "/session/logout", null, null, 204);
+    Client nextLogin = login("student");
+    JsonNode restored = call(nextLogin, "GET", "/profile", null, null, 200);
+    assertEquals(PROGRAM, restored.path("targetProgramId").asText());
+    String year = detail.path("data").path("year").asText();
+    JsonNode subjects = call(nextLogin, "GET", "/professional-courses/subjects?discipline=computer&programId="
+        + PROGRAM + "&year=" + year, null, null, 200);
+    assertFalse(subjects.path("items").isEmpty());
+    subjects.path("items").forEach(s -> {
+      assertEquals("discipline", s.path("scope").asText());
+      assertEquals("computer", s.path("discipline").asText());
+      assertFalse(s.has("programId"));
+      assertFalse(s.has("year"));
+    });
+    input = ((ObjectNode) restored).deepCopy();
+    input.remove(List.of("user", "activePlanId"));
+    input.put("targetProgramId", PROGRAM2);
+    call(nextLogin, "PUT", "/profile", input, null, 200);
+    assertEquals(PROGRAM2, call(nextLogin, "GET", "/profile", null, null, 200).path("targetProgramId").asText());
+  }
   @Autowired org.springframework.jdbc.core.JdbcTemplate verificationJdbc;
   /**
    * 在测试执行前准备账号、模拟服务或数据库初始状态。

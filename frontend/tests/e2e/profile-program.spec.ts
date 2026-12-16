@@ -79,6 +79,8 @@ async function setup(page: Page, failSave = false, configured = false) {
       data = profile;
     }
     if (id === 'op021') data = { program, metrics: [], missingFields: [] };
+    if (id === 'searchMajorDetail')
+      data = { bizType: 'MAJOR', bizId: program.id, parentId: null, data: program };
     if (id === 'op031') {
       queries.push(url);
       data = {
@@ -133,9 +135,10 @@ test('先选学校再选专业，保存后展示并恢复，专业课只查询�
   await page.reload();
   await expect(page.locator('.current-title')).toHaveText(program.programName);
   await page.getByRole('link', { name: '查看专业课知识体系' }).click();
-  await expect(page.getByText('该院校专业暂未配置专业课知识体系')).toBeVisible();
-  expect(queries.at(-1)?.searchParams.get('programId')).toBe(program.id);
-  expect(queries.at(-1)?.searchParams.get('year')).toBe('2026');
+  await expect(page.getByText('该专业类别暂无共享知识体系')).toBeVisible();
+  expect(queries.at(-1)?.searchParams.get('discipline')).toBe('computer');
+  expect(queries.at(-1)?.searchParams.has('programId')).toBe(false);
+  expect(queries.at(-1)?.searchParams.has('year')).toBe(false);
 });
 
 test('账号保存失败时保留原状态并允许重试', async ({ page }) => {
@@ -171,7 +174,7 @@ test('切换学校后仅显示新学校专业，未支持门类不会冒充计�
   await page.getByRole('button', { name: '选择', exact: true }).click();
   await expect(page.locator('.current-title')).toHaveText('材料与化工');
   await page.getByRole('link', { name: '查看专业课知识体系' }).click();
-  await expect(page.getByText('该院校专业暂未配置专业课知识体系')).toBeVisible();
+  await expect(page.getByText('该专业尚未匹配到知识体系类别')).toBeVisible();
   expect(queries.some((url) => url.pathname.endsWith('/professional-courses/subjects'))).toBe(
     false,
   );

@@ -40,8 +40,8 @@ public class ProfessionalCourseController {
   /**
    * 获取专业课学科配置；由统一执行器完成契约校验、业务调用及响应封装。
    * <p>HTTP 接口：{@code GET /api/v1/professional-courses/subjects}；操作标识：{@code op031}。</p>
-   * <p>契约说明：正式契约 v1.1.0；数据来源与授权由服务端验证。</p>
-   * <p>请求参数：query discipline（必填）：固定枚举；区分大小写；query programId（必填）：公开资源 UUID；禁止数字 ID；query year（必填）：year。</p>
+   * <p>契约说明：按专业类别读取共享知识体系，不按学校或招生年份筛选。</p>
+   * <p>请求参数：query discipline（必填）；旧 programId、year 为可选兼容参数。</p>
    * <p>响应约定：200 获取专业课学科配置成功；400 INVALID_REQUEST；401 UNAUTHENTICATED,INVALID_CREDENTIALS；404 RESOURCE_NOT_FOUND；409 VERSION_CONFLICT,INVALID_STATE,IDEMPOTENCY_MISMATCH,PLAN_NOT_DRAFT,EXAM_CLOSED,ACCOUNT_EXISTS；422 VALIDATION_FAILED,INSUFFICIENT_INPUT；429 RATE_LIMITED；500 INTERNAL_ERROR；503 DEPENDENCY_UNAVAILABLE；504 PROVIDER_TIMEOUT。</p>
    *
    * @param paths 接口路径参数集合

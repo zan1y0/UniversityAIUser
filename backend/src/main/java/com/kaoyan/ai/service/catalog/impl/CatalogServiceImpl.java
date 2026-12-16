@@ -6,6 +6,7 @@ package com.kaoyan.ai.service.catalog.impl;
 import com.kaoyan.ai.service.catalog.CatalogService;
 import com.kaoyan.ai.service.catalog.ProgramSearchService;
 import com.kaoyan.ai.service.catalog.SchoolRecommendations;
+import com.kaoyan.ai.service.catalog.ProfessionalCategories;
 
 import static com.kaoyan.ai.common.util.Jsons.*;
 
@@ -368,22 +369,15 @@ public class CatalogServiceImpl implements CatalogService {
         yield obj("items", points.values());
       }
       case "op031" -> {
-        program(c.q("programId"));
-        // 专业课必须绑定目标院校专业；缺少配置时返回空列表，不能混入其他专业的课程。
-        var candidates =
-            records("subjects").stream()
-                .filter(
-                    x ->
-                        x.path("discipline").asText().equals(c.q("discipline"))
-                            && x.path("year").asInt() == q.path("year").asInt())
-                .toList();
-        var bound =
-            candidates.stream()
-                .filter(x -> x.path("programId").asText().equals(c.q("programId")))
-                .toList();
-        yield obj(
-            "items",
-            bound.stream().map(this::withBooks).toList());
+        String discipline = c.q("discipline");
+        // 兼容旧客户端传 programId，但它只用于复核分类，不参与知识体系筛选。
+        if (!c.q("programId").isBlank())
+          require(discipline.equals(ProfessionalCategories.classify(program(c.q("programId")))), "报考专业与知识类别不匹配");
+        yield obj("items", records("subjects").stream()
+            .filter(x -> x.path("scope").asText().equals("discipline")
+                && x.path("discipline").asText().equals(discipline))
+            .sorted(Comparator.comparingInt(x -> x.path("order").asInt()))
+            .map(this::withBooks).toList());
       }
       case "op032" -> {
         ObjectNode tree = subject(c.q("subjectId"));

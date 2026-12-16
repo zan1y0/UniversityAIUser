@@ -247,6 +247,13 @@ router.beforeEach(async (to) => {
     return { path: '/login', query: { redirect: to.fullPath } };
   if (app.user && !allowedRolePath(app.user, to.path))
     return to.path === '/admin' ? '/forbidden' : roleHome(app.user);
+  if (app.user?.activeRole === 'STUDENT') {
+    try {
+      await app.restoreTargetProgram();
+    } catch {
+      /* 页面展示具体读取错误，允许继续搜索。 */
+    }
+  }
 });
 router.afterEach((to) => {
   document.title = `${modules.find((m) => m.path === to.path)?.title || to.meta.title || '页面'} · 研途 AI`;

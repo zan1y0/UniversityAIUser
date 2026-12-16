@@ -8,19 +8,20 @@ import { useAppStore } from '../stores/app';
 import { useTransfersStore } from '../stores/transfers';
 import { useSpeech } from '../composables/useSpeech';
 import AppIcon from '../components/AppIcon.vue';
-import { apiDiscipline, majors } from '../domain/majors';
+import { majors } from '../domain/majors';
 
 const app = useAppStore();
 const transfers = useTransfersStore();
 const choice = computed(() => app.major);
-const programId = computed(() => choice.value?.programId ?? '');
-const discipline = computed(() => apiDiscipline(choice.value?.discipline ?? '计算机'));
-const year = computed(() => choice.value?.year ?? 2026);
+const discipline = computed(
+  () => majors.find((item) => item.key === choice.value?.discipline)?.api ?? null,
+);
 
 const subjects = ref<Subject[]>([]);
 const subject = computed(() => subjects.value[0] ?? null);
 const subjectId = computed(() => subject.value?.id ?? '');
 const loadingSubjects = ref(false);
+let subjectRequest = 0;
 
 const conversation = ref<Conversation | null>(null);
 const messages = ref<QaMessage[]>([]);
@@ -55,23 +56,24 @@ function msg(error: unknown, fallback: string): string {
 }
 
 async function loadSubjects() {
-  if (!programId.value) return;
-  if (!majors.some((item) => item.key === choice.value?.discipline)) return;
+  const request = ++subjectRequest;
+  if (!discipline.value) {
+    loadingSubjects.value = false;
+    return;
+  }
   loadingSubjects.value = true;
   errorText.value = '';
   try {
     const data = await execute('op031', {
       query: {
         discipline: discipline.value,
-        programId: programId.value,
-        year: year.value,
       },
     });
-    subjects.value = data.items;
+    if (request === subjectRequest) subjects.value = data.items;
   } catch (error) {
-    errorText.value = msg(error, '学科加载失败，请稍后重试');
+    if (request === subjectRequest) errorText.value = msg(error, '学科加载失败，请稍后重试');
   } finally {
-    loadingSubjects.value = false;
+    if (request === subjectRequest) loadingSubjects.value = false;
   }
 }
 
@@ -245,7 +247,7 @@ function guidanceText(m: QaMessage): string {
 }
 
 watch(
-  () => [programId.value, discipline.value, year.value].join('|'),
+  discipline,
   async () => {
     newChat();
     subjects.value = [];

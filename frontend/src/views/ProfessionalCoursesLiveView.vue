@@ -4,13 +4,15 @@ import AppIcon from '../components/AppIcon.vue';
 import { execute, waitJob } from '../api/contract';
 import { ApiError } from '../api/client';
 import type { Explanation, KnowledgeNode, Question, Subject } from '../api/generated';
-import { apiDiscipline, majorLabel, majors } from '../domain/majors';
+import { majorLabel, majors } from '../domain/majors';
 import { useAppStore } from '../stores/app';
 
 const app = useAppStore();
 const choice = computed(() => app.major);
 const programId = computed(() => choice.value?.programId ?? '');
-const discipline = computed(() => apiDiscipline(choice.value?.discipline ?? '计算机'));
+const discipline = computed(
+  () => majors.find((item) => item.key === choice.value?.discipline)?.api ?? null,
+);
 const year = computed(() => choice.value?.year ?? 2026);
 
 const subjects = ref<Subject[]>([]);
@@ -55,8 +57,7 @@ function toggle(id: string) {
 }
 
 async function loadSubjects() {
-  if (!programId.value) return;
-  if (!majors.some((item) => item.key === choice.value?.discipline)) return;
+  if (!discipline.value) return;
   const request = ++contentRequest;
   busy.value = true;
   errorText.value = '';
@@ -64,8 +65,6 @@ async function loadSubjects() {
     const list = await execute('op031', {
       query: {
         discipline: discipline.value,
-        programId: programId.value,
-        year: Number(year.value),
       },
     });
     if (request !== contentRequest) return;
@@ -80,7 +79,7 @@ async function loadSubjects() {
     }
   } catch (error) {
     if (request !== contentRequest) return;
-    errorText.value = msg(error, '学科配置读取失败，请确认个人主页里选择的院校专业仍然有效');
+    errorText.value = msg(error, '专业类别的共享知识体系读取失败，请稍后重试');
   } finally {
     if (request === contentRequest) busy.value = false;
   }
@@ -142,12 +141,12 @@ async function explainQuestion(question: Question) {
 }
 
 watch(
-  [programId, discipline, year],
+  discipline,
   () => {
     contentRequest++;
     busy.value = false;
     reset();
-    if (programId.value) void loadSubjects();
+    if (discipline.value) void loadSubjects();
   },
   { immediate: true },
 );
@@ -159,11 +158,12 @@ watch(
     <div class="scope-main">
       <div class="scope-title">我的专业 · {{ choice?.label ?? '还没有选择报考专业' }}</div>
       <p class="muted">
-        <template v-if="programId"
-          >学科门类：{{ majorLabel(choice?.discipline ?? '计算机') }} · {{ choice?.schoolName }} ·
-          {{ year }} 年</template
-        >
+        <template v-if="programId">报考目标：{{ choice?.schoolName }} · {{ year }} 年</template>
         <template v-else>在个人主页选定院校专业后，这里才会显示你的专业。</template>
+      </p>
+      <p v-if="programId" class="muted">
+        共享知识体系：{{ majorLabel(choice?.discipline ?? '其他') }}类 ·
+        同类专业共用，与学校和年份无关
       </p>
     </div>
     <RouterLink v-if="!programId" to="/profile" class="btn secondary"
@@ -174,7 +174,7 @@ watch(
   <section v-if="!programId" class="card">
     <div class="dash-empty">
       <h3>还没有选定院校专业</h3>
-      <p>专业课按「院校专业 + 学科门类 + 年份」发布，先去个人主页选一个专业。</p>
+      <p>选择报考专业后，系统按专业所属类别关联共享知识体系。</p>
       <RouterLink to="/profile" class="btn">去个人主页选择专业</RouterLink>
     </div>
   </section>
@@ -184,9 +184,9 @@ watch(
 
     <section v-if="!busy && !errorText && !subjects.length" class="card">
       <div class="dash-empty">
-        <h3>该院校专业暂未配置专业课知识体系</h3>
-        <p>{{ choice?.schoolName }} · {{ choice?.programName }} · {{ year }} 年</p>
-        <p>报考专业已选定，课程、参考书和知识点需按该专业补充后展示。</p>
+        <h3>{{ discipline ? '该专业类别暂无共享知识体系' : '该专业尚未匹配到知识体系类别' }}</h3>
+        <p>{{ choice?.programName }}</p>
+        <p>知识体系按专业类别配置，学校和招生年份不影响展示。</p>
       </div>
     </section>
 
@@ -202,7 +202,7 @@ watch(
 
     <section v-if="nodes.length" class="card">
       <div class="card-heading">
-        <h2>知识体系</h2>
+        <h2>{{ majorLabel(choice?.discipline ?? '其他') }}类共享知识体系</h2>
         <div class="head-actions">
           <span class="muted small">{{ activeSubject?.name }} · {{ nodes.length }} 个知识点</span>
           <RouterLink to="/profile" class="btn secondary">更换报考专业</RouterLink>
@@ -233,7 +233,7 @@ watch(
 
     <section v-if="questions.length" class="card">
       <div class="card-heading">
-        <h2>历年真题</h2>
+        <h2>科目题库</h2>
         <span class="muted small">{{ notice || `${questions.length} 道` }}</span>
       </div>
       <div class="dash-list">
@@ -281,7 +281,7 @@ watch(
     <div v-if="subjects.length" class="panel-grid">
       <section class="card">
         <div class="card-heading">
-          <h2>参考书</h2>
+          <h2>通用参考书</h2>
           <span class="muted small">{{ books.length }} 本</span>
         </div>
         <ul v-if="books.length" class="book-list">
@@ -290,16 +290,16 @@ watch(
             <div class="book-meta">{{ book.edition || '版本未标注' }}</div>
           </li>
         </ul>
-        <p v-else class="muted small">这个学科还没有登记参考书。</p>
+        <p v-else class="muted small">该类别尚未登记通用参考书，知识体系可正常学习。</p>
         <p class="muted small book-note">
-          知识树版本：{{ editions || '未标注' }}；书名与版本以院校公布为准。
+          知识体系版本：{{ editions || '未标注' }}；类别内的专业共用同一套科目与知识点。
         </p>
       </section>
 
       <section class="card">
         <div class="card-heading"><h2>备考提醒</h2></div>
         <ul class="rail-notes">
-          <li>专业课以院校指定参考书为准，版本不同章节会有差异。</li>
+          <li>当前展示专业类别的共享基础知识体系。</li>
           <li>真题先做近三年，再往前倒推考点。</li>
           <li>看讲解前先自己写一遍思路，对照更有效。</li>
         </ul>

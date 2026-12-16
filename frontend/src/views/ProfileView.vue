@@ -2,14 +2,12 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
-import type { Program, Profile, ProfileInput } from '../api/generated';
-import { majorLabel, programDiscipline } from '../domain/majors';
+import type { Program } from '../api/generated';
+import { majorLabel } from '../domain/majors';
 import type { MajorChoice } from '../domain/types';
 import { useAppStore } from '../stores/app';
-import { useCatalogStore } from '../stores/catalog';
 
 const app = useAppStore();
-const catalog = useCatalogStore();
 const year = ref(app.major?.year ?? 2026);
 // 左栏学校、右栏专业：先取当年学校名单，再按学校名筛该学校的专业。
 const schoolKeyword = ref('');
@@ -25,10 +23,7 @@ let programRequest = 0;
 let schoolRequest = 0;
 const errorText = ref('');
 // 账号保存成功后再更新会话缓存，刷新主页时以账号档案为准。
-const availableYears = ref<number[]>([]);
-const profileDraft = ref<Omit<ProfileInput, 'targetProgramId' | 'version'> | null>(null);
-const profileVersion = ref<number | null>(null);
-const saving = ref(false);
+const saving = computed(() => app.targetSaving);
 const saveHint = ref('');
 
 const current = computed<MajorChoice | null>(() => app.major);
@@ -45,7 +40,6 @@ async function loadSchools() {
     const options = await execute('schoolOptions', { query: { year: requestedYear } });
     if (request !== schoolRequest) return;
     schools.value = options.schools ?? [];
-    availableYears.value = options.years ?? [];
     // 换年份后原先选中的学校可能不在名单里，清掉避免右栏空着还对不上。
     if (school.value && !schools.value.includes(school.value)) {
       school.value = '';
@@ -113,112 +107,27 @@ function select(program: Program) {
   void chooseProgram(program);
 }
 
-/** 选中项同时落到本机缓存和账号档案，账号保存失败时明确提示。 */
+/** 主页和搜索详情共用数据库保存流程，保存失败时保留原目标。 */
 async function chooseProgram(program: Program) {
   if (saving.value || initializing.value) return;
-  if (await persistTargetProgram(program.id)) {
-    applyChoice(program);
-    app.notify(`已将「${program.schoolName} · ${program.programName}」保存为报考专业`);
-  }
-}
-
-function applyChoice(program: Program) {
-  school.value = program.schoolName;
-  year.value = program.year;
-  const choice: MajorChoice = {
-    discipline: programDiscipline(program),
-    label: program.programName,
-    programId: program.id,
-    schoolName: program.schoolName,
-    programName: program.programName,
-    year: program.year,
-  };
-  app.setMajor(choice);
-}
-
-function draftOf(profile: Profile): Omit<ProfileInput, 'targetProgramId' | 'version'> {
-  return {
-    undergraduateMajor: profile.undergraduateMajor,
-    targetDate: profile.targetDate,
-    dailyMinutes: profile.dailyMinutes,
-    timezone: profile.timezone,
-    baseline: profile.baseline,
-  };
-}
-
-async function readProfile(): Promise<Profile | null> {
-  const loaded = await catalog.loadProfile();
-  if (!loaded) return null;
-  profileVersion.value = loaded.version;
-  profileDraft.value = draftOf(loaded);
-  return loaded;
-}
-
-/** 档案里只有专业 UUID，靠 op021 按年份逐个试，把学校、专业名还原成主页的选中项。 */
-async function restoreChoice(programId: string) {
-  const candidates = availableYears.value.length ? availableYears.value : [Number(year.value)];
-  for (const candidate of candidates) {
-    try {
-      const facts = await execute('op021', { path: { id: programId }, query: { year: candidate } });
-      applyChoice(facts.program);
-      return;
-    } catch (error) {
-      // 年份对不上（404/409）就换下一个年份，其它错误直接放弃还原。
-      if (!(error instanceof ApiError && (error.status === 404 || error.status === 409))) return;
-    }
-  }
-}
-
-/** 把当前报考专业写进账号档案；版本冲突时先读最新档案再重试一次。 */
-async function persistTargetProgram(programId: string | null, retried = false): Promise<boolean> {
-  if (!profileDraft.value || profileVersion.value === null) {
-    await readProfile();
-    if (!profileDraft.value || profileVersion.value === null) {
-      saveHint.value = '账号档案读取失败，请稍后重新选择专业。';
-      return false;
-    }
-  }
-  saving.value = true;
   saveHint.value = '';
   try {
-    const saved = await execute('op005', {
-      body: { ...profileDraft.value, targetProgramId: programId, version: profileVersion.value },
-    });
-    profileVersion.value = saved.version;
-    profileDraft.value = draftOf(saved);
-    catalog.collect(saved);
-    return true;
+    await app.selectTargetProgram(program);
+    school.value = program.schoolName;
+    year.value = program.year;
+    app.notify(`已将「${program.schoolName} · ${program.programName}」设为目标报考专业`);
   } catch (error) {
-    const conflict =
-      error instanceof ApiError && (error.status === 409 || error.code === 'VERSION_CONFLICT');
-    if (conflict && !retried) {
-      const fresh = await catalog.loadProfile();
-      if (fresh) {
-        profileVersion.value = fresh.version;
-        profileDraft.value = draftOf(fresh);
-        saving.value = false;
-        return await persistTargetProgram(programId, true);
-      }
-    }
-    saveHint.value = `报考专业未保存，请重新选择：${
-      error instanceof ApiError ? error.message : '请稍后重试'
-    }`;
-    return false;
-  } finally {
-    saving.value = false;
+    saveHint.value = `报考专业未保存，请重新选择：${error instanceof Error ? error.message : '请稍后重试'}`;
   }
 }
 
-// 进入主页时按账号档案还原，避免本机旧缓存覆盖已保存的专业。
 async function syncProfile() {
   try {
-    const loaded = await readProfile();
-    if (!loaded) return;
-    app.setMajor(null);
-    if (!loaded.targetProgramId) return;
-    await restoreChoice(loaded.targetProgramId);
+    await app.restoreTargetProgram(true);
+    school.value = app.major?.schoolName ?? '';
+    year.value = app.major?.year ?? year.value;
   } catch {
-    // 档案读取失败不影响本机选择，留在本地缓存继续用。
+    saveHint.value = app.targetError || '目标报考专业读取失败，请重试';
   }
 }
 
@@ -244,7 +153,7 @@ onMounted(async () => {
   <div class="page-heading">
     <div>
       <h1>个人主页</h1>
-      <p class="muted">先选择报考学校，再选择该校专业，专业课将按院校专业和考试年份关联。</p>
+      <p class="muted">在全文搜索中找到院校专业，进入详情后设为目标报考专业，即可在这里查看。</p>
     </div>
     <span class="date-label">{{
       new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })
@@ -256,7 +165,7 @@ onMounted(async () => {
     <div class="current-main">
       <div class="current-title">{{ current?.label ?? '还没有选择报考专业' }}</div>
       <p class="muted">
-        <template v-if="!current">在下面搜索并选择一个专业，专业课学习才会显示对应内容。</template>
+        <template v-if="!current">通过全文搜索选择院校专业，保存后会在这里显示。</template>
         <template v-else-if="current.programId"
           >{{ current.schoolName }} · {{ majorLabel(current.discipline) }} ·
           {{ current.year }} 年</template
@@ -266,6 +175,7 @@ onMounted(async () => {
         >
       </p>
     </div>
+    <RouterLink to="/search?type=MAJOR" class="btn secondary">搜索院校专业</RouterLink>
     <RouterLink v-if="current?.programId" to="/professional-courses" class="btn secondary">
       查看专业课知识体系
     </RouterLink>

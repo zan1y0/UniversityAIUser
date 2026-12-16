@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.node.*;
 import com.kaoyan.ai.common.exception.ApiException;
 import com.kaoyan.ai.repository.record.RecordRepository;
 import com.kaoyan.ai.service.catalog.CatalogService;
+import com.kaoyan.ai.service.catalog.ProfessionalCategories;
 import com.kaoyan.ai.service.dispatch.DomainContext;
 import com.kaoyan.ai.service.profile.ProfileService;
 import com.kaoyan.ai.service.study.StudyFocusService;
@@ -81,11 +82,17 @@ public class PlanServiceImpl implements PlanService {
       weights.put(sid, 1.0 + (1 - x.path("score").asDouble() / x.path("maxScore").asDouble()));
     }
     if (subjects.isEmpty()) {
-      for (ObjectNode t : catalog.records("knowledge_trees"))
-        if (t.has("category") && !subjects.contains(t.path("subjectId").asText())) {
+      String targetProgram = profile.path("targetProgramId").asText("");
+      String category = targetProgram.isBlank() ? "" : ProfessionalCategories.classify(catalog.program(targetProgram));
+      for (ObjectNode t : catalog.records("knowledge_trees")) {
+        boolean shared = t.path("scope").asText().equals("discipline");
+        boolean selected = shared ? !category.isBlank() && t.path("discipline").asText().equals(category)
+            : t.has("category") && !t.path("category").asText().equals("professional");
+        if (selected && !subjects.contains(t.path("subjectId").asText())) {
           subjects.add(t.path("subjectId").asText());
           weights.put(t.path("subjectId").asText(), 1.0);
         }
+      }
     }
     require(!subjects.isEmpty(), "没有可用于学习规划的课程资料");
     ArrayNode tasks = arr();

@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { globalSearchApi, type BizType, type ResourceDetail } from '../api/global-search';
 import { searchReturnPath, searchResultRoute } from '../domain/search-routes';
 import { ApiError } from '../api/client';
+import { readTargetProgram } from '../domain/target-program';
+import { useAppStore } from '../stores/app';
 
 const route = useRoute();
-const type = route.meta.bizType as BizType;
+const app = useAppStore();
+const type = computed(() => route.meta.bizType as BizType);
 const labels: Record<BizType, string> = {
   QUESTION: '题目详情',
   COURSE: '课程详情',
@@ -25,16 +28,30 @@ const detail = ref<ResourceDetail | null>(null),
   busy = ref(true),
   error = ref('');
 const data = computed(() => detail.value?.data ?? {});
+const selectionError = ref('');
+const targetProgram = computed(() => {
+  if (type.value !== 'MAJOR') return null;
+  const program = readTargetProgram(data.value);
+  return program?.id === detail.value?.bizId ? program : null;
+});
+const isCurrentTarget = computed(
+  () => !!targetProgram.value && app.major?.programId === targetProgram.value.id,
+);
 const back = computed(() => searchReturnPath(route.query.returnTo));
 const moduleTarget = computed(() =>
-  type === 'QUESTION'
+  type.value === 'QUESTION'
     ? { path: '/practice', query: { questionId: String(route.params.id) } }
-    : modulePaths[type],
+    : type.value === 'COURSE'
+      ? route.params.source === 'subjects'
+        ? '/professional-courses'
+        : '/public-courses'
+      : modulePaths[type.value],
 );
 const title = computed(
-  () => field('title') || field('name') || field('programName') || field('stem') || labels[type],
+  () =>
+    field('title') || field('name') || field('programName') || field('stem') || labels[type.value],
 );
-const controller = new AbortController();
+let controller = new AbortController();
 function field(key: string): string {
   const value = data.value[key];
   return value === null || value === undefined
@@ -52,24 +69,45 @@ function rows(key: string): Record<string, unknown>[] {
     : [];
 }
 async function load() {
+  controller.abort();
+  const request = new AbortController();
+  controller = request;
   busy.value = true;
   error.value = '';
+  detail.value = null;
+  selectionError.value = '';
   try {
     detail.value = await globalSearchApi.detail(
-      type,
+      type.value,
       String(route.params.id),
       String(route.params.source ?? ''),
       String(route.params.schoolId ?? ''),
-      controller.signal,
+      request.signal,
     );
   } catch (failure) {
-    if (!controller.signal.aborted)
+    if (!request.signal.aborted)
       error.value = failure instanceof ApiError ? failure.message : '详情加载失败，请稍后重试';
   } finally {
-    if (!controller.signal.aborted) busy.value = false;
+    if (!request.signal.aborted) busy.value = false;
   }
 }
-onMounted(load);
+async function selectTarget() {
+  const program = targetProgram.value;
+  if (!program || app.targetSaving || isCurrentTarget.value) return;
+  selectionError.value = '';
+  try {
+    await app.selectTargetProgram(program);
+    app.notify(`已将「${program.schoolName} · ${program.programName}」设为目标报考专业`);
+  } catch (error) {
+    if (targetProgram.value?.id === program.id)
+      selectionError.value = error instanceof Error ? error.message : '保存失败，请重试';
+  }
+}
+watch(
+  () => [route.meta.bizType, route.params.id, route.params.schoolId, route.params.source],
+  load,
+  { immediate: true },
+);
 onBeforeUnmount(() => controller.abort());
 </script>
 
@@ -155,6 +193,31 @@ onBeforeUnmount(() => controller.abort());
             }"
             >{{ field('schoolName') }} →</RouterLink
           >
+          <div v-if="targetProgram" class="target-program-actions">
+            <button
+              class="btn"
+              :disabled="app.targetSaving || isCurrentTarget"
+              @click="selectTarget"
+            >
+              {{
+                app.targetSaving
+                  ? '正在保存…'
+                  : isCurrentTarget
+                    ? '已设为目标报考专业'
+                    : '设为目标报考专业'
+              }}
+            </button>
+            <RouterLink v-if="isCurrentTarget" to="/profile">查看个人主页 →</RouterLink>
+            <RouterLink v-if="isCurrentTarget" to="/professional-courses"
+              >查看专业课知识体系 →</RouterLink
+            >
+          </div>
+          <p v-if="isCurrentTarget" class="muted" role="status">
+            已保存到账号，个人主页和专业课将使用这个院校专业。
+          </p>
+          <p v-if="selectionError" class="target-program-error" role="alert">
+            {{ selectionError }}
+          </p>
           <dl class="major-facts">
             <div
               v-for="entry in [
@@ -263,6 +326,16 @@ onBeforeUnmount(() => controller.abort());
 .resource-action {
   display: inline-block;
   margin-top: 20px;
+}
+.target-program-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+.target-program-error {
+  color: #b91c1c;
 }
 @media (max-width: 600px) {
   .major-facts {
