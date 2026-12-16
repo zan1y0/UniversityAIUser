@@ -1,5 +1,5 @@
 /**
- * 文件说明：每日学习统计定时任务入口，负责按配置 Cron 触发、记录起止日志并委托业务服务执行统计。
+ * 文件说明：每日学习统计任务入口，负责记录起止日志并委托业务服务执行统计，由 Quartz Job 触发。
  */
 package com.kaoyan.ai.task;
 
@@ -11,14 +11,15 @@ import java.time.ZonedDateTime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * 每日学习统计定时任务。
+ * 每日学习统计任务入口。
  *
- * <p>默认每天凌晨 2:00 统计前一天；Cron 和时区都来自配置，不硬编码在业务逻辑中。
- * 只负责触发和日志，SQL 与聚合逻辑在 {@link LearningStatisticsService}。</p>
+ * <p>默认每天凌晨 2:00 统计前一天；Cron 和时区由
+ * {@link com.kaoyan.ai.infrastructure.task.LearningStatisticsQuartzConfiguration}
+ * 注册为 Quartz CronTrigger，本类不再使用 Spring {@code @Scheduled}，
+ * 只负责触发时的日志和异常兜底，SQL 与聚合逻辑在 {@link LearningStatisticsService}。</p>
  *
  * <p>多实例说明：不依赖本机内存锁，执行权由数据库 {@code scheduled_task_runs}
  * 的 {@code (task_name, run_date)} 主键抢占；同一时刻只有一个实例能跑同一天，
@@ -48,15 +49,12 @@ public class DailyLearningStatisticsTask {
   }
 
   /**
-   * 每天按配置的 Cron 统计前一天。
+   * 由 Quartz 按配置的 Cron 触发，统计前一天。
    *
    * <p>任务异常只记录日志并交给下一次重跑，不向调度线程继续抛出，避免影响调度器；
    * 失败状态已由服务写入 {@code scheduled_task_runs}。</p>
    */
-  @Scheduled(
-      cron = "${app.task.learning-statistics.cron:0 0 2 * * ?}",
-      zone = "${app.task.learning-statistics.zone:Asia/Shanghai}")
-  public void runDaily() { // 每天按配置的 Cron 统计前一天。
+  public void runDaily() { // 由 Quartz 触发，统计前一天的学习数据。
     LocalDate date = service.previousDay();
     log.info(
         "每日学习统计任务开始：触发时间={}，时区={}，统计日期={}",
@@ -86,7 +84,8 @@ public class DailyLearningStatisticsTask {
   /**
    * 手动触发指定日期统计，供测试、运维补跑或接口调用。
    *
-   * <p>与定时触发共用同一套幂等和抢占逻辑，重复调用不会产生重复数据。</p>
+   * <p>与 Quartz 定时触发共用同一套幂等和抢占逻辑，重复调用不会产生重复数据；
+   * 停机期间错过的日期也通过本方法补跑。</p>
    *
    * @param date 统计日期
    * @return 本次执行结果

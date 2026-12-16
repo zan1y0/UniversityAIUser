@@ -76,6 +76,17 @@ spring:
       max-request-size: 11MB
   jackson:
     time-zone: UTC
+  # Spring 定时任务线程池：其余 @Scheduled 轮询不再共用默认的单线程，避免慢任务阻塞秒级轮询。
+  task:
+    scheduling:
+      pool:
+        size: ${APP_TASK_SCHEDULING_POOL_SIZE:4}
+  # Quartz 调度：每日学习统计由 CronTrigger 触发；默认内存 JobStore，幂等与补跑仍由 scheduled_task_runs 保证。
+  quartz:
+    job-store-type: ${APP_QUARTZ_JOB_STORE_TYPE:memory}
+    scheduler-name: kaoyan-ai-scheduler
+    properties:
+      "[org.quartz.threadPool.threadCount]": ${APP_QUARTZ_THREAD_COUNT:5}
 server:
   address: 127.0.0.1
   port: ${SERVER_PORT:8080}
@@ -129,7 +140,7 @@ app:
       engine: ${APP_ANALYTICS_FEATURE_ENGINE:local}
       interval-ms: ${APP_ANALYTICS_FEATURE_INTERVAL_MS:60000}
       initial-delay-ms: ${APP_ANALYTICS_FEATURE_INITIAL_DELAY_MS:30000}
-  # 系统固定定时任务：每日学习统计（每天按配置 Cron 统计前一天）。
+  # 系统固定定时任务：每日学习统计（Quartz CronTrigger 按配置 Cron 统计前一天）。
   task:
     learning-statistics:
       enabled: ${APP_TASK_LEARNING_STATISTICS_ENABLED:true}
