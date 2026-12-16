@@ -3,17 +3,17 @@
  */
 package com.kaoyan.ai.service.dispatch;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
-import com.kaoyan.ai.common.*;
+import com.kaoyan.ai.common.exception.ApiException;
 import com.kaoyan.ai.infrastructure.ai.ModelGateway;
 import com.kaoyan.ai.infrastructure.storage.FileService;
-import com.kaoyan.ai.persistence.repository.RecordRepository;
+import com.kaoyan.ai.repository.record.RecordRepository;
 import com.kaoyan.ai.service.analytics.AnalyticsService;
 import com.kaoyan.ai.service.analytics.KnowledgeTracingService;
-import com.kaoyan.ai.service.avatar.AvatarService;
+import com.kaoyan.ai.service.profile.AvatarService;
 import com.kaoyan.ai.service.catalog.CatalogService;
 import com.kaoyan.ai.service.exam.ExamService;
 import com.kaoyan.ai.service.interview.InterviewService;

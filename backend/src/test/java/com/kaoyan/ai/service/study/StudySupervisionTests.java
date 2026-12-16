@@ -3,16 +3,16 @@
  */
 package com.kaoyan.ai.service.study;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kaoyan.ai.KaoyanAiApplication;
-import com.kaoyan.ai.persistence.entity.UserAccount;
-import com.kaoyan.ai.persistence.repository.RecordRepository;
-import com.kaoyan.ai.persistence.repository.UserAccountRepository;
+import com.kaoyan.ai.model.auth.data.UserAccount;
+import com.kaoyan.ai.repository.record.RecordRepository;
+import com.kaoyan.ai.repository.auth.UserAccountRepository;
 import jakarta.servlet.http.Cookie;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
@@ -30,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 学习模式持久化、提醒去重、专注计时及任务完成联动的测试，验证正常流程、关键边界及回归行为。
  * <p>调用方式：由接口执行器、Controller 或其他业务组件调用；带权限、事务和调度注解的方法以对应注解为执行边界。</p>
- * <p>主要协作依赖：{@code ReminderService scheduler}；{@code MockMvc mvc}；{@code UserAccountRepository users}；{@code RecordRepository db}；{@code StudySupervisionService study}；{@code Instant at}；{@code com.kaoyan.ai.persistence.mapper.IdentityMapper identities}。</p>
+ * <p>主要协作依赖：{@code ReminderService scheduler}；{@code MockMvc mvc}；{@code UserAccountRepository users}；{@code RecordRepository db}；{@code StudySupervisionService study}；{@code Instant at}；{@code com.kaoyan.ai.mapper.auth.IdentityMapper identities}。</p>
  */
 @SpringBootTest(classes = KaoyanAiApplication.class, properties = {
     "spring.datasource.url=jdbc:h2:mem:study_supervision;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
@@ -67,7 +67,7 @@ class StudySupervisionTests {
                 "scheduledDate", today().toString(), "completedAt", null, "version", 1))));
   }
 
-  @Autowired com.kaoyan.ai.persistence.mapper.IdentityMapper identities;
+  @Autowired com.kaoyan.ai.mapper.auth.IdentityMapper identities;
 
   /**
    * 创建或查找单个测试账号并设置所需角色或口令。

@@ -3,11 +3,11 @@
  */
 package com.kaoyan.ai;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.kaoyan.ai.persistence.repository.ProgramQueryRepository;
-import com.kaoyan.ai.persistence.repository.RecordRepository;
+import com.kaoyan.ai.repository.catalog.ProgramQueryRepository;
+import com.kaoyan.ai.repository.record.RecordRepository;
 import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -38,7 +38,7 @@ class ProgramQueryMysqlTests {
    */
   @Configuration(proxyBeanMethods = false)
   @EnableAutoConfiguration
-  @MapperScan("com.kaoyan.ai.persistence.mapper")
+  @MapperScan("com.kaoyan.ai.mapper")
   @Import({ProgramQueryRepository.class, RecordRepository.class})
   static class Config {}
 
@@ -57,7 +57,7 @@ class ProgramQueryMysqlTests {
     parameters.put("offset", 0L);
     for (String method : java.util.List.of("count", "page")) {
       var bound = sessions.getConfiguration().getMappedStatement(
-          "com.kaoyan.ai.persistence.mapper.ProgramQueryMapper." + method).getBoundSql(parameters);
+          "com.kaoyan.ai.mapper.catalog.ProgramQueryMapper." + method).getBoundSql(parameters);
       Object[] args = bound.getParameterMappings().stream()
           .map(mapping -> parameters.get(mapping.getProperty())).toArray();
       var plan = jdbc.queryForList("EXPLAIN " + bound.getSql(), args);
@@ -135,6 +135,7 @@ class ProgramQueryMysqlTests {
     records.create("programs", noSchoolId, "public", obj("id", noSchoolId, "year", 2099, "major", major));
 
     assertEquals(2, queries.search(obj("year", 2099, "school", "东南大学")).path("total").asInt());
+    assertEquals(1, queries.search(obj("year", 2099, "school", "东南大学", "schoolExact", true)).path("total").asInt());
     assertEquals(3, queries.search(obj("year", 2099, "school", "大学")).path("total").asInt());
     assertEquals(2, queries.search(obj("year", 2099, "school", "东南")).path("total").asInt());
     assertEquals(0, queries.search(obj("year", 2099, "school", "北京大学")).path("total").asInt());

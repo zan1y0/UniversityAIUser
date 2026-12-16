@@ -4,7 +4,7 @@ import AppIcon from '../components/AppIcon.vue';
 import { execute, waitJob } from '../api/contract';
 import { ApiError } from '../api/client';
 import type { Explanation, KnowledgeNode, Question, Subject } from '../api/generated';
-import { apiDiscipline, majorLabel } from '../domain/majors';
+import { apiDiscipline, majorLabel, majors } from '../domain/majors';
 import { useAppStore } from '../stores/app';
 
 const app = useAppStore();
@@ -24,6 +24,7 @@ const explaining = ref('');
 const busy = ref(false);
 const errorText = ref('');
 const notice = ref('');
+let contentRequest = 0;
 
 const activeSubject = computed(() => subjects.value.find((s) => s.id === subjectId.value) ?? null);
 const roots = computed(() => nodes.value.filter((n) => n.depth === 0));
@@ -55,6 +56,8 @@ function toggle(id: string) {
 
 async function loadSubjects() {
   if (!programId.value) return;
+  if (!majors.some((item) => item.key === choice.value?.discipline)) return;
+  const request = ++contentRequest;
   busy.value = true;
   errorText.value = '';
   try {
@@ -65,6 +68,7 @@ async function loadSubjects() {
         year: Number(year.value),
       },
     });
+    if (request !== contentRequest) return;
     subjects.value = list.items;
     const first = list.items[0];
     if (first) {
@@ -75,32 +79,41 @@ async function loadSubjects() {
       questions.value = [];
     }
   } catch (error) {
+    if (request !== contentRequest) return;
     errorText.value = msg(error, '学科配置读取失败，请确认个人主页里选择的院校专业仍然有效');
   } finally {
-    busy.value = false;
+    if (request === contentRequest) busy.value = false;
   }
 }
 
 async function loadDetail() {
   if (!subjectId.value) return;
+  const request = ++contentRequest;
+  const selected = subjectId.value;
   busy.value = true;
+  nodes.value = [];
+  questions.value = [];
+  editions.value = '';
   errorText.value = '';
   expanded.value = new Set();
   explanations.value = {};
   try {
     const tree = (await execute('op032', {
-      query: { subjectId: subjectId.value },
+      query: { subjectId: selected },
     })) as unknown as { nodes: KnowledgeNode[]; edition?: string };
+    if (request !== contentRequest) return;
     nodes.value = tree.nodes;
     editions.value = tree.edition ?? '';
     const page = await execute('op034', {
-      query: { subjectId: subjectId.value, page: 1, pageSize: 8 },
+      query: { subjectId: selected, page: 1, pageSize: 8 },
     });
+    if (request !== contentRequest) return;
     questions.value = page.items;
   } catch (error) {
+    if (request !== contentRequest) return;
     errorText.value = msg(error, '知识体系或真题读取失败，请稍后重试');
   } finally {
-    busy.value = false;
+    if (request === contentRequest) busy.value = false;
   }
 }
 
@@ -131,6 +144,8 @@ async function explainQuestion(question: Question) {
 watch(
   [programId, discipline, year],
   () => {
+    contentRequest++;
+    busy.value = false;
     reset();
     if (programId.value) void loadSubjects();
   },
@@ -167,12 +182,30 @@ watch(
   <template v-else>
     <p v-if="errorText" class="dash-error">{{ errorText }}</p>
 
+    <section v-if="!busy && !errorText && !subjects.length" class="card">
+      <div class="dash-empty">
+        <h3>该院校专业暂未配置专业课知识体系</h3>
+        <p>{{ choice?.schoolName }} · {{ choice?.programName }} · {{ year }} 年</p>
+        <p>报考专业已选定，课程、参考书和知识点需按该专业补充后展示。</p>
+      </div>
+    </section>
+
+    <section v-if="subjects.length" class="card">
+      <label class="field">
+        <span>专业课科目</span>
+        <select v-model="subjectId" :disabled="busy" @change="loadDetail">
+          <option v-for="item in subjects" :key="item.id" :value="item.id">{{ item.name }}</option>
+        </select>
+      </label>
+      <p v-if="!busy && !nodes.length" class="muted small">该科目暂未配置知识点。</p>
+    </section>
+
     <section v-if="nodes.length" class="card">
       <div class="card-heading">
         <h2>知识体系</h2>
         <div class="head-actions">
           <span class="muted small">{{ activeSubject?.name }} · {{ nodes.length }} 个知识点</span>
-          <RouterLink to="/profile" class="btn secondary">切换科目</RouterLink>
+          <RouterLink to="/profile" class="btn secondary">更换报考专业</RouterLink>
         </div>
       </div>
       <p class="collapse-hint">点章节展开，再点一次收起。</p>
@@ -198,7 +231,7 @@ watch(
       </div>
     </section>
 
-<section v-if="questions.length" class="card">
+    <section v-if="questions.length" class="card">
       <div class="card-heading">
         <h2>历年真题</h2>
         <span class="muted small">{{ notice || `${questions.length} 道` }}</span>

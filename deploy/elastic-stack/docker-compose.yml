@@ -1,0 +1,79 @@
+name: kaoyan-elastic
+
+# 本地 Elastic Stack 9.5.7。配置/数据命名卷已在迁移时从旧 D:\Elastic 安装预置，
+# 以保留索引、证书和 elastic 用户密码。
+# 启动：docker compose -f deploy/elastic-stack/docker-compose.yml --env-file .local-data/docker-elastic/stack.env up -d
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.7
+    container_name: kaoyan-elasticsearch
+    hostname: elasticsearch
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      ES_JAVA_OPTS: ${ES_JAVA_OPTS:--Xms1g -Xmx1g}
+      ELASTIC_PASSWORD: ${ES_PASSWORD:?ES_PASSWORD is required in .local-data/docker-elastic/stack.env}
+    ports:
+      - "127.0.0.1:9200:9200"
+      - "127.0.0.1:9300:9300"
+    volumes:
+      - es-config:/usr/share/elasticsearch/config
+      - es-data:/usr/share/elasticsearch/data
+    networks:
+      - elastic
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS --cacert /usr/share/elasticsearch/config/certs/http_ca.crt -u "elastic:$${ELASTIC_PASSWORD}" https://127.0.0.1:9200/_cluster/health >/dev/null
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 45s
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.5.7
+    container_name: kaoyan-kibana
+    hostname: kibana
+    restart: unless-stopped
+    environment:
+      SERVER_HOST: 0.0.0.0
+      ELASTICSEARCH_HOSTS: https://elasticsearch:9200
+      # Kibana 9.5 禁止用 elastic 超级用户直连，使用 elastic/kibana 服务账号令牌。
+      ELASTICSEARCH_SERVICEACCOUNTTOKEN: ${KIBANA_SERVICE_ACCOUNT_TOKEN:?KIBANA_SERVICE_ACCOUNT_TOKEN is required in .local-data/docker-elastic/stack.env}
+      ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES: /usr/share/kibana/config/certs/http_ca.crt
+      ELASTICSEARCH_SSL_VERIFICATIONMODE: certificate
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_ENCRYPTED_SAVED_OBJECTS_KEY:?KIBANA_ENCRYPTED_SAVED_OBJECTS_KEY is required}
+      XPACK_REPORTING_ENCRYPTIONKEY: ${KIBANA_REPORTING_KEY:?KIBANA_REPORTING_KEY is required}
+      XPACK_SECURITY_ENCRYPTIONKEY: ${KIBANA_SECURITY_KEY:?KIBANA_SECURITY_KEY is required}
+    ports:
+      - "127.0.0.1:5601:5601"
+    volumes:
+      - kibana-data:/usr/share/kibana/data
+      - ../../.local-data/docker-elastic/certs:/usr/share/kibana/config/certs:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - elastic
+    healthcheck:
+      test:
+        - CMD
+        - /usr/share/kibana/node/default/bin/node
+        - -e
+        - "require('http').get('http://127.0.0.1:5601/api/status',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 45s
+
+networks:
+  elastic:
+    name: kaoyan-elastic
+
+volumes:
+  es-config:
+    name: kaoyan-elasticsearch-config
+  es-data:
+    name: kaoyan-elasticsearch-data
+  kibana-data:
+    name: kaoyan-kibana-data

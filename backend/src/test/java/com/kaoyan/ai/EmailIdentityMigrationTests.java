@@ -3,7 +3,7 @@
  */
 package com.kaoyan.ai;
 
-import static com.kaoyan.ai.common.Jsons.id;
+import static com.kaoyan.ai.common.util.Jsons.id;
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.flywaydb.core.Flyway;

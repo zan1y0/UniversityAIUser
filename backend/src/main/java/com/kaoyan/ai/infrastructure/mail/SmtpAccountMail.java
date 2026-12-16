@@ -3,7 +3,7 @@
  */
 package com.kaoyan.ai.infrastructure.mail;
 
-import com.kaoyan.ai.common.ApiException;
+import com.kaoyan.ai.common.exception.ApiException;
 import com.kaoyan.ai.service.auth.AccountMail;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

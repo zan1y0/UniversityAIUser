@@ -3,7 +3,9 @@
  */
 package com.kaoyan.ai.infrastructure.ai;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import com.kaoyan.ai.service.analytics.impl.KnowledgeTracingServiceImpl;
+
+import static com.kaoyan.ai.common.util.Jsons.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -12,8 +14,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.kaoyan.ai.persistence.mapper.TeachingMapper;
-import com.kaoyan.ai.persistence.repository.PredictionResultRepository;
+import com.kaoyan.ai.mapper.teaching.TeachingMapper;
+import com.kaoyan.ai.repository.analytics.PredictionResultRepository;
 import com.kaoyan.ai.service.analytics.KnowledgeTracingService;
 import com.kaoyan.ai.service.analytics.TrainingSequenceService;
 import com.kaoyan.ai.service.catalog.CatalogService;
@@ -101,7 +103,7 @@ class MasteryContractTests {
     when(predictor.version()).thenReturn("kt-gkt-v1");
     when(predictor.predict(any())).thenReturn(Optional.of(output()));
     when(sequence.sequence(anyString(), eq(subject), any(Instant.class))).thenReturn(List.of(row(false)));
-    return new KnowledgeTracingService(catalog, sequence, predictor, new RuleMasteryPredictor(),
+    return new KnowledgeTracingServiceImpl(catalog, sequence, predictor, new RuleMasteryPredictor(),
         mock(PredictionResultRepository.class), mock(TeachingMapper.class));
   }
 

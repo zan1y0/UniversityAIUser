@@ -3,12 +3,12 @@
  */
 package com.kaoyan.ai.infrastructure.ai;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
-import com.kaoyan.ai.api.contract.ContractRegistry;
-import com.kaoyan.ai.common.*;
+import com.kaoyan.ai.web.contract.ContractRegistry;
+import com.kaoyan.ai.common.exception.ApiException;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;

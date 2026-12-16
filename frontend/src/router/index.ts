@@ -178,6 +178,41 @@ const router = createRouter({
     { path: '/dashboard', component: () => import('../views/DashboardLiveView.vue') },
     { path: '/companion', component: () => import('../views/CompanionLiveView.vue') },
     { path: '/schools', component: () => import('../views/SchoolsLiveView.vue') },
+    {
+      path: '/search',
+      component: () => import('../views/SearchView.vue'),
+      meta: { title: '全局搜索' },
+    },
+    {
+      path: '/practice/questions/:id',
+      name: 'question-detail',
+      component: () => import('../views/SearchResourceView.vue'),
+      meta: { title: '题目详情', bizType: 'QUESTION' },
+    },
+    {
+      path: '/courses/:source/:id',
+      name: 'course-detail',
+      component: () => import('../views/SearchResourceView.vue'),
+      meta: { title: '课程详情', bizType: 'COURSE' },
+    },
+    {
+      path: '/news/articles/:id',
+      name: 'article-detail',
+      component: () => import('../views/SearchResourceView.vue'),
+      meta: { title: '文章详情', bizType: 'ARTICLE' },
+    },
+    {
+      path: '/schools/:id',
+      name: 'school-detail',
+      component: () => import('../views/SearchResourceView.vue'),
+      meta: { title: '学校详情', bizType: 'SCHOOL' },
+    },
+    {
+      path: '/schools/:schoolId/majors/:id',
+      name: 'major-detail',
+      component: () => import('../views/SearchResourceView.vue'),
+      meta: { title: '专业详情', bizType: 'MAJOR' },
+    },
     { path: '/public-courses', component: () => import('../views/PublicCoursesLiveView.vue') },
     {
       path: '/professional-courses',

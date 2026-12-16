@@ -3,8 +3,8 @@
  */
 package com.kaoyan.ai.persistence.migration;
 
-import static com.kaoyan.ai.common.Jsons.id;
-import static com.kaoyan.ai.common.Jsons.obj;
+import static com.kaoyan.ai.common.util.Jsons.id;
+import static com.kaoyan.ai.common.util.Jsons.obj;
 
 import com.kaoyan.ai.service.teaching.TeachingNotice;
 import java.sql.Connection;

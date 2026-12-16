@@ -3,13 +3,13 @@
  */
 package com.kaoyan.ai.infrastructure.bootstrap;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
-import com.kaoyan.ai.persistence.entity.UserAccount;
-import com.kaoyan.ai.persistence.repository.RecordRepository;
-import com.kaoyan.ai.persistence.repository.UserAccountRepository;
+import com.kaoyan.ai.model.auth.data.UserAccount;
+import com.kaoyan.ai.repository.record.RecordRepository;
+import com.kaoyan.ai.repository.auth.UserAccountRepository;
 import java.nio.file.*;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 明确标注为本地联调样例，不伪造真实院校招生信息或历年真题。
  * 本地开发种子数据初始化器，按开关准备演示账号及学习数据，校验本地密码配置。
- * <p>主要协作依赖：{@code RecordRepository db}；{@code UserAccountRepository accounts}；{@code com.kaoyan.ai.persistence.mapper.IdentityMapper identities}。</p>
+ * <p>主要协作依赖：{@code RecordRepository db}；{@code UserAccountRepository accounts}；{@code com.kaoyan.ai.mapper.auth.IdentityMapper identities}。</p>
  */
 @Component
 public class LocalDataInitializer implements ApplicationRunner {
@@ -38,7 +38,7 @@ public class LocalDataInitializer implements ApplicationRunner {
   private final boolean seed;
   private final String studentPassword;
   private final UserAccountRepository accounts;
-  private final com.kaoyan.ai.persistence.mapper.IdentityMapper identities;
+  private final com.kaoyan.ai.mapper.auth.IdentityMapper identities;
 
   /**
    * 创建LocalDataInitializer实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
@@ -53,7 +53,7 @@ public class LocalDataInitializer implements ApplicationRunner {
       RecordRepository db,
       @Value("${app.seed-local:false}") boolean seed,
       @Value("${app.local-student-password:}") String studentPassword,
-      UserAccountRepository accounts, com.kaoyan.ai.persistence.mapper.IdentityMapper identities) { // 初始化LocalDataInitializer，保存依赖或初始数据。
+      UserAccountRepository accounts, com.kaoyan.ai.mapper.auth.IdentityMapper identities) { // 初始化LocalDataInitializer，保存依赖或初始数据。
     this.db = db;
     this.seed = seed;
     this.studentPassword = studentPassword;

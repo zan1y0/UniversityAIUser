@@ -6,7 +6,7 @@ import type { Conversation, QaMessage, QaMessageInput, Subject } from '../api/ge
 import { useAppStore } from '../stores/app';
 import { useSpeech } from '../composables/useSpeech';
 import AppIcon from '../components/AppIcon.vue';
-import { apiDiscipline } from '../domain/majors';
+import { apiDiscipline, majors } from '../domain/majors';
 
 const app = useAppStore();
 const choice = computed(() => app.major);
@@ -53,6 +53,7 @@ function msg(error: unknown, fallback: string): string {
 
 async function loadSubjects() {
   if (!programId.value) return;
+  if (!majors.some((item) => item.key === choice.value?.discipline)) return;
   loadingSubjects.value = true;
   errorText.value = '';
   try {

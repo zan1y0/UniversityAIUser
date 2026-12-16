@@ -99,3 +99,6 @@ output/
 **/dependency-reduced-pom.xml
 frontend/test-results-*/
 .build-tmp/
+
+# 本机前端审计草稿与登录态（含 Cookie 令牌，不入库）
+frontend/.audit/

@@ -3,7 +3,7 @@
  */
 package com.kaoyan.ai.service.teaching;
 
-import static com.kaoyan.ai.common.Jsons.ZONE;
+import static com.kaoyan.ai.common.util.Jsons.ZONE;
 
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;

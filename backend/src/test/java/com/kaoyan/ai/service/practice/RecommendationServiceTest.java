@@ -3,11 +3,11 @@
  */
 package com.kaoyan.ai.service.practice;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.kaoyan.ai.persistence.repository.RecordRepository;
+import com.kaoyan.ai.repository.record.RecordRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -160,7 +160,7 @@ class RecommendationServiceTest {
 
   @Test
   void replayedOrOlderSnapshotCannotOverwriteRevision() { // 验证重放或旧快照不能覆盖较新的推荐版本。
-    var consumer = new com.kaoyan.ai.infrastructure.learning.RecommendationStateConsumer(db);
+    var consumer = new com.kaoyan.ai.infrastructure.messaging.kafka.RecommendationStateConsumer(db);
     ObjectNode newer = state("2", "medium", "a2", "升级");
     newer.put("userId", user);
     newer.put("revision", 2);
@@ -171,7 +171,7 @@ class RecommendationServiceTest {
     older.put("updatedAt", "2030-01-01T00:00:00Z");
     consumer.apply(older);
     consumer.apply(newer);
-    String key = com.kaoyan.ai.infrastructure.learning.RecommendationStateConsumer.stateId(user, "sub-test", "leaf-test", "singleChoice");
+    String key = com.kaoyan.ai.infrastructure.messaging.kafka.RecommendationStateConsumer.stateId(user, "sub-test", "leaf-test", "singleChoice");
     assertEquals("medium", db.get("recommendation_state", key, user).path("targetDifficulty").asText());
   }
 }

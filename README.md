@@ -9,6 +9,8 @@
 | `frontend/` | Vue 3、TypeScript、Vite、Pinia，独立 npm 工程 |
 | `backend/` | Java 17、Spring Boot 3.3.5、MyBatis、Flyway，独立 Maven 工程 |
 | `flink/` | 行为画像和学习推荐，独立 Maven 作业 |
+| `model-serving/` | 知识追踪推理服务（FastAPI + PyTorch），独立 Python 工程 |
+| `model-training/` | 训练、评估与实验脚本；权重产物在 `outputs/checkpoints/`（不入 Git） |
 | `database/` | MySQL 初始化、模型、题库数据、PostgreSQL/pgvector 验证脚本 |
 | `deploy/` | 生产环境模板、部署及 Nginx 管理脚本 |
 | `contracts/`、`apifox/` | API 契约和请求集合 |
@@ -19,7 +21,7 @@
 
 ## 环境要求
 
-JDK 17、Maven 3.9、Node.js 22.12 或以上、npm。快速开发使用 H2；MySQL 模式需要 MySQL 8。Redis、RabbitMQ、Kafka/Flink、Elasticsearch 按功能和配置启用。Python 工具按实际导入依赖安装。
+JDK 17、Maven 3.9、Node.js 22.12 或以上、npm。快速开发使用 H2；MySQL 模式需要 MySQL 8。Redis、RabbitMQ、Kafka/Flink、Elasticsearch 按功能和配置启用。模型推理服务需要 Python 3.10 与 CPU 版 PyTorch，依赖见 `model-serving/requirements.txt`；其余 Python 工具按实际导入依赖安装。
 
 ## 前端启动与构建
 
@@ -56,6 +58,19 @@ java -jar target/kaoyan-ai-server-0.0.1-SNAPSHOT.jar --spring.profiles.active=my
 ```
 
 接口入口为 `/api/v1`，CSRF 获取接口为 `GET /api/v1/session/csrf`。站内消息实时通道为 `ws(s)://<host>/api/v1/ws`（STOMP），握手复用浏览器 Cookie；协议、部署与回退见 [实时聊天WebSocket重构](docs/实时聊天WebSocket重构.md)。回归结果及外部服务验证边界见迁移记录。
+
+逻辑回归、规则等轻量能力与 `ai-mode-b-mysql.md` 一致；真实推理、缺省字段和无作答时的空值语义见 [模型服务接口契约与后端实现清单](docs/模型服务接口契约与后端实现清单.md)。后端降级、版本登记与回滚约束见 [模型训练后端接入说明](docs/模型训练后端接入说明.md)，模型权重落位、默认版本选择和本地验证结果见 [模型文件落地与本地运行](docs/模型文件落地与本地运行.md)。
+
+## 模型服务启动
+
+在已装好 PyTorch 的 Python 环境中：
+
+```powershell
+pip install -r model-serving/requirements.txt
+pwsh -File scripts/start-demo.ps1   # 或单独：cd model-serving; python -m uvicorn app.main:app --port 8100
+```
+
+模型服务默认监听 `127.0.0.1:8100`，读取 `model-training/outputs/checkpoints/dkt_b_noid100.pt`，`/health` 自报 `modelVersion=kt-dkt-noid-v1`；后端 `AI_KT_MODEL_VERSION` 必须与之相同，否则静默降级为规则版本。权重被 `.gitignore` 忽略，clone 后需从交付包放回 `model-training/outputs/checkpoints/`。
 
 ## 部署
 

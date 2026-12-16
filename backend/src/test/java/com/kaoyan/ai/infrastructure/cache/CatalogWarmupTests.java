@@ -6,8 +6,8 @@ package com.kaoyan.ai.infrastructure.cache;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-import com.kaoyan.ai.persistence.mybatis.QueryCacheInterceptor;
-import com.kaoyan.ai.persistence.repository.RecordRepository;
+import com.kaoyan.ai.infrastructure.mybatis.interceptor.QueryCacheInterceptor;
+import com.kaoyan.ai.repository.record.RecordRepository;
 import java.time.Duration;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.Test;

@@ -3,15 +3,15 @@
  */
 package com.kaoyan.ai;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.kaoyan.ai.api.contract.ContractRegistry;
-import com.kaoyan.ai.persistence.entity.UserAccount;
-import com.kaoyan.ai.persistence.mapper.RbacMapper;
-import com.kaoyan.ai.persistence.repository.UserAccountRepository;
+import com.kaoyan.ai.web.contract.ContractRegistry;
+import com.kaoyan.ai.model.auth.data.UserAccount;
+import com.kaoyan.ai.mapper.auth.RbacMapper;
+import com.kaoyan.ai.repository.auth.UserAccountRepository;
 import com.kaoyan.ai.service.exam.ExamDeadlineService;
 import com.kaoyan.ai.service.job.JobRecovery;
 import com.kaoyan.ai.service.job.JobWorker;
@@ -36,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 角色授权、撤销、师生关系、任务作业和跨用户访问限制的测试，验证正常流程、关键边界及回归行为。
  * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
- * <p>主要协作依赖：{@code JobRecovery recovery}；{@code JobWorker worker}；{@code ExamDeadlineService deadline}；{@code ReminderService reminder}；{@code PolicyImportService policy}；{@code MockMvc mvc}；{@code UserAccountRepository users}；{@code RbacMapper roles}；{@code com.kaoyan.ai.persistence.mapper.IdentityMapper identities}；{@code ContractRegistry contract}。</p>
+ * <p>主要协作依赖：{@code JobRecovery recovery}；{@code JobWorker worker}；{@code ExamDeadlineService deadline}；{@code ReminderService reminder}；{@code PolicyImportService policy}；{@code MockMvc mvc}；{@code UserAccountRepository users}；{@code RbacMapper roles}；{@code com.kaoyan.ai.mapper.auth.IdentityMapper identities}；{@code ContractRegistry contract}。</p>
  */
 @SpringBootTest(classes=KaoyanAiApplication.class,properties={
   "spring.datasource.url=jdbc:h2:mem:rbac;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
@@ -53,7 +53,7 @@ class RbacIntegrationTests {
   @Autowired MockMvc mvc;
   @Autowired UserAccountRepository users;
   @Autowired RbacMapper roles;
-  @Autowired com.kaoyan.ai.persistence.mapper.IdentityMapper identities;
+  @Autowired com.kaoyan.ai.mapper.auth.IdentityMapper identities;
   @Autowired ContractRegistry contract;
   private static final String PASSWORD="RbacTest2026!";
   private String student,other,teacher,anotherTeacher;

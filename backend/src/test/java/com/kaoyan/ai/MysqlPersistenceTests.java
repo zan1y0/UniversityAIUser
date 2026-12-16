@@ -3,12 +3,15 @@
  */
 package com.kaoyan.ai;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.kaoyan.ai.infrastructure.bootstrap.LocalDataInitializer;
-import com.kaoyan.ai.persistence.entity.UserAccount;
-import com.kaoyan.ai.persistence.repository.*;
+import com.kaoyan.ai.model.auth.data.UserAccount;
+import com.kaoyan.ai.repository.event.EventOutboxRepository;
+import com.kaoyan.ai.repository.idempotency.IdempotencyRepository;
+import com.kaoyan.ai.repository.record.RecordRepository;
+import com.kaoyan.ai.repository.auth.UserAccountRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;

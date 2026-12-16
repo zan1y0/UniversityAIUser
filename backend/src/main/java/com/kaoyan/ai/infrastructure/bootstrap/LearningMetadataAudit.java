@@ -3,7 +3,7 @@
  */
 package com.kaoyan.ai.infrastructure.bootstrap;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kaoyan.ai.service.catalog.CatalogService;

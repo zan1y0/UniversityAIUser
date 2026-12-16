@@ -3,15 +3,13 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import type { Program, Profile, ProfileInput } from '../api/generated';
-import { majors, majorLabel } from '../domain/majors';
-import { professionalCatalog } from '../data/professional-catalog';
+import { majorLabel, programDiscipline } from '../domain/majors';
 import type { MajorChoice } from '../domain/types';
 import { useAppStore } from '../stores/app';
 import { useCatalogStore } from '../stores/catalog';
 
 const app = useAppStore();
 const catalog = useCatalogStore();
-const discipline = ref(app.major?.discipline ?? '计算机');
 const year = ref(app.major?.year ?? 2026);
 // 左栏学校、右栏专业：先取当年学校名单，再按学校名筛该学校的专业。
 const schoolKeyword = ref('');
@@ -22,8 +20,11 @@ const total = ref(0);
 const page = ref(1);
 const PAGE_SIZE = 20;
 const busy = ref(false);
+const initializing = ref(true);
+let programRequest = 0;
+let schoolRequest = 0;
 const errorText = ref('');
-// 报考专业既写进会话缓存（本机立即生效），也写进账号档案（换标签页、换设备都能还原）。
+// 账号保存成功后再更新会话缓存，刷新主页时以账号档案为准。
 const availableYears = ref<number[]>([]);
 const profileDraft = ref<Omit<ProfileInput, 'targetProgramId' | 'version'> | null>(null);
 const profileVersion = ref<number | null>(null);
@@ -31,11 +32,6 @@ const saving = ref(false);
 const saveHint = ref('');
 
 const current = computed<MajorChoice | null>(() => app.major);
-const currentUnits = computed(() =>
-  current.value && !current.value.programId
-    ? professionalCatalog[current.value.discipline]?.units
-    : undefined,
-);
 const filteredSchools = computed(() => {
   const keyword = schoolKeyword.value.trim();
   return keyword ? schools.value.filter((name) => name.includes(keyword)) : schools.value;
@@ -43,8 +39,11 @@ const filteredSchools = computed(() => {
 const canLoadMore = computed(() => programs.value.length < total.value);
 
 async function loadSchools() {
+  const request = ++schoolRequest;
+  const requestedYear = Number(year.value);
   try {
-    const options = await execute('schoolOptions', { query: { year: Number(year.value) } });
+    const options = await execute('schoolOptions', { query: { year: requestedYear } });
+    if (request !== schoolRequest) return;
     schools.value = options.schools ?? [];
     availableYears.value = options.years ?? [];
     // 换年份后原先选中的学校可能不在名单里，清掉避免右栏空着还对不上。
@@ -56,16 +55,20 @@ async function loadSchools() {
     if (!schools.value.length)
       errorText.value = `后端没有返回 ${year.value} 年的学校名单，请刷新页面（Ctrl+F5）后重试。`;
   } catch (error) {
+    if (request !== schoolRequest) return;
     errorText.value = error instanceof ApiError ? error.message : '学校名单读取失败，请稍后重试';
   }
 }
 
 async function loadPrograms(reset = false) {
+  const request = ++programRequest;
   if (!school.value) {
     programs.value = [];
     total.value = 0;
+    busy.value = false;
     return;
   }
+  const requestedPage = reset ? 1 : page.value + 1;
   if (reset) {
     page.value = 1;
     programs.value = [];
@@ -78,16 +81,21 @@ async function loadPrograms(reset = false) {
       query: {
         year: Number(year.value),
         school: school.value,
-        page: page.value,
+        schoolExact: true,
+        page: requestedPage,
         pageSize: PAGE_SIZE,
       },
     });
-    programs.value = page.value === 1 ? result.items : [...programs.value, ...result.items];
+    if (request !== programRequest) return;
+    page.value = requestedPage;
+    programs.value = requestedPage === 1 ? result.items : [...programs.value, ...result.items];
     total.value = result.total;
   } catch (error) {
-    errorText.value = error instanceof ApiError ? error.message : '该校专业目录读取失败，请稍后重试';
+    if (request !== programRequest) return;
+    errorText.value =
+      error instanceof ApiError ? error.message : '该校专业目录读取失败，请稍后重试';
   } finally {
-    busy.value = false;
+    if (request === programRequest) busy.value = false;
   }
 }
 
@@ -97,7 +105,7 @@ function selectSchool(name: string) {
 }
 
 function loadMore() {
-  page.value += 1;
+  if (busy.value || !canLoadMore.value) return;
   void loadPrograms();
 }
 
@@ -107,19 +115,18 @@ function select(program: Program) {
 
 /** 选中项同时落到本机缓存和账号档案，账号保存失败时明确提示。 */
 async function chooseProgram(program: Program) {
-  applyChoice(program);
-  await persistTargetProgram(program.id);
-  app.notify(
-    saveHint.value || `已把报考专业设为「${program.programName}」并保存到账号，专业课学习只显示这一个专业`,
-  );
+  if (saving.value || initializing.value) return;
+  if (await persistTargetProgram(program.id)) {
+    applyChoice(program);
+    app.notify(`已将「${program.schoolName} · ${program.programName}」保存为报考专业`);
+  }
 }
 
 function applyChoice(program: Program) {
   school.value = program.schoolName;
   year.value = program.year;
-  discipline.value = disciplineOf(program);
   const choice: MajorChoice = {
-    discipline: discipline.value,
+    discipline: programDiscipline(program),
     label: program.programName,
     programId: program.id,
     schoolName: program.schoolName,
@@ -127,16 +134,6 @@ function applyChoice(program: Program) {
     year: program.year,
   };
   app.setMajor(choice);
-}
-
-/** 学科门类按专业名归类；识别不出来就保留用户当前选的门类。 */
-function disciplineOf(program: Program): string {
-  const text = `${program.major}${program.programName}`;
-  if (/医学|临床|护理|药学/.test(text)) return '医学';
-  if (/教育|心理/.test(text)) return '教育学';
-  if (/经济|管理|金融|会计|工商/.test(text)) return '经管';
-  if (/计算机|软件|电子信息|自动化|通信|人工智能|网络|数据/.test(text)) return '计算机';
-  return discipline.value;
 }
 
 function draftOf(profile: Profile): Omit<ProfileInput, 'targetProgramId' | 'version'> {
@@ -150,7 +147,7 @@ function draftOf(profile: Profile): Omit<ProfileInput, 'targetProgramId' | 'vers
 }
 
 async function readProfile(): Promise<Profile | null> {
-  const loaded = catalog.profile ?? (await catalog.loadProfile());
+  const loaded = await catalog.loadProfile();
   if (!loaded) return null;
   profileVersion.value = loaded.version;
   profileDraft.value = draftOf(loaded);
@@ -173,10 +170,13 @@ async function restoreChoice(programId: string) {
 }
 
 /** 把当前报考专业写进账号档案；版本冲突时先读最新档案再重试一次。 */
-async function persistTargetProgram(programId: string | null, retried = false) {
+async function persistTargetProgram(programId: string | null, retried = false): Promise<boolean> {
   if (!profileDraft.value || profileVersion.value === null) {
-    saveHint.value = '账号档案还没读到，这次只在本机保存，换设备不会同步。';
-    return;
+    await readProfile();
+    if (!profileDraft.value || profileVersion.value === null) {
+      saveHint.value = '账号档案读取失败，请稍后重新选择专业。';
+      return false;
+    }
   }
   saving.value = true;
   saveHint.value = '';
@@ -186,6 +186,8 @@ async function persistTargetProgram(programId: string | null, retried = false) {
     });
     profileVersion.value = saved.version;
     profileDraft.value = draftOf(saved);
+    catalog.collect(saved);
+    return true;
   } catch (error) {
     const conflict =
       error instanceof ApiError && (error.status === 409 || error.code === 'VERSION_CONFLICT');
@@ -195,43 +197,46 @@ async function persistTargetProgram(programId: string | null, retried = false) {
         profileVersion.value = fresh.version;
         profileDraft.value = draftOf(fresh);
         saving.value = false;
-        await persistTargetProgram(programId, true);
-        return;
+        return await persistTargetProgram(programId, true);
       }
     }
-    saveHint.value = `已在本机生效，但没能保存到账号：${
+    saveHint.value = `报考专业未保存，请重新选择：${
       error instanceof ApiError ? error.message : '请稍后重试'
     }`;
+    return false;
   } finally {
     saving.value = false;
   }
 }
 
-// 进页面时读账号档案：档案里已有目标专业而本机没有，就还原成选中状态。
+// 进入主页时按账号档案还原，避免本机旧缓存覆盖已保存的专业。
 async function syncProfile() {
   try {
     const loaded = await readProfile();
-    if (!loaded?.targetProgramId) return;
-    if (loaded.targetProgramId === app.major?.programId) return;
+    if (!loaded) return;
+    app.setMajor(null);
+    if (!loaded.targetProgramId) return;
     await restoreChoice(loaded.targetProgramId);
-    if (school.value) void loadPrograms(true);
   } catch {
     // 档案读取失败不影响本机选择，留在本地缓存继续用。
   }
 }
 
-watch(discipline, (value) => {
-  if (app.major) app.setMajor({ ...app.major, discipline: value });
+watch(year, async () => {
+  if (initializing.value) return;
+  programRequest++;
+  programs.value = [];
+  total.value = 0;
+  await loadSchools();
+  await loadPrograms(true);
 });
 
-watch(year, () => {
-  void loadSchools();
-  void loadPrograms(true);
-});
-
-onMounted(() => {
-  void loadSchools().then(() => syncProfile());
-  if (school.value) void loadPrograms(true);
+onMounted(async () => {
+  await loadSchools();
+  await syncProfile();
+  await loadSchools();
+  await loadPrograms(true);
+  initializing.value = false;
 });
 </script>
 
@@ -239,7 +244,7 @@ onMounted(() => {
   <div class="page-heading">
     <div>
       <h1>个人主页</h1>
-      <p class="muted">在这里设置报考专业，学习内容会跟着只显示这一个专业。</p>
+      <p class="muted">先选择报考学校，再选择该校专业，专业课将按院校专业和考试年份关联。</p>
     </div>
     <span class="date-label">{{
       new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })
@@ -253,46 +258,37 @@ onMounted(() => {
       <p class="muted">
         <template v-if="!current">在下面搜索并选择一个专业，专业课学习才会显示对应内容。</template>
         <template v-else-if="current.programId"
-          >{{ current.schoolName }} · {{ majorLabel(current.discipline) }} · {{ current.year }} 年</template
+          >{{ current.schoolName }} · {{ majorLabel(current.discipline) }} ·
+          {{ current.year }} 年</template
         >
         <template v-else
           >{{ majorLabel(current.discipline) }}学科 · 选定院校专业后可查看该专业的课程内容</template
         >
       </p>
     </div>
-    <div v-if="current && currentUnits" class="current-stats">
-      <div>
-        <b>{{ currentUnits.length }}</b><span>知识单元</span>
-      </div>
-      <div>
-        <b>{{ currentUnits.reduce((sum, unit) => sum + unit.duration, 0) }}</b><span>预计分钟</span>
-      </div>
-      <div>
-        <b>{{ professionalCatalog[current.discipline]?.books.length ?? 0 }}</b><span>参考书</span>
-      </div>
-    </div>
+    <RouterLink v-if="current?.programId" to="/professional-courses" class="btn secondary">
+      查看专业课知识体系
+    </RouterLink>
   </section>
 
   <section class="card">
     <div class="card-heading">
       <h2>报考专业</h2>
       <span class="muted small">{{
-        saving ? '正在保存到账号…' : '左侧选学校，右侧选专业；选中后立即生效并保存到账号'
+        saving ? '正在保存到账号…' : '左侧选学校，右侧选专业；保存成功后生效'
       }}</span>
     </div>
 
     <div class="live-fields">
       <label class="field">
-        <span>学科门类</span>
-        <select v-model="discipline">
-          <option v-for="major in majors" :key="major.api" :value="major.key">
-            {{ major.label }}
-          </option>
-        </select>
-      </label>
-      <label class="field">
         <span>考试年份</span>
-        <input v-model.number="year" type="number" min="2000" max="2100" />
+        <input
+          v-model.number="year"
+          type="number"
+          min="2000"
+          max="2100"
+          :disabled="initializing || saving"
+        />
       </label>
     </div>
 
@@ -317,6 +313,7 @@ onMounted(() => {
             v-for="name in filteredSchools"
             :key="name"
             type="button"
+            :disabled="saving || initializing"
             role="option"
             class="picker-item"
             :class="{ active: name === school }"
@@ -354,7 +351,7 @@ onMounted(() => {
             </div>
             <button
               class="btn secondary"
-              :disabled="app.major?.programId === program.id"
+              :disabled="saving || initializing || busy || app.major?.programId === program.id"
               @click="select(program)"
             >
               {{ app.major?.programId === program.id ? '当前专业' : '选择' }}
@@ -364,7 +361,12 @@ onMounted(() => {
             这个学校在 {{ year }} 年没有收录专业，换一所学校或换年份试试。
           </p>
           <p v-if="!school" class="muted small picker-empty">先在左边选一所学校。</p>
-          <button v-if="canLoadMore" class="btn secondary picker-more" @click="loadMore">
+          <button
+            v-if="canLoadMore"
+            class="btn secondary picker-more"
+            :disabled="busy"
+            @click="loadMore"
+          >
             {{ busy ? '加载中…' : `加载更多（已显示 ${programs.length} / ${total}）` }}
           </button>
         </div>
@@ -583,6 +585,9 @@ onMounted(() => {
   color: var(--c-muted);
 }
 @media (max-width: 720px) {
+  .major-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .current-stats {
     gap: 18px;
   }

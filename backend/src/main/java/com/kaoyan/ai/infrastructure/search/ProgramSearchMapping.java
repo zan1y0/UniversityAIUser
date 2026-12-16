@@ -4,7 +4,7 @@
 package com.kaoyan.ai.infrastructure.search;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.kaoyan.ai.common.Jsons;
+import com.kaoyan.ai.common.util.Jsons;
 
 /**
  * 索引 mapping 的唯一来源。检索字段使用 cjk，筛选与排序字段使用 keyword/数值，原始 program 不参与索引。
@@ -28,6 +28,7 @@ public final class ProgramSearchMapping {
     properties.set("major", textWithKeyword());
     properties.set("college", textWithKeyword());
     properties.set("researchDirection", textWithKeyword());
+    properties.set("searchAliases", textWithKeyword());
     properties.set("programCode", keyword(256));
     properties.set("programId", keyword(128));
     properties.set("snapshotId", keyword(128));

@@ -3,7 +3,7 @@
  */
 package com.kaoyan.ai.infrastructure.realtime;
 
-import com.kaoyan.ai.common.ApiException;
+import com.kaoyan.ai.common.exception.ApiException;
 import com.kaoyan.ai.service.auth.JwtService;
 import com.kaoyan.ai.service.auth.PermissionService;
 import jakarta.servlet.http.HttpSession;

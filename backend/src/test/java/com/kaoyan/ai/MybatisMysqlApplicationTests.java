@@ -3,12 +3,12 @@
  */
 package com.kaoyan.ai;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.kaoyan.ai.persistence.mapper.IdentityMapper;
+import com.kaoyan.ai.mapper.auth.IdentityMapper;
 import com.kaoyan.ai.service.auth.AccountMail;
 import com.kaoyan.ai.service.auth.EmailVerificationService;
 import com.kaoyan.ai.service.exam.ExamDeadlineService;

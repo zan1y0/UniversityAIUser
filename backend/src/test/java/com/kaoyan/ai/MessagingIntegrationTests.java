@@ -3,13 +3,15 @@
  */
 package com.kaoyan.ai;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.kaoyan.ai.persistence.entity.UserAccount;
-import com.kaoyan.ai.persistence.mapper.*;
-import com.kaoyan.ai.persistence.repository.UserAccountRepository;
+import com.kaoyan.ai.model.auth.data.UserAccount;
+import com.kaoyan.ai.mapper.auth.IdentityMapper;
+import com.kaoyan.ai.mapper.messaging.MessagingMapper;
+import com.kaoyan.ai.mapper.auth.RbacMapper;
+import com.kaoyan.ai.repository.auth.UserAccountRepository;
 import com.kaoyan.ai.service.exam.ExamDeadlineService;
 import com.kaoyan.ai.service.job.JobRecovery;
 import com.kaoyan.ai.service.job.JobWorker;

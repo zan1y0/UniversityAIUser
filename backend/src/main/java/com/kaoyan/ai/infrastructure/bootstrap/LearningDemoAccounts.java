@@ -3,11 +3,11 @@
  */
 package com.kaoyan.ai.infrastructure.bootstrap;
 
-import static com.kaoyan.ai.common.Jsons.*;
-import com.kaoyan.ai.persistence.entity.UserAccount;
-import com.kaoyan.ai.persistence.repository.UserAccountRepository;
-import com.kaoyan.ai.persistence.repository.RecordRepository;
-import com.kaoyan.ai.persistence.mapper.IdentityMapper;
+import static com.kaoyan.ai.common.util.Jsons.*;
+import com.kaoyan.ai.model.auth.data.UserAccount;
+import com.kaoyan.ai.repository.auth.UserAccountRepository;
+import com.kaoyan.ai.repository.record.RecordRepository;
+import com.kaoyan.ai.mapper.auth.IdentityMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;

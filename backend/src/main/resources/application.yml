@@ -182,6 +182,11 @@ app:
   ffprobe-executable: ${APP_FFPROBE_EXECUTABLE:}
   # 院校专业全文检索：默认关闭，未装 Elasticsearch 的机器不受影响，关键词检索继续走数据库。
   # 凭据只来自 .local-data/es-local.properties 或环境变量，不写入仓库。
+  global-search:
+    enabled: ${APP_GLOBAL_SEARCH_ENABLED:false}
+    sync-enabled: ${APP_GLOBAL_SEARCH_SYNC_ENABLED:false}
+    index-alias: university_global_search
+    cursor-secret: ${APP_SEARCH_CURSOR_SECRET:}
   elasticsearch:
     enabled: ${APP_ELASTICSEARCH_ENABLED:false}
     url: ${ES_URL:https://127.0.0.1:9200}
@@ -204,11 +209,12 @@ app:
     rebuild-exit: ${APP_ELASTICSEARCH_REBUILD_EXIT:false}
 ai:
   # 知识追踪 HTTP 服务开关、地址、超时和模型版本，失败由预测器降级。
+  # model-version 必须与模型服务 /health 返回的 modelVersion 完全一致，否则按版本不符降级为规则兜底。
   kt:
     enabled: ${AI_KT_ENABLED:false}
     base-url: ${AI_KT_BASE_URL:http://127.0.0.1:8000}
     timeout-ms: ${AI_KT_TIMEOUT_MS:800}
-    model-version: ${AI_KT_MODEL_VERSION:kt-gkt-v1}
+    model-version: ${AI_KT_MODEL_VERSION:kt-dkt-noid-v1}
     previous-model-version: ${AI_KT_PREVIOUS_MODEL_VERSION:}
   # 大模型服务连接及文本、视觉、音频模型选择，供 ModelGateway 调用。
   llm:
@@ -221,7 +227,7 @@ ai:
 
 # Mapper XML 扫描及映射行为；关闭 MyBatis 二级缓存并使用语句级本地缓存，避免事务内旧读。
 mybatis:
-  mapper-locations: classpath*:mapper/*.xml
+  mapper-locations: classpath*:mapper/**/*.xml
   configuration:
     map-underscore-to-camel-case: true
     # Avoid stale reads when several mapper methods update a record in one transaction.

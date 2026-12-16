@@ -113,7 +113,7 @@ export type Response015 = { "code": "OK"; "message": string; "data": Checkin; "t
 export type Response016 = { "code": "OK"; "message": string; "data": Supervision; "traceId": string };
 export type Response017 = { "code": "OK"; "message": string; "data": ReminderPreferences; "traceId": string };
 export type Response018 = { "code": "OK"; "message": string; "data": ReminderPreferences; "traceId": string };
-export type ProgramPage = { "items": (Program)[]; "page": number; "pageSize": number; "total": number };
+export type ProgramPage = { "items": (Program)[]; "page": number; "pageSize": number; "total": number; "hasMore"?: boolean; "nextCursor"?: string | null };
 export type Response019 = { "code": "OK"; "message": string; "data": ProgramPage; "traceId": string };
 export type ProgramRecommendations = { "items": (ProgramRecommendation)[]; "page"?: number; "pageSize"?: number; "total"?: number; "year"?: number; "message"?: string; "tierCounts"?: { "reach": number; "match": number; "safety": number; "highRisk": number; "pending": number } };
 export type Response020 = { "code": "OK"; "message": string; "data": ProgramRecommendations; "traceId": string };
@@ -155,7 +155,7 @@ export type Response040 = { "code": "OK"; "message": string; "data": MessagePage
 export type Response041 = { "code": "OK"; "message": string; "data": QaMessage; "traceId": string };
 export type CancelMessageInput = { "version": number };
 export type Response042 = { "code": "OK"; "message": string; "data": QaMessage; "traceId": string };
-export type PracticeSessionInput = { "type": "daily" | "weekly" | "special"; "subjectId": string; "knowledgeId": (string) | (null); "difficulty": "easy" | "medium" | "hard" };
+export type PracticeSessionInput = { "type": "daily" | "weekly" | "special"; "subjectId": string; "knowledgeId": (string) | (null); "difficulty": "easy" | "medium" | "hard"; "questionId"?: string };
 export type Response043 = { "code": "OK"; "message": string; "data": PracticeSession; "traceId": string };
 export type Response044 = { "code": "OK"; "message": string; "data": PracticeSession; "traceId": string };
 export type PracticeAttemptInput = { "questionVersionId": string; "answer": Answer; "requestId": string; "durationMs"?: (number) | (null); "changed"?: (boolean) | (null); "attemptId"?: string; "recommendationId"?: (string) | (null); "viewedExplanation"?: boolean };
@@ -396,6 +396,22 @@ export type RecommendationStartResponse = { "code": "OK"; "message": string; "da
 export type QuestionPreferences = { "liked": boolean; "favorite": boolean; "version"?: number; "questionVersionId"?: string };
 export type QuestionPreferenceInput = { "action": "liked" | "favorite"; "value": boolean; "sessionId"?: string };
 export type QuestionPreferencesResponse = { "code": "OK"; "message": string; "data": QuestionPreferences; "traceId": string };
+export type GlobalSearchInput = { "keyword": string; "types"?: ("QUESTION" | "COURSE" | "ARTICLE" | "SCHOOL" | "MAJOR")[]; "pageSize"?: number; "cursor"?: string | null };
+export type SearchItemDTO = { "id": string; "bizType": "QUESTION" | "COURSE" | "ARTICLE" | "SCHOOL" | "MAJOR"; "bizId": string; "parentId": string | null; "sourceTable": "questions" | "subjects" | "knowledge_trees" | "notices" | "schools" | "programs"; "title": string; "summary": string; "tags": (string)[]; "highlight": {  } };
+export type GlobalSearchPage = { "items": (SearchItemDTO)[]; "total": number; "hasMore": boolean; "nextCursor": string | null };
+export type SearchResourceDetail = { "bizType": "QUESTION" | "COURSE" | "ARTICLE" | "SCHOOL" | "MAJOR"; "bizId": string; "parentId": string | null; "data": {  } };
+export type SearchRebuildInput = { "confirmation": "CREATE_NEW_GLOBAL_INDEX_AND_SWITCH"; "backupReference": string };
+export type Response_globalSearch = { "code": "OK"; "message": string; "data": GlobalSearchPage; "traceId": string };
+export type Response_globalSearchClose = { "code": "OK"; "message": string; "data": { "closed": boolean }; "traceId": string };
+export type Response_searchQuestionDetail = { "code": "OK"; "message": string; "data": SearchResourceDetail; "traceId": string };
+export type Response_searchCourseDetail = { "code": "OK"; "message": string; "data": SearchResourceDetail; "traceId": string };
+export type Response_searchArticleDetail = { "code": "OK"; "message": string; "data": SearchResourceDetail; "traceId": string };
+export type Response_searchSchoolDetail = { "code": "OK"; "message": string; "data": SearchResourceDetail; "traceId": string };
+export type Response_searchMajorDetail = { "code": "OK"; "message": string; "data": SearchResourceDetail; "traceId": string };
+export type Response_searchAdminStatus = { "code": "OK"; "message": string; "data": {  }; "traceId": string };
+export type Response_searchAdminReplay = { "code": "OK"; "message": string; "data": { "replayed": number }; "traceId": string };
+export type Response_searchAdminReconcile = { "code": "OK"; "message": string; "data": { "enqueued": number }; "traceId": string };
+export type Response_searchAdminRebuild = { "code": "OK"; "message": string; "data": {  }; "traceId": string };
 export interface Operations {
   op001: { input: {  }; output: Csrf };
   op002: { input: { body: LoginInput }; output: AuthIdentity };
@@ -415,7 +431,7 @@ export interface Operations {
   op016: { input: { query: { "date": string } }; output: Supervision };
   op017: { input: {  }; output: ReminderPreferences };
   op018: { input: { body: ReminderPreferences }; output: ReminderPreferences };
-  op019: { input: { query: { "keyword"?: string; "major"?: string; "school"?: string; "region"?: string; "year": number; "score"?: number; "difficulty"?: "easy" | "medium" | "hard"; "page"?: number; "pageSize"?: number } }; output: ProgramPage };
+  op019: { input: { query: { "keyword"?: string; "major"?: string; "school"?: string; "schoolExact"?: boolean; "region"?: string; "year": number; "score"?: number; "difficulty"?: "easy" | "medium" | "hard"; "page"?: number; "pageSize"?: number; "cursor"?: string } }; output: ProgramPage };
   op020: { input: { body: RecommendationInput }; output: ProgramRecommendations };
   op021: { input: { path: { "id": string }; query: { "year": number; "metricTypes"?: ("scoreLine" | "enrollment" | "admissionRatio")[] } }; output: ProgramFacts };
   op022: { input: { body: ComparisonInput }; output: ProgramComparison };
@@ -569,4 +585,15 @@ export interface Operations {
   op906: { input: { path: { "userId": string }; query?: { "limit"?: number; "before"?: string } }; output: BehaviorTimeline };
   questionPreferencesGet: { input: { path: { "id": string } }; output: QuestionPreferences };
   questionPreferencesPut: { input: { path: { "id": string }; body: QuestionPreferenceInput }; output: QuestionPreferences };
+  globalSearch: { input: { body: GlobalSearchInput }; output: GlobalSearchPage };
+  globalSearchClose: { input: { body: GlobalSearchInput }; output: { "closed": boolean } };
+  searchQuestionDetail: { input: { path: { "id": string } }; output: SearchResourceDetail };
+  searchCourseDetail: { input: { path: { "source": "subjects" | "knowledge_trees"; "id": string } }; output: SearchResourceDetail };
+  searchArticleDetail: { input: { path: { "id": string } }; output: SearchResourceDetail };
+  searchSchoolDetail: { input: { path: { "id": string }; query?: { "page"?: number } }; output: SearchResourceDetail };
+  searchMajorDetail: { input: { path: { "id": string }; query?: { "parentId"?: string } }; output: SearchResourceDetail };
+  searchAdminStatus: { input: {  }; output: {  } };
+  searchAdminReplay: { input: { path: { "pipeline": "global" | "program"; "id": number } }; output: { "replayed": number } };
+  searchAdminReconcile: { input: {  }; output: { "enqueued": number } };
+  searchAdminRebuild: { input: { body: SearchRebuildInput }; output: {  } };
 }
