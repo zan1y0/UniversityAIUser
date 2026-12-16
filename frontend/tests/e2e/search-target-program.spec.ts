@@ -174,6 +174,9 @@ test('全文搜索进入专业详情，设为目标后主页显示且关联知�
   await expect(page.locator('.current-main')).toContainText('上海交通大学');
   await expect(page.locator('.current-main')).toContainText('2026');
   await page.getByRole('link', { name: '查看专业课知识体系', exact: true }).click();
+  // 课程默认收起，展开课程行后才会出现章节。
+  await expect(page.locator('.course-name')).toHaveText('计算机专业综合');
+  await page.locator('.course-head').click();
   await expect(page.locator('.node-name')).toHaveText('数据结构知识体系');
   expect(server.queries.at(-1)?.searchParams.get('discipline')).toBe('computer');
   expect(server.queries.at(-1)?.searchParams.has('programId')).toBe(false);
@@ -197,6 +200,7 @@ test('修改目标后全新浏览器会话恢复具体院校专业及年份', as
     await fresh.goto('/professional-courses');
     await expect(fresh.locator('.scope-title')).toContainText(programs[1]!.programName);
     await expect(fresh.locator('.scope-main')).toContainText('另一大学');
+    await fresh.locator('.course-head').click();
     await expect(fresh.locator('.node-name')).toHaveText('数据结构知识体系');
     expect(server.queries.at(-1)?.searchParams.has('year')).toBe(false);
     expect(server.queries.at(-1)?.searchParams.get('discipline')).toBe('computer');
