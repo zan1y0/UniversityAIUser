@@ -20,6 +20,13 @@ import org.springframework.core.io.ClassPathResource;
 /** 真实文件数据库验证：共享目录有数据、节点关联有效、重启幂等、维护内容与报考目标不被覆盖。 */
 class SharedProfessionalKnowledgeTests {
   @TempDir Path directory;
+  /** 科目总数以维护源为准，新增课程不需要再改断言。 */
+  private int declaredSubjects() {
+    int total = 0;
+    for (var category : ProfessionalCategories.definitions().path("categories"))
+      total += category.path("subjects").size();
+    return total;
+  }
   private JdbcDataSource source() {
     var source = new JdbcDataSource();
     source.setURL("jdbc:h2:file:" + directory.resolve("shared").toString().replace('\\', '/') + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE");
@@ -50,8 +57,8 @@ class SharedProfessionalKnowledgeTests {
       db.create("profiles", "student", "student", obj("targetProgramId", "my-school-program", "version", 1));
       var initializer = new SharedProfessionalKnowledgeInitializer(db);
       initializer.run(null);
-      assertEquals(21, db.list("subjects", "public").size());
-      assertEquals(21, db.list("knowledge_trees", "public").size());
+      assertEquals(declaredSubjects(), db.list("subjects", "public").size());
+      assertEquals(declaredSubjects(), db.list("knowledge_trees", "public").size());
       var service = new CatalogServiceImpl(db, null, null);
       for (String discipline : new String[] {"computer", "medicine", "education", "economicsManagement"}) {
         var subjects = service.execute("op031", new DomainContext("student", Map.of(), obj("discipline", discipline), obj())).path("items");
@@ -81,7 +88,7 @@ class SharedProfessionalKnowledgeTests {
     try (var session = session(second)) {
       var db = repository(session);
       new SharedProfessionalKnowledgeInitializer(db).run(null);
-      assertEquals(21, db.list("subjects", "public").size());
+      assertEquals(declaredSubjects(), db.list("subjects", "public").size());
       assertEquals("维护后的章节", db.publicGet("knowledge_trees", subjectId).path("nodes").get(0).path("name").asText());
       assertEquals("my-school-program", db.get("profiles", "student", "student").path("targetProgramId").asText());
     }
