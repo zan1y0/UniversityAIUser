@@ -9,11 +9,12 @@
   <property name="LOG_PATH" value="${LOG_PATH:-logs}"/>
   <property name="LOG_PATTERN"
             value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [trace=%X{traceId:-}] %logger{40} - %msg%n"/>
+  <!--日志时间+日志级别+产生日志线程名+日志上下文取得ID+打印这条日志的类名+日志正文-->
 
-  <!-- 控制台：本地开发和 IDEA 里直接看，格式与文件一致，方便对照 -->
+  <!-- 控制台日志打印：本地开发和 IDEA 里直接看，格式与文件一致，方便对照 -->
   <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
     <encoder>
-      <pattern>${LOG_PATTERN}</pattern>
+      <pattern>${LOG_PATTERN}</pattern><!-- 上面定义的日志内容 -->
       <charset>UTF-8</charset>
     </encoder>
   </appender>
@@ -21,11 +22,11 @@
   <!-- 全量业务日志：按天和大小滚动，历史文件 gzip 压缩 -->
   <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
     <file>${LOG_PATH}/kaoyan-ai.log</file>
-    <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+    <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy"> <!-- 滚动策略:日期和文件大小 -->
       <fileNamePattern>${LOG_PATH}/kaoyan-ai.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
-      <maxFileSize>20MB</maxFileSize>
-      <maxHistory>14</maxHistory>
-      <totalSizeCap>1GB</totalSizeCap>
+      <maxFileSize>20MB</maxFileSize><!-- 多于20MB的文件分开传 -->
+      <maxHistory>14</maxHistory> <!-- 历史只保留14天 -->
+      <totalSizeCap>1GB</totalSizeCap> <!-- 历史文件最多保留1GB，多了接就删最远的部分 -->
     </rollingPolicy>
     <encoder>
       <pattern>${LOG_PATTERN}</pattern>
@@ -34,6 +35,8 @@
   </appender>
 
   <!-- 错误日志：只收 ERROR，排查时不用在几万行里翻 -->
+  <!--  主文件：`logs/kaoyan-ai-error.log`-->
+  <!--  阈值过滤器：只有 ERROR 级别（及更高）的日志才写进来，INFO/WARN 全部拦掉-->
   <appender name="ERROR_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
     <file>${LOG_PATH}/kaoyan-ai-error.log</file>
     <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
@@ -52,6 +55,9 @@
   </appender>
 
   <!-- 异步落盘：日志 I/O 不占请求线程；队列满时阻塞而不是丢日志 -->
+  <!-- 业务线程把日志丢进队列就返回，由后台线程从队列取出来再交给真正写文件的 FILE-->
+<!--  写磁盘比写内存慢，如果业务线程直接写文件，高并发时请求会被日志 I/O 拖慢；-->
+<!--  加了异步之后，业务线程只管入队，落盘交给后台线程。代价是极少数情况下极端繁忙时线程会等队列腾位置，正在恢复时的最后一点日志也可能来不及写盘-->
   <appender name="ASYNC_FILE" class="ch.qos.logback.classic.AsyncAppender">
     <queueSize>1024</queueSize>
     <discardingThreshold>0</discardingThreshold>
@@ -64,13 +70,17 @@
   </appender>
 
   <!-- 业务包保持 INFO；连接池等第三方组件降噪，避免启动期刷屏 -->
+<!--  INFO表示INFO级别以下日志的自动扔掉 -->
+<!--  HikariCP 连接池这个第三方库，只在 WARN 及以上才输出，它启动时那些 INFO 级别的连接池状态消息被过滤掉，避免刷屏-->
   <logger name="com.kaoyan.ai" level="INFO"/>
   <logger name="com.zaxxer.hikari" level="WARN"/>
   <logger name="org.apache.ibatis" level="INFO"/>
-
+<!--  兜底规则：凡是上面没单独点名的包（比如 Spring 框架自己），统一按 INFO 处理-->
   <root level="INFO">
     <appender-ref ref="CONSOLE"/>
+<!--    根日志挂上异步全量文件输出（`kaoyan-ai.log`）-->
     <appender-ref ref="ASYNC_FILE"/>
+<!--    根日志挂上异步错误文件输出（`kaoyan-ai-error.log`）-->
     <appender-ref ref="ASYNC_ERROR"/>
   </root>
 </configuration>

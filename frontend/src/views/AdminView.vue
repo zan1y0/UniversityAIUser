@@ -48,7 +48,7 @@ async function load() {
     if (has('role:list')) catalog.value = await items('/admin/roles');
     if (has('permission:list')) permissions.value = await items('/admin/permissions');
   }
-  if (panel.value === 'audit') logs.value = await items('/admin/audit?page=' + page.value);
+  if (panel.value === 'audit') logs.value = await items('/admin/audit?page=' + page.value);// 管理界面“操作日志”面板
   if (panel.value === 'settings') announcement.value = (await request('/admin/settings') as { announcement: string }).announcement;
 }
 async function run(operation: () => Promise<unknown>, mutation = false, success = '操作已完成。') {

@@ -446,6 +446,7 @@ public class AccountLifecycle {
    * @param reason 管理员操作原因或风险解释
    * @param trace 请求追踪标识，供日志和审计关联
    */
+
   void audit(String actor, String action, String target, String before, String after, String reason, String trace) { // 生成安全审计记录，保存操作者、目标、动作、前后值、原因和请求追踪标识。
     accounts.audit(id(), actor, action, target, before, after, reason, trace);
   }

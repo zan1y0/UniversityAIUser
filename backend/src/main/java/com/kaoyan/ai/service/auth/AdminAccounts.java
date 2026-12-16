@@ -192,6 +192,7 @@ public class AdminAccounts {
       accounts.changeStatus(user,"DISABLED");
     }
     lifecycle.audit(action.actor,"INVITATION_CANCELLED",user,"PENDING","CANCELLED",reason(body),action.trace);
+//    审计动作业务：谁在什么操作里调用了 audit
   }
 
   /**

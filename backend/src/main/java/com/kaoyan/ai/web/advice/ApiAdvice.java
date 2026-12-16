@@ -66,8 +66,10 @@ public class ApiAdvice {
   @ExceptionHandler({HttpMessageNotReadableException.class, MaxUploadSizeExceededException.class,
       org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
       org.springframework.web.bind.MissingServletRequestParameterException.class})
-  public ResponseEntity<?> invalid(Exception e, HttpServletRequest r) { // 将请求解析、字段约束或参数类型错误转换为客户端可理解的输入错误响应。
+  public ResponseEntity<?> invalid(Exception e, HttpServletRequest r) {
+    // 将请求解析、字段约束或参数类型错误转换为客户端可理解的输入错误响应。
     // 这类错误发生在控制器方法执行之前，切面拦不到，只能在这里记录。
+    // 控制器前 400/404/405 日志
     LOG.warn("请求内容无法解析 {} {} 类型={} traceId={}", r.getMethod(), r.getRequestURI(),
         e.getClass().getSimpleName(), r.getAttribute("traceId"));
     return business(new ApiException(400, "INVALID_REQUEST", "请求内容或文件大小不符合契约"), r);
@@ -98,7 +100,7 @@ public class ApiAdvice {
   @ExceptionHandler({
     org.springframework.web.servlet.resource.NoResourceFoundException.class,
     org.springframework.web.servlet.NoHandlerFoundException.class
-  })
+  })//控制器前 400/404/405 日志
   public ResponseEntity<?> missing(Exception e, HttpServletRequest r) { // 路径没有对应处理器时 Spring 会抛 NoResourceFoundException。
     LOG.warn("接口不存在 {} {} traceId={}", r.getMethod(), r.getRequestURI(), r.getAttribute("traceId"));
     return business(
