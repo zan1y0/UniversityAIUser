@@ -7,8 +7,9 @@ type UserRow = { id: string; email?: string; displayName: string; status: string
   legacyLogin?: string; teacherLogin?: string; verified?: boolean };
 type Role = { code: string; name: string; permissions: string[] };
 type Permission = { code: string; name: string; category: string; description: string };
-type Audit = { id: string; actorId?: string; action: string; target: string; occurredAt: string;
-  reason: string; traceId: string; before?: string; after?: string };
+type Audit = { id: string; actorId?: string; actorName?: string; action: string; actionLabel?: string; target: string; targetLabel?: string;
+  occurredAt: string | number; occurredAtText?: string; reason: string; traceId: string; before?: string; after?: string; beforeLabel?: string; afterLabel?: string };
+type SystemLog = { time: string; level: string; levelLabel: string; thread: string; traceId: string; logger: string; message: string };
 const app = useAppStore();
 const has = (permission: string) => app.user?.permissions?.includes(permission) === true;
 const roles = ['STUDENT', 'TEACHER', 'ADMIN'];
@@ -17,6 +18,13 @@ const selected = ref<UserRow>();
 const catalog = ref<Role[]>([]);
 const permissions = ref<Permission[]>([]);
 const logs = ref<Audit[]>([]);
+const runtimeLogs = ref<SystemLog[]>([]);
+const runtimePath = ref('');
+const runtimeNotice = ref('');
+const logSource = ref<'all' | 'error'>('all');
+const logLevel = ref('ALL');
+const logKeyword = ref('');
+const logLimit = ref(100);
 const panel = ref('users');
 const reason = ref('');
 const reasonInput = ref<HTMLInputElement | null>(null);
@@ -40,6 +48,64 @@ const invitationLabels: Record<string, string> = {
   SENT: '邮件服务已接收',
   FAILED: '邀请发送失败，可重发',
 };
+const actionLabels: Record<string, string> = {
+  ADMIN_BOOTSTRAPPED: '初始化管理员账号',
+  ACCOUNT_ACTIVATED: '账号激活',
+  TEACHER_CREATED: '发放老师账号',
+  INVITATION_ISSUED: '发出账号邀请',
+  INVITATION_DELIVERY: '发送邀请邮件',
+  EMAIL_CHANGED: '修改绑定邮箱',
+  INVITATION_CANCELLED: '取消账号邀请',
+  USER_RENAMED: '修改用户姓名',
+  USER_DISABLED: '停用账号',
+  USER_ENABLED: '恢复账号',
+  USER_ROLES_CHANGED: '调整用户角色',
+  ROLE_RENAMED: '修改角色名称',
+  ROLE_PERMISSIONS_CHANGED: '调整角色权限',
+  SETTINGS_CHANGED: '修改平台配置',
+};
+const auditValueLabels: Record<string, string> = {
+  PENDING_ACTIVATION: '待激活',
+  ENABLED: '已启用',
+  DISABLED: '已停用',
+  PENDING: '待发送',
+  SENT: '已发送',
+  FAILED: '发送失败',
+  CANCELLED: '已取消',
+  STUDENT: '学生',
+  TEACHER: '老师',
+  ADMIN: '管理员',
+};
+const auditActionText = (entry: Audit) => entry.actionLabel || actionLabels[entry.action] || '其他管理操作';
+const auditTimeText = (entry: Audit) => {
+  if (entry.occurredAtText) return entry.occurredAtText;
+  const time = Number(entry.occurredAt);
+  return Number.isFinite(time) ? new Date(time).toLocaleString('zh-CN', { hour12: false }) : String(entry.occurredAt ?? '');
+};
+const auditActorText = (entry: Audit) => entry.actorName || (entry.actorId ? '未知用户' : '系统初始化');
+const auditTargetText = (entry: Audit) => entry.targetLabel || (entry.target === 'platform.announcement' ? '平台公告' : '未知对象');
+const auditValueText = (entry: Audit, side: 'before' | 'after') => {
+  const provided = side === 'before' ? entry.beforeLabel : entry.afterLabel;
+  if (provided) return provided;
+  const raw = (side === 'before' ? entry.before : entry.after)?.trim();
+  if (!raw) return '空';
+  if (raw.startsWith('[') && raw.endsWith(']')) {
+    const inner = raw.slice(1, -1).trim();
+    if (!inner) return '无';
+    return inner.split(',').map((item) => auditValueLabels[item.trim()] ?? item.trim()).join('、');
+  }
+  return auditValueLabels[raw] ?? raw;
+};
+async function loadSystemLogs() {
+  const query = new URLSearchParams({ source: logSource.value, level: logLevel.value, keyword: logKeyword.value.trim(), limit: String(logLimit.value) });
+  const data = await request('/admin/system-logs?' + query) as { items?: SystemLog[]; path?: string; message?: string };
+  runtimeLogs.value = data.items ?? [];
+  runtimePath.value = data.path || '';
+  runtimeNotice.value = data.message || '';
+}
+const searchSystemLogs = () => { logLimit.value = 100; return run(loadSystemLogs); };
+const resetSystemLogs = () => { logSource.value = 'all'; logLevel.value = 'ALL'; logKeyword.value = ''; logLimit.value = 100; return run(loadSystemLogs); };
+const loadMoreLogs = () => { logLimit.value = Math.min(200, logLimit.value + 100); return run(loadSystemLogs); };
 async function load() {
   if (panel.value === 'users' && has('user:list')) users.value = await items('/admin/users?' +
     new URLSearchParams({ email: search.value, role: roleFilter.value, page: String(page.value) }));
@@ -49,6 +115,7 @@ async function load() {
     if (has('permission:list')) permissions.value = await items('/admin/permissions');
   }
   if (panel.value === 'audit') logs.value = await items('/admin/audit?page=' + page.value);// 管理界面“操作日志”面板
+  if (panel.value === 'system-logs') await loadSystemLogs();
   if (panel.value === 'settings') announcement.value = (await request('/admin/settings') as { announcement: string }).announcement;
 }
 async function run(operation: () => Promise<unknown>, mutation = false, success = '操作已完成。') {
@@ -116,9 +183,10 @@ onMounted(() => {
       <button v-if="has('user:update')" class="btn" type="button" @click="selectPanel('legacy')">历史账号</button>
       <button v-if="has('role:list') || has('permission:list')" class="btn" type="button" @click="selectPanel('roles')">角色与权限</button>
       <button v-if="has('system:log:read')" class="btn" type="button" @click="selectPanel('audit')">操作日志</button>
+      <button v-if="has('system:log:read')" class="btn" type="button" @click="selectPanel('system-logs')">系统日志</button>
       <button v-if="has('system:config:manage')" class="btn" type="button" @click="selectPanel('settings')">系统配置</button>
     </nav>
-    <label v-if="panel !== 'audit'">操作原因
+    <label v-if="panel !== 'audit' && panel !== 'system-logs'">操作原因
       <input ref="reasonInput" v-model="reason" maxlength="250" placeholder="例如：新增考研指导老师" aria-required="true" />
     </label>
     <p v-if="error" role="alert">{{ error }}</p>
@@ -207,12 +275,37 @@ onMounted(() => {
     </template>
     <template v-if="panel === 'audit'">
       <article v-for="entry in logs" :key="entry.id" class="identity-card">
-        <strong>{{ entry.action }} · {{ entry.occurredAt }}</strong>
-        <span>操作人 {{ entry.actorId || '初始化' }} · 对象 {{ entry.target }} · 请求 {{ entry.traceId }}</span>
-        <span>原因 {{ entry.reason }} · {{ entry.before || '空' }} → {{ entry.after || '空' }}</span>
+        <strong>{{ auditActionText(entry) }} · {{ auditTimeText(entry) }}</strong>
+        <span>操作人 {{ auditActorText(entry) }} · 对象 {{ auditTargetText(entry) }} · 请求 {{ entry.traceId || '无' }}</span>
+        <span>原因 {{ entry.reason || '未填写' }} · {{ auditValueText(entry, 'before') }} → {{ auditValueText(entry, 'after') }}</span>
       </article>
       <div class="admin-actions"><button class="btn" :disabled="busy || page === 0" @click="page--; run(load)">上一页</button>
         <button class="btn" :disabled="busy || logs.length < 50" @click="page++; run(load)">下一页</button></div>
+    </template>
+    <template v-if="panel === 'system-logs'">
+      <form class="admin-actions" @submit.prevent="searchSystemLogs">
+        <label>日志范围
+          <select v-model="logSource"><option value="all">全部运行日志</option><option value="error">仅错误日志</option></select>
+        </label>
+        <label>日志级别
+          <select v-model="logLevel"><option value="ALL">全部级别</option><option value="ERROR">错误</option>
+            <option value="WARN">警告</option><option value="INFO">信息</option></select>
+        </label>
+        <label>关键字 <input v-model="logKeyword" maxlength="100" placeholder="输入请求编号、接口路径或错误关键字" /></label>
+        <button class="btn primary" :disabled="busy">查询</button>
+        <button class="btn" type="button" :disabled="busy" @click="resetSystemLogs">重置</button>
+      </form>
+      <p v-if="runtimePath" class="log-meta">日志文件：{{ runtimePath }} · 显示最近 {{ runtimeLogs.length }} 条（最新在前）</p>
+      <p v-if="runtimeNotice" class="log-meta">{{ runtimeNotice }}</p>
+      <p v-if="!runtimeLogs.length && !busy && !runtimeNotice" class="log-empty">没有符合条件的运行日志。</p>
+      <article v-for="(entry, index) in runtimeLogs" :key="entry.time + '-' + index" class="identity-card">
+        <strong><span class="log-level" :class="'log-' + entry.level.toLowerCase()">{{ entry.levelLabel }}</span>{{ entry.time }}</strong>
+        <span>请求编号：{{ entry.traceId || '无' }}　线程：{{ entry.thread || '未知' }}</span>
+        <pre class="log-message">{{ entry.message }}</pre>
+      </article>
+      <div v-if="runtimeLogs.length >= logLimit && logLimit < 200" class="admin-actions">
+        <button class="btn" type="button" :disabled="busy" @click="loadMoreLogs">加载更多</button>
+      </div>
     </template>
     <form v-if="panel === 'settings' && has('system:config:manage')" class="identity-card" @submit.prevent="run(() =>
       mutate('/admin/settings','PUT',{ announcement }),true)">
@@ -220,3 +313,13 @@ onMounted(() => {
     </form>
   </section>
 </template>
+
+<style scoped>
+.log-meta { color: #6b7280; font-size: 0.86rem; word-break: break-all; margin: 0.4rem 0; }
+.log-empty { color: #6b7280; }
+.log-level { display: inline-block; margin-right: 0.45rem; padding: 0.08rem 0.55rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.78rem; font-weight: 600; vertical-align: 1px; }
+.log-error { color: #b42318; background: #fef3f2; }
+.log-warn { color: #b54708; background: #fffaeb; }
+.log-info, .log-debug, .log-trace { color: #175cd3; background: #eff8ff; }
+.log-message { margin: 0; padding: 0.75rem; border: 1px solid var(--c-line); border-radius: 0.6rem; background: #f8faf7; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.82rem; line-height: 1.55; white-space: pre-wrap; word-break: break-word; max-height: 18rem; overflow: auto; }
+</style>

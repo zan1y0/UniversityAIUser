@@ -11,6 +11,13 @@ import com.kaoyan.ai.common.exception.ApiException;
 import com.kaoyan.ai.model.auth.dto.projection.EmailAccount;
 import com.kaoyan.ai.mapper.auth.IdentityMapper;
 import com.kaoyan.ai.mapper.auth.RbacMapper;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -373,8 +380,25 @@ public class AdminAccounts {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @PreAuthorize("hasAuthority('system:log:read')")
-  public Object logs(int page) { // 按分页偏移读取安全审计记录，要求具备系统日志读取权限。
-     return obj("items",accounts.auditList(offset(page)),"page",page); }
+  public Object logs(int page) { // 按分页偏移读取安全审计记录，补充中文动作、操作人和可读变更值。
+    Map<String,String> roleNames = new HashMap<>();
+    accounts.roleCatalog().forEach(role -> roleNames.put(String.valueOf(role.get("code")), String.valueOf(role.get("name"))));
+    Map<String,String> permissionNames = new HashMap<>();
+    accounts.permissionCatalog().forEach(permission ->
+        permissionNames.put(String.valueOf(permission.get("code")), String.valueOf(permission.get("name"))));
+    List<Map<String,Object>> items = accounts.auditList(offset(page)).stream().map(row -> {
+      Map<String,Object> item = new LinkedHashMap<>(row);
+      String action = auditText(row.get("action"));
+      item.put("actionLabel", auditActionLabel(action));
+      item.put("actorName", auditActorName(row));
+      item.put("targetLabel", auditTargetLabel(row));
+      item.put("beforeLabel", auditValueLabel(row.get("before"), action, roleNames, permissionNames));
+      item.put("afterLabel", auditValueLabel(row.get("after"), action, roleNames, permissionNames));
+      item.put("occurredAtText", auditTimeText(row.get("occurredAt")));
+      return item;
+    }).toList();
+    return obj("items", items, "page", page);
+  }
 
   /**
    * 读取平台公告，或校验并保存公告内容；写入分支加管理锁并记录变更原因和前后值。
@@ -484,5 +508,139 @@ public class AdminAccounts {
    */
   private ApiException escalation() { // 构造超范围授予角色或权限的 403 业务异常。
     return new ApiException(403,"FORBIDDEN","不能授予超出当前授权范围的角色或权限");
+  }
+
+  /**
+   * 将安全审计中的英文动作编码翻译成管理端可读的中文名称。
+   *
+   * @param action 记录到安全审计中的管理动作编码
+   * @return 管理端展示用的中文动作名称
+   */
+  private String auditActionLabel(String action) { // 把审计动作编码翻译成中文，避免管理界面直接显示英文常量。
+    return switch (action) {
+      case "ADMIN_BOOTSTRAPPED" -> "初始化管理员账号";
+      case "ACCOUNT_ACTIVATED" -> "账号激活";
+      case "TEACHER_CREATED" -> "发放老师账号";
+      case "INVITATION_ISSUED" -> "发出账号邀请";
+      case "INVITATION_DELIVERY" -> "发送邀请邮件";
+      case "EMAIL_CHANGED" -> "修改绑定邮箱";
+      case "INVITATION_CANCELLED" -> "取消账号邀请";
+      case "USER_RENAMED" -> "修改用户姓名";
+      case "USER_DISABLED" -> "停用账号";
+      case "USER_ENABLED" -> "恢复账号";
+      case "USER_ROLES_CHANGED" -> "调整用户角色";
+      case "ROLE_RENAMED" -> "修改角色名称";
+      case "ROLE_PERMISSIONS_CHANGED" -> "调整角色权限";
+      case "SETTINGS_CHANGED" -> "修改平台配置";
+      default -> "其他管理操作";
+    };
+  }
+
+  /**
+   * 解析操作人展示名称，优先使用账号显示名，其次区分系统初始化与已不存在的账号。
+   *
+   * @param row 数据库查询返回的审计记录字段
+   * @return 管理端展示用的操作人名称
+   */
+  private String auditActorName(Map<String,Object> row) { // 操作人优先显示中文姓名，不再直接露出用户编号。
+    String name = auditText(row.get("actorName"));
+    if (!name.isEmpty()) return name;
+    return row.get("actorId") == null ? "系统初始化" : "未知用户";
+  }
+
+  /**
+   * 解析操作对象展示名称，支持用户、角色和平台配置键三类审计对象。
+   *
+   * @param row 数据库查询返回的审计记录字段
+   * @return 管理端展示用的操作对象名称
+   */
+  private String auditTargetLabel(Map<String,Object> row) { // 把对象编号或英文配置键换成可读名称。
+    String name = auditText(row.get("targetName"));
+    if (!name.isEmpty()) return name;
+    String roleName = auditText(row.get("targetRoleName"));
+    if (!roleName.isEmpty()) return roleName;
+    if ("platform.announcement".equals(auditText(row.get("target")))) return "平台公告";
+    return "未知对象";
+  }
+
+  /**
+   * 把审计记录中的变更前值/变更后值转换为中文或角色权限名称，保留普通文本原样。
+   *
+   * @param value 数据库中的原始前后值
+   * @param action 当前记录的动作编码，用于区分子状态文案
+   * @param roleNames 角色编码到中文名的映射
+   * @param permissionNames 权限编码到中文名的映射
+   * @return 管理端展示用的中文值
+   */
+  private String auditValueLabel(Object value, String action, Map<String,String> roleNames,
+      Map<String,String> permissionNames) { // 将枚举、角色和权限列表转成中文，空值统一显示为“空”。
+    String raw = auditText(value);
+    if (raw.isEmpty()) return "空";
+    String trimmed = raw.trim();
+    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+      String inner = trimmed.substring(1, trimmed.length() - 1).trim();
+      if (inner.isEmpty()) return "无";
+      List<String> parts = new ArrayList<>();
+      for (String token : inner.split(",")) {
+        String item = token.trim();
+        if (!item.isEmpty()) parts.add(auditTokenLabel(item, action, roleNames, permissionNames));
+      }
+      return parts.isEmpty() ? "无" : String.join("、", parts);
+    }
+    return auditTokenLabel(trimmed, action, roleNames, permissionNames);
+  }
+
+  /**
+   * 翻译单个审计字段值：角色、权限、账号/邀请状态分别映射成中文。
+   *
+   * @param token 待翻译的单个值
+   * @param action 当前记录的动作编码
+   * @param roleNames 角色中文名映射
+   * @param permissionNames 权限中文名映射
+   * @return 翻译后的中文文本，未知值保持原样
+   */
+  private String auditTokenLabel(String token, String action, Map<String,String> roleNames,
+      Map<String,String> permissionNames) { // 翻译角色、权限和状态枚举。
+    if (roleNames.containsKey(token)) return roleNames.get(token);
+    if (permissionNames.containsKey(token)) return permissionNames.get(token);
+    return switch (token) {
+      case "PENDING_ACTIVATION" -> "待激活";
+      case "ENABLED" -> "已启用";
+      case "DISABLED" -> "已停用";
+      case "PENDING" -> switch (action) {
+        case "TEACHER_CREATED", "INVITATION_DELIVERY", "INVITATION_CANCELLED" -> "待发送";
+        default -> "待处理";
+      };
+      case "SENT" -> "已发送";
+      case "FAILED" -> "发送失败";
+      case "CANCELLED" -> "已取消";
+      default -> token;
+    };
+  }
+
+  /**
+   * 将数据库时间或毫秒时间戳格式化为“年-月-日 时:分:秒”，便于管理界面直接阅读。
+   *
+   * @param value 数据库时间字段的原始值
+   * @return 可读时间文本；无法识别时退回原值文本
+   */
+  private String auditTimeText(Object value) { // 统一把审计时间转成可读格式。
+    if (value == null) return "";
+    DateTimeFormatter format = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    if (value instanceof Timestamp timestamp) return timestamp.toLocalDateTime().format(format);
+    if (value instanceof LocalDateTime localDateTime) return localDateTime.format(format);
+    if (value instanceof java.util.Date date) return Instant.ofEpochMilli(date.getTime()).atZone(ZONE).format(format);
+    if (value instanceof Number number) return Instant.ofEpochMilli(number.longValue()).atZone(ZONE).format(format);
+    return value.toString();
+  }
+
+  /**
+   * 空安全地把审计字段转为字符串，null 返回空串。
+   *
+   * @param value 原始字段值
+   * @return 字符串值或空串
+   */
+  private String auditText(Object value) { // 空安全转字符串。
+    return value == null ? "" : value.toString();
   }
 }

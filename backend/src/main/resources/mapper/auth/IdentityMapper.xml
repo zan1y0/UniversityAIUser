@@ -122,9 +122,14 @@
   </insert>
   <!-- 查询语句 auditList：对应 IdentityMapper.auditList 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="auditList" resultType="map">
-    SELECT id AS "id",actor_id AS "actorId",action_code AS "action",target_id AS "target",
-      before_value AS "before",after_value AS "after",reason AS "reason",trace_id AS "traceId",occurred_at AS "occurredAt"
-    FROM security_audit ORDER BY occurred_at DESC,id DESC LIMIT 50 OFFSET #{offset}
+    SELECT a.id AS "id",a.actor_id AS "actorId",a.action_code AS "action",a.target_id AS "target",
+      actor.display_name AS "actorName",target.display_name AS "targetName",role.role_name AS "targetRoleName",
+      a.before_value AS "before",a.after_value AS "after",a.reason AS "reason",a.trace_id AS "traceId",a.occurred_at AS "occurredAt"
+    FROM security_audit a
+    LEFT JOIN app_users actor ON actor.id=a.actor_id
+    LEFT JOIN app_users target ON target.id=a.target_id
+    LEFT JOIN sys_roles role ON role.role_code=a.target_id
+    ORDER BY a.occurred_at DESC,a.id DESC LIMIT 50 OFFSET #{offset}
   </select>
   <!-- 查询语句 setting：对应 IdentityMapper.setting 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="setting" resultType="string">SELECT setting_value FROM managed_settings WHERE setting_key=#{key}</select>

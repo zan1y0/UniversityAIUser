@@ -8,6 +8,7 @@ import static com.kaoyan.ai.common.util.Jsons.obj;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.kaoyan.ai.service.auth.AdminAccounts;
 import com.kaoyan.ai.service.auth.SessionService;
+import com.kaoyan.ai.service.auth.SystemLogService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -23,16 +24,19 @@ import org.springframework.web.bind.annotation.*;
 public class AdminController {
   private final AdminAccounts admin;
   private final SessionService sessions;
+  private final SystemLogService systemLogs;
 
   /**
    * 创建AdminController实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
    *
    * @param admin 管理员账号业务服务
    * @param sessions 请求身份和会话辅助服务
+   * @param systemLogs 系统运行日志查询服务
    */
-  AdminController(AdminAccounts admin, SessionService sessions) { // 初始化AdminController，保存依赖或初始数据。
+  AdminController(AdminAccounts admin, SessionService sessions, SystemLogService systemLogs) { // 初始化AdminController，保存依赖或初始数据。
     this.admin = admin;
     this.sessions = sessions;
+    this.systemLogs = systemLogs;
   }
 
   /**
@@ -270,6 +274,25 @@ public class AdminController {
   @GetMapping("/audit")
   public Object logs(@RequestParam(defaultValue="0") int page,HttpServletRequest request) { // 查看管理审计记录。
      return wrap(admin.logs(page),request); }
+  /**
+   * 查看系统运行日志尾部，支持按来源、级别和关键字筛选。
+   * <p>HTTP 接口：{@code GET /api/v1/admin/system-logs}。</p>
+   * <p>请求参数：query source（可选，all 或 error）；query level（可选）；query keyword（可选）；query limit（可选）。</p>
+   * <p>响应约定：200 成功返回日志条目；401 未登录；403 缺少系统日志读取权限。</p>
+   *
+   * @param source 日志来源：all 为全量运行日志，error 为仅错误日志
+   * @param level 日志级别：ALL、ERROR、WARN、INFO、DEBUG、TRACE
+   * @param keyword 关键字，匹配正文、traceId、线程或类名
+   * @param limit 返回条数上限，最大 200
+   * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
+   * @return 包含日志条目和日志文件信息的业务数据
+   */
+  @GetMapping("/system-logs")
+  public Object systemLogs(@RequestParam(defaultValue="all") String source,
+      @RequestParam(defaultValue="ALL") String level, @RequestParam(defaultValue="") String keyword,
+      @RequestParam(defaultValue="100") int limit, HttpServletRequest request) { // 查看系统运行日志。
+    return wrap(systemLogs.view(source, level, keyword, limit), request);
+  }
   /**
    * 查看平台配置；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code GET /api/v1/admin/settings}；操作标识：{@code op137}。</p>
