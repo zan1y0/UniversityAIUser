@@ -45,6 +45,8 @@ chcp 65001 > $null
 $root = Split-Path -Parent $PSScriptRoot
 $logDir = Join-Path $root '.local-data'
 if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir | Out-Null }
+# 每次启动独立时间戳，避免上一次的运行日志被覆盖掉，出问题还能翻回去对比
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 function Write-Step([string]$Text) { Write-Host "`n=== $Text ===" -ForegroundColor Cyan }
 function Write-Ok([string]$Text) { Write-Host "  [OK]   $Text" -ForegroundColor Green }
@@ -140,8 +142,8 @@ if ($modelReady) {
     Start-Process -FilePath $PythonExe `
         -ArgumentList '-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', "$ModelPort" `
         -WorkingDirectory (Join-Path $root 'model-serving') `
-        -RedirectStandardOutput (Join-Path $logDir "model-$ModelPort.log") `
-        -RedirectStandardError (Join-Path $logDir "model-$ModelPort.err") `
+        -RedirectStandardOutput (Join-Path $logDir "model-$ModelPort-$stamp.log") `
+        -RedirectStandardError (Join-Path $logDir "model-$ModelPort-$stamp.err") `
         -WindowStyle Hidden
     if (-not (Wait-Http "$modelUrl/health" 120 '模型服务')) { exit 1 }
     $h = Invoke-RestMethod -Uri "$modelUrl/health" -TimeoutSec 5
@@ -187,8 +189,8 @@ if ($apiReady -and -not $Restart) {
     if (-not $mvn) { Write-Bad '找不到 mvn，请把 Maven 的 bin 目录加进 PATH 或安装到常见位置'; exit 1 }
     Start-Process -FilePath $mvn -ArgumentList '-f', 'backend\pom.xml', 'spring-boot:run', '-q' `
         -WorkingDirectory $root `
-        -RedirectStandardOutput (Join-Path $logDir "backend-$ApiPort.log") `
-        -RedirectStandardError (Join-Path $logDir "backend-$ApiPort.err") `
+        -RedirectStandardOutput (Join-Path $logDir "backend-$ApiPort-$stamp.log") `
+        -RedirectStandardError (Join-Path $logDir "backend-$ApiPort-$stamp.err") `
         -WindowStyle Hidden
     if (-not (Wait-Http "$apiUrl/api/v1/session/csrf" 180 '后端')) { exit 1 }
     Write-Ok "后端已启动：$apiUrl"
@@ -209,8 +211,8 @@ if ($SkipFrontend) {
         $env:API_PROXY_TARGET = $apiUrl
         Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', "npm run dev -- --port $WebPort" `
             -WorkingDirectory (Join-Path $root 'frontend') `
-            -RedirectStandardOutput (Join-Path $logDir "frontend-$WebPort.log") `
-            -RedirectStandardError (Join-Path $logDir "frontend-$WebPort.err") `
+            -RedirectStandardOutput (Join-Path $logDir "frontend-$WebPort-$stamp.log") `
+            -RedirectStandardError (Join-Path $logDir "frontend-$WebPort-$stamp.err") `
             -WindowStyle Hidden
         if (-not (Wait-Http $webUrl 180 '前端')) { exit 1 }
         Write-Ok "前端已启动：$webUrl"
@@ -230,8 +232,8 @@ if ($consoleReady -and -not $Restart) {
     $env:API_PORT = "$ApiPort"
     Start-Process -FilePath 'node.exe' -ArgumentList 'scripts/model-demo-console/server.mjs' `
         -WorkingDirectory $root `
-        -RedirectStandardOutput (Join-Path $logDir "console-$ConsolePort.log") `
-        -RedirectStandardError (Join-Path $logDir "console-$ConsolePort.err") `
+        -RedirectStandardOutput (Join-Path $logDir "console-$ConsolePort-$stamp.log") `
+        -RedirectStandardError (Join-Path $logDir "console-$ConsolePort-$stamp.err") `
         -WindowStyle Hidden
     if (-not (Wait-Http $consoleUrl 60 '演示台')) { exit 1 }
     Write-Ok "演示台已启动：$consoleUrl"

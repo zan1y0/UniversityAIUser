@@ -54,7 +54,8 @@ public record AggregateTable(String name) {
           "job_commands",
           "recommendation_state",
           "recommendation_batches",
-          "question_preferences");
+          "question_preferences",
+          "upload_sessions");
 
   /**
    * 创建AggregateTable实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。

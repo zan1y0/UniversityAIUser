@@ -64,16 +64,21 @@ const handlers = () => ({
   onRoleRevoked: vi.fn(),
   onEvicted: vi.fn(),
   onDropped: vi.fn(),
+  onBlocked: vi.fn(),
 })
 
 let connectChat: typeof import('../../src/realtime/chat').connectChat
 let last: FakeClient
+/** 默认让探测请求得到真实升级端点的 4xx 响应，避免影响无关用例。 */
+let fetchMock: ReturnType<typeof vi.fn>
 
 beforeEach(async () => {
   FakeClient.instances = []
   getCsrfToken.mockReset().mockResolvedValue('csrf-1')
   clearCsrf.mockReset()
   request.mockReset().mockResolvedValue({ id: 'u1', activeRole: 'STUDENT' })
+  fetchMock = vi.fn(async () => ({ status: 401 }))
+  vi.stubGlobal('fetch', fetchMock)
   vi.resetModules()
   vi.useFakeTimers()
   connectChat = (await import('../../src/realtime/chat')).connectChat
@@ -210,5 +215,42 @@ describe('连接与自动重连', () => {
     expect(link.send('peer', 'client-1', '你好')).toBe(true)
     const frame = last.published.find((item) => item.destination === '/app/chat.send')
     expect(JSON.parse(frame!.body)).toEqual({ peerId: 'peer', clientId: 'client-1', content: '你好' })
+  })
+
+  it('代理返回 200 假升级时停止重连并上报，恢复为真实端点后自动重连', async () => {
+    fetchMock.mockResolvedValue({ status: 200 })
+    const { link, h } = connect()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(h.onBlocked).toHaveBeenCalledWith(expect.stringContaining('反向代理'))
+    expect(last.deactivate).toHaveBeenCalled()
+    // 已知被拦截后不再做注定失败的握手，只在退避周期后重新探测。
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(last.activate).toHaveBeenCalledTimes(1)
+
+    fetchMock.mockResolvedValue({ status: 400 })
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(h.onBlocked).toHaveBeenLastCalledWith(null)
+    expect(last.activate).toHaveBeenCalledTimes(2)
+    link.close()
+  })
+
+  it('探测请求不可用时不影响原有重连策略', async () => {
+    fetchMock.mockRejectedValue(new Error('network'))
+    connect()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(last.activate).toHaveBeenCalledTimes(1)
+  })
+
+  it('probeUpgrade 按状态码区分假升级、真实端点与未知', async () => {
+    const { probeUpgrade } = await import('../../src/realtime/chat')
+    fetchMock.mockResolvedValue({ status: 200 })
+    expect(await probeUpgrade('ws://127.0.0.1/api/v1/ws')).toBe('blocked')
+    fetchMock.mockResolvedValue({ status: 302 })
+    expect(await probeUpgrade('ws://127.0.0.1/api/v1/ws')).toBe('unknown')
+    fetchMock.mockResolvedValue({ status: 426 })
+    expect(await probeUpgrade('ws://127.0.0.1/api/v1/ws')).toBe('upgrade')
+    fetchMock.mockRejectedValue(new Error('timeout'))
+    expect(await probeUpgrade('ws://127.0.0.1/api/v1/ws')).toBe('unknown')
   })
 })

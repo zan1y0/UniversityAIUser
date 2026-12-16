@@ -105,6 +105,44 @@ CDN 到源站使用 HTTPS 并验证证书；Host 和 TLS SNI 使用实际源站�
 
 发布先使新资源可用，再切换 HTML；CDN 缓存不保证旧资源永远保留，源站也应保留上一版本哈希资源直至旧页面退出。若使用当前单实例镜像替换方式，发布后旧页面可能需要刷新；上线多版本无中断发布时应使用版本目录或对象存储保留旧资源。
 
+## 大文件传输相关配置
+
+项目支持 300 MiB 以内的分片上传、小文件批量上传、带进度的上传下载、多路并发下载和断点续传。仓库中的 `frontend/deploy/nginx.conf` 与 `nginx.windows.conf` 已包含下列配置，部署到新环境时照抄即可。
+
+| 指令 | 取值 | 为什么需要 |
+| --- | --- | --- |
+| `client_max_body_size` | `512m` | 业务上限 300 MiB、单片最大 8 MiB，留出重试与 multipart 边界余量 |
+| `proxy_request_buffering` | `off` | 请求体直接流给后端，Nginx 不再先把整个包落盘再转发 |
+| `proxy_read_timeout` / `proxy_send_timeout` | `30m`（`/api/`） | 300 MiB 分片合并实测约 2 秒，但慢网络下的整包上传下载需要长超时 |
+| `worker_processes` / `worker_connections` | `auto` / `4096` | 多路并发下载时，单进程连接数不足会表现为 502 |
+| `gzip` | `/api/` 下不启用 | 压缩二进制无收益，还会让 `Content-Length` 与 Range 语义失真 |
+
+### Range 与断点续传
+
+下载接口返回 `Accept-Ranges: bytes`、`ETag` 和 `Content-Length`，接受 `Range: bytes=...` 并回 `206 Partial Content`，越界回 `416`，条件命中回 `304`。Nginx 默认透传这些响应头，不需要额外配置，但必须保证两点：
+
+- 不要给 `/api/` 开 `proxy_cache`，否则 206 与 200 会混用；
+- 不要在 `/api/` 下开 `gzip`，否则 `Content-Range` 与实际字节数对不上，前端续传会算错偏移。
+
+前端续传使用 `If-Range` 携带上次拿到的 `ETag`。服务端文件若被替换，`ETag` 变化，服务端回 `200` 全量响应，前端会自动丢弃已下载部分重新开始。
+
+### X-Accel-Redirect（可选开关）
+
+默认由 Spring 直接流式输出（`app.files.x-accel-enabled=false`）。打开后后端只回 `X-Accel-Redirect` 响应头，字节由 Nginx 用 `sendfile` 直发磁盘，可以显著降低 Java 进程的堆与 I/O 压力。
+
+对应的内部 location 已经写在配置里：
+
+```nginx
+location /_protected/ {
+  internal;
+  alias /data/files/;   # Windows 本机由 configure-nginx.ps1 替换成实际目录
+  sendfile on;
+  tcp_nopush on;
+}
+```
+
+`internal` 保证外部无法直接拼这个路径绕过鉴权。开启该开关后 Range、`If-None-Match` 与断点续传仍由 Nginx 原生处理，`206`/`416` 行为不变，但 `alias` 必须指向 `app.files.directory` 的同一个目录，否则一律 404。
+
 ## 验收脚本
 
 PowerShell 7：

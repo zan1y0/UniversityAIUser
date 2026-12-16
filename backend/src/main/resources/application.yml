@@ -79,6 +79,13 @@ spring:
 server:
   address: 127.0.0.1
   port: ${SERVER_PORT:8080}
+  # 大文件下载采用同步流式写出，一个下载占一个工作线程；线程数与连接数要能撑住并发下载，否则会出现排队等连接。
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:200}
+      min-spare: 10
+    max-connections: ${TOMCAT_MAX_CONNECTIONS:8192}
+    accept-count: 200
   servlet:
     # HTTP Session 与会话 Cookie 设置，供 CSRF 和兼容会话使用；JWT 会话另由数据库管理。
     session:
@@ -93,6 +100,17 @@ springdoc:
     enabled: true
   swagger-ui:
     url: /contract/openapi.json
+# 指标与健康检查：队列深度、死信量和发布确认计数由 Micrometer 暴露给 Prometheus；
+# 健康明细只对管理员可见，容器探针仍可用匿名请求读取状态。
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+      roles: ADMIN
 app:
   # 用户行为采集：消息队列开关与特征计算引擎。
   analytics:
@@ -154,6 +172,12 @@ app:
     safety-scan-millis: ${APP_MQ_SAFETY_SCAN_MILLIS:30000}
     # 启动时连不上 broker，之后每隔这么久重试一次（毫秒）
     probe-interval-millis: ${APP_MQ_PROBE_INTERVAL_MILLIS:60000}
+    # 队列深度采样间隔（毫秒）；同一周期决定 /actuator/health 里 mqQueues 明细的刷新频率
+    monitor-interval-millis: ${APP_MQ_MONITOR_INTERVAL_MILLIS:30000}
+    # 任务队列堆积告警阈值：达到即记录告警日志，提示扩容消费者或排查慢任务
+    alert-depth: ${APP_MQ_ALERT_DEPTH:100}
+    # 死信告警阈值：默认 0，出现第一条死信即告警；死信不自动重投，需人工处理
+    alert-dlq-depth: ${APP_MQ_ALERT_DLQ_DEPTH:0}
   # 账号邮件业务配置：发件人、验证码摘要密钥及邀请激活链接站点地址。
   account-mail:
     from: ${APP_MAIL_FROM:}
@@ -176,6 +200,10 @@ app:
     refresh-ttl-seconds: ${APP_JWT_REFRESH_TTL_SECONDS:604800}
     idle-timeout-seconds: ${APP_JWT_IDLE_TIMEOUT_SECONDS:1800}
   files-directory: ${APP_FILES_DIRECTORY:.local-data/private-files}
+  # 文件下载通道：开启 X-Accel 后后端只返回响应头，字节由 Nginx 直发（Range、ETag、断点续传交给 Nginx）。
+  # 直连后端调试（不经 Nginx）时必须保持 false，否则响应体为空、浏览器拿不到文件。
+  files:
+    x-accel-enabled: ${APP_FILES_X_ACCEL_ENABLED:false}
   # 服务对外可访问的基地址，用于拼装头像静态资源等绝对 URL（契约要求 uri 为绝对地址）。
   public-base-url: ${APP_PUBLIC_BASE_URL:http://127.0.0.1:${server.port:8080}}
   seed-local: false

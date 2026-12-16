@@ -27,6 +27,8 @@ export interface ChatHandlers {
   onEvicted(): void;
   /** 协议校验失败被丢弃的帧；仅用于诊断计数。 */
   onDropped(reason: string): void;
+  /** 握手被反向代理当成普通 HTTP 处理（200 假升级）；reason 为 null 表示已恢复。 */
+  onBlocked?(reason: string | null): void;
 }
 
 /** 站内消息实时通道。 */
@@ -51,6 +53,41 @@ export function socketUrl(): string {
   return `${scheme}://${location.host}${base}/ws`;
 }
 
+/** 握手前探测结论：upgrade=端点会升级为 WebSocket；blocked=被当成普通 HTTP 返回了 2xx/3xx。 */
+export type UpgradeProbe = 'upgrade' | 'blocked' | 'unknown';
+
+const PROBE_TIMEOUT = 5000;
+
+/**
+ * 握手前用一次普通 GET 探测 /ws 是否真的会被升级。
+ *
+ * <p>反向代理把 WebSocket 路径当静态资源或普通接口处理时，浏览器只拿到 HTTP 200 再断开，
+ * stompjs 只能看到“连接失败”，看不出是代理配置问题；而真正的升级端点对不带 Upgrade 头的请求
+ * 只会返回 4xx。因此 2xx/3xx 即可判定为“假连接”，4xx 说明端点存在、等待升级。</p>
+ */
+export async function probeUpgrade(url: string = socketUrl(), timeoutMs = PROBE_TIMEOUT): Promise<UpgradeProbe> {
+  if (typeof fetch !== 'function') return 'unknown';
+  const controller = typeof AbortController === 'function' ? new AbortController() : undefined;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      cache: 'no-store',
+      redirect: 'manual',
+      credentials: 'same-origin',
+      signal: controller?.signal,
+    });
+    // 只把 2xx 当作“假连接”：3xx 可能是会话过期后的登录跳转，不能据此断定代理配置错误。
+    if (response.status >= 200 && response.status < 300) return 'blocked';
+    if ([400, 401, 403, 405, 426].includes(response.status)) return 'upgrade';
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 /**
  * 建立一条新的实时通道。
  *
@@ -68,6 +105,9 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
   let recovering = false;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let connectFailures = 0;
+  /** 已确认被代理拦截：此时不做注定失败的握手，改为周期性重新探测。 */
+  let blocked = false;
+  let probeTimer: ReturnType<typeof setTimeout> | undefined;
 
   const setState = (next: LinkState) => {
     if (state === next) return;
@@ -129,6 +169,10 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
 
   client.onConnect = () => {
     connectFailures = 0;
+    if (blocked) {
+      blocked = false;
+      handlers.onBlocked?.(null);
+    }
     setState('online');
     try {
       subscribeAll();
@@ -194,6 +238,33 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
     }, delay);
   };
 
+  /**
+   * 握手前探测代理是否返回 HTTP 200 假升级：命中则停掉库内重连并上报，恢复后自动重连。
+   *
+   * <p>探测只是诊断：结论为 upgrade 或 unknown 时完全沿用原有重连策略，不改变建连时机。</p>
+   */
+  const detectFakeUpgrade = async () => {
+    const probe = await probeUpgrade();
+    if (closed || client.connected) return;
+    if (probe !== 'blocked') {
+      if (!blocked) return;
+      blocked = false;
+      handlers.onBlocked?.(null);
+      if (!client.active) client.activate();
+      return;
+    }
+    blocked = true;
+    handlers.onBlocked?.('反向代理把 /ws 当普通 HTTP 返回 2xx/3xx，实时通道无法升级');
+    setState('idle');
+    await client.deactivate();
+    if (closed || probeTimer) return;
+    // 固定最长退避重探：配置修好后无需刷新页面即可恢复。
+    probeTimer = setTimeout(() => {
+      probeTimer = undefined;
+      if (!closed) void detectFakeUpgrade();
+    }, MAX_BACKOFF);
+  };
+
   client.onWebSocketClose = (event) => {
     setState('idle');
     if (closed || recovering) return;
@@ -221,6 +292,11 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
   const online = () => {
     if (closed || recovering) return;
     if (client.connected) return;
+    // 已知被代理拦截时先重新探测，避免网络恢复后立刻再做一次注定失败的握手。
+    if (blocked) {
+      void detectFakeUpgrade();
+      return;
+    }
     // 网络恢复时若没有待执行的库内重连，主动激活一次；ACTIVE 时会被库安全忽略。
     if (!client.active) client.activate();
   };
@@ -228,6 +304,8 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
 
   setState('connecting');
   void client.activate();
+  // 握手大概率会失败时（代理没转发 Upgrade），失败前先拿到明确的“假连接”结论，界面才能给出可执行的提示。
+  void detectFakeUpgrade();
 
   return {
     get state() {
@@ -254,6 +332,8 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
       globalThis.removeEventListener?.('online', online);
       if (retryTimer) clearTimeout(retryTimer);
       retryTimer = undefined;
+      if (probeTimer) clearTimeout(probeTimer);
+      probeTimer = undefined;
       setState('idle');
       await client.deactivate();
     },

@@ -1,11 +1,7 @@
 package com.kaoyan.ai.service.teaching;
 
-import static com.kaoyan.ai.common.util.Jsons.*;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.kaoyan.ai.model.teaching.dto.TaskAttachmentFile;
 import java.io.IOException;
-import java.time.*;
-import java.util.*;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -13,7 +9,19 @@ import org.springframework.web.multipart.MultipartFile;
  */
 public interface TeachingService {
 
-  public record SubmissionFile(String fileName, byte[] bytes) {}
+  public record SubmissionFile(String fileName, String storageKey, byte[] bytes) {}
+
+  /**
+   * 任务附件下载结果，组合文件名、内容类型、存储键与存量字节。
+   * <p>数据约定：storageKey 非空时从存储后端流式读取，bytes 只用于迁移前的历史行。</p>
+   *
+   * @param fileName 附件下载时展示的文件名
+   * @param contentType 附件内容类型
+   * @param storageKey 存储键，历史行为空
+   * @param bytes 历史行里的文件字节，存储行为空数组
+   */
+  public record TaskAttachmentDownload(String fileName, String contentType, String storageKey,
+      byte[] bytes) {}
 
     public JsonNode teachers(String student);
 
@@ -51,11 +59,11 @@ public interface TeachingService {
 
     public JsonNode submit(String student, String id, JsonNode body);
 
-    public JsonNode submitAttachment(String student, String id, int version, String content, MultipartFile file) throws IOException;
+    public JsonNode submitAttachment(String student, String id, int version, String content, MultipartFile file, String fileId) throws IOException;
 
     public SubmissionFile downloadAttachment(String user, String id, boolean teacher);
 
     public JsonNode grade(String teacher, String id, JsonNode body);
 
-  TaskAttachmentFile taskAttachment(String user, String taskId, String attachmentId);
+  TaskAttachmentDownload taskAttachment(String user, String taskId, String attachmentId);
 }

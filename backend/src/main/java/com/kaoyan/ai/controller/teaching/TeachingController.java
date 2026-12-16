@@ -8,6 +8,7 @@ import static com.kaoyan.ai.common.util.Jsons.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.kaoyan.ai.web.contract.ContractRegistry;
 import com.kaoyan.ai.common.exception.ApiException;
+import com.kaoyan.ai.infrastructure.storage.StorageDownload;
 import com.kaoyan.ai.service.auth.SessionService;
 import com.kaoyan.ai.service.teaching.TeachingService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,15 +34,18 @@ public class TeachingController {
   private final TeachingService teaching;
   private final SessionService sessions;
   private final ContractRegistry contract;
+  private final StorageDownload downloads;
   /**
    * 创建TeachingController实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
    *
    * @param teaching 师生教学业务服务
    * @param sessions 请求身份和会话辅助服务
    * @param contract OpenAPI 契约注册及校验组件
+   * @param downloads 下载响应构造器，教学附件与文件下载共用同一套 Range 语义
    */
-  public TeachingController(TeachingService teaching,SessionService sessions,ContractRegistry contract) { // 初始化TeachingController，保存依赖或初始数据。
-    this.teaching=teaching;this.sessions=sessions;this.contract=contract;
+  public TeachingController(TeachingService teaching,SessionService sessions,ContractRegistry contract,
+      StorageDownload downloads) { // 初始化TeachingController，保存依赖或初始数据。
+    this.teaching=teaching;this.sessions=sessions;this.contract=contract;this.downloads=downloads;
   }
   /**
    * 按对应 OpenAPI 操作校验请求数据，确保字段类型与约束符合接口约定。
@@ -410,7 +414,8 @@ public class TeachingController {
    */
   @PostMapping("/api/v1/teaching/tasks/{id}/submission/attachment")
   public ResponseEntity<?> submitAttachment(@PathVariable String id, @RequestParam(defaultValue = "") String version,
-      @RequestParam(defaultValue = "") String content, @RequestParam(required = false) MultipartFile file, HttpServletRequest r)
+      @RequestParam(defaultValue = "") String content, @RequestParam(required = false) MultipartFile file,
+      @RequestParam(required = false) String fileId, HttpServletRequest r)
       throws IOException { // 提交带附件的作业。
     contract.request("op111", com.fasterxml.jackson.databind.node.NullNode.instance, Map.of("id", id), r);
     int taskVersion;
@@ -419,8 +424,8 @@ public class TeachingController {
     } catch (NumberFormatException e) {
       throw new ApiException(400, "INVALID_REQUEST", "作业版本无效");
     }
-    if (file == null) throw new ApiException(400, "INVALID_REQUEST", "请选择作业附件");
-    return result("op111", teaching.submitAttachment(sessions.user(r), id, taskVersion, content, file), r);
+    return result("op111",
+        teaching.submitAttachment(sessions.user(r), id, taskVersion, content, file, fileId), r);
   }
 
   /**
@@ -435,7 +440,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/teaching/tasks/{id}/submission/attachment")
-  public ResponseEntity<byte[]> studentAttachment(@PathVariable String id, HttpServletRequest r) { // 以当前学生身份校验教学任务与附件访问权，并返回作业附件下载响应。
+  public ResponseEntity<?> studentAttachment(@PathVariable String id, HttpServletRequest r) { // 以当前学生身份校验教学任务与附件访问权，并返回作业附件下载响应。
     return attachment("op112", id, false, r);
   }
 
@@ -451,7 +456,7 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @GetMapping("/api/v1/teacher/tasks/{id}/submission/attachment")
-  public ResponseEntity<byte[]> teacherAttachment(@PathVariable String id, HttpServletRequest r) { // 以当前老师身份校验教学任务及指导关系，返回其可访问的作业附件下载响应。
+  public ResponseEntity<?> teacherAttachment(@PathVariable String id, HttpServletRequest r) { // 以当前老师身份校验教学任务及指导关系，返回其可访问的作业附件下载响应。
     return attachment("op113", id, true, r);
   }
 
@@ -468,18 +473,11 @@ public class TeachingController {
    * @return 包含 HTTP 状态、响应头及附件字节内容的接口响应
    */
   @GetMapping("/api/v1/teaching/tasks/{id}/attachments/{attachmentId}")
-  public ResponseEntity<byte[]> taskAttachment(@PathVariable String id, @PathVariable String attachmentId,
+  public ResponseEntity<?> taskAttachment(@PathVariable String id, @PathVariable String attachmentId,
       HttpServletRequest r) { // 下载老师随任务下发的作业附件。
     String user = validate("op907", null, Map.of("id", id, "attachmentId", attachmentId), r);
     var file = teaching.taskAttachment(user, id, attachmentId);
-    MediaType type;
-    try { type = MediaType.parseMediaType(file.contentType()); }
-    catch (RuntimeException e) { type = MediaType.APPLICATION_OCTET_STREAM; }
-    return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-        .contentType(type)
-        .header(HttpHeaders.CONTENT_DISPOSITION,
-            ContentDisposition.attachment().filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
-        .body(file.bytes());
+    return attachmentResponse(file.fileName(), file.contentType(), file.storageKey(), file.bytes(), r);
   }
 
   /**
@@ -491,13 +489,34 @@ public class TeachingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  private ResponseEntity<byte[]> attachment(String operation, String id, boolean teacher, HttpServletRequest r) { // 将已通过教学归属校验的附件构造成下载响应，设置文件名与内容类型等响应头。
+  private ResponseEntity<?> attachment(String operation, String id, boolean teacher, HttpServletRequest r) { // 将已通过教学归属校验的附件构造成下载响应，设置文件名与内容类型等响应头。
     String user = validate(operation, null, Map.of("id", id), r);
     var file = teaching.downloadAttachment(user, id, teacher);
+    return attachmentResponse(file.fileName(), "application/octet-stream", file.storageKey(), file.bytes(), r);
+  }
+
+  /**
+   * 存储化的附件按 Range 流式返回；历史行仍从库里读出的字节整体返回。
+   *
+   * @param fileName 下载时展示的文件名
+   * @param contentType 内容类型
+   * @param storageKey 存储键，历史行为 null
+   * @param legacyBytes 历史行字节
+   * @param r 当前 HTTP 请求，提供 Range 与 If-None-Match
+   * @return 200/206/304/416 之一
+   */
+  private ResponseEntity<?> attachmentResponse(String fileName, String contentType, String storageKey,
+      byte[] legacyBytes, HttpServletRequest r) { // 存储化附件走流式，历史行回退为字节响应。
+    if (storageKey != null)
+      return downloads.respond(storageKey, fileName, contentType, downloads.size(storageKey),
+          r.getHeader("Range"), r.getHeader("If-None-Match"));
+    MediaType type;
+    try { type = MediaType.parseMediaType(contentType); }
+    catch (RuntimeException e) { type = MediaType.APPLICATION_OCTET_STREAM; }
     return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-        .contentType(MediaType.APPLICATION_OCTET_STREAM)
+        .contentType(type)
         .header(HttpHeaders.CONTENT_DISPOSITION,
-            ContentDisposition.attachment().filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
-        .body(file.bytes());
+            ContentDisposition.attachment().filename(fileName, StandardCharsets.UTF_8).build().toString())
+        .body(legacyBytes);
   }
 }

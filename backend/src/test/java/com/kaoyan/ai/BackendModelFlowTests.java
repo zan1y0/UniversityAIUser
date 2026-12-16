@@ -35,7 +35,8 @@ import org.springframework.test.web.servlet.*;
     properties = {
       "spring.datasource.url=jdbc:h2:mem:provider-flows;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
       "app.local-student-password=LocalStudy2026!",
-      "app.seed-local=true"
+      "app.seed-local=true",
+      "app.mq.enabled=false"
     })
 @AutoConfigureMockMvc
 @Import(BackendModelFlowTests.ProviderConfiguration.class)

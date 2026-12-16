@@ -972,9 +972,61 @@ class BackendContractTests {
     assertEquals(201, uploaded.getResponse().getStatus());
     JsonNode f = parse(uploaded.getResponse().getContentAsString()).get("data");
     String fid = f.path("id").asText();
+    assertEquals("sample.png", f.path("originalName").asText(), "上传响应应回显原始文件名");
     MvcResult downloaded =
         mvc.perform(get(PREFIX + "/files/" + fid).session(c.session)).andReturn();
     assertArrayEquals(bytes, downloaded.getResponse().getContentAsByteArray());
+    String disposition = downloaded.getResponse().getHeader("Content-Disposition");
+    assertTrue(disposition != null && disposition.contains("sample.png"),
+        "下载响应应使用原始文件名而不是文件 id，实际为 " + disposition);
+    assertEquals("private, no-store", downloaded.getResponse().getHeader("Cache-Control"));
+    assertEquals("bytes", downloaded.getResponse().getHeader("Accept-Ranges"), "下载响应应声明支持 Range");
+    assertEquals(bytes.length, downloaded.getResponse().getContentLength(), "整文件下载应带精确 Content-Length");
+    String etag = downloaded.getResponse().getHeader("ETag");
+    assertNotNull(etag, "下载响应应带 ETag 供缓存协商与断点续传使用");
+    MvcResult head =
+        mvc.perform(head(PREFIX + "/files/" + fid).session(c.session)).andReturn();
+    // MockMvc 不模拟容器对 HEAD 的响应体抑制（真实 Tomcat 会丢弃），这里只校验响应头与长度语义。
+    assertEquals(200, head.getResponse().getStatus(), "HEAD 应返回同样的状态码");
+    assertEquals(bytes.length, head.getResponse().getContentLength(), "HEAD 应给出与 GET 一致的 Content-Length");
+    assertEquals("bytes", head.getResponse().getHeader("Accept-Ranges"), "HEAD 应声明支持 Range");
+    MvcResult partial =
+        mvc.perform(
+                get(PREFIX + "/files/" + fid).session(c.session).header("Range", "bytes=0-15"))
+            .andReturn();
+    assertEquals(206, partial.getResponse().getStatus(), "Range 请求应返回 206");
+    assertEquals(
+        "bytes 0-15/" + bytes.length, partial.getResponse().getHeader("Content-Range"), "Content-Range 必须精确");
+    assertEquals(16, partial.getResponse().getContentAsByteArray().length);
+    assertArrayEquals(
+        java.util.Arrays.copyOf(bytes, 16),
+        partial.getResponse().getContentAsByteArray(),
+        "分段内容应与源文件对应区间一致");
+    MvcResult suffix =
+        mvc.perform(
+                get(PREFIX + "/files/" + fid)
+                    .session(c.session)
+                    .header("Range", "bytes=" + (bytes.length - 4) + "-"))
+            .andReturn();
+    assertEquals(206, suffix.getResponse().getStatus(), "开放式区间 bytes=n- 应返回尾部内容");
+    assertEquals(4, suffix.getResponse().getContentAsByteArray().length);
+    MvcResult unchanged =
+        mvc.perform(
+                get(PREFIX + "/files/" + fid).session(c.session).header("If-None-Match", etag))
+            .andReturn();
+    assertEquals(304, unchanged.getResponse().getStatus(), "ETag 命中应返回 304");
+    assertEquals(0, unchanged.getResponse().getContentAsByteArray().length, "304 不应带响应体");
+    MvcResult outOfRange =
+        mvc.perform(
+                get(PREFIX + "/files/" + fid)
+                    .session(c.session)
+                    .header("Range", "bytes=" + (bytes.length + 10) + "-"))
+            .andReturn();
+    assertEquals(416, outOfRange.getResponse().getStatus(), "区间越界应返回 416");
+    assertEquals(
+        "bytes */" + bytes.length,
+        outOfRange.getResponse().getHeader("Content-Range"),
+        "416 应给出完整长度");
     Client other = login("student2");
     call(other, "GET", "/files/" + fid, null, null, 404);
     job(c, write(c, "/qa/image-recognitions", obj("fileId", fid, "subjectId", MATH), 202), false);
@@ -1441,6 +1493,166 @@ class BackendContractTests {
     call(student,"POST","/practice/sessions",input,UUID.randomUUID().toString(),422);
     String privateId=UUID.randomUUID().toString();db.create("questions",privateId,"private",stored);
     call(student,"POST","/practice/sessions",input.deepCopy().put("questionId",privateId),UUID.randomUUID().toString(),404);
+  }
+
+  /**
+   * 构造原始字节分片上传请求，返回解析后的响应正文。
+   *
+   * @param c 领域请求上下文，包含用户及请求参数
+   * @param uploadId 上传会话标识
+   * @param index 分片序号
+   * @param chunk 分片字节
+   * @param expected 期望的 HTTP 状态码
+   * @return 响应正文；204 时返回空节点
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
+  JsonNode putPart(Client c, String uploadId, int index, byte[] chunk, int expected)
+      throws Exception { // 上传一个分片并解析响应。
+    MockHttpServletRequestBuilder b =
+        put(java.net.URI.create(PREFIX + "/files/uploads/" + uploadId + "/parts/" + index));
+    b.with(request -> {
+      request.setRemoteAddr(c.source);
+      return request;
+    });
+    if (c.session != null) b.session(c.session);
+    if (c.csrf != null) b.header("X-CSRF-Token", c.csrf);
+    b.contentType(MediaType.APPLICATION_OCTET_STREAM).content(chunk);
+    MvcResult result = mvc.perform(b).andReturn();
+    c.session = (MockHttpSession) result.getRequest().getSession(false);
+    int status = result.getResponse().getStatus();
+    String raw = result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+    assertEquals(expected, status, raw);
+    return expected == 204 ? com.fasterxml.jackson.databind.node.NullNode.instance : parse(raw);
+  }
+
+  /**
+   * 分片上传全流程：建会话、乱序传片、断点查询、缺片拒绝合并、合并校验、下载比对、秒传与归属隔离。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
+  @Test
+  @Order(21)
+  void chunkedUploadMergesPartsResumesAndReusesDigest() throws Exception {
+    Client student = login("student");
+    int chunk = 1048576;
+    int size = chunk * 2 + 4096;
+    byte[] payload = new byte[size];
+    new Random(20261215L).nextBytes(payload);
+    String sha =
+        HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(payload));
+
+    JsonNode created =
+        call(
+            student,
+            "POST",
+            "/files/uploads",
+            obj(
+                "fileName",
+                "分片测试.bin",
+                "mimeType",
+                "application/octet-stream",
+                "sizeBytes",
+                size,
+                "purpose",
+                "attachment",
+                "sha256",
+                sha,
+                "chunkSize",
+                chunk),
+            null,
+            201);
+    contract.validate(contract.schema("UploadSession"), created, 500);
+    String uploadId = created.path("id").asText();
+    assertEquals(3, created.path("totalParts").asInt());
+    assertEquals("open", created.path("status").asText());
+    assertEquals(0, created.path("receivedParts").size());
+    assertTrue(created.path("fileId").isNull());
+
+    JsonNode first = putPart(student, uploadId, 0, Arrays.copyOfRange(payload, 0, chunk), 200);
+    contract.validate(contract.schema("UploadPartAck"), first.get("data"), 500);
+    assertEquals(1, first.path("data").path("receivedParts").size());
+    assertEquals(2, first.path("data").path("missingParts").size());
+
+    // 断点续传：重新查询只剩第 0 片；乱序上传最后一片也应被接受。
+    JsonNode resumed = call(student, "GET", "/files/uploads/" + uploadId, null, null, 200);
+    assertEquals(1, resumed.path("receivedParts").size());
+    assertEquals(0, resumed.path("receivedParts").path(0).asInt());
+    putPart(student, uploadId, 2, Arrays.copyOfRange(payload, chunk * 2, size), 200);
+    call(student, "POST", "/files/uploads/" + uploadId + "/complete", null, null, 409);
+
+    putPart(student, uploadId, 1, Arrays.copyOfRange(payload, chunk, chunk * 2), 200);
+    JsonNode merged =
+        call(student, "POST", "/files/uploads/" + uploadId + "/complete", null, null, 201);
+    contract.validate(contract.schema("ChunkedFile"), merged, 500);
+    String fileId = merged.path("id").asText();
+    assertEquals(size, merged.path("sizeBytes").asLong());
+    assertEquals(sha, merged.path("sha256").asText());
+    assertEquals("分片测试.bin", merged.path("originalName").asText());
+    assertEquals("attachment", merged.path("purpose").asText());
+
+    MvcResult download =
+        mvc.perform(get(PREFIX + "/files/" + fileId).session(student.session)).andReturn();
+    assertEquals(200, download.getResponse().getStatus());
+    assertArrayEquals(payload, download.getResponse().getContentAsByteArray());
+
+    // 合并后会话可重复查询，且不再返回分片位图。
+    JsonNode done = call(student, "GET", "/files/uploads/" + uploadId, null, null, 200);
+    assertEquals("completed", done.path("status").asText());
+    assertEquals(fileId, done.path("fileId").asText());
+    assertEquals(0, done.path("receivedParts").size());
+
+    // 秒传：同摘要、同大小、同用途直接给出已完成会话。
+    JsonNode instant =
+        call(
+            student,
+            "POST",
+            "/files/uploads",
+            obj(
+                "fileName",
+                "分片测试.bin",
+                "mimeType",
+                "application/octet-stream",
+                "sizeBytes",
+                size,
+                "purpose",
+                "attachment",
+                "sha256",
+                sha),
+            null,
+            201);
+    assertEquals("completed", instant.path("status").asText());
+    assertEquals(fileId, instant.path("fileId").asText());
+
+    // 分片长度必须严格等于约定值。
+    JsonNode strict =
+        call(
+            student,
+            "POST",
+            "/files/uploads",
+            obj(
+                "fileName",
+                "短分片.bin",
+                "mimeType",
+                "application/octet-stream",
+                "sizeBytes",
+                chunk * 2,
+                "purpose",
+                "attachment",
+                "chunkSize",
+                chunk),
+            null,
+            201);
+    putPart(student, strict.path("id").asText(), 0, new byte[100], 422);
+    call(student, "DELETE", "/files/uploads/" + strict.path("id").asText(), null, null, 204);
+
+    // 归属隔离：其他学生既看不到会话，也不能往里传片。
+    Client stranger = login("student2");
+    call(stranger, "GET", "/files/uploads/" + uploadId, null, null, 404);
+    putPart(stranger, uploadId, 0, Arrays.copyOfRange(payload, 0, chunk), 404);
+
+    call(student, "DELETE", "/files/uploads/" + uploadId, null, null, 204);
+    call(student, "GET", "/files/uploads/" + uploadId, null, null, 404);
+    call(student, "DELETE", "/files/" + fileId, null, null, 204);
   }
 
   @AfterAll

@@ -14,10 +14,12 @@ afterEach(() => {
   clearCsrf();
 });
 describe('正式接口契约边界', () => {
-  it('覆盖183个接口与11个业务模块，包含全局搜索与五类业务详情', () => {
-    expect(Object.keys(operations)).toHaveLength(183);
+  it('覆盖188个接口与11个业务模块，包含全局搜索、推荐、题目偏好、行为采集、教学附件及分片上传', () => {
+    expect(Object.keys(operations)).toHaveLength(188);
     expect(operations.globalSearch?.path).toBe('/api/v1/global-search');
     expect(operations.searchMajorDetail?.path).toBe('/api/v1/schools/programs/{id}');
+    expect(operations.op908?.path).toBe('/api/v1/files/uploads');
+    expect(operations.op911?.path).toBe('/api/v1/files/uploads/{uploadId}/complete');
     expect(operations.op144?.path).toBe('/api/v1/practice/recommendations');
     expect(operations.op907?.path).toBe('/api/v1/teaching/tasks/{id}/attachments/{attachmentId}');
     expect(operations.questionPreferencesGet?.method).toBe('GET');

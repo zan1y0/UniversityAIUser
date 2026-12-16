@@ -25,15 +25,12 @@ export const teaching = {
     execute('op108', { path: { id }, body }),
   roster: (id: string) => execute('op109', { path: { id } }),
   publish: (body: TeachingBatchInput) => execute('op110', { body }),
-  submitAttachment: (id: string, version: number, content: string, file: File) => {
+  submitAttachment: (id: string, version: number, content: string, input: File | { fileId: string }) => {
     const body = new FormData();
     body.set('version', String(version));
     body.set('content', content);
-    body.set('file', file);
+    if (input instanceof File) body.set('file', input);
+    else body.set('fileId', input.fileId);
     return execute('op111', { path: { id }, body });
   },
-  downloadAttachment: (id: string, teacher: boolean) =>
-    teacher ? execute('op113', { path: { id } }) : execute('op112', { path: { id } }),
-  downloadTaskAttachment: (taskId: string, attachmentId: string) =>
-    execute('op907', { path: { id: taskId, attachmentId } }),
 };

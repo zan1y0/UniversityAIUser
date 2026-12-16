@@ -169,18 +169,19 @@ public interface TeachingMapper {
   void insertPublication(@Param("id") String id, @Param("teacher") String teacher, @Param("createdAt") String createdAt,
       @Param("assignment") String assignment); // 写入teaching_publications记录。
   /**
-   * 写入teaching_task_attachments记录。SQL 绑定条件或写入字段包含 id、publicationId、fileName、contentType、size、content。
+   * 写入teaching_task_attachments记录。SQL 绑定条件或写入字段包含 id、publicationId、fileName、contentType、size、content、storageKey。
    *
    * @param id 附件 ID
    * @param publicationId 教学发布记录 ID
    * @param fileName 附件下载时展示的文件名
    * @param contentType 附件内容类型
    * @param size 文件大小，单位字节
-   * @param content 附件字节内容
+   * @param content 附件字节内容，存储化后写空数组以兼容历史 NOT NULL 约束
+   * @param storageKey 存储键，空表示历史行仍从库里读取
    */
   void insertTaskAttachment(@Param("id") String id, @Param("publicationId") String publicationId,
       @Param("fileName") String fileName, @Param("contentType") String contentType, @Param("size") int size,
-      @Param("content") byte[] content); // 写入teaching_task_attachments记录。
+      @Param("content") byte[] content, @Param("storageKey") String storageKey); // 写入teaching_task_attachments记录。
   /**
    * 查询teaching_task_attachments记录。SQL 绑定条件或写入字段包含 publicationId。
    *
@@ -195,6 +196,13 @@ public interface TeachingMapper {
    * @return SQL 查询或写入的返回值（{@code TaskAttachmentFile}）；未匹配时的空值由调用方按业务处理
    */
   TaskAttachmentFile taskAttachmentFile(@Param("id") String id); // 查询teaching_task_attachments记录。
+  /**
+   * 查询teaching_task_attachments记录的存储键。
+   *
+   * @param id 附件 ID
+   * @return 存储键；历史行为 null
+   */
+  String taskAttachmentStorageKey(@Param("id") String id); // 查询教学任务附件的存储键。
   /**
    * 查询teaching_publications记录。SQL 绑定条件或写入字段包含 id。
    *
@@ -258,15 +266,24 @@ public interface TeachingMapper {
    */
   TeachingAttachmentContent attachmentContent(@Param("id") String id); // 查询teaching_submission_attachments记录。
   /**
-   * 写入teaching_submission_attachments记录。SQL 绑定条件或写入字段包含 id、fileName、size、content。
+   * 查询teaching_submission_attachments记录的存储键。
+   *
+   * @param id 当前操作定位的资源标识，具体资源类型见方法说明
+   * @return 存储键；历史行为 null
+   */
+  String attachmentStorageKey(@Param("id") String id); // 查询作业附件的存储键。
+  /**
+   * 写入teaching_submission_attachments记录。SQL 绑定条件或写入字段包含 id、fileName、size、content、storageKey。
    *
    * @param id 当前操作定位的资源标识，具体资源类型见方法说明
    * @param fileName 附件下载时展示的文件名
    * @param size 分页或内容大小
-   * @param content 聊天、作业或通知的正文内容
+   * @param content 聊天、作业或通知的正文内容，存储化后写空数组以兼容历史 NOT NULL 约束
+   * @param storageKey 存储键，空表示历史行仍从库里读取
    */
   void insertAttachment(@Param("id") String id, @Param("fileName") String fileName,
-      @Param("size") int size, @Param("content") byte[] content); // 写入teaching_submission_attachments记录。
+      @Param("size") int size, @Param("content") byte[] content,
+      @Param("storageKey") String storageKey); // 写入teaching_submission_attachments记录。
   /**
    * 更新teaching_submissions记录。SQL 绑定条件或写入字段包含 score、feedback、gradedAt、taskId。
    *

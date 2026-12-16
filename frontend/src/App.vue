@@ -33,6 +33,7 @@ import type { DeckSection, HubGroup } from './views/home-views';
 import NotificationBell from './components/NotificationBell.vue';
 import FloatingCompanion from './components/FloatingCompanion.vue';
 import StudyTimer from './components/StudyTimer.vue';
+import TransferProgress from './components/TransferProgress.vue';
 const app = useAppStore();
 const messages = useMessagesStore();
 watch(
@@ -311,6 +312,7 @@ async function logout() {
     v-if="app.user?.activeRole === 'STUDENT'"
     :key="`timer-${app.user?.id ?? ''}`"
   />
+  <TransferProgress v-if="app.user" :key="`transfer-${app.user.activeRole ?? ''}`" />
   <div v-if="app.toast" class="toast" role="status">
     <AppIcon name="success" :size="18" />{{ app.toast }}
   </div>

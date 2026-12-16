@@ -42,6 +42,8 @@ export const useMessagesStore = defineStore('messages', () => {
   const status = ref<LinkState>('idle');
   const roleRevoked = ref(false);
   const evicted = ref(false);
+  /** 握手被反向代理当成普通 HTTP 处理时的说明；空串表示未探测到假连接。 */
+  const linkBlocked = ref('');
   const droppedFrames = ref(0);
   const connections = ref(0);
   const online = ref<Record<string, boolean>>({});
@@ -511,6 +513,7 @@ export const useMessagesStore = defineStore('messages', () => {
     conversationSeq = 0;
     appliedConversations = 0;
     unreadNotices.value = pendingRequests.value = 0;
+    linkBlocked.value = '';
     overviewSeq = 0;
     appliedOverview = 0;
   }
@@ -598,6 +601,9 @@ export const useMessagesStore = defineStore('messages', () => {
       onDropped: () => {
         if (ticket === generation) droppedFrames.value += 1;
       },
+      onBlocked: (reason) => {
+        if (ticket === generation) linkBlocked.value = reason ?? '';
+      },
     });
   }
 
@@ -610,6 +616,7 @@ export const useMessagesStore = defineStore('messages', () => {
     connected,
     roleRevoked,
     evicted,
+    linkBlocked,
     droppedFrames,
     connections,
     online,

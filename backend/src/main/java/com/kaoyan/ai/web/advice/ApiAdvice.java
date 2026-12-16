@@ -67,6 +67,9 @@ public class ApiAdvice {
       org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
       org.springframework.web.bind.MissingServletRequestParameterException.class})
   public ResponseEntity<?> invalid(Exception e, HttpServletRequest r) { // 将请求解析、字段约束或参数类型错误转换为客户端可理解的输入错误响应。
+    // 这类错误发生在控制器方法执行之前，切面拦不到，只能在这里记录。
+    LOG.warn("请求内容无法解析 {} {} 类型={} traceId={}", r.getMethod(), r.getRequestURI(),
+        e.getClass().getSimpleName(), r.getAttribute("traceId"));
     return business(new ApiException(400, "INVALID_REQUEST", "请求内容或文件大小不符合契约"), r);
   }
 
@@ -97,6 +100,7 @@ public class ApiAdvice {
     org.springframework.web.servlet.NoHandlerFoundException.class
   })
   public ResponseEntity<?> missing(Exception e, HttpServletRequest r) { // 路径没有对应处理器时 Spring 会抛 NoResourceFoundException。
+    LOG.warn("接口不存在 {} {} traceId={}", r.getMethod(), r.getRequestURI(), r.getAttribute("traceId"));
     return business(
         new ApiException(404, "NOT_FOUND", "请求的接口不存在：" + r.getMethod() + " " + r.getRequestURI()),
         r);
@@ -111,6 +115,7 @@ public class ApiAdvice {
    */
   @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
   public ResponseEntity<?> methodNotAllowed(Exception e, HttpServletRequest r) { // 处理 HTTP 方法不匹配，返回方法不允许错误而非服务器内部错误。
+    LOG.warn("接口方法不支持 {} {} traceId={}", r.getMethod(), r.getRequestURI(), r.getAttribute("traceId"));
     return business(
         new ApiException(405, "METHOD_NOT_ALLOWED", "该接口不支持 " + r.getMethod() + " 方法"), r);
   }

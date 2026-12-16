@@ -3,9 +3,12 @@ import { computed, onMounted, onBeforeUnmount, nextTick, ref } from 'vue';
 import { Camera, Mail, ArrowUp, Volume2, X, Aperture, Settings } from 'lucide-vue-next';
 import { backend } from '../api/backend';
 import { execute, waitJob } from '../api/contract';
+import { uploadFile } from '../api/upload';
+import { useTransfersStore } from '../stores/transfers';
 import { useSpeech } from '../composables/useSpeech';
 import { studyModes, type StudyMode } from '../api/study-supervision';
 import SupervisionPanel from './SupervisionPanel.vue';
+const transfers = useTransfersStore();
 const open = ref(false),
   blink = ref(false),
   busy = ref(false),
@@ -194,13 +197,11 @@ async function send() {
     let recognized = '';
     if (image) {
       busyText.value = '正在识别图片中的题目…';
-      const form = new FormData();
-      form.append('file', image.file);
-      form.append('purpose', 'qaImage');
-      const uploaded = await execute(
-        'op006',
-        { body: form },
-        { key: crypto.randomUUID(), signal: cancel.signal },
+      const uploaded = await transfers.upload(
+        image.file.name || '题目图片',
+        ({ signal, report }) =>
+          uploadFile(image.file, { purpose: 'qaImage', signal, onProgress: report }),
+        cancel.signal,
       );
       const accepted = await execute(
         'op038',

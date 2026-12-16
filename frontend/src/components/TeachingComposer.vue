@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { teaching } from '../api/teaching';
+import { uploadBatch } from '../api/batch';
+import { useTransfersStore } from '../stores/transfers';
 import type {
   TeachingBatchInput,
   TeachingClass,
@@ -12,6 +14,7 @@ import TeachingRecipients from './TeachingRecipients.vue';
 const props = defineProps<{ classes: TeachingClass[]; students: TeacherStudent[] }>();
 const emit = defineEmits<{ published: [count: number] }>();
 const recipients = defineModel<TeachingPublishClassTarget[]>('recipients', { required: true });
+const transfers = useTransfersStore();
 
 const title = ref('');
 const description = ref('');
@@ -24,7 +27,7 @@ const busy = ref(false);
 const error = ref('');
 
 const maxAttachments = 3;
-const maxAttachmentBytes = 2 * 1024 * 1024;
+const maxAttachmentBytes = 300 * 1024 * 1024;
 
 function toggle(id: string, checked: boolean) {
   picked.value = checked ? [...picked.value, id] : picked.value.filter((value) => value !== id);
@@ -46,7 +49,7 @@ function addFiles(event: Event) {
       continue;
     }
     if (item.size > maxAttachmentBytes) {
-      error.value = `附件 ${item.name} 超过 2 MiB`;
+      error.value = `附件 ${item.name} 超过 300 MiB`;
       continue;
     }
     if (kept.some((value) => value.name === item.name && value.size === item.size)) continue;
@@ -57,18 +60,6 @@ function addFiles(event: Event) {
 
 function removeFile(index: number) {
   files.value = files.value.filter((_, position) => position !== index);
-}
-
-function readBase64(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const text = String(reader.result ?? '');
-      resolve(text.slice(text.indexOf(',') + 1));
-    };
-    reader.onerror = () => reject(new Error(`读取附件 ${file.name} 失败`));
-    reader.readAsDataURL(file);
-  });
 }
 
 async function publish() {
@@ -102,14 +93,20 @@ async function publish() {
   };
   busy.value = true;
   try {
-    if (files.value.length)
-      body.attachments = await Promise.all(
-        files.value.map(async (item) => ({
-          fileName: item.name,
-          contentType: item.type || 'application/octet-stream',
-          data: await readBase64(item),
-        })),
+    if (files.value.length) {
+      // 附件先走批量上传（并发 3，带进度、可续传），发布请求里只带 fileId 引用。
+      const picked = [...files.value];
+      const uploaded = await transfers.upload(`上传 ${picked.length} 个附件`, ({ signal, report }) =>
+        uploadBatch(picked, { purpose: 'attachment', signal, onProgress: report }),
       );
+      const failed = uploaded.find((item) => item.error);
+      if (failed) throw new Error(`附件 ${failed.file.name} 上传失败，请重试`);
+      body.attachments = uploaded.map((item) => ({
+        fileName: item.file.name,
+        contentType: item.file.type || 'application/octet-stream',
+        fileId: item.ref!.id,
+      }));
+    }
     const result = await teaching.publish(body);
     title.value = '';
     description.value = '';
@@ -169,7 +166,7 @@ async function publish() {
       ></textarea>
     </label>
     <div class="dl-field">
-      <span>作业附件（可选，最多 3 个，每个不超过 2 MiB）</span>
+      <span>作业附件（可选，最多 3 个，每个不超过 300 MiB，超过 8 MiB 自动分片）</span>
       <input
         class="dl-input"
         type="file"

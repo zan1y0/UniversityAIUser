@@ -160,17 +160,18 @@ public class RabbitConfig {
    *
    * @param connectionFactory RabbitMQ 连接工厂
    * @param converter JSON 消息转换器
+   * @param monitor 发布确认与退回监视器，把 broker 的 ack/nack 计入指标与告警
    * @return 处理得到的 {@code RabbitTemplate} 对象，供调用链后续步骤使用
    */
   @Bean
   public RabbitTemplate mqRabbitTemplate(
-      ConnectionFactory connectionFactory, Jackson2JsonMessageConverter converter) { // 装配消息发布模板、转换器及发布确认和退回处理。
+      ConnectionFactory connectionFactory, Jackson2JsonMessageConverter converter, MqPublishMonitor monitor) { // 装配消息发布模板、转换器及发布确认和退回处理。
     RabbitTemplate template = new RabbitTemplate(connectionFactory);
     template.setMessageConverter(converter);
     template.setMandatory(true);
-    template.setReturnsCallback(returned -> org.slf4j.LoggerFactory.getLogger(RabbitConfig.class)
-        .warn("MQ 消息无法路由：exchange={} routingKey={} code={}，由数据库轮询兜底",
-            returned.getExchange(), returned.getRoutingKey(), returned.getReplyCode()));
+    // 确认与退回都交给监视器：发送端因此能拿到 broker 侧的 ack/nack 统计，而不是只有单条日志。
+    template.setConfirmCallback(monitor);
+    template.setReturnsCallback(monitor);
     return template;
   }
 }

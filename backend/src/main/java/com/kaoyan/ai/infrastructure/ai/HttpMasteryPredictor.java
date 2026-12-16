@@ -112,9 +112,10 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
     } catch (RestClientResponseException e) {
       if (e.getStatusCode().is4xxClientError())
         LOG.warn("知识追踪请求被拒绝，请核对接口契约 modelVersion={} status={}", version, e.getStatusCode().value());
-      else LOG.debug("知识追踪服务异常 modelVersion={} status={}", version, e.getStatusCode().value());
+      else LOG.warn("知识追踪服务异常，本次降级为规则口径 modelVersion={} status={}", version, e.getStatusCode().value());
     } catch (RuntimeException e) {
-      LOG.debug("知识追踪模型调用失败 modelVersion={} error={}", version, e.getClass().getSimpleName());
+      LOG.warn("知识追踪模型调用失败，本次降级为规则口径 modelVersion={} error={} 原因={}",
+          version, e.getClass().getSimpleName(), e.getMessage());
     }
     return Optional.empty();
   }
