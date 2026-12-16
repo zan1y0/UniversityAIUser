@@ -3,12 +3,12 @@
  */
 package com.kaoyan.ai.infrastructure.realtime;
 
-import static com.kaoyan.ai.common.Jsons.obj;
+import static com.kaoyan.ai.common.util.Jsons.obj;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.kaoyan.ai.persistence.entity.MessagingModels.Chat;
-import com.kaoyan.ai.persistence.entity.MessagingModels.Person;
-import com.kaoyan.ai.persistence.mapper.MessagingMapper;
+import com.kaoyan.ai.model.messaging.dto.projection.MessagingModels.Chat;
+import com.kaoyan.ai.model.messaging.dto.projection.MessagingModels.Person;
+import com.kaoyan.ai.mapper.messaging.MessagingMapper;
 import com.kaoyan.ai.service.messaging.MessagingSignals;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

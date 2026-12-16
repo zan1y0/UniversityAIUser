@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import WorkspacePanels from '../components/WorkspacePanels.vue';
 import RecommendationPanel from '../components/RecommendationPanel.vue';
-import { computed, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { globalSearchApi } from '../api/global-search';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import { track, usePageDwell } from '../composables/useBehaviorTracker';
@@ -19,6 +20,13 @@ import type {
 
 const catalog = useCatalogStore();
 const route = useRoute();
+const router = useRouter();
+const activePanel = ref('main');
+const questionPreview = ref<HTMLElement>();
+const searchedQuestion = ref(false);
+let searchLoadSequence = 0;
+let searchController: AbortController | undefined;
+const searchCreationKeys = new Map<string, string>();
 
 const type = ref<'daily' | 'weekly' | 'special'>('daily');
 const difficulty = ref<'easy' | 'medium' | 'hard'>('medium');
@@ -187,6 +195,7 @@ async function start() {
       },
       { key: uid() },
     );
+    clearSearchRoute();
     index.value = 0;
     picked.value = [];
     attempts.value = {};
@@ -207,6 +216,94 @@ async function start() {
     errorText.value = error instanceof ApiError ? error.message : '创建练习失败，请稍后重试';
   } finally {
     busy.value = false;
+  }
+}
+
+function clearSearchRoute() {
+  searchLoadSequence++;
+  searchController?.abort();
+  searchedQuestion.value = false;
+  if (route.query.questionId || route.query.sessionId) {
+    const { questionId: _question, sessionId: _session, ...query } = route.query;
+    void router.replace({ path: '/practice', query });
+  }
+}
+
+async function loadSearchedQuestion(id: string) {
+  const sequence = ++searchLoadSequence;
+  searchController?.abort();
+  searchController = new AbortController();
+  const signal = searchController.signal;
+  busy.value = true;
+  errorText.value = '';
+  session.value = null;
+  activePanel.value = 'main';
+  searchedQuestion.value = true;
+  try {
+    const resource = await globalSearchApi.detail('QUESTION', id, 'questions', '', signal);
+    const selected = resource.data as unknown as Question;
+    if (signal.aborted || sequence !== searchLoadSequence) return;
+    const savedSession = route.query.sessionId;
+    const next =
+      typeof savedSession === 'string' && savedSession
+        ? await execute('op044', { path: { id: savedSession } }, { signal })
+        : await execute(
+            'op043',
+            {
+              body: {
+                type: 'daily',
+                subjectId: selected.subjectId,
+                knowledgeId: null,
+                difficulty: selected.difficultyGrade ?? selected.difficulty,
+                questionId: id,
+              },
+            },
+            {
+              key:
+                searchCreationKeys.get(id) ??
+                (() => {
+                  const key = uid();
+                  searchCreationKeys.set(id, key);
+                  return key;
+                })(),
+              signal,
+            },
+          );
+    if (signal.aborted || sequence !== searchLoadSequence) return;
+    if (next.questions.length !== 1 || next.questions[0]?.versionId !== selected.versionId)
+      throw new Error('练习会话与所选题目不一致，请从题目详情重新进入。');
+    subjectId.value = next.subjectId;
+    if (!subjects.value.some((item) => item.value === next.subjectId))
+      catalog.add('subjectId', next.subjectId, '题目所属学科');
+    difficulty.value = next.difficulty;
+    type.value = next.type;
+    session.value = next;
+    index.value = 0;
+    picked.value = [];
+    attempts.value = {};
+    attemptIds.value = {};
+    masteryFeedback.value = {};
+    activeRecommendationId.value = '';
+    detailsOpen.value = false;
+    answerStartedAt.value = Date.now();
+    await router.replace({
+      path: '/practice',
+      query: { ...route.query, questionId: id, sessionId: next.id },
+    });
+    await nextTick();
+    knowledgeId.value = next.knowledgeId ?? '';
+    questionPreview.value?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    track(
+      'practice_start',
+      { practiceType: 'search', difficulty: next.difficulty },
+      { source: 'practice', subjectId: next.subjectId, itemId: selected.id, itemType: 'question' },
+    );
+  } catch (failure) {
+    if (!signal.aborted && sequence === searchLoadSequence)
+      errorText.value =
+        failure instanceof Error ? failure.message : '所选题目加载失败，请返回题目详情重试';
+  } finally {
+    if (sequence === searchLoadSequence) busy.value = false;
   }
 }
 
@@ -310,6 +407,7 @@ function viewExplanation() {
 }
 
 function startRecommended(nextSession: PracticeSession) {
+  clearSearchRoute();
   session.value = nextSession;
   index.value = 0;
   picked.value = [];
@@ -340,11 +438,31 @@ onMounted(() => {
   if (typeof fromQuery === 'string' && fromQuery) subjectId.value = fromQuery;
   void loadSubjects();
   void loadWrongItems();
+  if (typeof route.query.questionId === 'string' && route.query.questionId)
+    void loadSearchedQuestion(route.query.questionId);
+});
+watch(
+  () => route.query.questionId,
+  (value, previous) => {
+    if (value === previous) return;
+    if (typeof value === 'string' && value) void loadSearchedQuestion(value);
+    else {
+      searchLoadSequence++;
+      searchController?.abort();
+      searchedQuestion.value = false;
+      busy.value = false;
+    }
+  },
+);
+onBeforeUnmount(() => {
+  searchLoadSequence++;
+  searchController?.abort();
 });
 </script>
 
 <template>
   <WorkspacePanels
+    v-model="activePanel"
     :tabs="[
       { id: 'main', label: '刷题练习' },
       { id: 'secondary', label: '错题本与练习建议' },
@@ -399,10 +517,11 @@ onMounted(() => {
             {{ loadingSubjects ? '正在加载可选学科…' : '暂时没有可选学科，稍后重试或刷新页面。' }}
           </p>
           <p v-else class="dash-notice">题目、选项与批改结果全部来自接口；答错会自动写入错题本。</p>
-          <p v-if="errorText" class="dash-error">{{ errorText }}</p>
+          <p v-if="searchedQuestion" class="dash-notice">正在练习从搜索结果选中的题目。</p>
+          <p v-if="errorText" class="dash-error" role="alert">{{ errorText }}</p>
         </section>
 
-        <section class="card">
+        <section ref="questionPreview" class="card" aria-label="练习题目">
           <div class="card-heading">
             <h2>{{ session ? '题目' : '练习预览' }}</h2>
             <span class="muted small">
@@ -410,7 +529,10 @@ onMounted(() => {
             </span>
           </div>
 
-          <div v-if="!session" class="dash-empty">
+          <div v-if="!session && searchedQuestion && busy" class="dash-empty" role="status">
+            <h3>正在准备所选题目…</h3>
+          </div>
+          <div v-else-if="!session" class="dash-empty">
             <h3>还没有生成练习</h3>
             <p>选择学科与难度，点「生成练习」，题目会按难度从题库抽取。</p>
           </div>

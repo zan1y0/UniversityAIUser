@@ -3,7 +3,7 @@
  */
 package com.kaoyan.ai.service.catalog;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -121,6 +121,6 @@ class SchoolRecommendationsTests {
     var current = row("普通专业", 2026, 340.0, "全日制", "302 数学（二）");
     assertEquals("highRisk", SchoolRecommendations.analyze(input().put("estimatedScore", 320), current, rows, originals).path("tier").asText());
     assertEquals("safety", SchoolRecommendations.analyze(input().put("estimatedScore", 370), current, rows, originals).path("tier").asText());
-    assertThrows(com.kaoyan.ai.common.ApiException.class, () -> SchoolRecommendations.recommend(input().put("scoreScale", 300), rows, originals));
+    assertThrows(com.kaoyan.ai.common.exception.ApiException.class, () -> SchoolRecommendations.recommend(input().put("scoreScale", 300), rows, originals));
   }
 }

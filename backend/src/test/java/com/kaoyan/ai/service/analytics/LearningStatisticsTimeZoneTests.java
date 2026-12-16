@@ -3,6 +3,8 @@
  */
 package com.kaoyan.ai.service.analytics;
 
+import com.kaoyan.ai.service.analytics.impl.LearningStatisticsServiceImpl;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -10,10 +12,10 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.kaoyan.ai.infrastructure.task.LearningStatisticsProperties;
-import com.kaoyan.ai.persistence.entity.DailyLearningStatistics;
-import com.kaoyan.ai.persistence.entity.OwnerPayload;
-import com.kaoyan.ai.persistence.mapper.LearningStatisticsMapper;
+import com.kaoyan.ai.config.LearningStatisticsProperties;
+import com.kaoyan.ai.model.analytics.data.DailyLearningStatistics;
+import com.kaoyan.ai.model.record.dto.projection.OwnerPayload;
+import com.kaoyan.ai.mapper.analytics.LearningStatisticsMapper;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -80,6 +82,6 @@ class LearningStatisticsTimeZoneTests {
     when(mapper.findAttemptPayloads(anyList(), any(), any()))
         .thenReturn(List.of(new OwnerPayload("user-1", PAYLOAD)));
     when(mapper.findStudyEventPayloads(anyList(), any(), any())).thenReturn(List.of());
-    return new LearningStatisticsService(mapper, new LearningStatisticsProperties(), clock);
+    return new LearningStatisticsServiceImpl(mapper, new LearningStatisticsProperties(), clock);
   }
 }

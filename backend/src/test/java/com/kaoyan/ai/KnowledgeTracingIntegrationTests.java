@@ -3,14 +3,13 @@
  */
 package com.kaoyan.ai;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 import static com.kaoyan.ai.infrastructure.bootstrap.LocalDataInitializer.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.kaoyan.ai.infrastructure.bootstrap.LocalDataInitializer;
-import com.kaoyan.ai.persistence.repository.RecordRepository;
+import com.kaoyan.ai.repository.record.RecordRepository;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;

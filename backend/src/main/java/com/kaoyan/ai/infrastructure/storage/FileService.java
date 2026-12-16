@@ -3,11 +3,11 @@
  */
 package com.kaoyan.ai.infrastructure.storage;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 
 import com.fasterxml.jackson.databind.node.*;
-import com.kaoyan.ai.common.*;
-import com.kaoyan.ai.persistence.repository.RecordRepository;
+import com.kaoyan.ai.common.exception.ApiException;
+import com.kaoyan.ai.repository.record.RecordRepository;
 import com.kaoyan.ai.service.auth.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.*;
@@ -28,7 +28,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 文件存储服务，校验上传类型、大小及音频时长，持久化文件信息，并按用户归属提供读取和下载。
- * <p>主要协作依赖：{@code RecordRepository db}；{@code SessionService sessions}；{@code StorageBackend storage}；{@code com.kaoyan.ai.api.contract.ContractRegistry contract}；{@code AudioInspector audio}。</p>
+ * <p>主要协作依赖：{@code RecordRepository db}；{@code SessionService sessions}；{@code StorageBackend storage}；{@code com.kaoyan.ai.web.contract.ContractRegistry contract}；{@code AudioInspector audio}。</p>
  * <p>下载通道：默认由 Spring 流式写出并自行处理 Range/ETag；开启 X-Accel 后只回响应头，字节交给 Nginx 直发。</p>
  */
 @Service
@@ -48,7 +48,7 @@ public class FileService {
   private final RecordRepository db;
   private final SessionService sessions;
   private final StorageBackend storage;
-  private final com.kaoyan.ai.api.contract.ContractRegistry contract;
+  private final com.kaoyan.ai.web.contract.ContractRegistry contract;
   private final AudioInspector audio;
   private final StorageDownload downloads;
 
@@ -65,7 +65,7 @@ public class FileService {
   public FileService(
       RecordRepository db,
       SessionService sessions,
-      com.kaoyan.ai.api.contract.ContractRegistry contract,
+      com.kaoyan.ai.web.contract.ContractRegistry contract,
       AudioInspector audio,
       StorageBackend storage,
       StorageDownload downloads) { // 初始化FileService，保存依赖或初始数据。

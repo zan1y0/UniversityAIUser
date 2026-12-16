@@ -4,7 +4,7 @@
 package com.kaoyan.ai.service.practice;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.kaoyan.ai.common.ApiException;
+import com.kaoyan.ai.common.exception.ApiException;
 
 /**
  * 模型评分失败时保留已经完成的客观题成绩。

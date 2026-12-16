@@ -1,12 +1,12 @@
 {
   "version": "1.10.0-unified-contract",
-  "paths": 160,
-  "operations": 177,
-  "schemas": 404,
-  "examplesValidated": 1683,
+  "paths": 171,
+  "operations": 188,
+  "schemas": 420,
+  "examplesValidated": 1684,
   "negativeCases": 5,
   "businessModules": 11,
-  "sha256": "0fc605aaf1f2dd90abbfad8c205dbf4ff0f529973747ed2cb7f59838eb03b6aa",
+  "sha256": "0804df880e0120e0bcd28951dcd80ae1145dbb99f63e0ec67fcad66fef652d33",
   "status": "contract_validated_routes_matched",
   "moduleOperations": {
     "00 通用技术接口": 21,
@@ -24,7 +24,8 @@
     "T01 教学与指导": 24,
     "AUTH": 7,
     "ADMIN": 18,
-    "C01 我的消息": 14
+    "C01 我的消息": 14,
+    "S01 全局搜索": 11
   },
   "note": "路由一致和文档校验不代表所有业务、外部模型及 MySQL 已通过真实联调。"
 }

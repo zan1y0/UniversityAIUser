@@ -3,13 +3,12 @@
  */
 package com.kaoyan.ai;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.kaoyan.ai.persistence.repository.UserAccountRepository;
 import com.kaoyan.ai.service.auth.JwtService;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.http.Cookie;
@@ -34,7 +33,7 @@ import org.springframework.test.web.servlet.*;
 /**
  * 登录、JWT 会话恢复、令牌刷新轮换、超时和退出撤销的测试，验证正常流程、关键边界及回归行为。
  * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
- * <p>主要协作依赖：{@code MockMvc mvc}；{@code com.kaoyan.ai.persistence.mapper.IdentityMapper accounts}；{@code com.kaoyan.ai.service.auth.EmailVerificationService codes}；{@code com.kaoyan.ai.service.auth.AccountMail mail}；{@code JdbcTemplate jdbc}；{@code JwtService jwtService}；{@code com.kaoyan.ai.api.contract.ContractRegistry contract}；{@code org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping mappings}；{@code MockHttpSession session}；{@code Cookie cookie}。</p>
+ * <p>主要协作依赖：{@code MockMvc mvc}；{@code com.kaoyan.ai.mapper.auth.IdentityMapper accounts}；{@code com.kaoyan.ai.service.auth.EmailVerificationService codes}；{@code com.kaoyan.ai.service.auth.AccountMail mail}；{@code JdbcTemplate jdbc}；{@code JwtService jwtService}；{@code com.kaoyan.ai.web.contract.ContractRegistry contract}；{@code org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping mappings}；{@code MockHttpSession session}；{@code Cookie cookie}。</p>
  */
 @SpringBootTest(properties = {
     "spring.datasource.url=jdbc:h2:mem:auth;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
@@ -43,12 +42,12 @@ import org.springframework.test.web.servlet.*;
 @AutoConfigureMockMvc
 class AuthIntegrationTests {
   @Autowired MockMvc mvc;
-  @Autowired com.kaoyan.ai.persistence.mapper.IdentityMapper accounts;
+  @Autowired com.kaoyan.ai.mapper.auth.IdentityMapper accounts;
   @Autowired com.kaoyan.ai.service.auth.EmailVerificationService codes;
   @org.springframework.boot.test.mock.mockito.MockBean com.kaoyan.ai.service.auth.AccountMail mail;
   @Autowired JdbcTemplate jdbc;
   @Autowired JwtService jwtService;
-  @Autowired com.kaoyan.ai.api.contract.ContractRegistry contract;
+  @Autowired com.kaoyan.ai.web.contract.ContractRegistry contract;
   @Autowired
   @org.springframework.beans.factory.annotation.Qualifier("requestMappingHandlerMapping")
   org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping mappings;
@@ -359,7 +358,7 @@ class AuthIntegrationTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @Test void controllerRoutesMatchPublishedContract() throws Exception { // 验证Controller 路由和 HTTP 方法与发布契约一致。
-    JsonNode spec = com.kaoyan.ai.common.Jsons.MAPPER.readTree(
+    JsonNode spec = com.kaoyan.ai.common.util.Jsons.MAPPER.readTree(
         new org.springframework.core.io.ClassPathResource("contract/openapi.json").getInputStream());
     java.util.Set<String> documented = new java.util.HashSet<>();
     spec.path("paths").fields().forEachRemaining(p -> p.getValue().fieldNames()

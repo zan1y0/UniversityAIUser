@@ -3,14 +3,14 @@
  */
 package com.kaoyan.ai.service.auth;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 import static com.kaoyan.ai.service.auth.AccountInputs.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.kaoyan.ai.common.ApiException;
-import com.kaoyan.ai.persistence.entity.EmailAccount;
-import com.kaoyan.ai.persistence.mapper.IdentityMapper;
-import com.kaoyan.ai.persistence.mapper.RbacMapper;
+import com.kaoyan.ai.common.exception.ApiException;
+import com.kaoyan.ai.model.auth.dto.projection.EmailAccount;
+import com.kaoyan.ai.mapper.auth.IdentityMapper;
+import com.kaoyan.ai.mapper.auth.RbacMapper;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;

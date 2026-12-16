@@ -3,11 +3,10 @@
  */
 package com.kaoyan.ai.infrastructure.ai;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.kaoyan.ai.infrastructure.ai.MasteryPredictor;
 import java.util.*;
 import org.springframework.stereotype.Component;
 

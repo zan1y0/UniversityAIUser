@@ -3,7 +3,9 @@
  */
 package com.kaoyan.ai.infrastructure.ai;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import com.kaoyan.ai.service.analytics.impl.KnowledgeTracingServiceImpl;
+
+import static com.kaoyan.ai.common.util.Jsons.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -11,9 +13,8 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.kaoyan.ai.persistence.mapper.TeachingMapper;
-import com.kaoyan.ai.persistence.repository.PredictionResultRepository;
-import com.kaoyan.ai.service.analytics.KnowledgeTracingService;
+import com.kaoyan.ai.mapper.teaching.TeachingMapper;
+import com.kaoyan.ai.repository.analytics.PredictionResultRepository;
 import com.kaoyan.ai.service.analytics.TrainingSequenceService;
 import com.kaoyan.ai.service.catalog.CatalogService;
 import com.kaoyan.ai.service.dispatch.DomainContext;
@@ -70,7 +71,7 @@ class KnowledgeTracingTests {
     when(sequence.sequence(anyString(), eq(subject), any(Instant.class)))
         .thenReturn(List.of(obj("correct", false, "knowledgeId", knowledge)));
     var audit = mock(PredictionResultRepository.class);
-    var service = new KnowledgeTracingService(catalog, sequence, new FallbackMasteryPredictor(predictor, new RuleMasteryPredictor()),
+    var service = new KnowledgeTracingServiceImpl(catalog, sequence, new FallbackMasteryPredictor(predictor, new RuleMasteryPredictor()),
         new RuleMasteryPredictor(), audit, mock(TeachingMapper.class));
     var query = obj("subjectId", subject);
     var user = new DomainContext("test-user", Map.of(), query, obj());

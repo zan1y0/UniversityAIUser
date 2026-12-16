@@ -71,7 +71,7 @@ def main():
                 assert any(p['name'] == 'X-CSRF-Token' and p['required'] for p in operation['parameters']), path
 
     implemented = set()
-    for controller in (ROOT / 'backend/src/main/java/com/kaoyan/ai/api/controller').glob('*.java'):
+    for controller in (ROOT / 'backend/src/main/java/com/kaoyan/ai/controller').rglob('*.java'):
         code = controller.read_text(encoding='utf-8')
         prefix = re.search(r'@RequestMapping\("([^"]+)"\)', code)
         for method, path in re.findall(r'@(Get|Post|Put|Patch|Delete)Mapping\((?:value\s*=\s*)?"([^"]+)"', code):

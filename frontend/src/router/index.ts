@@ -178,6 +178,41 @@ const router = createRouter({
     { path: '/dashboard', component: () => import('../views/DashboardLiveView.vue') },
     { path: '/companion', component: () => import('../views/CompanionLiveView.vue') },
     { path: '/schools', component: () => import('../views/SchoolsLiveView.vue') },
+    {
+      path: '/search',
+      component: () => import('../views/SearchView.vue'),
+      meta: { title: '全局搜索' },
+    },
+    {
+      path: '/practice/questions/:id',
+      name: 'question-detail',
+      component: () => import('../views/SearchResourceView.vue'),
+      meta: { title: '题目详情', bizType: 'QUESTION' },
+    },
+    {
+      path: '/courses/:source/:id',
+      name: 'course-detail',
+      component: () => import('../views/SearchResourceView.vue'),
+      meta: { title: '课程详情', bizType: 'COURSE' },
+    },
+    {
+      path: '/news/articles/:id',
+      name: 'article-detail',
+      component: () => import('../views/SearchResourceView.vue'),
+      meta: { title: '文章详情', bizType: 'ARTICLE' },
+    },
+    {
+      path: '/schools/:id',
+      name: 'school-detail',
+      component: () => import('../views/SearchResourceView.vue'),
+      meta: { title: '学校详情', bizType: 'SCHOOL' },
+    },
+    {
+      path: '/schools/:schoolId/majors/:id',
+      name: 'major-detail',
+      component: () => import('../views/SearchResourceView.vue'),
+      meta: { title: '专业详情', bizType: 'MAJOR' },
+    },
     { path: '/public-courses', component: () => import('../views/PublicCoursesLiveView.vue') },
     {
       path: '/professional-courses',
@@ -212,6 +247,13 @@ router.beforeEach(async (to) => {
     return { path: '/login', query: { redirect: to.fullPath } };
   if (app.user && !allowedRolePath(app.user, to.path))
     return to.path === '/admin' ? '/forbidden' : roleHome(app.user);
+  if (app.user?.activeRole === 'STUDENT') {
+    try {
+      await app.restoreTargetProgram();
+    } catch {
+      /* 页面展示具体读取错误，允许继续搜索。 */
+    }
+  }
 });
 router.afterEach((to) => {
   document.title = `${modules.find((m) => m.path === to.path)?.title || to.meta.title || '页面'} · 研途 AI`;

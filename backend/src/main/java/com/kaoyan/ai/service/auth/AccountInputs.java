@@ -3,7 +3,7 @@
  */
 package com.kaoyan.ai.service.auth;
 
-import static com.kaoyan.ai.common.Jsons.require;
+import static com.kaoyan.ai.common.util.Jsons.require;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.charset.StandardCharsets;

@@ -3,14 +3,14 @@
  */
 package com.kaoyan.ai.service.job;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
-import com.kaoyan.ai.api.contract.ContractRegistry;
-import com.kaoyan.ai.common.*;
-import com.kaoyan.ai.infrastructure.mq.MqProperties;
-import com.kaoyan.ai.persistence.repository.RecordRepository;
+import com.kaoyan.ai.web.contract.ContractRegistry;
+import com.kaoyan.ai.common.exception.ApiException;
+import com.kaoyan.ai.infrastructure.messaging.rabbit.MqProperties;
+import com.kaoyan.ai.repository.record.RecordRepository;
 import com.kaoyan.ai.service.dispatch.DomainContext;
 import com.kaoyan.ai.service.dispatch.DomainDispatcher;
 import com.kaoyan.ai.service.event.EventService;

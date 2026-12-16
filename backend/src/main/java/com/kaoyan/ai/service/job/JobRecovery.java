@@ -3,10 +3,10 @@
  */
 package com.kaoyan.ai.service.job;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.kaoyan.ai.persistence.repository.RecordRepository;
+import com.kaoyan.ai.repository.record.RecordRepository;
 import com.kaoyan.ai.service.event.EventService;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;

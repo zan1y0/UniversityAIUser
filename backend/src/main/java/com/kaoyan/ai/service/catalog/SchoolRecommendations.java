@@ -3,7 +3,7 @@
  */
 package com.kaoyan.ai.service.catalog;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  * 择校推荐规则实现，匹配专业与报考条件，结合可用历史分数生成风险解释、排序和对比依据。
  * <p>调用方式：由接口执行器、Controller 或其他业务组件调用；带权限、事务和调度注解的方法以对应注解为执行边界。</p>
  */
-final class SchoolRecommendations {
+public final class SchoolRecommendations {
   private static final int HISTORY_YEARS = 3;
   private static final int REACH_MINIMUM = -10;
   private static final int SAFETY_MINIMUM = 15;
@@ -123,7 +123,7 @@ final class SchoolRecommendations {
    * @param input 预测或择校规则的完整输入
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  static List<String> candidateMajors(JsonNode input) { // 根据用户本科专业及目标条件推导允许检索的候选专业名称。
+  public static List<String> candidateMajors(JsonNode input) { // 根据用户本科专业及目标条件推导允许检索的候选专业名称。
     return List.of(majorName(input.path("targetMajor").asText(input.path("undergraduateMajor").asText())));
   }
 
@@ -133,7 +133,7 @@ final class SchoolRecommendations {
    * @param input 预测或择校规则的完整输入
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  static List<String> candidateCodes(JsonNode input) { // 根据专业关联规则生成候选专业代码范围，缩小数据库检索集合。
+  public static List<String> candidateCodes(JsonNode input) { // 根据专业关联规则生成候选专业代码范围，缩小数据库检索集合。
     String target = majorName(input.path("targetMajor").asText());
     if (!target.isEmpty()) return target.matches("[0-9]{4}[0-9a-z]{0,2}") ? List.of(target) : List.of();
     return new ArrayList<>(RELATED_CODES.getOrDefault(majorName(input.path("undergraduateMajor").asText()), Set.of()));
@@ -144,7 +144,7 @@ final class SchoolRecommendations {
    * @param input 预测或择校规则的完整输入
    * @return 按方法条件整理的结果集合，元素及索引类型见方法签名
    */
-  static List<String> candidateRegions(JsonNode input) { // 规范化用户地区偏好并生成候选地区集合。
+  public static List<String> candidateRegions(JsonNode input) { // 规范化用户地区偏好并生成候选地区集合。
     List<String> regions = new ArrayList<>();
     input.path("regions").forEach(value -> regions.add(regionName(value.asText())));
     return regions;
@@ -158,7 +158,7 @@ final class SchoolRecommendations {
    * @param originals 按院校专业标识索引的原始目录证据
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  static ObjectNode recommend(JsonNode input, List<ObjectNode> records, Map<String, JsonNode> originals) { // 筛选匹配报考条件的目录，结合历史证据评估风险并分页返回推荐及解释。
+  public static ObjectNode recommend(JsonNode input, List<ObjectNode> records, Map<String, JsonNode> originals) { // 筛选匹配报考条件的目录，结合历史证据评估风险并分页返回推荐及解释。
     String undergraduate = majorName(input.path("undergraduateMajor").asText());
     String target = majorName(input.path("targetMajor").asText());
     require(!undergraduate.isEmpty(), "请填写本科专业");
@@ -228,7 +228,7 @@ final class SchoolRecommendations {
    * @param originals 按院校专业标识索引的原始目录证据
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  static ObjectNode analyze(JsonNode input, ObjectNode data, List<ObjectNode> records, Map<String, JsonNode> originals) { // 对单个候选专业对齐历史口径、检查缺失数据并生成推荐评估信息。
+  public static ObjectNode analyze(JsonNode input, ObjectNode data, List<ObjectNode> records, Map<String, JsonNode> originals) { // 对单个候选专业对齐历史口径、检查缺失数据并生成推荐评估信息。
     Program current = program(data, originals.getOrDefault(data.path("id").asText(), data));
     List<Program> history = records.stream().map(row -> program(row, originals.getOrDefault(row.path("id").asText(), row)))
         .filter(row -> row.year() < current.year() && row.year() >= current.year() - HISTORY_YEARS

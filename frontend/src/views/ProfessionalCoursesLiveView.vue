@@ -4,104 +4,210 @@ import AppIcon from '../components/AppIcon.vue';
 import { execute, waitJob } from '../api/contract';
 import { ApiError } from '../api/client';
 import type { Explanation, KnowledgeNode, Question, Subject } from '../api/generated';
-import { apiDiscipline, majorLabel } from '../domain/majors';
+import { majorLabel, majors } from '../domain/majors';
 import { useAppStore } from '../stores/app';
+
+interface Course {
+  subject: Subject;
+  nodes: KnowledgeNode[];
+  edition: string;
+  error: string;
+}
 
 const app = useAppStore();
 const choice = computed(() => app.major);
 const programId = computed(() => choice.value?.programId ?? '');
-const discipline = computed(() => apiDiscipline(choice.value?.discipline ?? '计算机'));
+const discipline = computed(
+  () => majors.find((item) => item.key === choice.value?.discipline)?.api ?? null,
+);
 const year = computed(() => choice.value?.year ?? 2026);
 
-const subjects = ref<Subject[]>([]);
-const subjectId = ref('');
-const nodes = ref<KnowledgeNode[]>([]);
+const courses = ref<Course[]>([]);
+/** 默认全部收起：先只铺课程名，展开后再看章节，避免一次刷出整棵知识树。 */
+const openCourses = ref<string[]>([]);
+const expandedChapters = ref<Set<string>>(new Set());
 const questions = ref<Question[]>([]);
+const activeCourseId = ref('');
 const editions = ref('');
-const expanded = ref<Set<string>>(new Set());
 const explanations = ref<Record<string, Explanation>>({});
 const explaining = ref('');
 const busy = ref(false);
+const questionBusy = ref(false);
 const errorText = ref('');
 const notice = ref('');
+let contentRequest = 0;
 
-const activeSubject = computed(() => subjects.value.find((s) => s.id === subjectId.value) ?? null);
-const roots = computed(() => nodes.value.filter((n) => n.depth === 0));
-const childrenOf = (id: string) => nodes.value.filter((n) => n.parentId === id);
-const books = computed(() => activeSubject.value?.books ?? []);
+const courseCount = computed(() => courses.value.length);
+const chapterCount = computed(() =>
+  courses.value.reduce((total, course) => total + chaptersOf(course).length, 0),
+);
+const pointCount = computed(() =>
+  courses.value.reduce((total, course) => total + topicsCount(course), 0),
+);
+const activeCourse = computed(
+  () => courses.value.find((course) => course.subject.id === activeCourseId.value) ?? null,
+);
+const books = computed(() =>
+  courses.value.flatMap((course) =>
+    (course.subject.books ?? []).map((book) => ({
+      id: `${course.subject.id}:${book.id}`,
+      course: course.subject.name,
+      title: book.title,
+      edition: book.edition,
+    })),
+  ),
+);
+const editionText = computed(() => editions.value || '未标注');
+const allExpanded = computed(
+  () =>
+    courses.value.length > 0 &&
+    courses.value.every(
+      (course) =>
+        isCourseOpen(course.subject.id) &&
+        chaptersOf(course).every((chapter) => isChapterOpen(chapter.id)),
+    ),
+);
 
 function msg(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
 }
 
 function reset() {
-  subjects.value = [];
-  subjectId.value = '';
-  nodes.value = [];
+  courses.value = [];
+  openCourses.value = [];
+  expandedChapters.value = new Set();
   questions.value = [];
+  activeCourseId.value = '';
   editions.value = '';
-  expanded.value = new Set();
   explanations.value = {};
   errorText.value = '';
   notice.value = '';
 }
 
-function toggle(id: string) {
-  const next = new Set(expanded.value);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
-  expanded.value = next;
+function chaptersOf(course: Course): KnowledgeNode[] {
+  return course.nodes.filter((node) => node.depth === 0);
 }
 
-async function loadSubjects() {
-  if (!programId.value) return;
+function topicsOf(course: Course, chapterId: string): KnowledgeNode[] {
+  return course.nodes.filter((node) => node.parentId === chapterId);
+}
+
+function topicsCount(course: Course): number {
+  return course.nodes.filter((node) => node.depth > 0).length;
+}
+
+function isCourseOpen(id: string): boolean {
+  return openCourses.value.includes(id);
+}
+
+function toggleCourse(id: string) {
+  openCourses.value = isCourseOpen(id)
+    ? openCourses.value.filter((item) => item !== id)
+    : [...openCourses.value, id];
+}
+
+function isChapterOpen(id: string): boolean {
+  return expandedChapters.value.has(id);
+}
+
+function toggleChapter(id: string) {
+  const next = new Set(expandedChapters.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  expandedChapters.value = next;
+}
+
+/** 一键对照：要么全部展开看全貌，要么全部收起回到只列课程名。 */
+function toggleAll() {
+  if (allExpanded.value) {
+    openCourses.value = [];
+    expandedChapters.value = new Set();
+    return;
+  }
+  openCourses.value = courses.value.map((course) => course.subject.id);
+  expandedChapters.value = new Set(
+    courses.value.flatMap((course) => chaptersOf(course).map((chapter) => chapter.id)),
+  );
+}
+
+async function loadCourses() {
+  if (!discipline.value) return;
+  const request = ++contentRequest;
   busy.value = true;
   errorText.value = '';
+  notice.value = '';
+  courses.value = [];
   try {
     const list = await execute('op031', {
       query: {
         discipline: discipline.value,
-        programId: programId.value,
-        year: Number(year.value),
       },
     });
-    subjects.value = list.items;
-    const first = list.items[0];
-    if (first) {
-      subjectId.value = first.id;
-      await loadDetail();
-    } else {
-      nodes.value = [];
-      questions.value = [];
-    }
+    if (request !== contentRequest) return;
+    const loaded = await Promise.all(
+      list.items.map(async (subject): Promise<Course> => {
+        try {
+          const tree = (await execute('op032', {
+            query: { subjectId: subject.id },
+          })) as unknown as { nodes: KnowledgeNode[]; edition?: string };
+          return {
+            subject,
+            nodes: (tree.nodes ?? []).slice().sort((a, b) => a.order - b.order),
+            edition: tree.edition ?? '',
+            error: '',
+          };
+        } catch (error) {
+          return {
+            subject,
+            nodes: [],
+            edition: '',
+            error: msg(error, `${subject.name}的知识体系读取失败`),
+          };
+        }
+      }),
+    );
+    if (request !== contentRequest) return;
+    courses.value = loaded;
+    editions.value = [...new Set(loaded.map((course) => course.edition).filter(Boolean))].join(
+      ' / ',
+    );
+    activeCourseId.value =
+      loaded.find((course) => course.nodes.length > 0)?.subject.id ??
+      loaded[0]?.subject.id ??
+      '';
+    await loadQuestions();
   } catch (error) {
-    errorText.value = msg(error, '学科配置读取失败，请确认个人主页里选择的院校专业仍然有效');
+    if (request !== contentRequest) return;
+    errorText.value = msg(error, '专业类别的共享知识体系读取失败，请稍后重试');
   } finally {
-    busy.value = false;
+    if (request === contentRequest) busy.value = false;
   }
 }
 
-async function loadDetail() {
-  if (!subjectId.value) return;
-  busy.value = true;
-  errorText.value = '';
-  expanded.value = new Set();
+async function loadQuestions() {
+  if (!activeCourseId.value) return;
+  const request = contentRequest;
+  questionBusy.value = true;
+  questions.value = [];
   explanations.value = {};
+  notice.value = '';
   try {
-    const tree = (await execute('op032', {
-      query: { subjectId: subjectId.value },
-    })) as unknown as { nodes: KnowledgeNode[]; edition?: string };
-    nodes.value = tree.nodes;
-    editions.value = tree.edition ?? '';
     const page = await execute('op034', {
-      query: { subjectId: subjectId.value, page: 1, pageSize: 8 },
+      query: { subjectId: activeCourseId.value, page: 1, pageSize: 8 },
     });
+    if (request !== contentRequest) return;
     questions.value = page.items;
   } catch (error) {
-    errorText.value = msg(error, '知识体系或真题读取失败，请稍后重试');
+    if (request !== contentRequest) return;
+    notice.value = msg(error, '真题读取失败，请稍后重试');
   } finally {
-    busy.value = false;
+    if (request === contentRequest) questionBusy.value = false;
   }
+}
+
+function chooseCourse(id: string) {
+  activeCourseId.value = id;
+  void loadQuestions();
 }
 
 async function explainQuestion(question: Question) {
@@ -129,10 +235,12 @@ async function explainQuestion(question: Question) {
 }
 
 watch(
-  [programId, discipline, year],
+  discipline,
   () => {
+    contentRequest++;
+    busy.value = false;
     reset();
-    if (programId.value) void loadSubjects();
+    if (discipline.value) void loadCourses();
   },
   { immediate: true },
 );
@@ -144,11 +252,12 @@ watch(
     <div class="scope-main">
       <div class="scope-title">我的专业 · {{ choice?.label ?? '还没有选择报考专业' }}</div>
       <p class="muted">
-        <template v-if="programId"
-          >学科门类：{{ majorLabel(choice?.discipline ?? '计算机') }} · {{ choice?.schoolName }} ·
-          {{ year }} 年</template
-        >
+        <template v-if="programId">报考目标：{{ choice?.schoolName }} · {{ year }} 年</template>
         <template v-else>在个人主页选定院校专业后，这里才会显示你的专业。</template>
+      </p>
+      <p v-if="programId" class="muted">
+        共享知识体系：{{ majorLabel(choice?.discipline ?? '其他') }}类 ·
+        同类专业共用，与学校和年份无关
       </p>
     </div>
     <RouterLink v-if="!programId" to="/profile" class="btn secondary"
@@ -159,7 +268,7 @@ watch(
   <section v-if="!programId" class="card">
     <div class="dash-empty">
       <h3>还没有选定院校专业</h3>
-      <p>专业课按「院校专业 + 学科门类 + 年份」发布，先去个人主页选一个专业。</p>
+      <p>选择报考专业后，系统按专业所属类别关联共享知识体系。</p>
       <RouterLink to="/profile" class="btn">去个人主页选择专业</RouterLink>
     </div>
   </section>
@@ -167,42 +276,133 @@ watch(
   <template v-else>
     <p v-if="errorText" class="dash-error">{{ errorText }}</p>
 
-    <section v-if="nodes.length" class="card">
-      <div class="card-heading">
-        <h2>知识体系</h2>
-        <div class="head-actions">
-          <span class="muted small">{{ activeSubject?.name }} · {{ nodes.length }} 个知识点</span>
-          <RouterLink to="/profile" class="btn secondary">切换科目</RouterLink>
-        </div>
-      </div>
-      <p class="collapse-hint">点章节展开，再点一次收起。</p>
-      <div class="dash-list">
-        <div v-for="root in roots" :key="root.id" class="node-block">
-          <button class="node-head" :aria-expanded="expanded.has(root.id)" @click="toggle(root.id)">
-            <span class="caret" :class="{ open: expanded.has(root.id) }">
-              <AppIcon name="chevron" :size="13" />
-            </span>
-            <span class="node-name">{{ root.name }}</span>
-            <span class="node-count">{{ childrenOf(root.id).length }} 个子知识点</span>
-          </button>
-          <div v-if="expanded.has(root.id)" class="child-list">
-            <div v-for="child in childrenOf(root.id)" :key="child.id" class="child-row">
-              <span class="child-dot"></span>
-              <div class="child-main">
-                <div class="child-name">{{ child.name }}</div>
-                <div class="child-meta">第 {{ child.depth }} 层</div>
-              </div>
-            </div>
-          </div>
-        </div>
+    <section v-if="!busy && !errorText && !courses.length" class="card">
+      <div class="dash-empty">
+        <h3>{{ discipline ? '该专业类别暂无共享知识体系' : '该专业尚未匹配到知识体系类别' }}</h3>
+        <p>{{ choice?.programName }}</p>
+        <p>知识体系按专业类别配置，学校和招生年份不影响展示。</p>
       </div>
     </section>
 
-<section v-if="questions.length" class="card">
+    <section v-if="courses.length" class="card">
       <div class="card-heading">
-        <h2>历年真题</h2>
-        <span class="muted small">{{ notice || `${questions.length} 道` }}</span>
+        <h2>本专业要学的课程</h2>
+        <div class="head-actions">
+          <span class="muted small">
+            {{ courseCount }} 门课 · {{ chapterCount }} 章 · {{ pointCount }} 个知识点
+          </span>
+          <button class="btn secondary" @click="toggleAll">
+            {{ allExpanded ? '全部收起' : '全部展开' }}
+          </button>
+        </div>
       </div>
+      <p class="muted small course-hint">
+        以考研初试科目为准，同类专业共用同一套课程；课程默认收起，点课程名展开章节，点章节名展开知识点。
+      </p>
+
+      <div class="course-list">
+        <article
+          v-for="(course, index) in courses"
+          :key="course.subject.id"
+          class="course-card"
+          :class="{ open: isCourseOpen(course.subject.id) }"
+        >
+          <button
+            class="course-head"
+            type="button"
+            :aria-expanded="isCourseOpen(course.subject.id)"
+            @click="toggleCourse(course.subject.id)"
+          >
+            <span class="course-index">{{ index + 1 }}</span>
+            <span class="course-main">
+              <span class="course-name">{{ course.subject.name }}</span>
+              <span class="course-meta">
+                {{ chaptersOf(course).length }} 章 · {{ topicsCount(course) }} 个知识点
+                <template v-if="(course.subject.books ?? []).length">
+                  · {{ (course.subject.books ?? []).length }} 本参考书
+                </template>
+              </span>
+            </span>
+            <span class="toggle-pill" :class="{ open: isCourseOpen(course.subject.id) }">
+              {{ isCourseOpen(course.subject.id) ? '收起章节' : `${chaptersOf(course).length} 章` }}
+              <span class="pill-caret" aria-hidden="true">{{
+                isCourseOpen(course.subject.id) ? '▲' : '▼'
+              }}</span>
+            </span>
+          </button>
+
+          <p v-if="course.error" class="dash-error course-error">{{ course.error }}</p>
+          <p
+            v-else-if="isCourseOpen(course.subject.id) && !course.nodes.length"
+            class="muted small course-error"
+          >
+            该课程暂未配置章节与知识点。
+          </p>
+
+          <div v-if="isCourseOpen(course.subject.id) && course.nodes.length" class="chapter-list">
+            <div
+              v-for="chapter in chaptersOf(course)"
+              :key="chapter.id"
+              class="chapter-block"
+            >
+              <button
+                class="node-head"
+                type="button"
+                :aria-expanded="isChapterOpen(chapter.id)"
+                @click="toggleChapter(chapter.id)"
+              >
+                <span class="caret" :class="{ open: isChapterOpen(chapter.id) }">
+                  <AppIcon name="chevron" :size="13" />
+                </span>
+                <span class="node-name">{{ chapter.name }}</span>
+                <span class="node-count">{{ topicsOf(course, chapter.id).length }} 个知识点</span>
+              </button>
+              <div v-if="isChapterOpen(chapter.id)" class="child-list">
+                <div
+                  v-for="topic in topicsOf(course, chapter.id)"
+                  :key="topic.id"
+                  class="child-row"
+                >
+                  <span class="child-dot"></span>
+                  <div class="child-main">
+                    <div class="child-name">{{ topic.name }}</div>
+                  </div>
+                </div>
+                <p v-if="!topicsOf(course, chapter.id).length" class="muted small chapter-empty">
+                  该章节暂未配置知识点。
+                </p>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section v-if="courses.length" class="card">
+      <div class="card-heading">
+        <h2>真题与讲解</h2>
+        <span class="muted small">
+          {{ activeCourse?.subject.name ?? '选择课程' }} · {{ questions.length }} 道
+        </span>
+      </div>
+      <div class="chip-row">
+        <button
+          v-for="course in courses"
+          :key="course.subject.id"
+          type="button"
+          class="chip"
+          :class="{ active: course.subject.id === activeCourseId }"
+          @click="chooseCourse(course.subject.id)"
+        >
+          {{ course.subject.name }}
+        </button>
+      </div>
+      <p v-if="notice" class="muted small">{{ notice }}</p>
+      <p v-else-if="questionBusy" class="muted small">正在读取真题…</p>
+      <p v-else-if="!questions.length" class="muted small">
+        该课程暂未登记真题，可先按知识点复习。
+      </p>
+
       <div class="dash-list">
         <div v-for="question in questions" :key="question.id" class="question-block">
           <div class="dash-row">
@@ -241,32 +441,34 @@ watch(
       </div>
     </section>
 
-    <section v-if="busy && !subjects.length" class="card">
+    <section v-if="busy && !courses.length" class="card">
       <div class="dash-empty"><h3>正在读取专业内容…</h3></div>
     </section>
 
-    <div v-if="subjects.length" class="panel-grid">
+    <div v-if="courses.length" class="panel-grid">
       <section class="card">
         <div class="card-heading">
-          <h2>参考书</h2>
+          <h2>通用参考书</h2>
           <span class="muted small">{{ books.length }} 本</span>
         </div>
         <ul v-if="books.length" class="book-list">
           <li v-for="book in books" :key="book.id">
             <div class="book-title">{{ book.title }}</div>
-            <div class="book-meta">{{ book.edition || '版本未标注' }}</div>
+            <div class="book-meta">
+              {{ book.course }} · {{ book.edition || '版本未标注' }}
+            </div>
           </li>
         </ul>
-        <p v-else class="muted small">这个学科还没有登记参考书。</p>
+        <p v-else class="muted small">该类别尚未登记通用参考书，知识体系可正常学习。</p>
         <p class="muted small book-note">
-          知识树版本：{{ editions || '未标注' }}；书名与版本以院校公布为准。
+          知识体系版本：{{ editionText }}；类别内的专业共用同一套科目与知识点。
         </p>
       </section>
 
       <section class="card">
         <div class="card-heading"><h2>备考提醒</h2></div>
         <ul class="rail-notes">
-          <li>专业课以院校指定参考书为准，版本不同章节会有差异。</li>
+          <li>当前展示专业类别的共享基础知识体系。</li>
           <li>真题先做近三年，再往前倒推考点。</li>
           <li>看讲解前先自己写一遍思路，对照更有效。</li>
         </ul>
@@ -316,23 +518,114 @@ watch(
   font-size: 11.5px;
   color: #b91c1c;
 }
-.collapse-hint {
-  margin: -2px 0 8px;
+.course-hint {
+  margin: -2px 0 12px;
+}
+/* 收纳容器：默认只铺 5 行课程，多的滚动查看，不再一次把整棵知识树铺满页面。 */
+.course-list {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  grid-auto-rows: min-content;
+  max-height: calc(64px * 5 + 8px * 4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y proximity;
+  padding-right: 2px;
+}
+.course-card {
+  border: 1px solid #eceef1;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+  scroll-snap-align: start;
+  transition: border-color 0.15s ease;
+  /* 覆盖 styles.css:831 里旧演示卡片的 min-height: 200px，收起时只占一行。 */
+  min-height: 0;
+}
+.course-card.open {
+  border-color: var(--c-accent);
+}
+.course-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 62px;
+  padding: 10px 14px;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.course-head:hover {
+  background: #fafbfd;
+}
+.toggle-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #e6e8ec;
+  background: #f7f8fa;
+  color: var(--c-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.toggle-pill.open {
+  border-color: transparent;
+  background: var(--c-accent-soft);
+  color: var(--c-accent-dark);
+}
+.pill-caret {
+  font-size: 8px;
+}
+.course-index {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--c-accent-soft);
+  color: var(--c-accent-dark);
+  font-size: 11px;
+  font-weight: 600;
+}
+.course-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.course-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+.course-meta {
   font-size: 11px;
   color: var(--c-muted);
 }
-.node-block {
-  border-top: 1px solid #f1f2f4;
+.course-error {
+  padding: 0 14px 12px;
 }
-.node-block:first-child {
-  border-top: 0;
+.chapter-list {
+  padding: 0 14px 8px;
+}
+.chapter-block + .chapter-block {
+  border-top: 1px solid #f4f5f7;
 }
 .node-head {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 12px 4px;
+  padding: 10px 4px;
   background: transparent;
   border: 0;
   text-align: left;
@@ -388,10 +681,33 @@ watch(
   font-size: 12.5px;
   color: var(--c-text-2);
 }
-.child-meta {
-  margin-top: 1px;
-  font-size: 10.5px;
-  color: #93a2ae;
+.chapter-empty {
+  margin: 0;
+  padding: 2px 8px 8px;
+}
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.chip {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  color: var(--c-text-2);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.chip:hover {
+  border-color: var(--c-accent-ring);
+}
+.chip.active {
+  border-color: var(--c-accent-ring);
+  background: var(--c-accent-soft);
+  color: var(--c-accent-dark);
+  font-weight: 600;
 }
 .question-block + .question-block {
   border-top: 1px solid #f1f2f4;
@@ -437,18 +753,6 @@ watch(
   font-size: 11.5px;
   line-height: 1.7;
   color: #685f51;
-}
-.subject-row {
-  width: 100%;
-  text-align: left;
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  cursor: pointer;
-}
-.subject-row.active {
-  border-color: var(--c-accent-ring);
-  background: var(--c-accent-soft);
 }
 .book-list {
   margin: 0;

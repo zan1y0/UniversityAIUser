@@ -4,8 +4,8 @@
 package com.kaoyan.ai.infrastructure.cache;
 
 import com.kaoyan.ai.infrastructure.bootstrap.LocalDataInitializer;
-import com.kaoyan.ai.persistence.mybatis.QueryCacheInterceptor;
-import com.kaoyan.ai.persistence.repository.RecordRepository;
+import com.kaoyan.ai.infrastructure.mybatis.interceptor.QueryCacheInterceptor;
+import com.kaoyan.ai.repository.record.RecordRepository;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;

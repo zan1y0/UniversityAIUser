@@ -3,16 +3,15 @@
  */
 package com.kaoyan.ai;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 import static com.kaoyan.ai.infrastructure.bootstrap.LocalDataInitializer.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
-import com.kaoyan.ai.api.contract.ContractRegistry;
-import com.kaoyan.ai.infrastructure.bootstrap.LocalDataInitializer;
-import com.kaoyan.ai.persistence.repository.RecordRepository;
+import com.kaoyan.ai.web.contract.ContractRegistry;
+import com.kaoyan.ai.repository.record.RecordRepository;
 import com.kaoyan.ai.service.exam.ExamDeadlineService;
 import java.nio.file.*;
 import java.time.*;
@@ -38,6 +37,13 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
       "spring.datasource.url=jdbc:h2:mem:flows;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
       "app.local-student-password=LocalStudy2026!",
       "app.seed-local=true",
+      "app.global-search.enabled=false",
+      "app.global-search.sync-enabled=false",
+      "app.elasticsearch.enabled=false",
+      "app.elasticsearch.sync.enabled=false",
+      "app.learning.kafka.enabled=false",
+      "app.mq.enabled=false",
+      "app.cache.redis-enabled=false",
       "app.files-directory=./target/test-private-files"
     })
 @AutoConfigureMockMvc
@@ -49,6 +55,67 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     },
     mergeMode = org.springframework.test.context.TestExecutionListeners.MergeMode.REPLACE_DEFAULTS)
 class BackendContractTests {
+  @Test
+  void categoryKnowledgeIsSharedAcrossMajorsSchoolsAndYears() throws Exception {
+    Client client = login("student");
+    JsonNode expected = call(client, "GET", "/professional-courses/subjects?discipline=computer", null, null, 200);
+    assertEquals(7, expected.path("items").size());
+    String[] names = {"人工智能", "软件工程", "计算机科学与技术"};
+    for (int index = 0; index < names.length; index++) {
+      String id = UUID.randomUUID().toString();
+      ObjectNode record = db.publicGet("programs", PROGRAM).deepCopy();
+      record.put("id", id).put("schoolName", "类别共享测试大学" + index)
+          .put("major", names[index]).put("programName", names[index]).put("year", 2024 + index * 3);
+      db.create("programs", id, "public", record);
+      ObjectNode input = ((ObjectNode) call(client, "GET", "/profile", null, null, 200)).deepCopy();
+      input.remove(List.of("user", "activePlanId"));
+      input.put("targetProgramId", id);
+      call(client, "PUT", "/profile", input, null, 200);
+      JsonNode actual = call(client, "GET", "/professional-courses/subjects?discipline=computer&programId="
+          + id + "&year=" + (2024 + index * 3), null, null, 200);
+      assertEquals(expected, actual);
+      assertEquals(id, db.get("profiles", USER, USER).path("targetProgramId").asText());
+    }
+    String shared = expected.path("items").get(0).path("id").asText();
+    JsonNode knowledge = call(client, "GET", "/professional-courses/knowledge?subjectId=" + shared, null, null, 200);
+    assertEquals("discipline", knowledge.path("scope").asText());
+    assertFalse(knowledge.has("year"));
+    assertFalse(knowledge.path("nodes").isEmpty());
+    JsonNode medicine = call(client, "GET", "/professional-courses/subjects?discipline=medicine", null, null, 200);
+    assertEquals(5, medicine.path("items").size());
+    medicine.path("items").forEach(item -> assertNotEquals(shared, item.path("id").asText()));
+  }
+  @Test
+  void searchMajorCanBeSavedAsTargetAndRestoredAfterLogin() throws Exception {
+    Client client = login("student");
+    JsonNode detail = call(client, "GET", "/schools/programs/" + PROGRAM, null, null, 200);
+    assertEquals("MAJOR", detail.path("bizType").asText());
+    assertEquals(PROGRAM, detail.path("data").path("id").asText());
+    ObjectNode input = ((ObjectNode) call(client, "GET", "/profile", null, null, 200)).deepCopy();
+    input.remove(List.of("user", "activePlanId"));
+    input.put("targetProgramId", PROGRAM);
+    call(client, "PUT", "/profile", input, null, 200);
+    assertEquals(PROGRAM, db.get("profiles", USER, USER).path("targetProgramId").asText());
+    call(client, "POST", "/session/logout", null, null, 204);
+    Client nextLogin = login("student");
+    JsonNode restored = call(nextLogin, "GET", "/profile", null, null, 200);
+    assertEquals(PROGRAM, restored.path("targetProgramId").asText());
+    String year = detail.path("data").path("year").asText();
+    JsonNode subjects = call(nextLogin, "GET", "/professional-courses/subjects?discipline=computer&programId="
+        + PROGRAM + "&year=" + year, null, null, 200);
+    assertFalse(subjects.path("items").isEmpty());
+    subjects.path("items").forEach(s -> {
+      assertEquals("discipline", s.path("scope").asText());
+      assertEquals("computer", s.path("discipline").asText());
+      assertFalse(s.has("programId"));
+      assertFalse(s.has("year"));
+    });
+    input = ((ObjectNode) restored).deepCopy();
+    input.remove(List.of("user", "activePlanId"));
+    input.put("targetProgramId", PROGRAM2);
+    call(nextLogin, "PUT", "/profile", input, null, 200);
+    assertEquals(PROGRAM2, call(nextLogin, "GET", "/profile", null, null, 200).path("targetProgramId").asText());
+  }
   @Autowired org.springframework.jdbc.core.JdbcTemplate verificationJdbc;
   /**
    * 在测试执行前准备账号、模拟服务或数据库初始状态。
@@ -443,7 +510,8 @@ class BackendContractTests {
     assertEquals(recommendations.path("items").get(0).path("scoreHistory"), comparison.path("programs").get(0).path("analysis").path("scoreHistory"));
     JsonNode empty = call(c, "GET", "/schools/options?year=2099", null, null, 200);
     assertEquals(0, empty.path("total").asInt());
-    JsonNode missing = call(c, "GET", "/schools/no-such-endpoint", null, null, 404);
+    // 单段 /schools/{id} 现在是合法学校详情路由；保留“未知路由”测试原意。
+    JsonNode missing = call(c, "GET", "/schools/no-such-endpoint/unknown", null, null, 404);
     assertEquals("NOT_FOUND", missing.path("code").asText());
     Files.createDirectories(Path.of("target/verification"));
     Files.writeString(Path.of("target/verification/school-decision-fixtures.json"), obj("options", options,
@@ -1446,6 +1514,46 @@ class BackendContractTests {
     assertFalse(call(other, "GET", preferencePath, null, null, 200).path("liked").asBoolean());
     call(other, "POST", "/practice/recommendations/" + batchId + "/start", null, null, 404);
     call(student, "PUT", preferencePath, obj("action", "liked", "value", "yes"), null, 422);
+  }
+
+  @Test
+  void searchedQuestionStartsExactSingleQuestionAndUsesExistingScoring() throws Exception {
+    Client student=login("student");
+    ObjectNode stored=db.list("questions","public").stream()
+        .filter(item->item.path("question").path("kind").asText().equals("singleChoice"))
+        .findFirst().orElseThrow().deepCopy();
+    String recordId=UUID.randomUUID().toString(),versionId=UUID.randomUUID().toString();
+    ObjectNode selected=(ObjectNode)stored.path("question");
+    selected.put("id",UUID.randomUUID().toString());selected.put("versionId",versionId);
+    stored.put("id",recordId);stored.put("published",true);
+    db.create("questions",recordId,"public",stored);
+    ObjectNode input=obj("type","daily","subjectId",selected.path("subjectId"),"knowledgeId",null,
+        "difficulty",selected.path("difficultyGrade").isTextual()?selected.path("difficultyGrade"):selected.path("difficulty"),"questionId",recordId);
+    String key=UUID.randomUUID().toString();
+    JsonNode session=call(student,"POST","/practice/sessions",input,key,201);
+    assertEquals(1,session.path("questions").size());
+    assertEquals(versionId,session.path("questions").get(0).path("versionId").asText());
+    assertFalse(session.toString().contains("correctAnswer"));
+    assertEquals(session,call(student,"POST","/practice/sessions",input,key,201));
+    String sessionPath="/practice/sessions/"+session.path("id").asText();
+    assertEquals(1,call(student,"GET",sessionPath,null,null,200).path("questions").size());
+    call(login("student2"),"GET",sessionPath,null,null,404);
+    String wrongOption=java.util.stream.StreamSupport.stream(selected.path("options").spliterator(),false)
+        .map(option->option.path("id").asText()).filter(option->!option.equals(stored.path("correctAnswer").path("optionId").asText())).findFirst().orElseThrow();
+    String wrongRequest=UUID.randomUUID().toString();
+    JsonNode wrong=call(student,"POST",sessionPath+"/attempts",obj("questionVersionId",versionId,
+        "answer",obj("kind","singleChoice","optionId",wrongOption),"requestId",wrongRequest),wrongRequest,201);
+    assertFalse(wrong.path("correct").asBoolean());assertTrue(wrong.path("wrongItemId").isTextual());
+    String correctRequest=UUID.randomUUID().toString();
+    JsonNode result=call(student,"POST",sessionPath+"/attempts",obj("questionVersionId",versionId,
+        "answer",stored.path("correctAnswer"),"requestId",correctRequest),correctRequest,201);
+    assertTrue(result.path("correct").asBoolean());
+    ObjectNode invalid=input.deepCopy();invalid.put("subjectId",UUID.randomUUID().toString());
+    call(student,"POST","/practice/sessions",invalid,UUID.randomUUID().toString(),404);
+    db.update("questions",recordId,"public",stored.deepCopy().put("published",false),db.version("questions",recordId,"public"));
+    call(student,"POST","/practice/sessions",input,UUID.randomUUID().toString(),422);
+    String privateId=UUID.randomUUID().toString();db.create("questions",privateId,"private",stored);
+    call(student,"POST","/practice/sessions",input.deepCopy().put("questionId",privateId),UUID.randomUUID().toString(),404);
   }
 
   /**

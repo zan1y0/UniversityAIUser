@@ -4,7 +4,6 @@
 package com.kaoyan.ai.infrastructure.ai;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.kaoyan.ai.infrastructure.ai.RuleMasteryPredictor;
 import java.util.*;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;

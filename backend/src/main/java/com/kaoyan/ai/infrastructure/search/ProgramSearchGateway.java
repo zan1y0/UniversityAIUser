@@ -3,6 +3,9 @@
  */
 package com.kaoyan.ai.infrastructure.search;
 
+import com.kaoyan.ai.model.catalog.query.ProgramSearchQuery;
+import com.kaoyan.ai.model.catalog.dto.ProgramSearchResult;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 
@@ -36,6 +39,9 @@ public interface ProgramSearchGateway {
 
   /** 读取索引文档数。 */
   long count(String index); // 读取索引文档数。
+
+  /** 按 ID 逐项核对 _source，数量相等不足以证明内容一致。 */
+  void verifyDocuments(String index, List<ProgramDocument> documents);
 
   /** 原子切换读别名到新索引，移除旧别名目标。 */
   void swapAlias(String alias, String newIndex); // 原子切换读别名到新索引，移除旧别名目标。

@@ -348,7 +348,7 @@ export const useMessagesStore = defineStore('messages', () => {
    * 所有异步回调都绑定发送时的 generation：切账号/退出后旧结果直接丢弃。
    */
   function deliver(entry: Queued) {
-    // 必须通过响应式数组中的代理对象改状态，直接改原始对象不会触发视图更新。
+    // 必须通过响应式数组中的代理对象改状态，直接改原始对象不会触发视图更新。优先通过实时连接发送，并等待服务端确认
     const target = queued.value.find((q) => q.clientId === entry.clientId);
     if (!self || !target) return;
     entry = target;
@@ -388,7 +388,7 @@ export const useMessagesStore = defineStore('messages', () => {
       });
   }
 
-  /** 发送一条消息：立即入队并尝试投递，页面切换或刷新都不会丢失。 */
+  /** 发送一条消息：立即入队并尝试投递，页面切换或刷新都不会丢失。将消息放入待发送队列 */
   function send(peer: string, content: string) {
     const text = content.trim();
     if (!text || text.length > 2000) return;

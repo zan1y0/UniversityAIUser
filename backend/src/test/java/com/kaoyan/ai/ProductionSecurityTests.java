@@ -17,7 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * 生产 HTTPS 跳转及认证 Cookie 的安全属性的测试，验证正常流程、关键边界及回归行为。
  * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
- * <p>主要协作依赖：{@code MockMvc mvc}；{@code com.kaoyan.ai.service.auth.JwtService jwt}；{@code com.kaoyan.ai.persistence.mapper.IdentityMapper accounts}。</p>
+ * <p>主要协作依赖：{@code MockMvc mvc}；{@code com.kaoyan.ai.service.auth.JwtService jwt}；{@code com.kaoyan.ai.mapper.auth.IdentityMapper accounts}。</p>
  */
 @SpringBootTest(properties = {
     "spring.datasource.driver-class-name=org.h2.Driver",
@@ -34,7 +34,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class ProductionSecurityTests {
   @Autowired MockMvc mvc;
   @Autowired com.kaoyan.ai.service.auth.JwtService jwt;
-  @Autowired com.kaoyan.ai.persistence.mapper.IdentityMapper accounts;
+  @Autowired com.kaoyan.ai.mapper.auth.IdentityMapper accounts;
 
   /**
    * 验证生产配置将 HTTP 重定向到安全通道并正常处理 HTTPS 请求。

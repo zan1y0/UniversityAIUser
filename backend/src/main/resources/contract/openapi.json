@@ -71,6 +71,10 @@
     {
       "name": "C01 我的消息",
       "description": "师生好友、私聊与教学通知"
+    },
+    {
+      "name": "S01 全局搜索",
+      "description": "独立全局索引、真实详情及运维验收"
     }
   ],
   "paths": {
@@ -4571,6 +4575,17 @@
             "example": "东南大学"
           },
           {
+            "name": "schoolExact",
+            "in": "query",
+            "required": false,
+            "description": "学校名称精确匹配；默认 false，不能与 keyword 同时使用",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "example": true
+          },
+          {
             "name": "region",
             "in": "query",
             "required": false,
@@ -4649,6 +4664,17 @@
               "default": 20
             },
             "example": 1
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32768
+            },
+            "description": "PIT + search_after 签名游标；页码参数保留兼容。"
           }
         ],
         "responses": {
@@ -7730,7 +7756,7 @@
           "M04 专业课学习支持"
         ],
         "summary": "获取专业课学科配置",
-        "description": "正式契约 v1.1.0；数据来源与授权由服务端验证。",
+        "description": "按专业类别返回共享科目与知识体系。学校和招生年份不参与筛选；旧 programId 仅校验专业类别，旧 year 参数忽略。",
         "security": [
           {
             "JwtCookie": []
@@ -7763,8 +7789,8 @@
           {
             "name": "programId",
             "in": "query",
-            "required": true,
-            "description": "公开资源 UUID；禁止数字 ID",
+            "required": false,
+            "description": "兼容旧客户端，院校专业仅用于类别校验",
             "schema": {
               "type": "string",
               "format": "uuid",
@@ -7773,19 +7799,21 @@
                 "11111111-1111-4111-8111-111111111111"
               ]
             },
-            "example": "11111111-1111-4111-8111-111111111111"
+            "example": "11111111-1111-4111-8111-111111111111",
+            "deprecated": true
           },
           {
             "name": "year",
             "in": "query",
-            "required": true,
-            "description": "year",
+            "required": false,
+            "description": "兼容旧客户端，此参数不影响共享知识体系",
             "schema": {
               "type": "integer",
               "minimum": 2000,
               "maximum": 2100
             },
-            "example": 2000
+            "example": 2000,
+            "deprecated": true
           }
         ],
         "responses": {
@@ -33258,6 +33286,572 @@
         }
       }
     },
+    "/api/v1/global-search": {
+      "post": {
+        "operationId": "globalSearch",
+        "tags": [
+          "S01 全局搜索"
+        ],
+        "summary": "全局全文搜索",
+        "description": "全局全文搜索。沿用学生学习权限，服务端重新校验公开与发布状态；详情读取真实数据库。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_globalSearch"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GlobalSearchInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/global-search/close": {
+      "post": {
+        "operationId": "globalSearchClose",
+        "tags": [
+          "S01 全局搜索"
+        ],
+        "summary": "关闭搜索快照",
+        "description": "关闭搜索快照。沿用学生学习权限，服务端重新校验公开与发布状态；详情读取真实数据库。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_globalSearchClose"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GlobalSearchInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/practice/questions/{id}": {
+      "get": {
+        "operationId": "searchQuestionDetail",
+        "tags": [
+          "S01 全局搜索"
+        ],
+        "summary": "查看题目详情",
+        "description": "查看题目详情。沿用学生学习权限，服务端重新校验公开与发布状态；详情读取真实数据库。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_searchQuestionDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/courses/{source}/{id}": {
+      "get": {
+        "operationId": "searchCourseDetail",
+        "tags": [
+          "S01 全局搜索"
+        ],
+        "summary": "查看课程详情",
+        "description": "查看课程详情。沿用学生学习权限，服务端重新校验公开与发布状态；详情读取真实数据库。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "subjects",
+                "knowledge_trees"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_searchCourseDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/news/notices/{id}": {
+      "get": {
+        "operationId": "searchArticleDetail",
+        "tags": [
+          "S01 全局搜索"
+        ],
+        "summary": "查看文章详情",
+        "description": "查看文章详情。沿用学生学习权限，服务端重新校验公开与发布状态；详情读取真实数据库。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_searchArticleDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/schools/{id}": {
+      "get": {
+        "operationId": "searchSchoolDetail",
+        "tags": [
+          "S01 全局搜索"
+        ],
+        "summary": "查看学校目录详情",
+        "description": "查看学校目录详情。沿用学生学习权限，服务端重新校验公开与发布状态；详情读取真实数据库。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_searchSchoolDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/schools/programs/{id}": {
+      "get": {
+        "operationId": "searchMajorDetail",
+        "tags": [
+          "S01 全局搜索"
+        ],
+        "summary": "查看专业详情",
+        "description": "查看专业详情。沿用学生学习权限，服务端重新校验公开与发布状态；详情读取真实数据库。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "parentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_searchMajorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/search/status": {
+      "get": {
+        "operationId": "searchAdminStatus",
+        "tags": [
+          "S01 全局搜索"
+        ],
+        "summary": "查看索引同步状态",
+        "description": "查看索引同步状态。仅管理员，受 CSRF 和现有角色认证保护。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_searchAdminStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/search/replay/{pipeline}/{id}": {
+      "post": {
+        "operationId": "searchAdminReplay",
+        "tags": [
+          "S01 全局搜索"
+        ],
+        "summary": "重放失败同步事件",
+        "description": "重放失败同步事件。仅管理员，受 CSRF 和现有角色认证保护。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pipeline",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "global",
+                "program"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_searchAdminReplay"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/search/reconcile": {
+      "post": {
+        "operationId": "searchAdminReconcile",
+        "tags": [
+          "S01 全局搜索"
+        ],
+        "summary": "执行搜索对账",
+        "description": "执行搜索对账。仅管理员，受 CSRF 和现有角色认证保护。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_searchAdminReconcile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/search/rebuild": {
+      "post": {
+        "operationId": "searchAdminRebuild",
+        "tags": [
+          "S01 全局搜索"
+        ],
+        "summary": "创建新全局索引并验证切换",
+        "description": "创建新全局索引并验证切换。仅管理员，受 CSRF 和现有角色认证保护。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response_searchAdminRebuild"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRebuildInput"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/files/uploads": {
       "post": {
         "operationId": "op908",
@@ -35424,12 +36018,38 @@
             },
             "minItems": 0,
             "maxItems": 30
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "discipline"
+            ],
+            "description": "专业类别共享目录，不绑定学校或招生年份"
+          },
+          "discipline": {
+            "type": "string",
+            "enum": [
+              "computer",
+              "education",
+              "economicsManagement",
+              "medicine"
+            ],
+            "description": "固定枚举；区分大小写"
+          },
+          "curriculumVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           }
         },
         "required": [
           "subjectId",
           "examType",
-          "year",
           "edition",
           "nodes",
           "sources"
@@ -36728,12 +37348,14 @@
             "description": "公开资源 UUID；禁止数字 ID",
             "examples": [
               "11111111-1111-4111-8111-111111111111"
-            ]
+            ],
+            "deprecated": true
           },
           "year": {
             "type": "integer",
             "minimum": 2000,
-            "maximum": 2100
+            "maximum": 2100,
+            "deprecated": true
           },
           "bookIds": {
             "type": "array",
@@ -36776,14 +37398,29 @@
             },
             "minItems": 0,
             "maxItems": 50
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "discipline"
+            ],
+            "description": "专业类别共享目录，不绑定学校或招生年份"
+          },
+          "curriculumVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
           }
         },
         "required": [
           "id",
           "name",
           "discipline",
-          "programId",
-          "year",
           "bookIds"
         ],
         "additionalProperties": false
@@ -42525,6 +43162,15 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 2147483647
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -43891,6 +44537,11 @@
               "hard"
             ],
             "description": "固定枚举；区分大小写"
+          },
+          "questionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "可选：按公开题目记录ID创建单题练习；须与科目、知识点和难度一致"
           }
         },
         "required": [
@@ -51837,6 +52488,506 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "GlobalSearchInput": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "QUESTION",
+                "COURSE",
+                "ARTICLE",
+                "SCHOOL",
+                "MAJOR"
+              ]
+            }
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "keyword"
+        ],
+        "additionalProperties": false
+      },
+      "SearchItemDTO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "bizType": {
+            "type": "string",
+            "enum": [
+              "QUESTION",
+              "COURSE",
+              "ARTICLE",
+              "SCHOOL",
+              "MAJOR"
+            ]
+          },
+          "bizId": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceTable": {
+            "type": "string",
+            "enum": [
+              "questions",
+              "subjects",
+              "knowledge_trees",
+              "notices",
+              "schools",
+              "programs"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "highlight": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "id",
+          "bizType",
+          "bizId",
+          "parentId",
+          "sourceTable",
+          "title",
+          "summary",
+          "tags",
+          "highlight"
+        ],
+        "additionalProperties": false
+      },
+      "GlobalSearchPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchItemDTO"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "hasMore",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "SearchResourceDetail": {
+        "type": "object",
+        "properties": {
+          "bizType": {
+            "type": "string",
+            "enum": [
+              "QUESTION",
+              "COURSE",
+              "ARTICLE",
+              "SCHOOL",
+              "MAJOR"
+            ]
+          },
+          "bizId": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "bizType",
+          "bizId",
+          "parentId",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SearchRebuildInput": {
+        "type": "object",
+        "properties": {
+          "confirmation": {
+            "type": "string",
+            "enum": [
+              "CREATE_NEW_GLOBAL_INDEX_AND_SWITCH"
+            ]
+          },
+          "backupReference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "confirmation",
+          "backupReference"
+        ],
+        "additionalProperties": false
+      },
+      "Response_globalSearch": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/GlobalSearchPage"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_globalSearchClose": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "closed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "closed"
+            ],
+            "additionalProperties": false
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_searchQuestionDetail": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SearchResourceDetail"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_searchCourseDetail": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SearchResourceDetail"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_searchArticleDetail": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SearchResourceDetail"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_searchSchoolDetail": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SearchResourceDetail"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_searchMajorDetail": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SearchResourceDetail"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_searchAdminStatus": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_searchAdminReplay": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "replayed": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "replayed"
+            ],
+            "additionalProperties": false
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_searchAdminReconcile": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "enqueued": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "enqueued"
+            ],
+            "additionalProperties": false
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response_searchAdminRebuild": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "required": [

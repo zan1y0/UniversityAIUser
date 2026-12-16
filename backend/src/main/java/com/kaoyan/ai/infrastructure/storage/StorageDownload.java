@@ -4,7 +4,7 @@
  */
 package com.kaoyan.ai.infrastructure.storage;
 
-import com.kaoyan.ai.common.ApiException;
+import com.kaoyan.ai.common.exception.ApiException;
 import java.io.*;
 import java.net.URLEncoder;
 import java.nio.channels.Channels;

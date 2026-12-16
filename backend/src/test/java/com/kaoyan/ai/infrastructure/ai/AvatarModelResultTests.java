@@ -3,13 +3,13 @@
  */
 package com.kaoyan.ai.infrastructure.ai;
 
-import static com.kaoyan.ai.common.Jsons.obj;
+import static com.kaoyan.ai.common.util.Jsons.obj;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.kaoyan.ai.api.contract.ContractRegistry;
-import com.kaoyan.ai.common.ApiException;
+import com.kaoyan.ai.web.contract.ContractRegistry;
+import com.kaoyan.ai.common.exception.ApiException;
 import org.junit.jupiter.api.Test;
 
 class AvatarModelResultTests {

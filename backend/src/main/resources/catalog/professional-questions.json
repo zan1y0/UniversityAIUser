@@ -1,0 +1,879 @@
+{
+  "version": "shared-v1",
+  "questions": {
+    "computer:data-structures": [
+      {
+        "chapter": 0,
+        "topic": 1,
+        "year": 2023,
+        "difficulty": "easy",
+        "stem": "下列程序段的时间复杂度是：for (i = 1; i < n; i *= 2) sum += i;",
+        "options": [
+          { "id": "A", "text": "O(1)" },
+          { "id": "B", "text": "O(log n)" },
+          { "id": "C", "text": "O(n)" },
+          { "id": "D", "text": "O(n log n)" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "循环控制变量 i 每次乘 2，执行次数为 floor(log2 n)+1，因此时间复杂度是 O(log n)。",
+          "steps": ["写出 i 的取值序列 1, 2, 4, …, 2^k，满足 2^k < n。", "由 k < log2 n 得执行次数与 log n 同阶，取 O(log n)。"]
+        }
+      },
+      {
+        "chapter": 2,
+        "topic": 0,
+        "year": 2024,
+        "difficulty": "medium",
+        "stem": "一棵有 2024 个结点的完全二叉树，根结点为第 1 层，其高度是（　）。",
+        "options": [
+          { "id": "A", "text": "10" },
+          { "id": "B", "text": "11" },
+          { "id": "C", "text": "12" },
+          { "id": "D", "text": "13" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "高度为 h 的完全二叉树结点数在 2^(h-1) 到 2^h - 1 之间，2^10 = 1024 < 2024 ≤ 2047 = 2^11 - 1，故 h = 11。",
+          "steps": ["利用完全二叉树结点数区间 2^(h-1) ≤ n ≤ 2^h - 1。", "代入 n = 2024，得 h = 11。"]
+        }
+      }
+    ],
+    "computer:computer-organization": [
+      {
+        "chapter": 0,
+        "topic": 1,
+        "year": 2022,
+        "difficulty": "easy",
+        "stem": "IEEE 754 标准中，单精度浮点数阶码采用移码表示，其偏移量是（　）。",
+        "options": [
+          { "id": "A", "text": "127" },
+          { "id": "B", "text": "128" },
+          { "id": "C", "text": "1023" },
+          { "id": "D", "text": "1024" }
+        ],
+        "answer": "A",
+        "explanation": {
+          "summary": "单精度浮点数阶码 8 位，偏置值为 2^(8-1) - 1 = 127；双精度为 1023。",
+          "steps": ["单精度阶码位数为 8，偏置值取 2^(n-1) - 1。", "代入 n = 8 得 127。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 1,
+        "year": 2023,
+        "difficulty": "medium",
+        "stem": "某直接映射 Cache 共有 8 行，主存块号为 5 的主存块应映射到 Cache 的行号是（　）。",
+        "options": [
+          { "id": "A", "text": "0" },
+          { "id": "B", "text": "3" },
+          { "id": "C", "text": "5" },
+          { "id": "D", "text": "7" }
+        ],
+        "answer": "C",
+        "explanation": {
+          "summary": "直接映射的行号等于主存块号对 Cache 行数取模：5 mod 8 = 5。",
+          "steps": ["写出映射公式：行号 = 主存块号 mod Cache 行数。", "计算 5 mod 8 = 5。"]
+        }
+      }
+    ],
+    "computer:operating-systems": [
+      {
+        "chapter": 0,
+        "topic": 0,
+        "year": 2024,
+        "difficulty": "easy",
+        "stem": "下列进程状态转换中，不可能直接发生的是（　）。",
+        "options": [
+          { "id": "A", "text": "运行态 → 就绪态" },
+          { "id": "B", "text": "就绪态 → 运行态" },
+          { "id": "C", "text": "运行态 → 阻塞态" },
+          { "id": "D", "text": "阻塞态 → 运行态" }
+        ],
+        "answer": "D",
+        "explanation": {
+          "summary": "阻塞态必须先转为就绪态，再被调度为运行态，不能直接进入运行态。",
+          "steps": ["梳理三态模型中允许的转换：就绪→运行、运行→就绪、运行→阻塞、阻塞→就绪。", "阻塞→运行缺少就绪环节，因此不可能直接发生。"]
+        }
+      },
+      {
+        "chapter": 2,
+        "topic": 2,
+        "year": 2021,
+        "difficulty": "medium",
+        "stem": "页面置换算法中，LRU 算法淘汰的页面是（　）。",
+        "options": [
+          { "id": "A", "text": "最先进入内存的页面" },
+          { "id": "B", "text": "最近最久未使用的页面" },
+          { "id": "C", "text": "将来最长时间不会被访问的页面" },
+          { "id": "D", "text": "随机选中的页面" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "LRU（Least Recently Used）依据页面过去的访问历史，淘汰最近最久未使用的页面；选项 C 描述的是 OPT 算法。",
+          "steps": ["回忆 LRU 名称含义：最近最少使用。", "对比 OPT 需要未来访问序列，实际系统不可实现，故 C 错误。"]
+        }
+      }
+    ],
+    "computer:computer-networks": [
+      {
+        "chapter": 2,
+        "topic": 1,
+        "year": 2023,
+        "difficulty": "easy",
+        "stem": "TCP 建立连接三次握手过程中，第二次报文段中 SYN 和 ACK 标志位的取值分别是（　）。",
+        "options": [
+          { "id": "A", "text": "SYN=0，ACK=0" },
+          { "id": "B", "text": "SYN=1，ACK=1" },
+          { "id": "C", "text": "SYN=1，ACK=0" },
+          { "id": "D", "text": "SYN=0，ACK=1" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "服务器收到 SYN 后回复 SYN+ACK，既确认对方请求又发出自己的同步请求，因此 SYN=1、ACK=1。",
+          "steps": ["第一次握手客户端发 SYN=1、ACK=0。", "第二次握手服务器发 SYN=1、ACK=1；第三次客户端发 SYN=0、ACK=1。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 2,
+        "year": 2025,
+        "difficulty": "medium",
+        "stem": "主机地址 192.168.1.130/26 所在子网的广播地址是（　）。",
+        "options": [
+          { "id": "A", "text": "192.168.1.127" },
+          { "id": "B", "text": "192.168.1.159" },
+          { "id": "C", "text": "192.168.1.191" },
+          { "id": "D", "text": "192.168.1.255" }
+        ],
+        "answer": "C",
+        "explanation": {
+          "summary": "/26 的块大小为 64，子网边界位于 128 和 192，主机范围是 129~190，广播地址为 191。",
+          "steps": ["由 /26 得块大小 2^(32-26) = 64。", "130 落在 128~191 区间，广播地址取区间末地址 192.168.1.191。"]
+        }
+      }
+    ],
+    "computer:databases": [
+      {
+        "chapter": 0,
+        "topic": 2,
+        "year": 2022,
+        "difficulty": "easy",
+        "stem": "SQL 语句中，用于对分组结果进行筛选的子句是（　）。",
+        "options": [
+          { "id": "A", "text": "WHERE" },
+          { "id": "B", "text": "GROUP BY" },
+          { "id": "C", "text": "HAVING" },
+          { "id": "D", "text": "ORDER BY" }
+        ],
+        "answer": "C",
+        "explanation": {
+          "summary": "WHERE 在分组前筛选元组，HAVING 在 GROUP BY 之后对分组结果筛选。",
+          "steps": ["区分执行顺序：FROM → WHERE → GROUP BY → HAVING → SELECT。", "因此分组后筛选只能用 HAVING。"]
+        }
+      },
+      {
+        "chapter": 2,
+        "topic": 0,
+        "year": 2024,
+        "difficulty": "medium",
+        "stem": "事务的 ACID 特性中，保证已提交事务的修改不会丢失的是（　）。",
+        "options": [
+          { "id": "A", "text": "原子性" },
+          { "id": "B", "text": "一致性" },
+          { "id": "C", "text": "隔离性" },
+          { "id": "D", "text": "持久性" }
+        ],
+        "answer": "D",
+        "explanation": {
+          "summary": "持久性（Durability）由日志与恢复机制保证，事务提交后其修改永久有效。",
+          "steps": ["原子性保证全做或全不做，隔离性保证并发事务互不干扰。", "持久性对应提交后不丢失，依赖 redo 日志。"]
+        }
+      }
+    ],
+    "computer:software-engineering": [
+      {
+        "chapter": 0,
+        "topic": 1,
+        "year": 2021,
+        "difficulty": "easy",
+        "stem": "瀑布模型最主要的缺点是（　）。",
+        "options": [
+          { "id": "A", "text": "阶段划分不清" },
+          { "id": "B", "text": "难以适应需求变更" },
+          { "id": "C", "text": "缺少文档产出" },
+          { "id": "D", "text": "无法进行测试" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "瀑布模型按阶段线性推进、文档驱动，前期确定的需求一旦变化，返工成本极高。",
+          "steps": ["瀑布模型假设需求稳定、阶段间严格串行。", "需求变更需回溯多个阶段，故其最主要缺点是难以适应变更。"]
+        }
+      },
+      {
+        "chapter": 2,
+        "topic": 0,
+        "year": 2023,
+        "difficulty": "medium",
+        "stem": "单元测试的主要依据是（　）。",
+        "options": [
+          { "id": "A", "text": "需求规格说明书" },
+          { "id": "B", "text": "概要设计说明书" },
+          { "id": "C", "text": "详细设计说明书" },
+          { "id": "D", "text": "用户操作手册" }
+        ],
+        "answer": "C",
+        "explanation": {
+          "summary": "单元测试针对模块内部逻辑，依据详细设计；集成测试依据概要设计，确认测试依据需求规格。",
+          "steps": ["单元测试验证模块内部实现细节。", "细节由详细设计描述，故以其为测试依据。"]
+        }
+      }
+    ],
+    "computer:ai-foundations": [
+      {
+        "chapter": 2,
+        "topic": 0,
+        "year": 2024,
+        "difficulty": "easy",
+        "stem": "下列任务中，属于无监督学习的是（　）。",
+        "options": [
+          { "id": "A", "text": "垃圾邮件分类" },
+          { "id": "B", "text": "房价回归预测" },
+          { "id": "C", "text": "用户群体聚类" },
+          { "id": "D", "text": "手写数字识别" }
+        ],
+        "answer": "C",
+        "explanation": {
+          "summary": "聚类不依赖人工标注标签，属于典型的无监督学习；分类与回归需要标签，属于监督学习。",
+          "steps": ["判断训练数据是否带标签。", "聚类无标签，故选 C。"]
+        }
+      },
+      {
+        "chapter": 2,
+        "topic": 2,
+        "year": 2022,
+        "difficulty": "medium",
+        "stem": "模型在训练集上误差很低、在测试集上误差很高，通常说明模型出现了（　）。",
+        "options": [
+          { "id": "A", "text": "欠拟合" },
+          { "id": "B", "text": "过拟合" },
+          { "id": "C", "text": "梯度消失" },
+          { "id": "D", "text": "数据泄漏" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "训练误差低而测试误差高，说明模型记住了训练样本的细节与噪声，泛化能力差，即过拟合。",
+          "steps": ["比较训练误差与测试误差的差距。", "差距显著偏大指向过拟合，可用正则化或早停缓解。"]
+        }
+      }
+    ],
+    "medicine:human-anatomy": [
+      {
+        "chapter": 1,
+        "topic": 0,
+        "year": 2023,
+        "difficulty": "easy",
+        "stem": "成年人椎骨的总数是（　）。",
+        "options": [
+          { "id": "A", "text": "24 块" },
+          { "id": "B", "text": "26 块" },
+          { "id": "C", "text": "33 块" },
+          { "id": "D", "text": "34 块" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "成人椎骨由颈椎 7 块、胸椎 12 块、腰椎 5 块、骶骨 1 块、尾骨 1 块融合而成，共 26 块。",
+          "steps": ["分节计数 7+12+5=24 块游离椎骨。", "骶骨与尾骨各计 1 块，合计 26 块。"]
+        }
+      },
+      {
+        "chapter": 0,
+        "topic": 0,
+        "year": 2021,
+        "difficulty": "easy",
+        "stem": "以人体正中矢状面为准，靠近正中面的一侧称为（　）。",
+        "options": [
+          { "id": "A", "text": "内侧" },
+          { "id": "B", "text": "外侧" },
+          { "id": "C", "text": "近侧" },
+          { "id": "D", "text": "浅层" }
+        ],
+        "answer": "A",
+        "explanation": {
+          "summary": "解剖学方位中，靠近正中矢状面为内侧，远离为外侧；近侧、浅层分别描述四肢与深度。",
+          "steps": ["确认参照面为正中矢状面。", "靠近该面即内侧，故选 A。"]
+        }
+      }
+    ],
+    "medicine:physiology": [
+      {
+        "chapter": 0,
+        "topic": 2,
+        "year": 2024,
+        "difficulty": "medium",
+        "stem": "神经细胞静息电位形成的主要离子基础是（　）。",
+        "options": [
+          { "id": "A", "text": "Na+ 内流" },
+          { "id": "B", "text": "K+ 外流" },
+          { "id": "C", "text": "Ca2+ 内流" },
+          { "id": "D", "text": "Cl- 内流" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "静息时膜对 K+ 通透性最高，K+ 顺浓度梯度外流形成内负外正的电位差；Na+ 内流是动作电位去极化的基础。",
+          "steps": ["静息膜主要对 K+ 通透。", "K+ 外流使膜内带负电，形成静息电位。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 0,
+        "year": 2022,
+        "difficulty": "medium",
+        "stem": "心动周期中，心室血液充盈的主要动力是（　）。",
+        "options": [
+          { "id": "A", "text": "心房收缩的挤压" },
+          { "id": "B", "text": "心室舒张的抽吸" },
+          { "id": "C", "text": "胸内负压的抽吸" },
+          { "id": "D", "text": "静脉压的推动" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "心室充盈约 70% 依靠心室舒张造成的室内压下降抽吸，心房收缩仅贡献约 30%。",
+          "steps": ["比较快速充盈期与心房收缩期的充盈量占比。", "快速充盈期由心室舒张抽吸驱动，占主要部分。"]
+        }
+      }
+    ],
+    "medicine:biochemistry": [
+      {
+        "chapter": 0,
+        "topic": 2,
+        "year": 2023,
+        "difficulty": "medium",
+        "stem": "米氏常数 Km 值越小，说明（　）。",
+        "options": [
+          { "id": "A", "text": "酶与底物的亲和力越大" },
+          { "id": "B", "text": "酶与底物的亲和力越小" },
+          { "id": "C", "text": "酶的最大反应速度越低" },
+          { "id": "D", "text": "酶的催化效率越低" }
+        ],
+        "answer": "A",
+        "explanation": {
+          "summary": "Km 是达到最大反应速度一半时的底物浓度，Km 越小表示达到半最大速度所需底物越少，亲和力越大。",
+          "steps": ["回忆 Km 的定义与物理意义。", "Km 与亲和力成反比关系。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 0,
+        "year": 2021,
+        "difficulty": "medium",
+        "stem": "三羧酸循环每运转一次，通过底物水平磷酸化直接生成的高能磷酸化合物是（　）。",
+        "options": [
+          { "id": "A", "text": "1 分子 GTP" },
+          { "id": "B", "text": "2 分子 GTP" },
+          { "id": "C", "text": "3 分子 GTP" },
+          { "id": "D", "text": "4 分子 GTP" }
+        ],
+        "answer": "A",
+        "explanation": {
+          "summary": "琥珀酰 CoA 转化为琥珀酸时经底物水平磷酸化生成 1 分子 GTP；循环其余能量以 NADH、FADH2 形式产生。",
+          "steps": ["定位循环中唯一的底物水平磷酸化步骤。", "该步骤生成 1 分子 GTP（可转为 ATP）。"]
+        }
+      }
+    ],
+    "medicine:pathology": [
+      {
+        "chapter": 0,
+        "topic": 0,
+        "year": 2024,
+        "difficulty": "medium",
+        "stem": "细胞坏死与细胞凋亡最本质的区别是（　）。",
+        "options": [
+          { "id": "A", "text": "细胞体积是否缩小" },
+          { "id": "B", "text": "是否引起炎症反应" },
+          { "id": "C", "text": "细胞核是否碎裂" },
+          { "id": "D", "text": "是否发生 DNA 降解" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "坏死为被动性死亡，细胞内容物外溢引发炎症反应；凋亡为程序性死亡，形成凋亡小体被吞噬，不引起炎症。",
+          "steps": ["对比两者膜完整性：坏死膜破裂，凋亡膜完整。", "内容物是否外溢决定有无炎症反应，是最本质区别。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 0,
+        "year": 2022,
+        "difficulty": "easy",
+        "stem": "急性炎症早期渗出的主要炎细胞是（　）。",
+        "options": [
+          { "id": "A", "text": "中性粒细胞" },
+          { "id": "B", "text": "淋巴细胞" },
+          { "id": "C", "text": "浆细胞" },
+          { "id": "D", "text": "嗜酸性粒细胞" }
+        ],
+        "answer": "A",
+        "explanation": {
+          "summary": "急性炎症 24 小时内以中性粒细胞渗出为主，慢性炎症则以淋巴细胞、浆细胞和巨噬细胞为主。",
+          "steps": ["按炎症时相区分渗出细胞类型。", "急性早期为中性粒细胞，故选 A。"]
+        }
+      }
+    ],
+    "medicine:microbiology-immunology": [
+      {
+        "chapter": 0,
+        "topic": 0,
+        "year": 2023,
+        "difficulty": "easy",
+        "stem": "革兰阳性菌细胞壁的主要成分是（　）。",
+        "options": [
+          { "id": "A", "text": "肽聚糖" },
+          { "id": "B", "text": "脂多糖" },
+          { "id": "C", "text": "外膜蛋白" },
+          { "id": "D", "text": "磷壁酸以外的脂类" }
+        ],
+        "answer": "A",
+        "explanation": {
+          "summary": "革兰阳性菌细胞壁由厚层肽聚糖和磷壁酸构成；脂多糖与外膜是革兰阴性菌外膜成分。",
+          "steps": ["区分两类细菌细胞壁结构差异。", "阳性菌壁厚、肽聚糖含量高，故选 A。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 0,
+        "year": 2021,
+        "difficulty": "easy",
+        "stem": "正常人血清中含量最高的免疫球蛋白是（　）。",
+        "options": [
+          { "id": "A", "text": "IgM" },
+          { "id": "B", "text": "IgG" },
+          { "id": "C", "text": "IgA" },
+          { "id": "D", "text": "IgE" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "IgG 约占血清免疫球蛋白总量的 75%~80%，是唯一能通过胎盘的抗体；IgM 分子量最大、出现最早。",
+          "steps": ["按血清含量排序：IgG > IgA > IgM > IgD > IgE。", "含量最高者为 IgG。"]
+        }
+      }
+    ],
+    "medicine:internal-medicine": [
+      {
+        "chapter": 0,
+        "topic": 1,
+        "year": 2024,
+        "difficulty": "medium",
+        "stem": "社区获得性肺炎最常见的病原体是（　）。",
+        "options": [
+          { "id": "A", "text": "肺炎链球菌" },
+          { "id": "B", "text": "铜绿假单胞菌" },
+          { "id": "C", "text": "肺炎克雷伯菌" },
+          { "id": "D", "text": "鲍曼不动杆菌" }
+        ],
+        "answer": "A",
+        "explanation": {
+          "summary": "社区获得性肺炎以肺炎链球菌最常见；铜绿假单胞菌、克雷伯菌等多见于医院获得性肺炎。",
+          "steps": ["区分社区获得性与医院获得性肺炎的常见病原谱。", "社区获得性首选肺炎链球菌。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 1,
+        "year": 2022,
+        "difficulty": "easy",
+        "stem": "未服用降压药时，非同日 3 次测量诊室血压，诊断高血压的标准是（　）。",
+        "options": [
+          { "id": "A", "text": "≥130/80 mmHg" },
+          { "id": "B", "text": "≥140/90 mmHg" },
+          { "id": "C", "text": "≥150/95 mmHg" },
+          { "id": "D", "text": "≥160/100 mmHg" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "我国高血压诊断标准为未用药情况下非同日 3 次诊室血压收缩压 ≥140 mmHg 和（或）舒张压 ≥90 mmHg。",
+          "steps": ["回忆诊室血压诊断阈值。", "140/90 mmHg 为诊断界值，故选 B。"]
+        }
+      }
+    ],
+    "medicine:surgery": [
+      {
+        "chapter": 0,
+        "topic": 1,
+        "year": 2023,
+        "difficulty": "medium",
+        "stem": "低钾血症典型的心电图改变是（　）。",
+        "options": [
+          { "id": "A", "text": "T 波高尖" },
+          { "id": "B", "text": "T 波低平并出现 U 波" },
+          { "id": "C", "text": "P 波消失" },
+          { "id": "D", "text": "QRS 波增宽" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "低钾血症使心肌复极延迟，表现为 T 波低平、ST 段下移和 U 波增高；T 波高尖是低钙/高钾的表现之一。",
+          "steps": ["回忆低钾对心肌电活动的影响。", "T 波低平、U 波出现为典型改变。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 3,
+        "year": 2021,
+        "difficulty": "easy",
+        "stem": "急性阑尾炎最具诊断意义的体征是（　）。",
+        "options": [
+          { "id": "A", "text": "转移性右下腹痛" },
+          { "id": "B", "text": "麦氏点固定压痛" },
+          { "id": "C", "text": "腹肌紧张" },
+          { "id": "D", "text": "肠鸣音亢进" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "转移性右下腹痛是典型症状，而麦氏点固定压痛是诊断急性阑尾炎最重要、最可靠的体征。",
+          "steps": ["区分症状与体征：转移性右下腹痛属症状。", "体征中最具诊断价值的是麦氏点固定压痛。"]
+        }
+      }
+    ],
+    "education:education-principles": [
+      {
+        "chapter": 0,
+        "topic": 1,
+        "year": 2024,
+        "difficulty": "easy",
+        "stem": "教育的本质属性是（　）。",
+        "options": [
+          { "id": "A", "text": "传递生产经验" },
+          { "id": "B", "text": "有目的地培养人的社会活动" },
+          { "id": "C", "text": "促进社会流动" },
+          { "id": "D", "text": "文化传承与创新" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "教育是有目的地培养人的社会活动，这是教育区别于其他社会活动的根本特征。",
+          "steps": ["把握教育质的规定性：培养人。", "其余选项是教育的社会功能，而非本质属性。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 1,
+        "year": 2022,
+        "difficulty": "medium",
+        "stem": "按照课程内容的固有属性划分，课程可分为（　）。",
+        "options": [
+          { "id": "A", "text": "学科课程与活动课程" },
+          { "id": "B", "text": "必修课程与选修课程" },
+          { "id": "C", "text": "国家课程与地方课程" },
+          { "id": "D", "text": "显性课程与隐性课程" }
+        ],
+        "answer": "A",
+        "explanation": {
+          "summary": "按内容固有属性分为学科课程与活动课程；按实施要求分为必修与选修；按管理主体分为国家、地方与校本课程。",
+          "steps": ["明确划分依据为课程内容的固有属性。", "对应的两类是学科课程与活动课程。"]
+        }
+      }
+    ],
+    "education:educational-psychology": [
+      {
+        "chapter": 0,
+        "topic": 0,
+        "year": 2023,
+        "difficulty": "medium",
+        "stem": "巴甫洛夫经典条件作用实验中，食物属于（　）。",
+        "options": [
+          { "id": "A", "text": "无条件刺激" },
+          { "id": "B", "text": "条件刺激" },
+          { "id": "C", "text": "中性刺激" },
+          { "id": "D", "text": "强化物" }
+        ],
+        "answer": "A",
+        "explanation": {
+          "summary": "食物无需学习即可引起唾液分泌，是无条件刺激；铃声原本为中性刺激，与食物多次结合后成为条件刺激。",
+          "steps": ["判断刺激是否先天引起反应。", "食物天然引起唾液分泌，属无条件刺激。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 0,
+        "year": 2021,
+        "difficulty": "medium",
+        "stem": "根据耶克斯-多德森定律，完成较难任务时最佳动机水平应（　）。",
+        "options": [
+          { "id": "A", "text": "较高" },
+          { "id": "B", "text": "中等" },
+          { "id": "C", "text": "较低" },
+          { "id": "D", "text": "与任务难度无关" }
+        ],
+        "answer": "C",
+        "explanation": {
+          "summary": "任务越难，最佳动机水平越低；任务较易时最佳动机水平较高，中等难度任务对应中等动机。",
+          "steps": ["回忆定律描述的动机强度与效率倒 U 形关系。", "较难任务宜维持较低动机水平。"]
+        }
+      }
+    ],
+    "education:education-history": [
+      {
+        "chapter": 0,
+        "topic": 0,
+        "year": 2022,
+        "difficulty": "easy",
+        "stem": "提出“有教无类”教育主张的思想家是（　）。",
+        "options": [
+          { "id": "A", "text": "孔子" },
+          { "id": "B", "text": "孟子" },
+          { "id": "C", "text": "荀子" },
+          { "id": "D", "text": "墨子" }
+        ],
+        "answer": "A",
+        "explanation": {
+          "summary": "孔子主张“有教无类”，打破贵族对教育的垄断，扩大了教育对象。",
+          "steps": ["回忆先秦诸子的教育主张。", "“有教无类”出自孔子，故选 A。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 1,
+        "year": 2024,
+        "difficulty": "medium",
+        "stem": "夸美纽斯在《大教学论》中系统论证的教学组织形式是（　）。",
+        "options": [
+          { "id": "A", "text": "个别教学" },
+          { "id": "B", "text": "班级授课制" },
+          { "id": "C", "text": "设计教学法" },
+          { "id": "D", "text": "道尔顿制" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "夸美纽斯在《大教学论》中首次系统论述班级授课制，奠定了近代学校教学组织形式的基础。",
+          "steps": ["定位《大教学论》的历史贡献。", "班级授课制是其核心主张之一。"]
+        }
+      }
+    ],
+    "education:education-research": [
+      {
+        "chapter": 0,
+        "topic": 1,
+        "year": 2023,
+        "difficulty": "medium",
+        "stem": "教育实验研究中，必须加以控制、以免干扰实验结果的变量是（　）。",
+        "options": [
+          { "id": "A", "text": "自变量" },
+          { "id": "B", "text": "因变量" },
+          { "id": "C", "text": "无关变量" },
+          { "id": "D", "text": "中介变量" }
+        ],
+        "answer": "C",
+        "explanation": {
+          "summary": "自变量由研究者操纵，因变量是观测结果，无关变量会干扰因果关系，必须加以控制。",
+          "steps": ["明确三类变量在实验中的角色。", "需要控制的是无关变量，故选 C。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 1,
+        "year": 2021,
+        "difficulty": "easy",
+        "stem": "下列研究方法中，能够较好地揭示变量之间因果关系的是（　）。",
+        "options": [
+          { "id": "A", "text": "观察法" },
+          { "id": "B", "text": "调查法" },
+          { "id": "C", "text": "实验法" },
+          { "id": "D", "text": "文献法" }
+        ],
+        "answer": "C",
+        "explanation": {
+          "summary": "实验法通过主动操纵自变量、控制无关变量并观测因变量，是揭示因果关系最有力的方法。",
+          "steps": ["比较各方法对变量的控制程度。", "实验法控制最强，适合因果推断。"]
+        }
+      }
+    ],
+    "economicsManagement:microeconomics": [
+      {
+        "chapter": 0,
+        "topic": 1,
+        "year": 2024,
+        "difficulty": "medium",
+        "stem": "当某商品的需求价格弹性小于 1 时，降低价格会使销售总收益（　）。",
+        "options": [
+          { "id": "A", "text": "增加" },
+          { "id": "B", "text": "减少" },
+          { "id": "C", "text": "不变" },
+          { "id": "D", "text": "无法判断" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "需求缺乏弹性时，价格下降带来的销量增长不足以弥补单价下降，总收益减少；富有弹性时降价才增加收益。",
+          "steps": ["回忆弹性与总收益的关系：|Ed|>1 降价增收，|Ed|<1 降价减收。", "本题弹性小于 1，故降价使总收益减少。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 1,
+        "year": 2022,
+        "difficulty": "medium",
+        "stem": "完全竞争厂商的短期停业点是（　）。",
+        "options": [
+          { "id": "A", "text": "P = AC 最低点" },
+          { "id": "B", "text": "P = AVC 最低点" },
+          { "id": "C", "text": "P = MC 最低点" },
+          { "id": "D", "text": "MR = AR 点" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "价格低于平均可变成本最低点时，厂商连可变成本都无法收回，应停业；P=AC 最低点是长期均衡的收支相抵点。",
+          "steps": ["区分停业点与收支相抵点。", "停业条件为 P < AVC，临界点即 AVC 最低点。"]
+        }
+      }
+    ],
+    "economicsManagement:macroeconomics": [
+      {
+        "chapter": 0,
+        "topic": 0,
+        "year": 2023,
+        "difficulty": "medium",
+        "stem": "用支出法核算 GDP 时，下列各项中不计入的是（　）。",
+        "options": [
+          { "id": "A", "text": "居民消费支出" },
+          { "id": "B", "text": "企业固定资产投资" },
+          { "id": "C", "text": "政府转移支付" },
+          { "id": "D", "text": "净出口" }
+        ],
+        "answer": "C",
+        "explanation": {
+          "summary": "支出法 GDP = 消费 + 投资 + 政府购买 + 净出口；政府转移支付不伴随商品和劳务的交换，不计入 GDP。",
+          "steps": ["写出支出法核算公式的四个组成部分。", "转移支付属于收入的再分配，不计入 GDP。"]
+        }
+      },
+      {
+        "chapter": 2,
+        "topic": 1,
+        "year": 2025,
+        "difficulty": "medium",
+        "stem": "中央银行在公开市场上买入国债，通常会使（　）。",
+        "options": [
+          { "id": "A", "text": "货币供给增加，利率下降" },
+          { "id": "B", "text": "货币供给增加，利率上升" },
+          { "id": "C", "text": "货币供给减少，利率上升" },
+          { "id": "D", "text": "货币供给减少，利率下降" }
+        ],
+        "answer": "A",
+        "explanation": {
+          "summary": "央行买入国债向市场注入基础货币，货币供给增加，利率下降，属于扩张性货币政策。",
+          "steps": ["判断公开市场买入的方向：投放流动性。", "货币供给增加推动利率下行。"]
+        }
+      }
+    ],
+    "economicsManagement:management": [
+      {
+        "chapter": 0,
+        "topic": 2,
+        "year": 2022,
+        "difficulty": "easy",
+        "stem": "决策过程的首要环节是（　）。",
+        "options": [
+          { "id": "A", "text": "拟定备选方案" },
+          { "id": "B", "text": "识别问题、确定目标" },
+          { "id": "C", "text": "选择方案" },
+          { "id": "D", "text": "方案实施与反馈" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "决策始于发现并界定问题、明确目标，在此之前无法拟定和评价方案。",
+          "steps": ["回忆决策程序的起点。", "识别问题与确定目标为第一步。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 2,
+        "year": 2024,
+        "difficulty": "medium",
+        "stem": "赫茨伯格双因素理论中，下列属于激励因素的是（　）。",
+        "options": [
+          { "id": "A", "text": "工资水平" },
+          { "id": "B", "text": "工作条件" },
+          { "id": "C", "text": "工作成就感" },
+          { "id": "D", "text": "公司政策" }
+        ],
+        "answer": "C",
+        "explanation": {
+          "summary": "激励因素与工作本身有关，如成就感、认可、责任与成长；工资、工作条件、公司政策属于保健因素。",
+          "steps": ["区分激励因素与保健因素的来源。", "成就感来自工作本身，属激励因素。"]
+        }
+      }
+    ],
+    "economicsManagement:accounting": [
+      {
+        "chapter": 0,
+        "topic": 0,
+        "year": 2023,
+        "difficulty": "easy",
+        "stem": "会计的基本恒等式是（　）。",
+        "options": [
+          { "id": "A", "text": "资产 = 负债 + 所有者权益" },
+          { "id": "B", "text": "资产 = 负债 - 所有者权益" },
+          { "id": "C", "text": "收入 = 费用 + 利润" },
+          { "id": "D", "text": "资产 + 负债 = 所有者权益" }
+        ],
+        "answer": "A",
+        "explanation": {
+          "summary": "资产由债权人和所有者提供的资金形成，故资产 = 负债 + 所有者权益；选项 C 是利润等式。",
+          "steps": ["明确资金来源与占用的平衡关系。", "资产 = 负债 + 所有者权益，故选 A。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 0,
+        "year": 2021,
+        "difficulty": "medium",
+        "stem": "会计上确认资产的关键条件是（　）。",
+        "options": [
+          { "id": "A", "text": "企业拥有或控制，且预期带来经济利益" },
+          { "id": "B", "text": "已经支付现金" },
+          { "id": "C", "text": "有实物形态" },
+          { "id": "D", "text": "已签订购买合同" }
+        ],
+        "answer": "A",
+        "explanation": {
+          "summary": "资产是由过去交易或事项形成、由企业拥有或控制、预期会给企业带来经济利益的资源；无形资产同样构成资产。",
+          "steps": ["回忆资产定义的三个要点。", "拥有或控制并带来经济利益是确认关键。"]
+        }
+      }
+    ],
+    "economicsManagement:statistics": [
+      {
+        "chapter": 0,
+        "topic": 1,
+        "year": 2024,
+        "difficulty": "easy",
+        "stem": "一组数据中存在极端值时，受影响最小的集中趋势指标是（　）。",
+        "options": [
+          { "id": "A", "text": "算术平均数" },
+          { "id": "B", "text": "中位数" },
+          { "id": "C", "text": "众数以外的均值" },
+          { "id": "D", "text": "几何平均数" }
+        ],
+        "answer": "B",
+        "explanation": {
+          "summary": "中位数只取决于数据的排序位置，不受极端值大小影响；算术平均数对极端值非常敏感。",
+          "steps": ["分析各指标对极端值的敏感性。", "中位数位置稳健，故选 B。"]
+        }
+      },
+      {
+        "chapter": 1,
+        "topic": 1,
+        "year": 2022,
+        "difficulty": "medium",
+        "stem": "假设检验中，原假设为真却被拒绝所犯的错误是（　）。",
+        "options": [
+          { "id": "A", "text": "第一类错误" },
+          { "id": "B", "text": "第二类错误" },
+          { "id": "C", "text": "抽样误差" },
+          { "id": "D", "text": "系统误差" }
+        ],
+        "answer": "A",
+        "explanation": {
+          "summary": "原假设为真而被拒绝称为第一类错误（弃真），其概率即显著性水平 α；原假设为假却接受为第二类错误（取伪）。",
+          "steps": ["区分弃真与取伪两种错误。", "弃真即拒绝真原假设，属第一类错误。"]
+        }
+      }
+    ]
+  }
+}

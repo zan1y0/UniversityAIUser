@@ -3,7 +3,7 @@
  */
 package com.kaoyan.ai.service.messaging;
 
-import com.kaoyan.ai.persistence.entity.MessagingModels.Chat;
+import com.kaoyan.ai.model.messaging.dto.projection.MessagingModels.Chat;
 
 /**
  * 站内消息领域信号：在业务事务内发布，只在提交成功后投递到实时通道。

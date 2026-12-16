@@ -13,6 +13,10 @@
 .PARAMETER Restart
     先停掉本项目四个端口上的进程，再全量重启。
 
+.PARAMETER PythonExe
+    可选的 Python 解释器路径。省略时依次尝试：环境变量 KT_PYTHON、model-serving\.venv、
+    miniconda3/anaconda3 下的 dl-env、PATH 上的 python。该解释器必须能 import torch 与 fastapi。
+
 .PARAMETER SkipFrontend
     跳过前端（只演示模型与后端链路时用，省内存）。
 
@@ -25,7 +29,7 @@
 param(
     [switch]$Restart,
     [switch]$SkipFrontend,
-    [string]$PythonExe = 'D:\AI Programming Practice\envs\dl-env\python.exe',
+    [string]$PythonExe = '',
     [string]$ModelPort = 8100,
     [string]$ApiPort = 8081,
     [string]$WebPort = 5174,
@@ -76,6 +80,42 @@ function Wait-Http([string]$Url, [int]$TimeoutSec, [string]$Name) {
     return $false
 }
 
+# 找一个装了 torch + fastapi 的 Python：显式参数 > KT_PYTHON > .venv > 常见 conda 环境 > PATH
+function Resolve-Python([string]$Explicit) {
+    if ($Explicit) {
+        if (Test-Path $Explicit) { return $Explicit }
+        Write-Bad "指定的 Python 解释器不存在：$Explicit"
+        return $null
+    }
+    $candidates = @()
+    if ($env:KT_PYTHON) { $candidates += $env:KT_PYTHON }
+    $candidates += (Join-Path $root 'model-serving\.venv\Scripts\python.exe')
+    $candidates += (Join-Path $root '.venv\Scripts\python.exe')
+    foreach ($base in @($env:CONDA_PREFIX, "$env:USERPROFILE\miniconda3", "$env:USERPROFILE\anaconda3", 'C:\ProgramData\miniconda3')) {
+        if ($base) { $candidates += (Join-Path $base 'envs\dl-env\python.exe') }
+    }
+    $onPath = Get-Command python -ErrorAction SilentlyContinue
+    if ($onPath) { $candidates += $onPath.Source }
+
+    foreach ($exe in $candidates) {
+        if (-not $exe -or -not (Test-Path $exe)) { continue }
+        & $exe -c 'import torch, fastapi' 2> $null
+        if ($LASTEXITCODE -eq 0) { return $exe }
+        Write-Host ("  [SKIP] {0} 缺少 torch/fastapi" -f $exe) -ForegroundColor DarkGray
+    }
+    return $null
+}
+
+# Maven：PATH 上的 mvn 优先，找不到再用常见安装位置
+function Resolve-Maven {
+    $onPath = Get-Command mvn -ErrorAction SilentlyContinue
+    if ($onPath) { return $onPath.Source }
+    foreach ($exe in @('D:\apache-maven-3.9.16\bin\mvn.cmd', 'D:\TOOLS\apache-maven-3.9.16-bin\apache-maven-3.9.16\bin\mvn.cmd', 'C:\apache-maven-3.9.16\bin\mvn.cmd')) {
+        if (Test-Path $exe) { return $exe }
+    }
+    return $null
+}
+
 # ---------------------------------------------------------------- 模型服务
 Write-Step "1/4 模型服务（:$ModelPort）"
 $modelUrl = "http://127.0.0.1:$ModelPort"
@@ -91,7 +131,14 @@ if ($Restart) { Stop-Port $ModelPort '模型' }
 if ($modelReady) {
     Write-Ok "模型已在运行（$($h.modelVersion) / $($h.device)）"
 } else {
-    if (-not (Test-Path $PythonExe)) { Write-Bad "找不到 Python 解释器：$PythonExe"; exit 1 }
+    $PythonExe = Resolve-Python $PythonExe
+    if (-not $PythonExe) {
+        Write-Bad '找不到可用的 Python 解释器（需要 torch + fastapi）'
+        Write-Host '  处理方式：在 model-serving 下建虚拟环境并 pip install -r requirements.txt，' -ForegroundColor DarkGray
+        Write-Host '  或用 -PythonExe 指定已装好依赖的解释器，或设置环境变量 KT_PYTHON。' -ForegroundColor DarkGray
+        exit 1
+    }
+    Write-Host "  使用解释器：$PythonExe" -ForegroundColor DarkGray
     Start-Process -FilePath $PythonExe `
         -ArgumentList '-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', "$ModelPort" `
         -WorkingDirectory (Join-Path $root 'model-serving') `
@@ -100,7 +147,8 @@ if ($modelReady) {
         -WindowStyle Hidden
     if (-not (Wait-Http "$modelUrl/health" 120 '模型服务')) { exit 1 }
     $h = Invoke-RestMethod -Uri "$modelUrl/health" -TimeoutSec 5
-    Write-Ok "模型已启动：$($h.modelVersion) / $($h.device) / 词表 $((Invoke-RestMethod -Uri "$modelUrl/v1/model/info" -TimeoutSec 8).knowledgeVocabSize) 个"
+    $info = Invoke-RestMethod -Uri "$modelUrl/v1/model/info" -TimeoutSec 8
+    Write-Ok "模型已启动：$($h.modelVersion) / $($h.device) / 知识点词表 $($info.n_items) 个"
 }
 
 # 真实推理冒烟：端口活着不代表模型能用，必须打一次 /v1/mastery
@@ -137,7 +185,8 @@ if ($apiReady -and -not $Restart) {
     $env:AI_KT_MODEL_VERSION = 'kt-dkt-noid-v1'
     $env:LOCAL_STUDENT_PASSWORD = 'Passw0rd!'
     $env:APP_ALLOWED_ORIGINS = "http://127.0.0.1:$WebPort"
-    $mvn = 'D:\apache-maven-3.9.16\bin\mvn.cmd'
+    $mvn = Resolve-Maven
+    if (-not $mvn) { Write-Bad '找不到 mvn，请把 Maven 的 bin 目录加进 PATH 或安装到常见位置'; exit 1 }
     Start-Process -FilePath $mvn -ArgumentList '-f', 'backend\pom.xml', 'spring-boot:run', '-q' `
         -WorkingDirectory $root `
         -RedirectStandardOutput (Join-Path $logDir "backend-$ApiPort-$stamp.log") `

@@ -10,7 +10,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 /**
  * Spring Boot 后端启动入口，启用组件扫描与定时任务，装配接口、业务服务及基础设施。
  */
-@org.mybatis.spring.annotation.MapperScan("com.kaoyan.ai.persistence.mapper")
+@org.mybatis.spring.annotation.MapperScan(basePackages = "com.kaoyan.ai.mapper",
+    annotationClass = org.apache.ibatis.annotations.Mapper.class)
 @EnableScheduling
 @SpringBootApplication
 public class KaoyanAiApplication {

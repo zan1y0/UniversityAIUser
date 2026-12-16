@@ -6,7 +6,7 @@ export interface Schema {
   type?: string | string[];
   properties?: Record<string, Schema>;
   required?: string[];
-  additionalProperties?: boolean;
+  additionalProperties?: boolean | Schema;
   enum?: unknown[];
   const?: unknown;
   oneOf?: Schema[];
@@ -111,6 +111,12 @@ export function schemaIssues(schema: Schema, value: unknown, path = '请求'): s
     const v = value as Record<string, unknown>;
     if (s.additionalProperties === false)
       Object.keys(v).forEach((key) => check(key in (s.properties || {}), `不允许字段 ${key}`));
+    if (typeof s.additionalProperties === 'object') {
+      const additional = s.additionalProperties;
+      Object.keys(v)
+        .filter((key) => !(key in (s.properties || {})))
+        .forEach((key) => issues.push(...schemaIssues(additional, v[key], `${path}.${key}`)));
+    }
     Object.entries(s.properties || {}).forEach(([key, sub]) => {
       if (key in v) issues.push(...schemaIssues(sub, v[key], `${path}.${key}`));
     });

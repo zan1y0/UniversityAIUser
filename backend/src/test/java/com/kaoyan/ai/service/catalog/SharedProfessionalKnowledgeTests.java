@@ -1,0 +1,97 @@
+package com.kaoyan.ai.service.catalog;
+
+import static com.kaoyan.ai.common.util.Jsons.*;
+import static org.junit.jupiter.api.Assertions.*;
+import com.kaoyan.ai.infrastructure.bootstrap.SharedProfessionalKnowledgeInitializer;
+import com.kaoyan.ai.mapper.record.AggregateMapper;
+import com.kaoyan.ai.repository.record.RecordRepository;
+import com.kaoyan.ai.service.catalog.impl.CatalogServiceImpl;
+import com.kaoyan.ai.service.dispatch.DomainContext;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Map;
+import org.apache.ibatis.session.SqlSession;
+import org.h2.jdbcx.JdbcDataSource;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mybatis.spring.SqlSessionFactoryBean;
+import org.springframework.core.io.ClassPathResource;
+
+/** 真实文件数据库验证：共享目录有数据、节点关联有效、重启幂等、维护内容与报考目标不被覆盖。 */
+class SharedProfessionalKnowledgeTests {
+  @TempDir Path directory;
+  /** 科目总数以维护源为准，新增课程不需要再改断言。 */
+  private int declaredSubjects() {
+    int total = 0;
+    for (var category : ProfessionalCategories.definitions().path("categories"))
+      total += category.path("subjects").size();
+    return total;
+  }
+  private JdbcDataSource source() {
+    var source = new JdbcDataSource();
+    source.setURL("jdbc:h2:file:" + directory.resolve("shared").toString().replace('\\', '/') + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE");
+    return source;
+  }
+  private SqlSession session(JdbcDataSource source) throws Exception {
+    var factory = new SqlSessionFactoryBean();
+    factory.setDataSource(source);
+    factory.setMapperLocations(new ClassPathResource("mapper/record/AggregateMapper.xml"));
+    return factory.getObject().openSession(true);
+  }
+  private RecordRepository repository(SqlSession session) {
+    return new RecordRepository(session.getMapper(AggregateMapper.class), null);
+  }
+  private void shutdown(JdbcDataSource source) throws Exception {
+    try (var c = source.getConnection(); var s = c.createStatement()) { s.execute("SHUTDOWN"); }
+  }
+
+  @Test void sharedCatalogPersistsAndRestartDoesNotOverwriteDataOrTarget() throws Exception {
+    var first = source();
+    try (var c = first.getConnection(); var s = c.createStatement()) {
+      for (String table : new String[] {"subjects", "knowledge_trees", "profiles"})
+        s.execute("CREATE TABLE " + table + " (id VARCHAR(100) PRIMARY KEY, owner_id VARCHAR(100), version INT, payload CLOB, created_at TIMESTAMP, updated_at TIMESTAMP)");
+    }
+    String subjectId = ProfessionalCategories.stableId("computer:data-structures");
+    try (var session = session(first)) {
+      var db = repository(session);
+      db.create("profiles", "student", "student", obj("targetProgramId", "my-school-program", "version", 1));
+      var initializer = new SharedProfessionalKnowledgeInitializer(db);
+      initializer.run(null);
+      assertEquals(declaredSubjects(), db.list("subjects", "public").size());
+      assertEquals(declaredSubjects(), db.list("knowledge_trees", "public").size());
+      var service = new CatalogServiceImpl(db, null, null);
+      for (String discipline : new String[] {"computer", "medicine", "education", "economicsManagement"}) {
+        var subjects = service.execute("op031", new DomainContext("student", Map.of(), obj("discipline", discipline), obj())).path("items");
+        assertFalse(subjects.isEmpty());
+        for (var subject : subjects) {
+          assertFalse(subject.has("programId"));
+          assertFalse(subject.has("year"));
+          var tree = service.subject(subject.path("id").asText());
+          assertFalse(tree.has("year"));
+          assertTrue(tree.path("nodes").size() > 3);
+          var ids = new HashSet<String>();
+          tree.path("nodes").forEach(n -> assertTrue(ids.add(n.path("id").asText())));
+          tree.path("nodes").forEach(n -> {
+            assertEquals(subject.path("id").asText(), n.path("subjectId").asText());
+            if (!n.path("parentId").isNull()) assertTrue(ids.contains(n.path("parentId").asText()));
+          });
+        }
+      }
+      var tree = db.publicGet("knowledge_trees", subjectId);
+      ((com.fasterxml.jackson.databind.node.ObjectNode) tree.path("nodes").get(0)).put("name", "维护后的章节");
+      db.update("knowledge_trees", subjectId, "public", tree, 1);
+      initializer.run(null);
+      assertEquals("维护后的章节", db.publicGet("knowledge_trees", subjectId).path("nodes").get(0).path("name").asText());
+    }
+    shutdown(first);
+    var second = source();
+    try (var session = session(second)) {
+      var db = repository(session);
+      new SharedProfessionalKnowledgeInitializer(db).run(null);
+      assertEquals(declaredSubjects(), db.list("subjects", "public").size());
+      assertEquals("维护后的章节", db.publicGet("knowledge_trees", subjectId).path("nodes").get(0).path("name").asText());
+      assertEquals("my-school-program", db.get("profiles", "student", "student").path("targetProgramId").asText());
+    }
+    shutdown(second);
+  }
+}

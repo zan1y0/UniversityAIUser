@@ -1,12 +1,11 @@
 
 
-
 /**
  * 文件说明：握手阶段的身份核对。
  */
 package com.kaoyan.ai.infrastructure.realtime;
 
-import com.kaoyan.ai.common.ApiException;
+import com.kaoyan.ai.common.exception.ApiException;
 import com.kaoyan.ai.service.auth.JwtService;
 import com.kaoyan.ai.service.auth.PermissionService;
 import jakarta.servlet.http.HttpSession;
@@ -33,8 +32,6 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
  */
 @Component
 public class ChatHandshakeInterceptor implements HandshakeInterceptor {
-
-
 
   
   private static final Logger log = LoggerFactory.getLogger(ChatHandshakeInterceptor.class);

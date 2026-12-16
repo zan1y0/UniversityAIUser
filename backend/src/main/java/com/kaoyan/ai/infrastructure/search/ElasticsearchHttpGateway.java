@@ -3,10 +3,13 @@
  */
 package com.kaoyan.ai.infrastructure.search;
 
+import com.kaoyan.ai.model.catalog.query.ProgramSearchQuery;
+import com.kaoyan.ai.model.catalog.dto.ProgramSearchResult;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.kaoyan.ai.common.Jsons;
+import com.kaoyan.ai.common.util.Jsons;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -43,9 +46,18 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
   private final HttpClient http;
   private final String base;
   private final String authorization;
+  private final SearchCursorCodec programCursors;
+  private final java.util.Set<String> readAliases = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
   public ElasticsearchHttpGateway(ElasticsearchProperties props) { // 初始化ElasticsearchHttpGateway，保存依赖或初始数据。
+    this(props, new SearchCursorCodec(System.getenv().getOrDefault("APP_SEARCH_CURSOR_SECRET", "")));
+  }
+
+  @org.springframework.beans.factory.annotation.Autowired
+  public ElasticsearchHttpGateway(ElasticsearchProperties props, SearchCursorCodec cursors) {
+    this.programCursors = cursors;
     this.props = props;
+    this.readAliases.add(props.getIndexAlias());
     this.base = props.getUrl().replaceAll("/+$", "");
     this.authorization = basicAuth(props.getUsername(), props.getPassword());
     HttpClient.Builder builder =
@@ -54,6 +66,9 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
     if (ssl != null) builder.sslContext(ssl);
     this.http = builder.build();
   }
+
+  /** 运行中同步必须写入已建立的别名，防止 ES 自动创建同名物理索引而阻塞首次切换。 */
+  public void protectAlias(String alias) { readAliases.add(safeName(alias)); }
 
   @Override
   public boolean ready() { // 检查搜索索引或别名是否可供查询。
@@ -93,14 +108,35 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
   public ProgramSearchResult search(ProgramSearchQuery query) { // 按关键词和筛选条件检索院校专业并返回分页结果。
     ObjectNode body = Jsons.MAPPER.createObjectNode();
     int from = (query.page() - 1) * query.pageSize();
-    body.put("from", from);
+    String scope=SearchCursorCodec.scope("program\n"+query.keyword()+"\n"+query.year()+"\n"+query.major()+"\n"+query.school()+"\n"+query.region()+"\n"+query.score()+"\n"+query.difficulty()+"\n"+query.pageSize());
+    String pit;
+    long seen=from;
+    if(query.cursor()!=null) {
+      var cursor=programCursors.decode(query.cursor(),scope);
+      pit=cursor.path("pit").asText();seen=cursor.path("seen").asLong();body.set("search_after",cursor.path("sort"));
+    } else {
+      JsonNode opened=request("POST","/"+safeName(props.getIndexAlias())+"/_pit?keep_alive=2m",null,props.getRequestTimeoutMs(),false);
+      if(opened==null || opened.path("id").asText().isBlank()) throw new SearchUnavailableException("无法创建院校搜索快照");
+      pit=opened.path("id").asText();
+      if(from>0) body.put("from",from); // 兼容原页码调用；新调用使用 nextCursor，不受 10000 窗口限制。
+    }
+    body.set("pit",Jsons.obj("id",pit,"keep_alive","2m"));
     body.put("size", query.pageSize());
     body.put("track_total_hits", true);
 
     ObjectNode bool = body.putObject("query").putObject("bool");
     ArrayNode must = bool.putArray("must");
-    ObjectNode multi = must.addObject();
-    ObjectNode multiBody = multi.putObject("multi_match");
+    ObjectNode matching = must.addObject().putObject("bool");
+    ArrayNode should = matching.putArray("should");
+    matching.put("minimum_should_match", 1);
+    should.add(Jsons.obj("term", Jsons.obj("programCode", Jsons.obj("value", query.keyword(), "boost", 20))));
+    for (String field : List.of("schoolName", "major", "programName")) {
+      should.addObject().putObject("term").putObject(field + ".keyword")
+          .put("value", query.keyword()).put("boost", 12);
+      should.addObject().putObject("match_phrase").putObject(field)
+          .put("query", query.keyword()).put("boost", 6);
+    }
+    ObjectNode multiBody = should.addObject().putObject("multi_match");
     multiBody.put("query", query.keyword());
     multiBody.put("type", "cross_fields");
     multiBody.put("operator", "and");
@@ -110,6 +146,7 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
     fields.add("major^3");
     fields.add("college^2");
     fields.add("researchDirection");
+    fields.add("searchAliases^3");
 
     ArrayNode filters = bool.putArray("filter");
     if (query.year() != null) filters.add(term("year", query.year()));
@@ -127,18 +164,17 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
     JsonNode response =
         request(
             "POST",
-            "/" + safeName(props.getIndexAlias()) + "/_search",
+            "/_search",
             body,
             props.getRequestTimeoutMs(),
             false);
-    long total = 0;
-    if (response != null) {
-      JsonNode totalNode = response.path("hits").path("total");
-      total = totalNode.isObject() ? totalNode.path("value").asLong() : totalNode.asLong();
-    }
+    JsonNode validatedHits = SearchResponseValidator.hits(response);
+    long total = validatedHits.path("total").path("value").asLong();
     ArrayNode items = Jsons.MAPPER.createArrayNode();
     if (response != null) {
       for (JsonNode hit : response.path("hits").path("hits")) {
+        if (!hit.path("_id").asText().equals(hit.path("_source").path("programId").asText()))
+          throw new SearchUnavailableException("院校搜索命中标识不一致");
         JsonNode program = hit.path("_source").path("program");
         if (!program.isObject()) {
           throw new SearchUnavailableException("索引文档缺少原始 program 字段");
@@ -146,7 +182,19 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
         items.add(program);
       }
     }
-    return new ProgramSearchResult(items, total);
+    pit=response.path("pit_id").asText(pit);
+    JsonNode hits=validatedHits.path("hits");
+    boolean more=!hits.isEmpty() && seen+items.size()<total;
+    String cursor=null;
+    if(more) {
+      JsonNode values=hits.get(hits.size()-1).path("sort");
+      if(!values.isArray() || values.isEmpty()) throw new SearchUnavailableException("院校分页缺少游标");
+      cursor=programCursors.encode(pit,values,scope,seen+items.size());
+    } else {
+      try {request("DELETE","/_pit",Jsons.obj("id",pit),props.getRequestTimeoutMs(),false);}
+      catch(RuntimeException error) {log.debug("院校搜索 PIT 将自动过期");}
+    }
+    return new ProgramSearchResult(items,total,more,cursor);
   }
 
   @Override
@@ -201,22 +249,17 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
     JsonNode response =
         request(
             "POST",
-            "/" + safeName(index) + "/_bulk?refresh=false",
+            "/" + safeName(index) + "/_bulk?refresh=false" + (readAliases.contains(index) ? "&require_alias=true" : ""),
             payload.toString(),
-            props.getBulkTimeoutMs(),
+            total <= 1 ? props.getRequestTimeoutMs() : props.getBulkTimeoutMs(),
             false);
-    if (response != null && response.path("errors").asBoolean(false)) {
-      int failed = 0;
-      String reason = "";
-      for (JsonNode item : response.path("items")) {
-        JsonNode error = item.elements().next().path("error");
-        if (!error.isMissingNode() && !error.isNull()) {
-          failed++;
-          if (reason.isEmpty()) reason = error.path("reason").asText(error.toString());
-        }
-      }
-      throw new SearchBulkException(failed, total, reason);
-    }
+    SearchResponseValidator.bulk(response, total);
+    var expectedIds = new java.util.ArrayList<String>();
+    if (upserts != null) upserts.forEach(doc -> expectedIds.add(doc.id()));
+    if (deletes != null) expectedIds.addAll(deletes);
+    for (int n = 0; n < expectedIds.size(); n++)
+      if (!expectedIds.get(n).equals(response.path("items").get(n).elements().next().path("_id").asText()))
+        throw new SearchUnavailableException("Bulk 返回的文档 ID 与请求不一致");
     return total;
   }
 
@@ -229,7 +272,23 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
   public long count(String index) { // 查询指定索引的文档数量。
     JsonNode response =
         request("GET", "/" + safeName(index) + "/_count", null, props.getRequestTimeoutMs(), false);
-    return response == null ? 0 : response.path("count").asLong();
+    if (response == null || !response.path("count").isIntegralNumber()
+        || response.path("count").asLong() < 0 || response.path("_shards").path("failed").asInt(-1) != 0)
+      throw new SearchUnavailableException("索引计数响应不完整");
+    return response.path("count").asLong();
+  }
+
+  @Override public void verifyDocuments(String index, List<ProgramDocument> documents) {
+    if (documents.isEmpty()) return;
+    JsonNode response = request("POST", "/" + safeName(index) + "/_mget",
+        Jsons.obj("ids", documents.stream().map(ProgramDocument::id).toList()), props.getBulkTimeoutMs(), false);
+    if (response == null || !response.path("docs").isArray() || response.path("docs").size() != documents.size())
+      throw new SearchUnavailableException("文档内容校验响应不完整");
+    for (int n = 0; n < documents.size(); n++) {
+      JsonNode hit = response.path("docs").get(n);
+      if (!hit.path("found").asBoolean() || !documents.get(n).id().equals(hit.path("_id").asText())
+          || !documents.get(n).document().equals(hit.path("_source"))) throw new SearchUnavailableException("索引内容校验失败");
+    }
   }
 
   @Override
@@ -251,7 +310,9 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
     ObjectNode add = actions.addObject().putObject("add");
     add.put("index", safeName(newIndex));
     add.put("alias", aliasName);
-    request("POST", "/_aliases", body, props.getRequestTimeoutMs(), false);
+    JsonNode changed = request("POST", "/_aliases", body, props.getRequestTimeoutMs(), false);
+    if (changed == null || !changed.path("acknowledged").asBoolean())
+      throw new SearchUnavailableException("别名切换未确认，需重新查询别名状态");
   }
 
   @Override
@@ -280,7 +341,7 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
   private static ObjectNode wildcard(String field, String value) { // 构造字段通配符匹配条件。
     ObjectNode params = Jsons.MAPPER.createObjectNode();
     params.put("value", "*" + escapeWildcard(value) + "*");
-    params.put("case_insensitive", true);
+    params.put("case_insensitive", false);
     ObjectNode node = Jsons.MAPPER.createObjectNode();
     node.putObject("wildcard").set(field, params);
     return node;
@@ -291,7 +352,7 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
     return value.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?");
   }
 
-  private JsonNode request(
+  JsonNode request(
       String method, String path, Object body, int timeoutMs, boolean allowNotFound) { // 向 Elasticsearch 发送 HTTP 请求并处理响应。
     try {
       HttpRequest.Builder builder =

@@ -1,0 +1,62 @@
+{
+  "version": "shared-v1",
+  "categories": [
+    {
+      "key": "computer",
+      "label": "计算机",
+      "keywords": [
+        "计算机",
+        "软件",
+        "人工智能",
+        "电子信息",
+        "网络空间",
+        "数据科学",
+        "智能科学",
+        "computer science",
+        "software engineering",
+        "artificial intelligence"
+      ],
+      "codePrefixes": ["0812", "0835", "0839", "085404", "085405", "085410", "085411", "085412"]
+    },
+    {
+      "key": "medicine",
+      "label": "医学",
+      "keywords": [
+        "医学",
+        "临床",
+        "护理",
+        "药学",
+        "口腔",
+        "中医",
+        "公共卫生",
+        "康复治疗",
+        "预防医学"
+      ],
+      "codePrefixes": ["10"]
+    },
+    {
+      "key": "education",
+      "label": "教育学",
+      "keywords": ["教育", "心理", "课程与教学", "学科教学"],
+      "codePrefixes": ["04"]
+    },
+    {
+      "key": "economicsManagement",
+      "label": "经管",
+      "keywords": [
+        "经济",
+        "管理",
+        "金融",
+        "会计",
+        "工商",
+        "审计",
+        "统计",
+        "国际商务",
+        "财政",
+        "税务",
+        "保险"
+      ],
+      "codePrefixes": ["02", "12"]
+    }
+  ]
+}

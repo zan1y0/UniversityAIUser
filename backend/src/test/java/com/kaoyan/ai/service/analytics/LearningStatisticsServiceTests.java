@@ -3,6 +3,8 @@
  */
 package com.kaoyan.ai.service.analytics;
 
+import com.kaoyan.ai.model.analytics.data.LearningStatisticsRun;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -10,13 +12,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.kaoyan.ai.common.Jsons;
-import com.kaoyan.ai.infrastructure.task.LearningStatisticsProperties;
-import com.kaoyan.ai.persistence.entity.DailyLearningStatistics;
-import com.kaoyan.ai.persistence.entity.UserAccount;
-import com.kaoyan.ai.persistence.mapper.LearningStatisticsMapper;
-import com.kaoyan.ai.persistence.mapper.UserAccountMapper;
-import com.kaoyan.ai.task.DailyLearningStatisticsTask;
+import com.kaoyan.ai.common.util.Jsons;
+import com.kaoyan.ai.config.LearningStatisticsProperties;
+import com.kaoyan.ai.model.analytics.data.DailyLearningStatistics;
+import com.kaoyan.ai.model.auth.data.UserAccount;
+import com.kaoyan.ai.mapper.analytics.LearningStatisticsMapper;
+import com.kaoyan.ai.mapper.auth.UserAccountMapper;
+import com.kaoyan.ai.task.analytics.DailyLearningStatisticsTask;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.Timestamp;

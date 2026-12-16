@@ -3,7 +3,7 @@
  */
 package com.kaoyan.ai.infrastructure.storage;
 
-import com.kaoyan.ai.common.ApiException;
+import com.kaoyan.ai.common.exception.ApiException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.*;

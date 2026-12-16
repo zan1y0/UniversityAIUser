@@ -3,14 +3,14 @@
  */
 package com.kaoyan.ai;
 
-import static com.kaoyan.ai.common.Jsons.*;
+import static com.kaoyan.ai.common.util.Jsons.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.kaoyan.ai.persistence.mapper.IdentityMapper;
+import com.kaoyan.ai.mapper.auth.IdentityMapper;
 import com.kaoyan.ai.service.auth.AccountMail;
 import com.kaoyan.ai.service.auth.AdminAccounts;
 import com.kaoyan.ai.service.event.EventService;
@@ -388,7 +388,7 @@ class EmailSecurityTests {
     publicUser.call("POST","/auth/invitation/check",obj("token",second),422);
 
     String failed = mailbox();
-    doThrow(new com.kaoyan.ai.common.ApiException(503,"MAIL_UNAVAILABLE","测试发送失败"))
+    doThrow(new com.kaoyan.ai.common.exception.ApiException(503,"MAIL_UNAVAILABLE","测试发送失败"))
         .when(mail).send(eq(failed),anyString(),anyString());
     input.put("email",failed);
     operator.call("POST","/admin/teachers",input,503);

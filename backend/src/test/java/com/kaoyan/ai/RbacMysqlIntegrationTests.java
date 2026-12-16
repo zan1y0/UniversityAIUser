@@ -2,6 +2,7 @@
  * 文件说明：MySQL 环境下角色授权、撤销、师生关系、任务作业和跨用户访问限制的集成测试，复用对应业务测试验证数据库兼容性。
  */
 package com.kaoyan.ai;
+
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;

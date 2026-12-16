@@ -3,11 +3,11 @@
  */
 package com.kaoyan.ai.infrastructure.cache;
 
-import static com.kaoyan.ai.common.Jsons.obj;
+import static com.kaoyan.ai.common.util.Jsons.obj;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.kaoyan.ai.persistence.mybatis.QueryCacheInterceptor;
-import com.kaoyan.ai.persistence.repository.RecordRepository;
+import com.kaoyan.ai.infrastructure.mybatis.interceptor.QueryCacheInterceptor;
+import com.kaoyan.ai.repository.record.RecordRepository;
 import java.util.UUID;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.*;
@@ -53,7 +53,7 @@ class QueryCacheIntegrationTests {
     records.create("profiles", bobId, "bob", obj("id", bobId, "version", 1, "name", "Bob"));
     assertEquals("Alice", records.get("profiles", id, "alice").path("name").asText());
     assertEquals("Bob", records.get("profiles", bobId, "bob").path("name").asText());
-    assertThrows(com.kaoyan.ai.common.ApiException.class, () -> records.get("profiles", id, "bob"));
+    assertThrows(com.kaoyan.ai.common.exception.ApiException.class, () -> records.get("profiles", id, "bob"));
     jdbc.update("UPDATE profiles SET payload=? WHERE id=? AND owner_id='alice'",
         obj("id", id, "version", 1, "name", "DatabaseOnly").toString(), id);
     assertEquals("Alice", records.get("profiles", id, "alice").path("name").asText(), "命中缓存，没有重新查库");

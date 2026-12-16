@@ -3,11 +3,13 @@
  */
 package com.kaoyan.ai.infrastructure.search;
 
+import com.kaoyan.ai.converter.catalog.ProgramSearchDocument;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.kaoyan.ai.common.Jsons;
+import com.kaoyan.ai.common.util.Jsons;
 import org.junit.jupiter.api.Test;
 
 class ProgramSearchDocumentTests {
