@@ -63,11 +63,20 @@ public class ApiAdvice {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @ExceptionHandler({HttpMessageNotReadableException.class, MaxUploadSizeExceededException.class,
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  public ResponseEntity<?> tooLarge(MaxUploadSizeExceededException e, HttpServletRequest r) {
+    // 上传体积超限属于客户端可修正问题，统一返回 413 并保持响应体结构不变。
+    LOG.warn("上传内容超过限制 {} {} traceId={}", r.getMethod(), r.getRequestURI(), r.getAttribute("traceId"));
+    return business(new ApiException(413, "PAYLOAD_TOO_LARGE", "上传内容超过大小限制"), r);
+  }
+
+  @ExceptionHandler({HttpMessageNotReadableException.class,
       org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
       org.springframework.web.bind.MissingServletRequestParameterException.class})
-  public ResponseEntity<?> invalid(Exception e, HttpServletRequest r) { // 将请求解析、字段约束或参数类型错误转换为客户端可理解的输入错误响应。
+  public ResponseEntity<?> invalid(Exception e, HttpServletRequest r) {
+    // 将请求解析、字段约束或参数类型错误转换为客户端可理解的输入错误响应。
     // 这类错误发生在控制器方法执行之前，切面拦不到，只能在这里记录。
+    // 控制器前 400/404/405 日志
     LOG.warn("请求内容无法解析 {} {} 类型={} traceId={}", r.getMethod(), r.getRequestURI(),
         e.getClass().getSimpleName(), r.getAttribute("traceId"));
     return business(new ApiException(400, "INVALID_REQUEST", "请求内容或文件大小不符合契约"), r);
@@ -98,7 +107,7 @@ public class ApiAdvice {
   @ExceptionHandler({
     org.springframework.web.servlet.resource.NoResourceFoundException.class,
     org.springframework.web.servlet.NoHandlerFoundException.class
-  })
+  })//控制器前 400/404/405 日志
   public ResponseEntity<?> missing(Exception e, HttpServletRequest r) { // 路径没有对应处理器时 Spring 会抛 NoResourceFoundException。
     LOG.warn("接口不存在 {} {} traceId={}", r.getMethod(), r.getRequestURI(), r.getAttribute("traceId"));
     return business(

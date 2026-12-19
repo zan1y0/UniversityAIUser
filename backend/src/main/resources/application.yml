@@ -76,6 +76,17 @@ spring:
       max-request-size: 11MB
   jackson:
     time-zone: UTC
+  # Spring 定时任务线程池：其余 @Scheduled 轮询不再共用默认的单线程，避免慢任务阻塞秒级轮询。
+  task:
+    scheduling:
+      pool:
+        size: ${APP_TASK_SCHEDULING_POOL_SIZE:4}
+  # Quartz 调度：每日学习统计由 CronTrigger 触发；默认内存 JobStore，幂等与补跑仍由 scheduled_task_runs 保证。
+  quartz:
+    job-store-type: ${APP_QUARTZ_JOB_STORE_TYPE:memory}
+    scheduler-name: kaoyan-ai-scheduler
+    properties:
+      "[org.quartz.threadPool.threadCount]": ${APP_QUARTZ_THREAD_COUNT:5}
 server:
   address: 127.0.0.1
   port: ${SERVER_PORT:8080}
@@ -129,7 +140,7 @@ app:
       engine: ${APP_ANALYTICS_FEATURE_ENGINE:local}
       interval-ms: ${APP_ANALYTICS_FEATURE_INTERVAL_MS:60000}
       initial-delay-ms: ${APP_ANALYTICS_FEATURE_INITIAL_DELAY_MS:30000}
-  # 系统固定定时任务：每日学习统计（每天按配置 Cron 统计前一天）。
+  # 系统固定定时任务：每日学习统计（Quartz CronTrigger 按配置 Cron 统计前一天）。
   task:
     learning-statistics:
       enabled: ${APP_TASK_LEARNING_STATISTICS_ENABLED:true}
@@ -235,6 +246,22 @@ app:
     # 仅运维显式触发：启动时重建索引，完成后可退出进程。
     rebuild-on-startup: ${APP_ELASTICSEARCH_REBUILD_ON_STARTUP:false}
     rebuild-exit: ${APP_ELASTICSEARCH_REBUILD_EXIT:false}
+  # 安全加密配置：数据库敏感字段、应用层传输加密与 ENC(...) 配置项解密。
+  # 生产环境必须显式提供 APP_CRYPTO_DB_KEY 与 APP_CONFIG_MASTER_KEY，仓库内不保存任何真实密钥。
+  security:
+    crypto:
+      database:
+        key: ${APP_CRYPTO_DB_KEY:}
+        strict: ${APP_CRYPTO_DB_STRICT:false}
+      transport:
+        secret: ${APP_CRYPTO_TRANSPORT_SECRET:}
+        ttl-seconds: ${APP_CRYPTO_TRANSPORT_TTL_SECONDS:600}
+        required: ${APP_CRYPTO_TRANSPORT_REQUIRED:false}
+      config:
+        master-key: ${APP_CONFIG_MASTER_KEY:}
+      outbound:
+        allow-private: ${APP_OUTBOUND_ALLOW_PRIVATE:true}
+        allowed-hosts: ${APP_OUTBOUND_ALLOWED_HOSTS:}
 ai:
   # 知识追踪 HTTP 服务开关、地址、超时和模型版本，失败由预测器降级。
   # model-version 必须与模型服务 /health 返回的 modelVersion 完全一致，否则按版本不符降级为规则兜底。

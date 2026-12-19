@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
+import com.kaoyan.ai.service.catalog.ProfessionalCategories;
 import com.kaoyan.ai.web.contract.ContractRegistry;
 import com.kaoyan.ai.repository.record.RecordRepository;
 import com.kaoyan.ai.service.exam.ExamDeadlineService;
@@ -59,7 +60,7 @@ class BackendContractTests {
   void categoryKnowledgeIsSharedAcrossMajorsSchoolsAndYears() throws Exception {
     Client client = login("student");
     JsonNode expected = call(client, "GET", "/professional-courses/subjects?discipline=computer", null, null, 200);
-    assertEquals(7, expected.path("items").size());
+    assertEquals(declaredSubjects("computer"), expected.path("items").size());
     String[] names = {"人工智能", "软件工程", "计算机科学与技术"};
     for (int index = 0; index < names.length; index++) {
       String id = UUID.randomUUID().toString();
@@ -82,8 +83,15 @@ class BackendContractTests {
     assertFalse(knowledge.has("year"));
     assertFalse(knowledge.path("nodes").isEmpty());
     JsonNode medicine = call(client, "GET", "/professional-courses/subjects?discipline=medicine", null, null, 200);
-    assertEquals(5, medicine.path("items").size());
+    assertEquals(declaredSubjects("medicine"), medicine.path("items").size());
     medicine.path("items").forEach(item -> assertNotEquals(shared, item.path("id").asText()));
+  }
+
+  /** 学科科目数从维护源读取，避免新增课程后断言过期。 */
+  private static int declaredSubjects(String discipline) {
+    for (JsonNode category : ProfessionalCategories.definitions().path("categories"))
+      if (discipline.equals(category.path("key").asText())) return category.path("subjects").size();
+    throw new IllegalArgumentException("未配置的学科：" + discipline);
   }
   @Test
   void searchMajorCanBeSavedAsTargetAndRestoredAfterLogin() throws Exception {

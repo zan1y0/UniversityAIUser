@@ -1,5 +1,7 @@
 // 从 contracts/openapi.json 生成；禁止手工修改。
-export const CONTRACT_VERSION = "1.10.0-unified-contract";
+export const CONTRACT_VERSION = "1.11.0-unified-contract";
+export type SecurityHandshake = { "token": string; "key": string; "algorithm": "AES-256-GCM"; "ttlSeconds": number };
+export type ResponseHandshake = { "code": "OK"; "message": string; "data": SecurityHandshake; "traceId": string };
 export type Source = { "title": string; "url": string; "publisher": string; "publishedAt": (string) | (null); "retrievedAt": string; "version": string };
 export type CurrentUser = { "id": string; "loginName": string; "displayName": string };
 export type Baseline = { "subjectId": string; "score": number; "maxScore": number };
@@ -614,4 +616,5 @@ export interface Operations {
   op910: { input: { path: { "uploadId": string } }; output: UploadSession };
   op912: { input: { path: { "uploadId": string } }; output: undefined };
   op911: { input: { path: { "uploadId": string } }; output: ChunkedFile };
+  securityHandshake: { input: {  }; output: SecurityHandshake };
 }

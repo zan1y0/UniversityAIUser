@@ -219,7 +219,6 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
     return request("GET", "/" + safeName(index), null, props.getRequestTimeoutMs(), true) != null;
   }
 
-
   //向 Docker 中的 ES 发送请求
   @Override
   public int bulk(String index, List<ProgramDocument> upserts, List<String> deletes) { // 批量写入或删除专业文档并核对执行结果。
@@ -355,12 +354,24 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
   private static String escapeWildcard(String value) { // 用户输入的 *、? 与反斜杠按字面匹配，避免被当作通配符放大查询。
     return value.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?");
   }
+
+  /**
+   * 校验并返回出站地址，保证搜索请求不会被配置或注入引向内网地址。
+   *
+   * @param uri 目标地址
+   * @return 同一地址
+   */
+  private static URI verified(URI uri) {
+    com.kaoyan.ai.infrastructure.outbound.OutboundUrlGuard.verify(uri);
+    return uri;
+  }
+
 //使用 Java HTTP 客户端访问 ES
   JsonNode request(
       String method, String path, Object body, int timeoutMs, boolean allowNotFound) { // 向 Elasticsearch 发送 HTTP 请求并处理响应。
     try {
       HttpRequest.Builder builder =
-          HttpRequest.newBuilder(URI.create(base + path))
+          HttpRequest.newBuilder(verified(URI.create(base + path)))
               .timeout(Duration.ofMillis(timeoutMs))
               .header("Accept", JSON);
       if (authorization != null) builder.header("Authorization", authorization);

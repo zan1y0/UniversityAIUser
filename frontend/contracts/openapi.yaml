@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 考研 AI 导学系统 · API 契约
-  version: 1.10.0-unified-contract
+  version: 1.11.0-unified-contract
   description: 与当前后端和仓库 frontend 对齐的前后端分离契约。新增 JWT 注册/登录/当前用户/退出及数字人附件上传；保留旧 Session
     登录兼容。JWT 通过 HttpOnly AUTH_TOKEN Cookie 签发，不在响应 JSON 返回；也接受 Bearer JWT。所有写请求（包括
     Bearer 调用、注册和登录）仍须携带 SESSION Cookie 绑定的 X-CSRF-Token。示例均为合成数据。 访问令牌默认900秒，HttpOnly
@@ -23937,6 +23937,49 @@ paths:
                 data: null
                 traceId: example-value
                 details: []
+  /api/v1/security/handshake:
+    get:
+      operationId: securityHandshake
+      tags:
+      - 00 通用技术接口
+      summary: 获取请求传输加密握手令牌
+      description: 下发短时效握手令牌与 AES-256-GCM 密钥；写请求可用 X-Crypto 与 X-Crypto-Token 请求头把 JSON 请求体整体加密为 data 信封，令牌同时作为附加认证数据绑定密文。该接口不返回用户数据，登录前即可调用；令牌过期后重新握手即可，响应禁止缓存。
+      security: []
+      parameters: []
+      responses:
+        '200':
+          description: 获取握手令牌成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseHandshake'
+              example:
+                code: OK
+                message: 操作成功
+                data:
+                  token: example-token
+                  key: example-key
+                  algorithm: AES-256-GCM
+                  ttlSeconds: 600
+                traceId: example-value
+          headers:
+            Cache-Control:
+              description: 固定为 no-store，避免令牌被中间层缓存
+              schema:
+                type: string
+                const: no-store
+        '400':
+          description: INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+              example:
+                code: INVALID_REQUEST
+                message: example-value
+                data: null
+                traceId: example-value
+                details: []
 components:
   securitySchemes:
     SessionCookie:
@@ -29391,6 +29434,60 @@ components:
       - data
       - traceId
       - details
+      additionalProperties: false
+    SecurityHandshake:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 短时效握手令牌；过期后请求解密会返回 400，需要重新握手
+          example: example-token
+        key:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Base64URL 编码的 32 字节 AES-256-GCM 密钥，只保存在内存中
+          example: example-key
+        algorithm:
+          type: string
+          const: AES-256-GCM
+        ttlSeconds:
+          type: integer
+          minimum: 30
+          maximum: 3600
+          description: 令牌有效期（秒），默认 600
+          example: 600
+      required:
+      - token
+      - key
+      - algorithm
+      - ttlSeconds
+      additionalProperties: false
+    ResponseHandshake:
+      type: object
+      properties:
+        code:
+          type: string
+          const: OK
+        message:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 文本
+        data:
+          $ref: '#/components/schemas/SecurityHandshake'
+        traceId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: 文本
+      required:
+      - code
+      - message
+      - data
+      - traceId
       additionalProperties: false
     Response001:
       type: object

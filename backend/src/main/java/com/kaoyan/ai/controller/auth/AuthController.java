@@ -7,6 +7,7 @@ import static com.kaoyan.ai.common.util.Jsons.obj;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.kaoyan.ai.service.auth.*;
+import com.kaoyan.ai.web.crypto.DecryptBody;
 import jakarta.servlet.http.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -49,7 +50,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/register")
-  public ResponseEntity<?> register(@RequestBody JsonNode body, HttpServletRequest request, HttpServletResponse response) { // 注册并登录（JWT）。
+  public ResponseEntity<?> register(@DecryptBody JsonNode body, HttpServletRequest request, HttpServletResponse response) { // 注册并登录（JWT）。
     return result(201, auth.register(body, request, response), request);
   }
   /**
@@ -66,7 +67,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/login")
-  public ResponseEntity<?> login(@RequestBody JsonNode body, HttpServletRequest request, HttpServletResponse response) { // 登录（JWT）。
+  public ResponseEntity<?> login(@DecryptBody JsonNode body, HttpServletRequest request, HttpServletResponse response) { // 登录（JWT）。
     return result(200, auth.login(body, request, response, false), request);
   }
   /**
@@ -82,7 +83,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/workspace")
-  public ResponseEntity<?> workspace(@RequestBody JsonNode body, HttpServletRequest request, HttpServletResponse response) { // 切换已获授工作空间。
+  public ResponseEntity<?> workspace(@DecryptBody JsonNode body, HttpServletRequest request, HttpServletResponse response) { // 切换已获授工作空间。
     return result(200, auth.switchRole(body, request, response), request);
   }
   /**
@@ -113,7 +114,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/email/code")
-  public ResponseEntity<?> code(@RequestBody JsonNode body, HttpServletRequest request) { // 请求邮箱验证码。
+  public ResponseEntity<?> code(@DecryptBody JsonNode body, HttpServletRequest request) { // 请求邮箱验证码。
     lifecycle.requestCode(body, request.getRemoteAddr());
     return result(202, obj("accepted", true), request);
   }
@@ -128,7 +129,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/password/reset")
-  public ResponseEntity<?> reset(@RequestBody JsonNode body) { // 重置密码。
+  public ResponseEntity<?> reset(@DecryptBody JsonNode body) { // 重置密码。
     lifecycle.reset(body);
     return ResponseEntity.noContent().build();
   }
@@ -144,7 +145,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/invitation/check")
-  public ResponseEntity<?> invitation(@RequestBody JsonNode body, HttpServletRequest request) { // 验证邀请。
+  public ResponseEntity<?> invitation(@DecryptBody JsonNode body, HttpServletRequest request) { // 验证邀请。
     AccountInputs.fields(body, "token");
     return result(200, lifecycle.invitation(AccountInputs.string(body,"token")), request);
   }
@@ -159,7 +160,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/invitation/activate")
-  public ResponseEntity<?> activate(@RequestBody JsonNode body) { // 激活或认领账号。
+  public ResponseEntity<?> activate(@DecryptBody JsonNode body) { // 激活或认领账号。
     lifecycle.activate(body);
     return ResponseEntity.noContent().build();
   }
@@ -175,7 +176,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/email/change-code")
-  public ResponseEntity<?> changeCode(@RequestBody JsonNode body, HttpServletRequest request) { // 向新邮箱发送验证码。
+  public ResponseEntity<?> changeCode(@DecryptBody JsonNode body, HttpServletRequest request) { // 向新邮箱发送验证码。
     lifecycle.sendChange(sessions.user(request), body, request.getRemoteAddr());
     return result(202, obj("accepted", true), request);
   }
@@ -191,7 +192,7 @@ public class AuthController {
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
   @PostMapping("/email/change")
-  public ResponseEntity<?> change(@RequestBody JsonNode body, HttpServletRequest request) { // 确认更换邮箱。
+  public ResponseEntity<?> change(@DecryptBody JsonNode body, HttpServletRequest request) { // 确认更换邮箱。
     lifecycle.changeEmail(sessions.user(request), body, String.valueOf(request.getAttribute("traceId")));
     return ResponseEntity.noContent().build();
   }

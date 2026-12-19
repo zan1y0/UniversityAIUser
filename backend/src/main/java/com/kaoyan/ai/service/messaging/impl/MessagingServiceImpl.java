@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.kaoyan.ai.common.exception.ApiException;
 import com.kaoyan.ai.model.messaging.dto.projection.MessagingModels.*;
 import com.kaoyan.ai.mapper.messaging.MessagingMapper;
+import com.kaoyan.ai.security.crypto.FieldCipher;
 import java.util.*;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -28,15 +29,18 @@ import org.springframework.transaction.annotation.Transactional;
 public class MessagingServiceImpl implements MessagingService {
   private final MessagingMapper db;
   private final ApplicationEventPublisher events;
+  private final FieldCipher cipher;
   /**
    * 创建MessagingService实例，接收并保存本流程所需的依赖或初始数据；构造阶段的校验按实现立即执行。
    *
    * @param db 业务持久化访问组件
    * @param events 领域信号发布器；实时通道只在事务提交后消费，回滚不会推送成功事件
+   * @param cipher 敏感文本字段加解密组件，落库前加密、返回前解密
    */
-  public MessagingServiceImpl(MessagingMapper db, ApplicationEventPublisher events) { // 初始化MessagingService，保存依赖或初始数据。
+  public MessagingServiceImpl(MessagingMapper db, ApplicationEventPublisher events, FieldCipher cipher) { // 初始化MessagingService，保存依赖或初始数据。
     this.db = db;
     this.events = events;
+    this.cipher = cipher;
   }
   /**
    * 生成消息业务输入错误，供字段校验及非法操作统一返回。
@@ -58,7 +62,7 @@ public class MessagingServiceImpl implements MessagingService {
    */
   private String text(JsonNode body, String field, int max, boolean required) { // 读取并校验消息字段的文本类型、长度和必填条件。
     invalid(body.path(field).isTextual() || (!required && !body.has(field)), "字段格式不正确：" + field);
-    String value = body.path(field).asText("").trim();
+    String value = body.path(field).asText("").replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "").trim();
     invalid(value.length() <= max && (!required || !value.isEmpty()), "请输入有效内容：" + field + "，最多" + max + "字");
     return value;
   }
@@ -128,7 +132,7 @@ public class MessagingServiceImpl implements MessagingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   public JsonNode requests(String user) { // 读取当前用户相关的好友请求及状态。
-     return obj("items", db.requests(user)); }
+     return obj("items", db.requests(user).stream().map(this::decoded).toList()); }
 
   /**
    * 校验接收者及留言，在用户配对锁内创建或重新发起好友申请。
@@ -149,8 +153,9 @@ public class MessagingServiceImpl implements MessagingService {
       throw ApiException.state("对方已向你发出申请，请在新的朋友中处理");
     }
     String request = id();
-    if (previous == null) db.insertRequest(request, pair[0], pair[1], user, peer, greeting, now());
-    else db.renewRequest(request, pair[0], pair[1], user, peer, greeting, now());
+    String storedGreeting = cipher.encrypt(greeting);
+    if (previous == null) db.insertRequest(request, pair[0], pair[1], user, peer, storedGreeting, now());
+    else db.renewRequest(request, pair[0], pair[1], user, peer, storedGreeting, now());
     events.publishEvent(new MessagingSignals.Friend(user, peer, "request"));
     events.publishEvent(new MessagingSignals.Friend(peer, user, "request"));
     return obj("id", request);
@@ -203,7 +208,7 @@ public class MessagingServiceImpl implements MessagingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   public JsonNode conversations(String user) { // 返回当前用户的会话摘要及未读数量。
-     return obj("items", db.conversations(user)); }
+     return obj("items", db.conversations(user).stream().map(this::decoded).toList()); }
   /**
    * 按双方身份、消息游标和条数上限读取聊天历史，阻止跨会话读取。
    *
@@ -220,7 +225,7 @@ public class MessagingServiceImpl implements MessagingService {
     boolean friend = friends(user, peer);
     if (!friend && rows.isEmpty() && db.history(user, peer, Long.MAX_VALUE, 1).isEmpty()) throw ApiException.missing();
     boolean more = rows.size() > size;
-    var items = new ArrayList<>(rows.subList(0, Math.min(rows.size(), size)));
+    var items = new ArrayList<>(rows.subList(0, Math.min(rows.size(), size)).stream().map(this::decoded).toList());
     Collections.reverse(items);
     Long read = db.readPosition(peer, user);
     return obj("items", items, "hasMore", more, "friend", friend, "peerReadId", read == null ? 0 : read);
@@ -258,13 +263,13 @@ public class MessagingServiceImpl implements MessagingService {
     lockPair(user, peer, true);
     var previous = db.byClient(user, client);
     if (previous != null) {
-      if (!previous.recipientId().equals(peer) || !previous.content().equals(content))
+      if (!previous.recipientId().equals(peer) || !cipher.decrypt(previous.content()).equals(content))
         throw new ApiException(409, "IDEMPOTENCY_CONFLICT", "同一个发送编号不能用于不同消息");
-      return new SendOutcome(MAPPER.valueToTree(previous), false);
+      return new SendOutcome(MAPPER.valueToTree(decoded(previous)), false);
     }
     if (!friends(user, peer)) throw new ApiException(403, "NOT_FRIENDS", "请先添加好友，通过验证后才能聊天");
-    db.send(user, peer, client, content, now());
-    var saved = db.byClient(user, client);
+    db.send(user, peer, client, cipher.encrypt(content), now());
+    var saved = decoded(db.byClient(user, client));
     events.publishEvent(new MessagingSignals.MessageSent(saved));
     return new SendOutcome(MAPPER.valueToTree(saved), true);
   }
@@ -301,7 +306,8 @@ public class MessagingServiceImpl implements MessagingService {
   public JsonNode notices(String user, long before, int limit) { // 按当前用户及游标读取教学通知，并受分页上限约束。
     int size = pageSize(limit); invalid(before > 0, "通知游标无效");
     var rows = db.notices(user, before, size + 1);
-    return obj("items", rows.subList(0, Math.min(rows.size(), size)), "hasMore", rows.size() > size);
+    return obj("items", rows.subList(0, Math.min(rows.size(), size)).stream().map(this::decoded).toList(),
+        "hasMore", rows.size() > size);
   }
   /**
    * 校验并限制消息分页大小，避免单次返回过多记录。
@@ -355,8 +361,55 @@ public class MessagingServiceImpl implements MessagingService {
    */
   @Transactional
   public void notifyTask(String owner, String actor, String task, String kind, String title, String content) { // 在教学写入事务中创建任务相关通知，使用事件标识防止重复通知。
-    db.notifyTask(owner, actor, task, kind, title, content.length() > 2000 ? content.substring(0, 2000) : content, now());
+    String plainContent = content.length() > 2000 ? content.substring(0, 2000) : content;
+    db.notifyTask(owner, actor, task, kind, cipher.encrypt(title), cipher.encrypt(plainContent), now());
     // 通知 ID 由数据库生成但 Mapper 不返回；前端收到事件只需刷新未读，因此这里用 0 表示“有新通知”。
     events.publishEvent(new MessagingSignals.Notice(owner, 0L, kind));
+  }
+
+  /**
+   * 将持久化聊天记录中的密文正文还原为明文，供接口返回和实时推送复用。
+   *
+   * @param chat 数据库读取的聊天记录
+   * @return 正文已解密的记录，null 原样返回
+   */
+  private Chat decoded(Chat chat) {
+    return chat == null ? null : new Chat(chat.id(), chat.senderId(), chat.recipientId(), chat.clientId(),
+        cipher.decrypt(chat.content()), chat.createdAt());
+  }
+
+  /**
+   * 将好友申请中的加密留言还原为明文。
+   *
+   * @param request 数据库读取的好友申请
+   * @return 留言已解密的申请，null 原样返回
+   */
+  private FriendRequest decoded(FriendRequest request) {
+    return request == null ? null : new FriendRequest(request.id(), request.senderId(), request.recipientId(),
+        request.displayName(), cipher.decrypt(request.greeting()), request.status(), request.updatedAt());
+  }
+
+  /**
+   * 将会话摘要中的最近消息密文还原为明文。
+   *
+   * @param conversation 数据库读取的会话摘要
+   * @return 最近消息已解密的摘要，null 原样返回
+   */
+  private Conversation decoded(Conversation conversation) {
+    return conversation == null ? null : new Conversation(conversation.id(), conversation.displayName(),
+        cipher.decrypt(conversation.content()), conversation.createdAt(), conversation.lastId(),
+        conversation.unread());
+  }
+
+  /**
+   * 将教学通知的加密标题与正文还原为明文。
+   *
+   * @param notice 数据库读取的教学通知
+   * @return 标题与正文已解密的通知，null 原样返回
+   */
+  private Notice decoded(Notice notice) {
+    return notice == null ? null : new Notice(notice.id(), notice.actorId(), notice.actorName(), notice.taskId(),
+        notice.kind(), cipher.decrypt(notice.title()), cipher.decrypt(notice.content()), notice.createdAt(),
+        notice.read());
   }
 }

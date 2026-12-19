@@ -32,6 +32,7 @@ public final class SecurityErrors {
    */
   public static void write(HttpServletRequest r,HttpServletResponse w,int status,String code,String message) throws IOException { // 将错误状态、业务错误码、说明及追踪标识写入 HTTP JSON 响应。
     if(r.getAttribute("traceId")==null)r.setAttribute("traceId",id());
+    // 安全层拒绝日志（401/403）
     // 过滤器层的拒绝不会进控制器，切面拦不到，这里补一条日志，401 记 info、403 及以上记 warn。
     String line="安全拒绝 {} {} -> {} {}";
     if(status>=403)LOG.warn(line,r.getMethod(),SessionFilter.path(r),status,code);
