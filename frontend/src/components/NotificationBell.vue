@@ -66,30 +66,25 @@ async function openMessage(message: Notification) {
   if (openingMessage.value) return;
   openingMessage.value = true;
   error.value = '';
-  try {
-    if (!message.read)
-      await execute('op081', { path: { id: message.id }, body: { version: message.version } });
-  } catch (failure) {
-    // Another tab may have read the notification since this list was loaded.
-    if (!(failure instanceof ApiError) || failure.status !== 409) {
-      error.value = failure instanceof Error ? failure.message : '无法更新消息状态，请重试。';
-      openingMessage.value = false;
-      return;
-    }
-  }
-  openingMessage.value = false;
-  inbox.value?.close();
-  void refreshUnread();
   const destination = {
-    'teaching.task.assigned': '/teaching',
+    'teaching.task.assigned': '/teaching/tasks/' + encodeURIComponent(message.resourceId),
     'policy.updated': '/news',
     'task.reminder': '/planning',
     'exam.scored': '/exams',
   }[message.type];
-  await router.push({
-    path: destination,
-    query: message.type === 'teaching.task.assigned' ? { task: message.resourceId } : {},
-  });
+  inbox.value?.close();
+  try {
+    await router.push({ path: destination });
+    if (!message.read)
+      await execute('op081', { path: { id: message.id }, body: { version: message.version } });
+  } catch (failure) {
+    if (!(failure instanceof ApiError) || failure.status !== 409) {
+      error.value = failure instanceof Error ? failure.message : '无法更新消息状态，请重试。';
+    }
+  } finally {
+    openingMessage.value = false;
+    void refreshUnread();
+  }
 }
 
 onMounted(() => {

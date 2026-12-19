@@ -323,6 +323,13 @@ public class TeachingServiceImpl implements TeachingService {
         .filter(t->mapper.related(t.teacherId(),t.studentId())==1).map(t->view(t,assets)).toList());
   }
 
+  @PreAuthorize("hasAuthority('student:task:read')")
+  public JsonNode studentTask(String student, String id) {
+    var task = taskForOwner(id, student, false);
+    requireAccess(task);
+    return view(task);
+  }
+
   /**
    * 校验指导关系及任务输入，为老师指定的学生创建教学任务。
    * <p>权限前置条件：{@code hasAuthority('teacher:task:create')}，由 Spring 方法安全拦截器在执行前检查。</p>
@@ -600,24 +607,19 @@ public class TeachingServiceImpl implements TeachingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    * @throws IOException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Transactional(isolation = Isolation.READ_COMMITTED)
+  @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = IOException.class)
   @PreAuthorize("hasAuthority('student:task:submit')")
   public JsonNode submitAttachment(String student, String id, int version, String content, MultipartFile file,
       String fileId) throws IOException { // 校验学生任务权限及附件约束，把附件写存储后登记带附件的作业提交。
     var task = owned(id, student, false);
     require(version > 0 && content.length() <= 5000, "作业版本或正文长度不正确");
-    // 附件统一落到教学目录：库里只留存储键，file_content 存空字节以兼容 NOT NULL 的历史表结构。
-    String storageKey = "teaching/submissions/" + id;
     String name;
     int size;
-    if (file != null && !file.isEmpty()) {
-      // 表单直传仍限 10 MiB；更大的文件由前端先走分片上传，再用 fileId 引用。
+    boolean direct = file != null && !file.isEmpty();
+    if (direct) {
       require(file.getSize() <= MAX_DIRECT_SUBMISSION_BYTES, "附件不能为空且不能超过 10 MiB");
       name = safeName(file.getOriginalFilename());
       size = (int) file.getSize();
-      try (var input = file.getInputStream()) {
-        storage.put(storageKey, input);
-      }
     } else if (fileId != null && !fileId.isBlank()) {
       var meta = records.get("files", fileId, student);
       long bytes = meta.path("sizeBytes").asLong();
@@ -625,15 +627,17 @@ public class TeachingServiceImpl implements TeachingService {
       String original = meta.path("originalName").asText("");
       name = safeName(original.isBlank() ? fileId : original);
       size = (int) bytes;
-      // 复制而不是引用：学生之后删掉自己的文件记录也不会让作业附件失效。
-      try (var input = storage.open(fileId)) {
-        storage.put(storageKey, input);
-      }
     } else {
       throw new ApiException(400, "INVALID_REQUEST", "请选择作业附件");
     }
     require(!name.isBlank() && name.length() <= 255 && !name.equals(".") && !name.equals(".."), "附件名称无效");
+    // 校验附件元数据后，先原子迁移任务状态和版本，再写入存储。
+    // 重复提交或版本冲突无法覆盖之前提交的文件。
     saveSubmission(task, version, content.trim());
+    String storageKey = "teaching/submissions/" + id;
+    try (var input = direct ? file.getInputStream() : storage.open(fileId)) {
+      storage.put(storageKey, input);
+    }
     mapper.insertAttachment(id, name, size, new byte[0], storageKey);
     return view(mapper.task(id));
   }
@@ -823,12 +827,14 @@ public class TeachingServiceImpl implements TeachingService {
    * @param attachmentId 附件 ID
    * @return 附件文件名、内容类型与字节内容
    */
+  @PreAuthorize("hasAnyAuthority('teacher:task:read', 'student:task:read')")
   public TaskAttachmentDownload taskAttachment(String user, String taskId, String attachmentId) { // 校验任务归属后返回老师随任务下发附件的读取入口。
     var task = mapper.task(taskId);
     if (task == null) throw ApiException.missing();
     boolean teacher = task.teacherId().equals(user);
     if (!teacher && !task.studentId().equals(user)) throw new ApiException(403, "FORBIDDEN", "无权查看该任务附件");
     if (teacher && mapper.related(task.teacherId(), task.studentId()) != 1) throw ApiException.missing();
+    if (!teacher) requireAccess(task);
     boolean owned = mapper.taskAttachments(task.publicationId()).stream().anyMatch(a -> a.id().equals(attachmentId));
     if (!owned) throw ApiException.missing();
     var file = mapper.taskAttachmentFile(attachmentId);

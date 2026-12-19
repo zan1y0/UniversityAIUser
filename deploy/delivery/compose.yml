@@ -10,12 +10,13 @@ x-application-environment: &application-environment
   MYSQL_USER: university_ai
   MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
   SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "6"
-  TOMCAT_MAX_THREADS: "48"
+  TOMCAT_MAX_THREADS: "24"
   APP_ALLOWED_ORIGINS: http://127.0.0.1:${WEB_PORT:-18088}
   APP_PUBLIC_URL: http://127.0.0.1:${WEB_PORT:-18088}
   APP_JWT_SECRET: ${APP_JWT_SECRET:?}
   APP_EMAIL_CODE_SECRET: ${APP_EMAIL_CODE_SECRET:?}
   APP_SEARCH_CURSOR_SECRET: ${APP_SEARCH_CURSOR_SECRET:?}
+  APP_CRYPTO_DB_KEY: ${APP_CRYPTO_DB_KEY:-}
   APP_SMTP_HOST: ${APP_SMTP_HOST:-mailpit}
   APP_SMTP_PORT: ${APP_SMTP_PORT:-1025}
   APP_SMTP_USERNAME: ${APP_SMTP_USERNAME:-}
@@ -41,10 +42,16 @@ x-application-environment: &application-environment
   APP_GLOBAL_SEARCH_SYNC_ENABLED: "true"
   ES_URL: http://elasticsearch:9200
   ES_USERNAME: ""
-  JAVA_TOOL_OPTIONS: "-Xms96m -Xmx384m"
+  JAVA_TOOL_OPTIONS: "-Xms128m -Xmx640m -XX:+ExitOnOutOfMemoryError"
+  AI_LLM_BASE_URL: ${AI_LLM_BASE_URL:-}
+  AI_LLM_MODEL: ${AI_LLM_MODEL:-}
+  AI_LLM_API_KEY: ${AI_LLM_API_KEY:-}
+  AI_VISION_MODEL: ${AI_VISION_MODEL:-}
+  AI_AUDIO_MODEL: ${AI_AUDIO_MODEL:-}
+  APP_REJECT_UNCONFIGURED_MODEL_JOBS: "true"
 
 x-application: &application
-  image: university-ai-delivery/backend:delivery-1.1.0
+  image: university-ai-delivery/backend:delivery-1.2.0
   restart: unless-stopped
   init: true
   environment: *application-environment
@@ -133,6 +140,7 @@ services:
     environment:
       <<: *application-environment
       APP_SEED_LOCAL: "true"
+      APP_SEED_DELIVERY_DEMO: "true"
       APP_SEED_LEARNING_RECOMMENDATION: "true"
       APP_LOCAL_STUDENT_PASSWORD: ${DEMO_PASSWORD:?}
       DELIVERY_ROUTE: a
@@ -157,7 +165,7 @@ services:
       backend-a: {condition: service_healthy}
 
   frontend:
-    image: university-ai-delivery/frontend:1.1.0
+    image: university-ai-delivery/frontend:1.2.0
     restart: unless-stopped
     ports:
       - '127.0.0.1:${WEB_PORT:-18088}:80'

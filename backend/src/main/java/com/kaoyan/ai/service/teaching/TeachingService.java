@@ -47,6 +47,8 @@ public interface TeachingService {
 
     public JsonNode studentTasks(String student);
 
+    public JsonNode studentTask(String student, String id);
+
     public JsonNode create(String teacher,JsonNode body);
 
     public JsonNode publishToClass(String teacher, String id, JsonNode body);

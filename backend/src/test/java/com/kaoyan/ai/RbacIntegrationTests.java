@@ -284,6 +284,9 @@ class RbacIntegrationTests {
     request(o, "POST", readNotice, obj("version", 1), 404);
     assertTrue(data(s, "POST", readNotice, obj("version", 1), 200).path("read").asBoolean());
     assertEquals(0, data(s, "GET", "/news/notifications?unreadOnly=true", null, 200).path("total").asInt());
+    assertEquals(taskId, data(s, "GET", "/teaching/tasks/" + taskId, null, 200).path("id").asText());
+    request(o, "GET", "/teaching/tasks/" + taskId, null, 404);
+    request(t, "GET", "/teaching/tasks/" + taskId, null, 403);
     String submit = "/teaching/tasks/" + taskId + "/submission";
     String grade = "/teacher/tasks/" + taskId + "/grade";
     request(s, "PATCH", "/teaching/tasks/" + taskId + "/complete", obj("version", 1), 409);
@@ -298,7 +301,7 @@ class RbacIntegrationTests {
     var graded = data(t, "PATCH", grade, obj("version", 2, "score", 95, "feedback", "步骤清楚。"), 200);
     assertEquals("graded", graded.path("status").asText());
     request(t, "PATCH", grade, obj("version", 2, "score", 50, "feedback", ""), 409);
-    var result = data(s, "GET", "/teaching/tasks", null, 200).path("items").get(0).path("submission");
+    var result = data(s, "GET", "/teaching/tasks/" + taskId, null, 200).path("submission");
     assertEquals(95, result.path("score").asInt());
     assertEquals("步骤清楚。", result.path("feedback").asText());
     request(s, "DELETE", "/teaching/classes/" + classId, null, 200);
@@ -356,6 +359,11 @@ class RbacIntegrationTests {
     assertEquals("", submission.path("content").asText());
     assertEquals("答案.pdf", submission.path("attachment").path("fileName").asText());
     assertArrayEquals(bytes, request(t, "GET", "/teacher" + attachment, null, 200).getResponse().getContentAsByteArray());
+    assertArrayEquals(bytes, request(s, "GET", "/teaching" + attachment, null, 200).getResponse().getContentAsByteArray());
+    var duplicate = mvc.perform(multipart("/api/v1/teaching" + attachment)
+        .file(new MockMultipartFile("file", "changed.pdf", "application/pdf", new byte[]{1, 2, 3}))
+        .param("version", "1").session(s.session).cookie(s.cookie).header("X-CSRF-Token", s.csrf)).andReturn();
+    assertEquals(409, duplicate.getResponse().getStatus());
     assertArrayEquals(bytes, request(s, "GET", "/teaching" + attachment, null, 200).getResponse().getContentAsByteArray());
     // 附件已搬到存储后端：Range 必须走 206 + Content-Range，断点续传才有依据。
     var ranged = mvc.perform(get("/api/v1/teacher" + attachment).session(t.session).cookie(t.cookie)

@@ -23943,7 +23943,8 @@ paths:
       tags:
       - 00 通用技术接口
       summary: 获取请求传输加密握手令牌
-      description: 下发短时效握手令牌与 AES-256-GCM 密钥；写请求可用 X-Crypto 与 X-Crypto-Token 请求头把 JSON 请求体整体加密为 data 信封，令牌同时作为附加认证数据绑定密文。该接口不返回用户数据，登录前即可调用；令牌过期后重新握手即可，响应禁止缓存。
+      description: '下发短时效握手令牌与 AES-256-GCM 密钥。后续写请求可携带 X-Crypto: AES-256-GCM 与 X-Crypto-Token
+        请求头，把 JSON 请求体加密为 {"data":"<Base64(IV||密文||标签)>"}；令牌同时作为附加认证数据（AAD）绑定密文。该接口不返回用户数据，登录前即可调用；令牌过期或服务端轮换密钥后重新握手即可。响应禁止缓存。'
       security: []
       parameters: []
       responses:
@@ -23980,6 +23981,73 @@ paths:
                 data: null
                 traceId: example-value
                 details: []
+  /api/v1/teaching/tasks/{id}:
+    get:
+      operationId: teachingTaskDetail
+      tags:
+      - T01 教学与指导
+      summary: 学生查看自己的任务详情
+      description: 校验学生权限、任务归属及有效指导关系。
+      security:
+      - JwtCookie: []
+      - BearerJwt: []
+      - SessionCookie: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 学生查询自己的任务成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/op096Response'
+        '400':
+          description: 业务错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+        '401':
+          description: 业务错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+        '403':
+          description: 业务错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error403'
+        '404':
+          description: 业务错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+        '409':
+          description: 业务错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error409'
+        '422':
+          description: 业务错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error422'
+        '500':
+          description: 业务错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error500'
 components:
   securitySchemes:
     SessionCookie:
@@ -24005,6 +24073,60 @@ components:
       name: REFRESH_TOKEN
       description: 仅刷新和退出时使用的256位随机凭证；HttpOnly，生产Secure，SameSite=Lax，最长7天，轮换不延长绝对期限。
   schemas:
+    SecurityHandshake:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 短时效握手令牌；过期后请求解密会返回 400，需要重新握手
+          example: example-token
+        key:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Base64URL 编码的 32 字节 AES-256-GCM 密钥，只保存在内存中
+          example: example-key
+        algorithm:
+          type: string
+          const: AES-256-GCM
+        ttlSeconds:
+          type: integer
+          minimum: 30
+          maximum: 3600
+          description: 令牌有效期（秒），默认 600
+          example: 600
+      required:
+      - token
+      - key
+      - algorithm
+      - ttlSeconds
+      additionalProperties: false
+    ResponseHandshake:
+      type: object
+      properties:
+        code:
+          type: string
+          const: OK
+        message:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 文本
+        data:
+          $ref: '#/components/schemas/SecurityHandshake'
+        traceId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: 文本
+      required:
+      - code
+      - message
+      - data
+      - traceId
+      additionalProperties: false
     Source:
       type: object
       properties:
@@ -29434,60 +29556,6 @@ components:
       - data
       - traceId
       - details
-      additionalProperties: false
-    SecurityHandshake:
-      type: object
-      properties:
-        token:
-          type: string
-          minLength: 1
-          maxLength: 128
-          description: 短时效握手令牌；过期后请求解密会返回 400，需要重新握手
-          example: example-token
-        key:
-          type: string
-          minLength: 1
-          maxLength: 128
-          description: Base64URL 编码的 32 字节 AES-256-GCM 密钥，只保存在内存中
-          example: example-key
-        algorithm:
-          type: string
-          const: AES-256-GCM
-        ttlSeconds:
-          type: integer
-          minimum: 30
-          maximum: 3600
-          description: 令牌有效期（秒），默认 600
-          example: 600
-      required:
-      - token
-      - key
-      - algorithm
-      - ttlSeconds
-      additionalProperties: false
-    ResponseHandshake:
-      type: object
-      properties:
-        code:
-          type: string
-          const: OK
-        message:
-          type: string
-          minLength: 1
-          maxLength: 200
-          description: 文本
-        data:
-          $ref: '#/components/schemas/SecurityHandshake'
-        traceId:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: 文本
-      required:
-      - code
-      - message
-      - data
-      - traceId
       additionalProperties: false
     Response001:
       type: object

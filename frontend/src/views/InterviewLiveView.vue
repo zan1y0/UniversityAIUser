@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import WorkspacePanels from '../components/WorkspacePanels.vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
+import { useAppStore } from '../stores/app';
 import type {
   Interview,
   InterviewGuidance,
@@ -20,7 +21,7 @@ type Mode = (typeof modes)[number]['value'];
 
 const programId = ref('');
 const mode = ref<Mode>('professional');
-const language = ref<'zh-CN' | 'en-US'>('zh-CN');
+const language = computed<'zh-CN' | 'en-US'>(() => mode.value === 'english' ? 'en-US' : 'zh-CN');
 const duration = ref(15);
 const interview = ref<Interview | null>(null);
 const question = ref<InterviewQuestion | null>(null);
@@ -31,6 +32,20 @@ const answer = ref('');
 const busy = ref(false);
 const errorText = ref('');
 const notice = ref('');
+const app = useAppStore();
+const demoReport = ref<InterviewReport | null>(null);
+
+async function loadDemoReport(index: number) {
+  busy.value = true;
+  errorText.value = '';
+  try {
+    demoReport.value = await execute('op068', { path: { id: `a1000000-0000-4000-8000-00000000000${index + 2}` } });
+  } catch (error) {
+    errorText.value = msg(error, '当前环境没有演示复试报告');
+  } finally {
+    busy.value = false;
+  }
+}
 
 function uid(): string {
   return crypto.randomUUID();
@@ -66,7 +81,7 @@ async function start() {
           programId: programId.value.trim(),
           mode: mode.value,
           language: language.value,
-          duration: Number(duration.value),
+          duration: Number(duration.value) * 60,
           consent: true,
         },
       },
@@ -92,10 +107,11 @@ async function submitAnswer() {
   errorText.value = '';
   notice.value = '正在生成追问…';
   try {
+    const requestId = uid();
     const accepted = await execute(
       'op066',
-      { path: { id: interview.value.id }, body: { text: content, requestId: uid() } },
-      { key: uid() },
+      { path: { id: interview.value.id }, body: { text: content, requestId } },
+      { key: requestId },
     );
     answer.value = '';
     for (let i = 0; i < 20; i += 1) {
@@ -190,6 +206,17 @@ async function finish() {
           <p class="dash-notice">
             面试由服务端按院校专业出题，回答后生成追问，结束后出维度评分与建议。
           </p>
+          <div v-if="app.user?.id === '10000000-0000-4000-8000-000000000001'" class="dash-toolbar">
+            <button class="btn secondary" :disabled="busy" @click="loadDemoReport(1)">专业复试示例</button>
+            <button class="btn secondary" :disabled="busy" @click="loadDemoReport(2)">英语复试示例</button>
+          </div>
+          <div v-if="demoReport" class="dash-list">
+            <p>{{ demoReport.summary }}</p>
+            <div v-for="dim in demoReport.dimensions" :key="dim.name" class="dash-row">
+              <div class="dash-row-main"><strong>{{ dim.name }}</strong><p>{{ dim.feedback }}</p></div>
+              <span>{{ dim.score }}/{{ dim.maxScore }}</span>
+            </div>
+          </div>
         </section>
 
         <template v-else>

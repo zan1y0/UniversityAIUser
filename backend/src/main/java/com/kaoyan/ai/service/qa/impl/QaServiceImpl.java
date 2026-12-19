@@ -13,6 +13,8 @@ import com.kaoyan.ai.common.exception.ApiException;
 import com.kaoyan.ai.repository.record.RecordRepository;
 import com.kaoyan.ai.service.catalog.CatalogService;
 import com.kaoyan.ai.service.dispatch.DomainContext;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 import org.springframework.stereotype.Service;
 
@@ -25,6 +27,17 @@ import org.springframework.stereotype.Service;
 public class QaServiceImpl implements QaService {
   /** 未选学科时的占位值：契约要求 subjectId 是 UUID，这里用全零 UUID 表示「通用答疑」。 */
   private static final String NO_SUBJECT = "00000000-0000-0000-0000-000000000000";
+
+  /**
+   * 消息按业务顺序排列：先按创建时间，同一轮内按上下文版本，再保证提问在回复之前。
+   * <p>MySQL 的 {@code created_at} 列只精确到秒，同一轮插入的提问与回复会撞在同一秒，
+   * 仅靠 {@code ORDER BY created_at,id} 时两者顺序由随机 UUID 决定，所以这里必须显式排序。</p>
+   */
+  private static final Comparator<ObjectNode> MESSAGE_ORDER =
+      Comparator.comparing(QaServiceImpl::createdAt)
+          .thenComparingInt(m -> m.path("contextVersion").asInt())
+          .thenComparingInt(m -> "user".equals(m.path("role").asText()) ? 0 : 1)
+          .thenComparing(m -> m.path("id").asText(""));
 
   private final RecordRepository db;
   private final CatalogService catalog;
@@ -71,11 +84,7 @@ public class QaServiceImpl implements QaService {
       }
       case "op040" -> {
         db.get("conversations", c.path("id"), c.user());
-        yield page(
-            db.list("qa_messages", c.user()).stream()
-                .filter(x -> x.path("conversationId").asText().equals(c.path("id")))
-                .toList(),
-            c.query());
+        yield page(conversationMessages(c), c.query());
       }
       case "op041" -> db.get("qa_messages", c.path("id"), c.user());
       case "op042" -> {
@@ -186,14 +195,30 @@ public class QaServiceImpl implements QaService {
    */
   public String context(DomainContext c) { // 整理当前会话历史和引用信息，构造模型答疑所需上下文。
     StringBuilder text = new StringBuilder();
-    for (ObjectNode m : db.list("qa_messages", c.user()))
-      if (m.path("conversationId").asText().equals(c.path("id"))) {
-        text.append(m.path("role").asText())
-            .append(": ")
-            .append(m.path("inputText").asText())
-            .append('\n');
-        if (!m.path("guidance").isNull()) text.append(m.path("guidance")).append('\n');
-      }
+    for (ObjectNode m : conversationMessages(c)) {
+      text.append(m.path("role").asText())
+          .append(": ")
+          .append(m.path("inputText").asText())
+          .append('\n');
+      if (!m.path("guidance").isNull()) text.append(m.path("guidance")).append('\n');
+    }
     return text.substring(Math.max(0, text.length() - 24000));
+  }
+
+  /** 读取当前会话的消息，并按稳定的业务顺序返回。 */
+  private List<ObjectNode> conversationMessages(DomainContext c) {
+    return db.list("qa_messages", c.user()).stream()
+        .filter(m -> m.path("conversationId").asText().equals(c.path("id")))
+        .sorted(MESSAGE_ORDER)
+        .toList();
+  }
+
+  /** 解析消息创建时间；历史脏数据无法解析时视为最早，保证排序不抛异常。 */
+  private static Instant createdAt(ObjectNode message) {
+    try {
+      return Instant.parse(message.path("createdAt").asText(""));
+    } catch (DateTimeParseException error) {
+      return Instant.EPOCH;
+    }
   }
 }

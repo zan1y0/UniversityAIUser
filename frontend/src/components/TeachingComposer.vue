@@ -21,7 +21,7 @@ const description = ref('');
 const assignment = ref('');
 const files = ref<File[]>([]);
 const deadline = ref('');
-const requiresSubmission = ref(false);
+const requiresSubmission = ref(true);
 const picked = ref<string[]>([]);
 const busy = ref(false);
 const error = ref('');
@@ -113,7 +113,7 @@ async function publish() {
     assignment.value = '';
     files.value = [];
     deadline.value = '';
-    requiresSubmission.value = false;
+    requiresSubmission.value = true;
     picked.value = [];
     recipients.value = [];
     emit('published', result.assignedCount);
@@ -219,6 +219,7 @@ async function publish() {
       <input v-model="requiresSubmission" type="checkbox" :disabled="busy" />
       要求提交作业并评分
     </label>
+    <p class="muted small">勾选后学生可在线作答、上传文件或照片；取消勾选后学生只需标记完成。</p>
     <p v-if="error" class="dl-error" role="alert">{{ error }}</p>
     <button class="btn" type="submit" :disabled="busy">
       {{ busy ? '正在发布…' : '发布任务' }}

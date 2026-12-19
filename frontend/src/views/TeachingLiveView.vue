@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import WorkspacePanels from '../components/WorkspacePanels.vue';
 import TeachingComposer from '../components/TeachingComposer.vue';
@@ -162,7 +162,7 @@ const groups = computed(() => {
 const submittedOfGroup = (items: TeachingTask[]) =>
   items.filter((task) => task.status === 'submitted' || task.status === 'graded').length;
 
-const linkedTask = computed(() => (typeof route.query.task === 'string' ? route.query.task : ''));
+const linkedTask = computed(() => String(route.query.taskId ?? route.query.task ?? ''));
 
 function formatTime(value: string) {
   return new Date(value).toLocaleString('zh-CN');
@@ -382,6 +382,8 @@ async function locateLinkedTask() {
   await nextTick();
   document.getElementById(`teaching-task-${linkedTask.value}`)?.scrollIntoView({ block: 'center' });
 }
+
+watch(linkedTask, () => void locateLinkedTask());
 
 onMounted(async () => {
   tab.value = isTeacher.value ? 'publish' : 'tasks';

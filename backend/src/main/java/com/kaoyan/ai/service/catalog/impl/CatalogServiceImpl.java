@@ -344,8 +344,20 @@ public class CatalogServiceImpl implements CatalogService {
       case "op024" -> db.get("evaluations", c.path("id"), c.user());
       case "op025" -> {
         String key = c.q("subject") + ":" + c.q("examType") + ":" + c.q("year");
-        ObjectNode tree = cachedPublicGet("knowledge_trees", key).deepCopy();
-        tree.set("nodes", subject(tree.path("subjectId").asText()).path("nodes"));
+        ObjectNode tree = db.find("knowledge_trees", key, "public").orElseGet(() ->
+            records("knowledge_trees").stream()
+                .filter(t -> t.path("examType").asText().equals(c.q("examType"))
+                    && t.path("year").asInt() == c.query().path("year").asInt()
+                    && (t.path("category").asText().equals(c.q("subject"))
+                        || (c.q("subject").equals("politics") && t.path("category").asText().equals("public")
+                            && t.path("subjectId").asText().equals("30000000-0000-4000-8000-000000000003"))))
+                .findFirst().orElseThrow(ApiException::missing)).deepCopy();
+        if (!tree.has("sources")) tree.set("sources", arr());
+        if (tree.path("category").asText().equals("public")) {
+          for (JsonNode node : tree.path("nodes")) {
+            ((ObjectNode) node).put("depth", Math.max(0, node.path("depth").asInt() - 1));
+          }
+        }
         yield publicTree(tree);
       }
       case "op027" -> {
@@ -406,7 +418,9 @@ public class CatalogServiceImpl implements CatalogService {
                     .filter(
                         x ->
                             x.path("paper").path("subject").asText().equals(c.q("subject"))
-                                && x.path("paper").path("examType").asText().equals(c.q("examType")))
+                                && (x.path("paper").path("examType").asText().equals(c.q("examType"))
+                                    || (c.q("examType").equals("自编模拟卷")
+                                        && x.path("paper").path("title").asText().startsWith("本地联调练习卷"))))
                     .map(x -> (ObjectNode) x.path("paper"))
                     .filter(x -> !q.has("year") || x.path("year").asInt() == q.path("year").asInt())
                     .toList(),

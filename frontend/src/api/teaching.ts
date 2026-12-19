@@ -1,4 +1,5 @@
 import { execute } from './contract';
+import { ApiError } from './errors';
 import type { TeachingBatchInput, TeachingClassTaskInput, TeachingTaskInput } from './generated';
 
 export const teaching = {
@@ -11,6 +12,18 @@ export const teaching = {
   connect: (id: string) => execute('op093', { path: { id } }),
   disconnect: (id: string) => execute('op094', { path: { id } }),
   studentTasks: () => execute('op095', {}),
+  async studentTask(id: string) {
+    try {
+      return await execute('teachingTaskDetail', { path: { id } });
+    } catch (failure) {
+      if (!(failure instanceof ApiError) || failure.status !== 404) throw failure;
+      // 兼容尚未重启的旧后端。只读取登录学生本人有权访问的任务列表。
+      const { items } = await execute('op095', {});
+      const task = items.find((item) => item.id === id);
+      if (!task) throw failure;
+      return task;
+    }
+  },
   complete: (id: string, version: number) => execute('op096', { path: { id }, body: { version } }),
   teacherClasses: () => execute('op101', {}),
   createClass: (name: string, code: string) => execute('op102', { body: { name, code } }),

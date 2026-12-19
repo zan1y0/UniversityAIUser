@@ -175,6 +175,7 @@ const router = createRouter({
     },
     { path: '/teacher', component: () => import('../views/TeachingLiveView.vue') },
     { path: '/teaching', component: () => import('../views/TeachingLiveView.vue') },
+    { path: '/teaching/tasks/:id', component: () => import('../views/TeachingTaskDetailView.vue'), meta: { title: '任务详情' } },
     { path: '/dashboard', component: () => import('../views/DashboardLiveView.vue') },
     { path: '/companion', component: () => import('../views/CompanionLiveView.vue') },
     { path: '/schools', component: () => import('../views/SchoolsLiveView.vue') },
@@ -259,6 +260,10 @@ router.beforeEach(async (to) => {
     return { path: '/login', query: { redirect: to.fullPath } };
   if (app.user && !allowedRolePath(app.user, to.path))
     return to.path === '/admin' ? '/forbidden' : roleHome(app.user);
+  if (to.path === '/teaching' && app.user?.activeRole === 'STUDENT') {
+    const id = to.query.taskId ?? to.query.task;
+    if (typeof id === 'string' && id) return { path: '/teaching/tasks/' + encodeURIComponent(id), replace: true };
+  }
   if (app.user?.activeRole === 'STUDENT') {
     try {
       await app.restoreTargetProgram();

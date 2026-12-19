@@ -77,13 +77,25 @@ async function loadSubjects() {
   }
 }
 
+// 服务端按时间排序时会遇到 MySQL 秒级时间戳并列；这里按上下文轮次再兜底排序，
+// 保证同一轮的“提问”一定排在“回复”之前，旧接口缓存或历史数据也不会显示错位。
+function sortMessages(items: QaMessage[]): QaMessage[] {
+  return [...items].sort(
+    (a, b) =>
+      a.contextVersion - b.contextVersion ||
+      (a.role === b.role ? 0 : a.role === 'user' ? -1 : 1) ||
+      a.createdAt.localeCompare(b.createdAt) ||
+      a.id.localeCompare(b.id),
+  );
+}
+
 async function loadMessages() {
   if (!conversation.value) return;
   const page = await execute('op040', {
     path: { id: conversation.value.id },
     query: { page: 1, pageSize: 50 },
   });
-  messages.value = page.items;
+  messages.value = sortMessages(page.items);
   await nextTick();
   scrollDown();
 }
@@ -394,8 +406,9 @@ onBeforeUnmount(() => {
 .chat {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 520px;
+  flex: 0 0 auto;
+  /* 固定对话面板高度：消息再多也只滚动消息区，输入框与底部提示始终可见。 */
+  height: clamp(460px, calc(100vh - 300px), 720px);
   padding: 0;
   overflow: hidden;
 }
@@ -430,9 +443,12 @@ onBeforeUnmount(() => {
   margin-left: auto;
 }
 .messages {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   height: auto;
   padding: 16px 20px 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   scroll-behavior: smooth;
 }
 .welcome {

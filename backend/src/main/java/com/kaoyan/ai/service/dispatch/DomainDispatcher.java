@@ -120,7 +120,11 @@ public class DomainDispatcher {
    */
   public JsonNode execute(String op, DomainContext c) { // 根据操作标识分派本领域请求，校验相应输入和资源状态后返回对应业务结果。
     if (op.equals("schoolOptions")) return catalog.execute(op, c);
-    if (ASYNC.contains(op)) return enqueue(op, c);
+    if (ASYNC.contains(op)) {
+      if (rejectUnconfiguredModelJobs && Set.of("op014", "op026", "op028", "op029", "op030",
+          "op033", "op035", "op038", "op039", "op066", "op067", "op069").contains(op)) model.ready();
+      return enqueue(op, c);
+    }
     int n = Integer.parseInt(op.substring(2));
     if (n == 4) return profiles.get(c.user());
     if (n == 5) return profiles.update(c);
@@ -155,6 +159,9 @@ public class DomainDispatcher {
     if (n >= 75 && n <= 81) return news.execute(op, c);
     throw new IllegalArgumentException(op);
   }
+
+  @org.springframework.beans.factory.annotation.Value("${app.reject-unconfigured-model-jobs:false}")
+  private boolean rejectUnconfiguredModelJobs;
 
   /**
    * 按操作及资源创建后台模型任务，把需要异步执行的输入交给任务服务持久化。

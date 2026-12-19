@@ -27,10 +27,9 @@ function New-LocalPassword {
 
 if (!(Get-Command docker -ErrorAction SilentlyContinue)) { throw 'Install and start Docker Desktop first.' }
 Invoke-Docker info --format '{{.ServerVersion}} ({{.OSType}}/{{.Architecture}})'
-if ($WebPort -eq $MailPort) { throw 'The web and mail ports must be different.' }
-
 $runtimeFile = Join-Path $PSScriptRoot ("runtime-$Project.env")
 if (!(Test-Path -LiteralPath $runtimeFile)) {
+    if ($WebPort -eq $MailPort) { throw 'The web and mail ports must be different.' }
     @(
         "WEB_PORT=$WebPort"
         "MAIL_PORT=$MailPort"
@@ -40,16 +39,30 @@ if (!(Test-Path -LiteralPath $runtimeFile)) {
         "APP_JWT_SECRET=$(New-RandomBase64)"
         "APP_EMAIL_CODE_SECRET=$(New-RandomBase64)"
         "APP_SEARCH_CURSOR_SECRET=$(New-RandomBase64)"
+        "APP_CRYPTO_DB_KEY=$(New-RandomBase64)"
         "DEMO_PASSWORD=$(New-LocalPassword)"
         "ADMIN_PASSWORD=$(New-LocalPassword)"
     ) | Set-Content -LiteralPath $runtimeFile -Encoding ASCII
 }
 
 $settings = Get-Content -LiteralPath $runtimeFile -Raw | ConvertFrom-StringData
+$effectiveWebPort = if ($PSBoundParameters.ContainsKey('WebPort')) { $WebPort } else { [int]$settings.WEB_PORT }
+$effectiveMailPort = if ($PSBoundParameters.ContainsKey('MailPort')) { $MailPort } else { [int]$settings.MAIL_PORT }
+if ($effectiveWebPort -eq $effectiveMailPort) { throw 'The web and mail ports must be different.' }
+if ($effectiveWebPort -ne [int]$settings.WEB_PORT -or $effectiveMailPort -ne [int]$settings.MAIL_PORT) {
+    $runtimeLines = Get-Content -LiteralPath $runtimeFile
+    $runtimeLines -replace '^WEB_PORT=.*$', "WEB_PORT=$effectiveWebPort" -replace '^MAIL_PORT=.*$', "MAIL_PORT=$effectiveMailPort" |
+        Set-Content -LiteralPath $runtimeFile -Encoding ASCII
+    $settings = Get-Content -LiteralPath $runtimeFile -Raw | ConvertFrom-StringData
+}
 $compose = @('compose','--project-name',$Project,'--env-file',$runtimeFile)
 $smtpFile = Join-Path $PSScriptRoot '.env.smtp'
 if (Test-Path -LiteralPath $smtpFile) {
     $compose += @('--env-file',$smtpFile)
+}
+$aiFile = Join-Path $PSScriptRoot '.env.ai'
+if (Test-Path -LiteralPath $aiFile) {
+    $compose += @('--env-file',$aiFile)
 }
 $compose += @('-f','compose.yml','-f','compose.learning.yml')
 
@@ -57,6 +70,10 @@ $compose += @('-f','compose.yml','-f','compose.learning.yml')
 $configJson = Invoke-Docker @compose config --format json
 $mailSettings = ($configJson | Out-String | ConvertFrom-Json).services.'backend-a'.environment
 $realMail = $mailSettings.APP_SMTP_HOST -ne 'mailpit'
+$realAi = $mailSettings.AI_LLM_BASE_URL -and $mailSettings.AI_LLM_MODEL -and $mailSettings.AI_LLM_API_KEY
+if ((Test-Path -LiteralPath $aiFile) -and (!$realAi -or $mailSettings.AI_LLM_API_KEY -eq 'replace-with-api-key' -or $mailSettings.AI_LLM_BASE_URL -match '^https?://api\.example\.com')) {
+    throw 'Incomplete AI configuration. Fill .env.ai with the actual provider URL, model and API key.'
+}
 if (Test-Path -LiteralPath $smtpFile) {
     if (!$realMail -or $mailSettings.APP_SMTP_HOST -eq 'smtp.example.com' -or
         !$mailSettings.APP_SMTP_USERNAME -or !$mailSettings.APP_SMTP_PASSWORD -or
@@ -107,12 +124,14 @@ $site = "http://127.0.0.1:$($settings.WEB_PORT)"
 $mail = "http://127.0.0.1:$($settings.MAIL_PORT)"
 $null = Invoke-WebRequest -UseBasicParsing -Uri "$site/api/v1/session/csrf" -TimeoutSec 10
 Write-Host "Web: $site"
+if ($realAi) { Write-Host 'AI: model service is configured.' } else { Write-Host 'AI: model service is not configured. Configure .env.ai to use model-dependent features.' }
 if ($realMail) {
     Write-Host 'Mail: real SMTP. Check the actual recipient inbox (and spam folder).'
 } else {
     Write-Host "Local mailbox: $mail"
 }
 Write-Host "Student: student@example.test   Password: $($settings.DEMO_PASSWORD)"
+Write-Host "Teacher: teacher@example.test   Password: $($settings.DEMO_PASSWORD)"
 Write-Host "Administrator: $($mailSettings.BOOTSTRAP_ADMIN_EMAIL)   Password: $($settings.ADMIN_PASSWORD)"
 Write-Host 'Open the administrator invitation email to activate the administrator.'
 if (!$NoBrowser) { Start-Process $site }

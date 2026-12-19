@@ -3,7 +3,7 @@
 #   ZooKeeper 3.9（Flink 高可用元数据与 leader 选举）
 #   Kafka 4.3.1（单节点 KRaft，3 天 retention）
 #   Flink 1.20.0 + flink-connector-kafka 3.4.0-1.20（作业 jar 内已打包）
-# Windows Docker Desktop：宿主机地址 127.0.0.1:19092；容器内地址 kafka:9092。
+# 交付环境仅使用容器内地址 kafka:9092，不向宿主机发布 Kafka 端口。
 # 容器异常退出或 Docker 重启后自动恢复；Flink 作业通过 ZooKeeper HA 恢复，
 # 首次启动或作业缺失时由 job-submit 自动提交作业。
 x-flink-common: &flink-common

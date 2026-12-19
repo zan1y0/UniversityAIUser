@@ -43,12 +43,11 @@ const app = useAppStore();
 const study = useStudyStore();
 const speech = useSpeech();
 
-const thisYear = new Date().getFullYear();
-const years = [thisYear, thisYear - 1, thisYear - 2];
-
 const subject = ref<ApiSubject>('math');
-const examType = ref('考研大纲');
-const year = ref(thisYear);
+const examTypes: Record<ApiSubject, string> = { math: 'math1', english: 'english', politics: 'politics' };
+const year = ref(2027);
+const examType = computed(() => subject.value === 'politics' && year.value === 2026 ? '公共课' : examTypes[subject.value]);
+const years = computed(() => subject.value === 'politics' ? [2027, 2026] : [2027]);
 const nodes = ref<KnowledgeNode[]>([]);
 const points = ref<ExamPointItem[]>([]);
 const pointType = ref<(typeof pointTypes)[number]['value']>('highFrequency');
@@ -134,7 +133,7 @@ async function load() {
     const tree = await execute('op025', {
       query: {
         subject: subject.value,
-        examType: examType.value.trim() || '考研大纲',
+        examType: examType.value,
         year: Number(year.value),
       },
     });
@@ -150,6 +149,11 @@ async function load() {
   } finally {
     busy.value = false;
   }
+}
+
+function changeSubject() {
+  if (!years.value.includes(year.value)) year.value = 2027;
+  void load();
 }
 
 function choose(node: KnowledgeNode) {
@@ -242,18 +246,13 @@ onMounted(load);
         <h2>课程单元</h2>
         <span class="card-hint">共 {{ nodes.length }} 个知识点 · {{ pointTotal }} 条考点</span>
         <div class="top-filters">
-          <select v-model="subject" class="subject-select" aria-label="科目" @change="load">
+          <select v-model="subject" class="subject-select" aria-label="科目" @change="changeSubject">
             <option v-for="s in subjects" :key="s.value" :value="s.value">{{ s.label }}</option>
           </select>
           <select v-model.number="year" class="subject-select" aria-label="招生年份" @change="load">
             <option v-for="y in years" :key="y" :value="y">{{ y }}</option>
           </select>
-          <input
-            v-model="examType"
-            class="mini-input"
-            aria-label="大纲版本"
-            placeholder="考研大纲"
-          />
+          <span class="mini-input" aria-label="大纲版本">{{ examType }}</span>
           <button class="text-btn" :disabled="busy" @click="load">刷新</button>
         </div>
       </div>

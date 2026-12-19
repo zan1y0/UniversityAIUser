@@ -340,11 +340,11 @@ async function removeFriend() {
 }
 async function openTask(notice: TeachingNotice) {
   await action(async () => {
-    if (!notice.read) await messagesApi.readNotice(notice.id);
     await router.push({
-      path: app.user?.activeRole === 'TEACHER' ? '/teacher' : '/teaching',
-      query: { taskId: notice.taskId },
+      path: app.user?.activeRole === 'TEACHER' ? '/teacher' : '/teaching/tasks/' + encodeURIComponent(notice.taskId),
+      query: app.user?.activeRole === 'TEACHER' ? { taskId: notice.taskId } : {},
     });
+    if (!notice.read) await messagesApi.readNotice(notice.id);
   });
 }
 function visible() {

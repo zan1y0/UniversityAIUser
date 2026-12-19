@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearCsrf, request, unwrapResult } from '../../src/api/client';
 import { execute } from '../../src/api/contract';
+import { teaching } from '../../src/api/teaching';
 import { schemaIssues, schemas, operations } from '../../src/api/schema';
 import { sessionValue, saveSessionValue } from '../../src/domain/session-storage';
 const uuid = '11111111-1111-4111-8111-111111111111';
@@ -14,8 +15,8 @@ afterEach(() => {
   clearCsrf();
 });
 describe('正式接口契约边界', () => {
-  it('覆盖189个接口与11个业务模块，包含全局搜索、推荐、题目偏好、行为采集、教学附件、分片上传及传输加密握手', () => {
-    expect(Object.keys(operations)).toHaveLength(189);
+  it('覆盖191个接口与11个业务模块，包含全局搜索、推荐、题目偏好、行为采集、教学附件、分片上传及传输加密握手', () => {
+    expect(Object.keys(operations)).toHaveLength(191);
     expect(operations.securityHandshake?.path).toBe('/api/v1/security/handshake');
     expect(operations.securityHandshake?.method).toBe('GET');
     expect(schemas.SecurityHandshake).toBeTruthy();
@@ -25,6 +26,7 @@ describe('正式接口契约边界', () => {
     expect(operations.op911?.path).toBe('/api/v1/files/uploads/{uploadId}/complete');
     expect(operations.op144?.path).toBe('/api/v1/practice/recommendations');
     expect(operations.op907?.path).toBe('/api/v1/teaching/tasks/{id}/attachments/{attachmentId}');
+    expect(operations.teachingTaskDetail?.path).toBe('/api/v1/teaching/tasks/{id}');
     expect(operations.questionPreferencesGet?.method).toBe('GET');
     expect(operations.questionPreferencesPut?.method).toBe('PUT');
     expect(operations.op142?.path).toBe('/api/v1/practice/wrong-items/{id}');
@@ -43,6 +45,30 @@ describe('正式接口契约边界', () => {
       ).size,
     ).toBe(11);
     expect(Object.values(operations).every((o) => o.path.startsWith('/api/v1/'))).toBe(true);
+  });
+  it('旧版教学接口返回404时从本人任务列表读取相同ID', async () => {
+    const task = {
+      id: uuid, teacherId: uuid, studentId: uuid, title: '作业', description: '在线作答',
+      deadline: '2026-12-20T08:00:00Z', createdAt: '2026-12-19T08:00:00Z',
+      status: 'pending', version: 1, completedAt: null, requiresSubmission: true,
+    };
+    const missing = new Response(JSON.stringify({ code: 'NOT_FOUND', message: '路由不存在' }), { status: 404 });
+    const fetchMock = vi.fn().mockResolvedValueOnce(missing).mockResolvedValueOnce(ok({ items: [task] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(teaching.studentTask(uuid)).resolves.toMatchObject({ id: uuid, requiresSubmission: true });
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      '/api/v1/teaching/tasks/' + uuid, '/api/v1/teaching/tasks',
+    ]);
+  });
+  it('详情404且本人列表没有该任务时保留404，权限拒绝不降级', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'NOT_FOUND', message: '未找到' }), { status: 404 }))
+      .mockResolvedValueOnce(ok({ items: [] }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'DENIED', message: '无权限' }), { status: 403 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(teaching.studentTask(uuid)).rejects.toMatchObject({ status: 404 });
+    await expect(teaching.studentTask(uuid)).rejects.toMatchObject({ status: 403 });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
   it('未知字段、越界概率与无效日期被拒绝', () => {
     expect(

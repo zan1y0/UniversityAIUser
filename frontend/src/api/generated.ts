@@ -617,4 +617,5 @@ export interface Operations {
   op912: { input: { path: { "uploadId": string } }; output: undefined };
   op911: { input: { path: { "uploadId": string } }; output: ChunkedFile };
   securityHandshake: { input: {  }; output: SecurityHandshake };
+  teachingTaskDetail: { input: { path: { "id": string } }; output: TeachingTask };
 }

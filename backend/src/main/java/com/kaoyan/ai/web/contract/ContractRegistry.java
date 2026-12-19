@@ -27,6 +27,7 @@ public class ContractRegistry {
   private final Map<String, JsonSchema> compiled = new java.util.concurrent.ConcurrentHashMap<>();
   private final JsonSchemaFactory factory =
       JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
+  private static final String COMPONENT_REF = "#/components/schemas/";
 
   /**
    * 创建ContractRegistry实例，完成默认初始化；工具类的私有构造用于限制外部实例化。
@@ -109,15 +110,13 @@ public class ContractRegistry {
     return compiled.computeIfAbsent(
         schema.toString(),
         key -> {
-          ObjectNode root =
-              obj(
-                  "$schema",
-                  "https://json-schema.org/draft/2020-12/schema",
-                  "$defs",
-                  document.path("components").path("schemas"));
-          schema.fields().forEachRemaining(e -> root.set(e.getKey(), e.getValue()));
-          JsonNode standard = parse(root.toString().replace("#/components/schemas/", "#/$defs/"));
-          removeOpenApiAnnotations(standard);
+          ObjectNode definitions = obj();
+          ObjectNode standard = obj("$schema", "https://json-schema.org/draft/2020-12/schema");
+          standard.set("$defs", definitions);
+          schema.fields().forEachRemaining(e -> standard.set(e.getKey(), e.getValue().deepCopy()));
+          // An operation only needs the reachable component schemas. Including every model
+          // in every compiled validator retains hundreds of unrelated definitions per request.
+          normalizeSchema(standard, definitions, new HashSet<>());
           SchemaValidatorsConfig cfg = new SchemaValidatorsConfig();
           cfg.setFormatAssertionsEnabled(true);
           return factory.getSchema(standard, cfg);
@@ -129,11 +128,26 @@ public class ContractRegistry {
    *
    * @param n 待规范化的 JSON 节点
    */
-  private void removeOpenApiAnnotations(JsonNode n) { // 递归移除不属于实际数据约束的 OpenAPI 注解，准备校验或模型调用使用的 Schema。
+  private void normalizeSchema(JsonNode n, ObjectNode definitions, Set<String> visited) {
     if (n.isObject()) {
-      ((ObjectNode) n).remove("discriminator");
-      n.forEach(this::removeOpenApiAnnotations);
-    } else if (n.isArray()) n.forEach(this::removeOpenApiAnnotations);
+      ObjectNode object = (ObjectNode) n;
+      object.remove("discriminator");
+      String reference = object.path("$ref").asText();
+      if (reference.startsWith(COMPONENT_REF)) {
+        String name = reference.substring(COMPONENT_REF.length());
+        object.put("$ref", "#/$defs/" + name);
+        if (visited.add(name)) {
+          JsonNode component = document.at(reference.substring(1));
+          if (component.isMissingNode()) throw new IllegalStateException("Unknown schema: " + reference);
+          JsonNode copy = component.deepCopy();
+          definitions.set(name, copy);
+          normalizeSchema(copy, definitions, visited);
+        }
+      }
+      object.fields().forEachRemaining(e -> {
+        if (e.getValue() != definitions) normalizeSchema(e.getValue(), definitions, visited);
+      });
+    } else if (n.isArray()) n.forEach(item -> normalizeSchema(item, definitions, visited));
   }
 
   /**

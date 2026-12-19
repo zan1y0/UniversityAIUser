@@ -15,6 +15,7 @@ import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>主要协作依赖：{@code RecordRepository db}；{@code UserAccountRepository accounts}；{@code com.kaoyan.ai.mapper.auth.IdentityMapper identities}。</p>
  */
 @Component
+@Order(100)
 public class LocalDataInitializer implements ApplicationRunner {
   public static final String USER = "10000000-0000-4000-8000-000000000001";
   public static final String SECOND = "10000000-0000-4000-8000-000000000002";
@@ -161,20 +163,20 @@ public class LocalDataInitializer implements ApplicationRunner {
       for (int number = 0; number < 3; number++) {
         String qid = String.format("50000000-0000-4000-8000-%012d", i * 10 + number + 1),
             vid = String.format("51000000-0000-4000-8000-%012d", i * 10 + number + 1);
-        String stem =
-            i == 0
-                ? "【本地练习样例】函数 f(x)=x² 在 x=1 处的导数是多少？"
-                : i == 1
-                    ? "【本地练习样例】单词 consistent 表示什么？"
-                    : i == 2 ? "【本地练习样例】理论学习应重视哪一种方法？" : "【本地练习样例】顺序表按下标访问的时间复杂度是什么？";
-        String[] opts =
-            i == 0
-                ? new String[] {"1", "2", "3", "4"}
-                : i == 1
-                    ? new String[] {"随机的", "一致的", "临时的", "相反的"}
-                    : i == 2
-                        ? new String[] {"孤立记忆", "理论联系实际", "只背答案", "忽略概念"}
-                        : new String[] {"O(n)", "O(1)", "O(log n)", "O(n²)"};
+        String[][] stems = {
+          {"函数 f(x)=x² 在 x=1 处的导数是多少？", "函数 f(x)=x³ 在 x=2 处的导数是多少？", "函数 f(x)=2x+3 的导数是多少？"},
+          {"单词 consistent 表示什么？", "单词 significant 表示什么？", "单词 approach 的常见名词含义是什么？"},
+          {"理论学习应重视哪一种方法？", "认识的基础是什么？", "社会意识与社会存在的关系是什么？"},
+          {"顺序表按下标访问的时间复杂度是什么？", "栈的基本访问规则是什么？", "二分查找需要什么前提？"}
+        };
+        String[][][] choices = {
+          {{"1", "2", "3", "4"}, {"6", "12", "8", "4"}, {"3", "2", "0", "5"}},
+          {{"随机的", "一致的", "临时的", "相反的"}, {"模糊的", "重要的", "罕见的", "微小的"}, {"结果", "方法", "距离", "障碍"}},
+          {{"孤立记忆", "理论联系实际", "只背答案", "忽略概念"}, {"直觉", "实践", "幻想", "命令"}, {"社会意识决定社会存在", "社会存在决定社会意识", "二者没有联系", "二者完全相同"}},
+          {{"O(n)", "O(1)", "O(log n)", "O(n²)"}, {"先进先出", "后进先出", "随机访问", "按值排序"}, {"元素互不相同", "序列有序", "长度为偶数", "元素全为正数"}}
+        };
+        String stem = "【本地自编练习】" + stems[i][number];
+        String[] opts = choices[i][number];
         ArrayNode options = arr();
         for (int k = 0; k < 4; k++)
           options.add(obj("id", String.valueOf((char) ('A' + k)), "text", opts[k]));
@@ -209,7 +211,8 @@ public class LocalDataInitializer implements ApplicationRunner {
                 "title",
                 names[i] + "：样例讲解",
                 "summary",
-                i == 0 ? "使用幂函数求导法则，f'(x)=2x。" : "结合概念定义判断选项，并梳理常见误区。",
+                i == 0 ? List.of("幂函数求导后代入 x=1，得到 2。", "幂函数求导后代入 x=2，得到 12。", "一次函数的导数是一次项系数 2。").get(number)
+                    : "结合概念定义判断，正确答案为 " + opts[1] + "。",
                 "steps",
                 arr("先识别题目考查的知识点。", "根据定义与条件逐项检查。"),
                 "hints",

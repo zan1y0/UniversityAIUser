@@ -322,6 +322,7 @@ test('学生可授权老师、提交作业并完成任务，不能进入老师�
     }
     if (path.endsWith('/teaching/classes')) return ok({ items: [] });
     if (path.endsWith('/teaching/tasks')) return ok({ items: list() });
+    if (method === 'GET' && /\/teaching\/tasks\/[^/]+$/.test(path)) return ok(list().find(item => path.endsWith(item.id)));
     if (path.endsWith('/submission')) {
       submitVersions.push(body().version);
       submitted = true;
@@ -346,14 +347,21 @@ test('学生可授权老师、提交作业并完成任务，不能进入老师�
   await page.getByRole('tab', { name: '我的任务' }).click();
   await expect(page.getByRole('heading', { name: '英语专项练习' })).toBeVisible();
   await page.getByRole('button', { name: '提交作业' }).click();
-  await page.getByLabel('作业内容').fill('阅读训练已完成');
-  await page.getByRole('button', { name: '确认提交' }).click();
+  await expect(page).toHaveURL(new RegExp('/teaching/tasks/' + taskId));
+  await page.getByLabel('文字回答').fill('阅读训练已完成');
+  await page.reload();
+  await expect(page.getByLabel('文字回答')).toHaveValue('阅读训练已完成');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: '提交作业' }).click();
   await expect.poll(() => submitVersions.length).toBe(1);
   expect(submitVersions[0]).toBe(1);
-  await expect(page.getByText('待批改')).toBeVisible();
-
+  await expect(page.getByText('等待老师批改', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: '返回任务列表', exact: true }).last().click();
+  await page.getByRole('button', { name: '查看并完成' }).click();
+  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: '标记完成' }).click();
   await expect(page.getByText('已完成', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: '返回任务列表', exact: true }).last().click();
 
   await page.getByRole('tab', { name: '老师与班级' }).click();
   await page.getByRole('button', { name: '撤销授权' }).click();

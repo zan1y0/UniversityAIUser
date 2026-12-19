@@ -1173,6 +1173,53 @@ class BackendContractTests {
   }
 
   /**
+   * 验证同一轮提问与回复的数据库时间戳并列时仍按“先问后答”返回，避免由随机 ID 决定显示顺序。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
+  @Test
+  @Order(18)
+  void qaMessagesKeepQuestionBeforeAnswerWhenCreatedAtTies() throws Exception {
+    Client c = login("student");
+    String cid = write(c, "/qa/conversations", obj("subjectId", MATH), 201).path("id").asText();
+    String createdAt = "2026-01-01T00:00:00Z";
+    // 让 assistant 的数据库 ID 排在 user 之前，模拟旧 SQL 在同一秒内按 ID 打乱顺序时的最坏情况。
+    String userId = "f" + id().substring(1);
+    String assistantId = "0" + id().substring(1);
+    db.create(
+        "qa_messages",
+        userId,
+        USER,
+        obj(
+            "id", userId, "conversationId", cid, "role", "user", "inputText", "先问",
+            "status", "completed", "guidance", null, "contextVersion", 1, "version", 1,
+            "createdAt", createdAt));
+    db.create(
+        "qa_messages",
+        assistantId,
+        USER,
+        obj(
+            "id", assistantId, "conversationId", cid, "role", "assistant", "inputText", "先问",
+            "status", "completed", "guidance", null, "contextVersion", 1, "version", 1,
+            "createdAt", createdAt));
+    verificationJdbc.update(
+        "UPDATE qa_messages SET created_at = CURRENT_TIMESTAMP WHERE id IN (?, ?)",
+        userId,
+        assistantId);
+    JsonNode page =
+        call(
+            c,
+            "GET",
+            "/qa/conversations/" + cid + "/messages?page=1&pageSize=50",
+            null,
+            null,
+            200);
+    assertEquals(2, page.path("items").size(), page.toString());
+    assertEquals("user", page.path("items").get(0).path("role").asText(), "同一秒内必须先返回提问：" + page);
+    assertEquals("assistant", page.path("items").get(1).path("role").asText(), page.toString());
+  }
+
+  /**
    * 验证面试流程可推进，评分服务不可用时返回明确状态。
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出

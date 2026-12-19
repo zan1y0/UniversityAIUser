@@ -202,6 +202,12 @@ public class TeachingController {
   public ResponseEntity<?> studentTasks(HttpServletRequest r) { // 学生查询自己的任务。
     String user=validate("op095",null,Map.of(),r);return result("op095",teaching.studentTasks(user),r);
   }
+  @GetMapping("/api/v1/teaching/tasks/{id}")
+  public ResponseEntity<?> studentTask(@PathVariable String id, HttpServletRequest r) {
+    String user = validate("teachingTaskDetail", null, Map.of("id", id), r);
+    return result("teachingTaskDetail", teaching.studentTask(user, id), r);
+  }
+
   /**
    * 学生完成自己的任务；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code PATCH /api/v1/teaching/tasks/{id}/complete}；操作标识：{@code op096}。</p>
