@@ -37,6 +37,12 @@ export const useGlobalSearchStore = defineStore('global-search', () => {
     error.value = '';
     scrollTop.value = 0;
   }
+/*- 搜索全部：types 传空数组。
+  - 搜索专业：types 传 ["MAJOR"]。
+  - 第一次搜索：游标传 null。
+  - 加载更多：传上一批返回的 nextCursor。
+  - signal 用于取消旧请求，避免旧结果覆盖新结果
+  */
   async function load(keyword: string, type: BizType | 'ALL', more = false, force = false) {
     const key = `${owner}:${keyword}:${type}`;
     if (!force && !more && ready.value && signature.value === key) return;

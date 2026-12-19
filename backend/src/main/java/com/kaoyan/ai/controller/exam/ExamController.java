@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 /**
  * 模拟考试的 HTTP 接口入口，将请求参数交给 ApiExecutor，按 OpenAPI 操作组织业务调用及统一响应。
  * <p>职责边界：接收和绑定 HTTP 参数，读取当前请求身份并调用业务服务；数据持久化和核心业务规则由下层服务处理。</p>
- * <p>接口范围：{@code GET /api/v1/mock-exams/papers}；{@code POST /api/v1/mock-exams/sessions}；{@code GET /api/v1/mock-exams/sessions/{id}}；{@code PUT /api/v1/mock-exams/sessions/{id}/answers/{qid}}；{@code POST /api/v1/mock-exams/sessions/{id}/submit}；{@code GET /api/v1/mock-exams/sessions/{id}/result}；{@code GET /api/v1/mock-exams/papers/{id}/ranking}；{@code POST /api/v1/mock-exams/estimates}。</p>
+ * <p>接口范围：{@code GET /api/v1/mock-exams/papers}；{@code POST /api/v1/mock-exams/sessions}；{@code GET /api/v1/mock-exams/sessions/{id}}；{@code PUT /api/v1/mock-exams/sessions/{id}/answers/{qid}}；{@code POST /api/v1/mock-exams/sessions/{id}/submit}；{@code GET /api/v1/mock-exams/sessions/{id}/result}；{@code GET /api/v1/mock-exams/papers/{id}/ranking}；{@code POST /api/v1/mock-exams/estimates}；{@code GET /api/v1/mock-exams/papers/{id}/attempts}。</p>
  * <p>主要协作依赖：{@code ApiExecutor api}；{@code FileService files}；{@code EventService events}。</p>
  */
 @RestController
@@ -199,5 +199,25 @@ public class ExamController {
       @RequestBody(required = false) JsonNode body,
       HttpServletRequest request) { // 考前估分与冲刺策略。
     return api.execute("op064", paths, body, request);
+  }
+
+  /**
+   * 分页查询本人本试卷的历史作答记录；由统一执行器完成契约校验、业务调用及响应封装。
+   * <p>HTTP 接口：{@code GET /api/v1/mock-exams/papers/{id}/attempts}；操作标识：{@code op148}。</p>
+   * <p>契约说明：仅返回当前用户已交卷且已写入成绩记录的尝试，按交卷时间倒序。</p>
+   * <p>请求参数：path id（必填）；query paperVersionId（必填）；query page（可选）；query pageSize（可选）。</p>
+   * <p>响应约定：200 查询历史作答记录成功。</p>
+   *
+   * @param paths 接口路径参数集合
+   * @param body 请求正文或待写入的业务 JSON
+   * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
+   * @return 包含 HTTP 状态、响应头及约定正文的接口响应
+   */
+  @GetMapping("/api/v1/mock-exams/papers/{id}/attempts")
+  public ResponseEntity<?> op148(
+      @PathVariable Map<String, String> paths,
+      @RequestBody(required = false) JsonNode body,
+      HttpServletRequest request) { // 分页查询本人本试卷的历史作答记录。
+    return api.execute("op148", paths, body, request);
   }
 }

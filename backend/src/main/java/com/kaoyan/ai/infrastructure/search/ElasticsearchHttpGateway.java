@@ -36,6 +36,8 @@ import org.springframework.stereotype.Component;
 /**
  * 直连 Elasticsearch REST。只暴露业务需要的搜索、索引与批量方法，所有请求携带配置的认证与 TLS 信任链。
  */
+
+//负责和 ES 通信：通过 HTTP 发送查询、写入等请求，处理认证、超时和响应错误
 @Component
 @ConditionalOnProperty(name = "app.elasticsearch.enabled", havingValue = "true")
 public class ElasticsearchHttpGateway implements ProgramSearchGateway {
@@ -217,6 +219,8 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
     return request("GET", "/" + safeName(index), null, props.getRequestTimeoutMs(), true) != null;
   }
 
+
+  //向 Docker 中的 ES 发送请求
   @Override
   public int bulk(String index, List<ProgramDocument> upserts, List<String> deletes) { // 批量写入或删除专业文档并核对执行结果。
     if ((upserts == null || upserts.isEmpty()) && (deletes == null || deletes.isEmpty())) return 0;
@@ -351,7 +355,7 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
   private static String escapeWildcard(String value) { // 用户输入的 *、? 与反斜杠按字面匹配，避免被当作通配符放大查询。
     return value.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?");
   }
-
+//使用 Java HTTP 客户端访问 ES
   JsonNode request(
       String method, String path, Object body, int timeoutMs, boolean allowNotFound) { // 向 Elasticsearch 发送 HTTP 请求并处理响应。
     try {

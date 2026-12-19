@@ -19,6 +19,7 @@ public class GlobalSearchSource {
   private final JdbcTemplate jdbc;
   public GlobalSearchSource(JdbcTemplate jdbc) { this.jdbc = jdbc; }
   public record Row(String table, String id, String owner, ObjectNode payload, String updatedAt) {}
+  //根据 ES 命中的业务 ID，重新读取数据库数据
   public Row current(String table, String id) {
     if (!GlobalSearchConverter.TABLES.contains(table)) throw new IllegalArgumentException("非法搜索来源");
     var rows = jdbc.query(select(table) + " WHERE p.id=?", (rs, n) -> row(table, rs), id);

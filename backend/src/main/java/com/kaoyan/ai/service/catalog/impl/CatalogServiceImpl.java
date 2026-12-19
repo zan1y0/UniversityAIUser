@@ -16,6 +16,7 @@ import com.kaoyan.ai.common.exception.ApiException;
 import com.kaoyan.ai.repository.catalog.ProgramQueryRepository;
 import com.kaoyan.ai.repository.record.RecordRepository;
 import com.kaoyan.ai.service.dispatch.DomainContext;
+import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
@@ -398,17 +399,21 @@ public class CatalogServiceImpl implements CatalogService {
                                   == q.path("year").asInt())
                   .toList(),
               q);
-      case "op057" ->
-          page(
-              records("papers").stream()
-                  .filter(
-                      x ->
-                          x.path("paper").path("subject").asText().equals(c.q("subject"))
-                              && x.path("paper").path("examType").asText().equals(c.q("examType")))
-                  .map(x -> (ObjectNode) x.path("paper"))
-                  .filter(x -> !q.has("year") || x.path("year").asInt() == q.path("year").asInt())
-                  .toList(),
-              q);
+      case "op057" -> {
+        ObjectNode out =
+            page(
+                records("papers").stream()
+                    .filter(
+                        x ->
+                            x.path("paper").path("subject").asText().equals(c.q("subject"))
+                                && x.path("paper").path("examType").asText().equals(c.q("examType")))
+                    .map(x -> (ObjectNode) x.path("paper"))
+                    .filter(x -> !q.has("year") || x.path("year").asInt() == q.path("year").asInt())
+                    .toList(),
+                q);
+        out.set("activeSessions", activeSessions(c.user()));
+        yield out;
+      }
       case "op070" -> {
         program(c.q("programId"));
         yield obj(
@@ -427,6 +432,60 @@ public class CatalogServiceImpl implements CatalogService {
       }
       default -> throw new IllegalArgumentException(op);
     };
+  }
+
+  /**
+   * 汇总当前用户尚未到期的进行中模考，供试卷列表展示继续考试入口。
+   *
+   * @param uid 当前用户标识；为空时不返回任何会话
+   * @return 按开始时间倒序排列的进行中会话摘要
+   */
+  private ArrayNode activeSessions(String uid) {
+    if (uid == null) return arr();
+    Instant now = Instant.now();
+    List<ObjectNode> sessions = new ArrayList<>();
+    for (ObjectNode session : db.list("exam_sessions", uid)) {
+      if (!session.path("status").asText().equals("in_progress")) continue;
+      String deadline = session.path("deadlineAt").asText();
+      if (deadline.isBlank() || !Instant.parse(deadline).isAfter(now)) continue;
+      ObjectNode stored;
+      try {
+        stored = db.publicGet("papers", session.path("paperVersionId").asText());
+      } catch (RuntimeException missingPaper) {
+        continue;
+      }
+      JsonNode paper = stored.path("paper");
+      int answered = 0;
+      for (JsonNode answer : session.path("answers"))
+        if (answer.hasNonNull("answer")) answered += 1;
+      sessions.add(
+          obj(
+              "id",
+              session.path("id").asText(),
+              "paperVersionId",
+              session.path("paperVersionId").asText(),
+              "title",
+              paper.path("title").asText(),
+              "subject",
+              paper.path("subject").asText(),
+              "examType",
+              paper.path("examType").asText(),
+              "startedAt",
+              session.path("startedAt").asText(),
+              "deadlineAt",
+              deadline,
+              "questionCount",
+              session.path("questions").size(),
+              "answeredCount",
+              answered));
+    }
+    sessions.sort(
+        Comparator.comparing(
+                (ObjectNode session) -> Instant.parse(session.path("startedAt").asText()))
+            .reversed());
+    ArrayNode out = arr();
+    sessions.forEach(out::add);
+    return out;
   }
 
   /**

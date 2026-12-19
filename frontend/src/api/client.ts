@@ -190,6 +190,7 @@ async function attempt(path: string, options: RequestOptions = {}): Promise<unkn
     if (options.body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
     if (!['GET', 'HEAD'].includes(method)) headers['X-CSRF-Token'] = await csrf(controller.signal);
     if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
+    //发送 HTTP 请求
     const response = await fetch(`${base}${path}`, {
       method,
       credentials: 'include',
@@ -233,7 +234,9 @@ async function attempt(path: string, options: RequestOptions = {}): Promise<unkn
       );
     }
     options.responseSchema?.(raw);
-    return unwrapResult(raw);
+
+    return unwrapResult(raw);//返回后端响应中的业务数据
+
   } catch (error) {
     if (controller.signal.aborted)
       throw new ApiError(

@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 业务分派及幂等持久化，保留原执行器的锁顺序、校验与回滚边界。 */
+//业务执行器
 @Service
 public class OperationExecutionServiceImpl implements OperationExecutionService {
   private final RecordRepository db;

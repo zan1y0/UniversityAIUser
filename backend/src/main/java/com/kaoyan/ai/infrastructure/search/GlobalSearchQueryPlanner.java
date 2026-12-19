@@ -15,6 +15,12 @@ public class GlobalSearchQueryPlanner {
     public Plan {schoolIds=List.copyOf(schoolIds);}
     public String schoolId() {return schoolIds.size()==1?schoolIds.get(0):null;}
   }
+
+
+
+  /*根据真实学校名称和已有简称识别词语边界。负责预处理关键词：识别学校名称、简称和词语边界。
+  例如，把‘清华大学建筑’处理成‘清华大学＋建筑’，
+  防止 CJK 分词产生没有业务意义的‘学建’，导致搜不到结果*/
   public Plan plan(String keyword) { return plan(keyword,source.schoolNames()); }
 
   public static Plan plan(String keyword,Collection<String> schoolNames) {

@@ -10,6 +10,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /** 独立别名、共享 TLS/认证 REST 传输；查询始终加服务端权限和发布状态过滤。 */
+
+//负责组装全文搜索请求：
+// 指定搜索字段、匹配权重、公开状态过滤、排序、高亮和分页，再交给上面的 HTTP 网关执行
 @Component
 public class GlobalSearchGateway {
   private final ObjectProvider<ElasticsearchHttpGateway> clients;
@@ -44,6 +47,7 @@ public class GlobalSearchGateway {
   }
   public JsonNode search(String keyword, List<SearchBizType> types, int size, String pit, JsonNode after) {
     var plan=planner==null?GlobalSearchQueryPlanner.plan(keyword,List.of()):planner.plan(keyword);
+    //planner.plan() 会将把输入的词拆开
     var body=body(keyword, types, size, pit, after,plan);
     JsonNode response;
     try {response=client().request("POST", "/_search", body, 5000, false);}
@@ -85,6 +89,7 @@ public class GlobalSearchGateway {
     should.add(Jsons.obj("term",Jsons.obj("title.keyword",Jsons.obj("value",keyword,"boost",20))));
     should.add(Jsons.obj("match_phrase",Jsons.obj("title",Jsons.obj("query",keyword,"boost",8))));
     should.add(Jsons.obj("multi_match",Jsons.obj("query",keyword,"fields",List.of("title^4","summary^2","content","keywords^3"),"type","cross_fields","operator","and")));
+    //全文匹配的核心代码：
     if(!plan.text().equals(keyword)) {
       should.add(Jsons.obj("multi_match",Jsons.obj("query",plan.text(),"fields",List.of("title^4","summary^2","content","keywords^3"),"type","cross_fields","operator","and")));
     }

@@ -18,6 +18,7 @@ export interface ResourceDetail {
   parentId: string | null;
   data: Record<string, unknown>;
 }
+//真正发送请求的地方，把关键词、分类、每页数量和游标，发送到后端的 /api/v1/global-search 接口
 export const globalSearchApi = {
   async search(
     keyword: string,
@@ -25,7 +26,7 @@ export const globalSearchApi = {
     cursor: string | null,
     signal: AbortSignal,
   ): Promise<SearchPage> {
-    return (await execute(
+    return (await execute(//execute() 根据接口契约找到地址，再通过client.ts 的 fetch() 发送 HTTP 请求
       'globalSearch',
       { body: { keyword, types, pageSize: 20, cursor } },
       { signal },

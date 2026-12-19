@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import type {
+  ActiveExamSession,
   Answer,
   ExamResult,
   ExamSession,
@@ -28,6 +29,8 @@ const PAPER_TYPES = ['自编模拟卷', '考研真题'] as const;
 const examType = ref<string>(PAPER_TYPES[0]);
 const yearText = ref('');
 const papers = ref<Paper[]>([]);
+const activeSessions = ref<ActiveExamSession[]>([]);
+const nowMs = ref(Date.now());
 const session = ref<ExamSession | null>(null);
 const result = ref<ExamResult | null>(null);
 const ranking = ref<Ranking | null>(null);
@@ -39,6 +42,7 @@ const busy = ref(false);
 const errorText = ref('');
 const notice = ref('');
 let clock = 0;
+let pageClock = 0;
 let offset = 0;
 
 const stage = computed<'list' | 'taking' | 'scoring' | 'done'>(() => {
@@ -57,16 +61,16 @@ watch(stage, () => {
 });
 const answeredCount = computed(() => Object.keys(answers.value).length);
 const totalQuestions = computed(() => session.value?.questions.length ?? 0);
+const unansweredCount = computed(() => Math.max(0, totalQuestions.value - answeredCount.value));
+const submitDialog = ref<HTMLDialogElement | null>(null);
 const currentIndex = computed(() => {
   const list = session.value?.questions ?? [];
   return list.findIndex((q) => q.id === activeId.value);
 });
-const clockText = computed(() => {
-  const s = Math.max(0, remaining.value);
-  const m = Math.floor(s / 60);
-  const sec = s % 60;
-  return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
-});
+const clockText = computed(() => durationText(remaining.value));
+const resumable = computed(() =>
+  activeSessions.value.filter((item) => Date.parse(item.deadlineAt) > nowMs.value),
+);
 const active = computed<Question | null>(
   () => session.value?.questions.find((q) => q.id === activeId.value) ?? null,
 );
@@ -93,6 +97,21 @@ function savedOf(questionId: string): { answer: Answer; version: number } | null
   return local ? { answer: local, version: versions.value[questionId] ?? 0 } : null;
 }
 
+function durationText(seconds: number): string {
+  const s = Math.max(0, seconds);
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+}
+
+function resumeClockText(item: ActiveExamSession): string {
+  return durationText(Math.floor((Date.parse(item.deadlineAt) - nowMs.value) / 1000));
+}
+
+function activeFor(paper: Paper): ActiveExamSession | undefined {
+  return resumable.value.find((item) => item.paperVersionId === paper.versionId);
+}
+
 function tick() {
   if (!session.value) return;
   const deadline = Date.parse(session.value.deadlineAt);
@@ -111,11 +130,30 @@ async function search() {
     };
     const page = (await execute('op057', { query })) as unknown as PaperPage;
     papers.value = page.items;
+    activeSessions.value = page.activeSessions ?? [];
+    nowMs.value = Date.now();
   } catch (error) {
     errorText.value = message(error, '试卷读取失败，请稍后重试');
   } finally {
     busy.value = false;
   }
+}
+
+function enterSession(created: ExamSession) {
+  if (clock) clearInterval(clock);
+  session.value = created;
+  answers.value = {};
+  versions.value = {};
+  for (const saved of created.answers) {
+    if (saved.answer) answers.value[saved.questionId] = saved.answer;
+    versions.value[saved.questionId] = saved.version;
+  }
+  result.value = null;
+  ranking.value = null;
+  activeId.value = created.questions[0]?.id ?? '';
+  offset = Date.now() - Date.parse(created.serverTime);
+  tick();
+  clock = window.setInterval(tick, 1000);
 }
 
 async function start(paper: Paper) {
@@ -130,24 +168,32 @@ async function start(paper: Paper) {
       { body: { paperVersionId: paper.versionId, requestId } },
       { key: requestId },
     );
-    session.value = created;
-    answers.value = {};
-    versions.value = {};
-    for (const saved of created.answers) {
-      if (saved.answer) answers.value[saved.questionId] = saved.answer;
-      versions.value[saved.questionId] = saved.version;
-    }
-    result.value = null;
-    ranking.value = null;
-    activeId.value = created.questions[0]?.id ?? '';
-    offset = Date.now() - Date.parse(created.serverTime);
-    tick();
-    clock = window.setInterval(tick, 1000);
+    enterSession(created);
   } catch (error) {
     errorText.value = message(error, '开始模考失败，请稍后重试');
   } finally {
     busy.value = false;
   }
+}
+
+async function resume(item: ActiveExamSession) {
+  if (busy.value) return;
+  busy.value = true;
+  errorText.value = '';
+  notice.value = '';
+  try {
+    const restored = await execute('op059', { path: { id: item.id } });
+    enterSession(restored);
+  } catch (error) {
+    errorText.value = message(error, '继续模考失败，请稍后重试');
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function resumePaper(paper: Paper) {
+  const current = activeFor(paper);
+  if (current) await resume(current);
 }
 
 function choose(question: Question, optionId: string) {
@@ -209,6 +255,16 @@ const saveQueue = createDebouncedSaveQueue<string, Answer>(
 const startGuard = useClickGuard(start, { cooldown: 800 });
 const submitGuard = useClickGuard(submit, { cooldown: 800 });
 
+function openSubmit() {
+  if (!session.value || busy.value) return;
+  submitDialog.value?.showModal();
+}
+
+function confirmSubmit() {
+  submitDialog.value?.close();
+  void submitGuard.trigger();
+}
+
 async function submit() {
   if (!session.value || busy.value) return;
   busy.value = true;
@@ -245,9 +301,11 @@ async function pollResult() {
 
 async function loadRanking() {
   if (!session.value) return;
+  const paper = papers.value.find((item) => item.versionId === session.value?.paperVersionId);
+  if (!paper) return;
   try {
     ranking.value = await execute('op063', {
-      path: { id: session.value.id },
+      path: { id: paper.id },
       query: { paperVersionId: session.value.paperVersionId },
     });
   } catch {
@@ -281,11 +339,17 @@ function reset() {
   void search();
 }
 
-onMounted(search);
+onMounted(() => {
+  void search();
+  pageClock = window.setInterval(() => {
+    nowMs.value = Date.now();
+  }, 1000);
+});
 onBeforeUnmount(() => {
   saveQueue.cancel();
   saveController.abort();
   if (clock) clearInterval(clock);
+  if (pageClock) clearInterval(pageClock);
 });
 </script>
 
@@ -312,6 +376,29 @@ onBeforeUnmount(() => {
     ><template #main
       ><div class="panel-content">
         <template v-if="stage === 'list'">
+          <section v-if="resumable.length" class="card resume-card">
+            <div class="card-heading">
+              <h2>继续未完成的模考</h2>
+              <span class="muted small">{{ resumable.length }} 场进行中</span>
+            </div>
+            <p class="resume-hint">检测到进行中的考试，退出后仍可接着作答。</p>
+            <div class="dash-list">
+              <div v-for="item in resumable" :key="item.id" class="dash-row">
+                <div class="dash-row-main">
+                  <div class="dash-row-title">{{ item.title }}</div>
+                  <div class="dash-row-meta">
+                    {{ item.subject }} · {{ item.examType }} · 已答 {{ item.answeredCount }}/{{
+                      item.questionCount
+                    }}
+                    题 · 剩余 {{ resumeClockText(item) }}
+                  </div>
+                </div>
+                <button class="btn dash-row-btn" :disabled="busy" @click="resume(item)">
+                  继续考试
+                </button>
+              </div>
+            </div>
+          </section>
           <section class="card">
             <div class="card-heading">
               <h2>选择试卷</h2>
@@ -344,7 +431,7 @@ onBeforeUnmount(() => {
               <p>{{ emptyHint }}</p>
             </div>
             <div v-else class="dash-list">
-              <div v-for="paper in papers" :key="paper.id" class="dash-row">
+              <div v-for="paper in papers" :key="paper.id" class="dash-row paper-row">
                 <div class="dash-row-main">
                   <div class="dash-row-title">{{ paper.title }}</div>
                   <div class="dash-row-meta">
@@ -353,13 +440,33 @@ onBeforeUnmount(() => {
                     {{ paper.maxScore }}
                   </div>
                 </div>
-                <button
-                  class="btn secondary dash-row-btn"
-                  :disabled="busy"
-                  @click="startGuard.trigger(paper)"
-                >
-                  开始模考
-                </button>
+                <div class="paper-actions">
+                  <RouterLink
+                    :to="{
+                      name: 'exams-records',
+                      query: { paperId: paper.id, paperVersionId: paper.versionId },
+                    }"
+                    class="btn secondary dash-row-btn"
+                  >
+                    我的作答
+                  </RouterLink>
+                  <button
+                    v-if="activeFor(paper)"
+                    class="btn dash-row-btn"
+                    :disabled="busy"
+                    @click="resumePaper(paper)"
+                  >
+                    继续考试
+                  </button>
+                  <button
+                    v-else
+                    class="btn secondary dash-row-btn"
+                    :disabled="busy"
+                    @click="startGuard.trigger(paper)"
+                  >
+                    开始模考
+                  </button>
+                </div>
               </div>
             </div>
           </section>
@@ -384,10 +491,11 @@ onBeforeUnmount(() => {
                 >{{ option.text }}
               </button>
             </div>
-            <div class="dash-toolbar">
+            <div class="dash-toolbar exam-toolbar">
               <button class="btn secondary" :disabled="!canGo(-1)" @click="go(-1)">上一题</button>
               <button class="btn secondary" :disabled="!canGo(1)" @click="go(1)">下一题</button>
-              <span class="muted small">{{ notice }}</span>
+              <span class="muted small exam-notice">{{ notice }}</span>
+              <button class="btn exam-submit" :disabled="busy" @click="openSubmit">提前交卷</button>
             </div>
             <p v-if="errorText" class="dash-error">{{ errorText }}</p>
           </section>
@@ -482,9 +590,7 @@ onBeforeUnmount(() => {
               {{ index + 1 }}
             </button>
           </div>
-          <button class="btn block" :disabled="busy" @click="submitGuard.trigger()">
-            交卷并评分
-          </button>
+          <button class="btn block" :disabled="busy" @click="openSubmit">交卷并评分</button>
           <p class="muted small">交卷后不再允许修改答案。</p>
         </section>
 
@@ -492,7 +598,7 @@ onBeforeUnmount(() => {
           <div class="card-heading"><h2>考前提醒</h2></div>
           <ul class="rail-notes">
             <li>开考后计时按服务端时间校准。</li>
-            <li>每选一次自动保存，断网重进可恢复。</li>
+            <li>每选一次自动保存，退出后可在本页继续未完成的考试。</li>
             <li>交卷后客观题即时判分。</li>
           </ul>
         </section>
@@ -519,6 +625,21 @@ onBeforeUnmount(() => {
       </div></template
     ></WorkspacePanels
   >
+
+  <dialog ref="submitDialog" class="exam-dialog" aria-labelledby="exam-submit-title">
+    <h2 id="exam-submit-title">提前交卷</h2>
+    <p v-if="unansweredCount" class="exam-dialog-warn">
+      还有 {{ unansweredCount }} 题未作答（已作答 {{ answeredCount }}/{{ totalQuestions }}），
+      未作答题目不计分。
+    </p>
+    <p>交卷后不能再修改答案，确认现在交卷并开始评分吗？</p>
+    <div class="exam-dialog-actions">
+      <button class="btn secondary" type="button" @click="submitDialog?.close()">继续作答</button>
+      <button class="btn" type="button" :disabled="busy" @click="confirmSubmit">
+        确认提前交卷
+      </button>
+    </div>
+  </dialog>
 </template>
 
 <style scoped>
@@ -534,10 +655,68 @@ onBeforeUnmount(() => {
   font-size: 11.5px;
   color: #b91c1c;
 }
+.resume-card {
+  border-color: var(--c-accent-ring);
+  background: linear-gradient(180deg, var(--c-accent-soft), #fff 85%);
+}
+.resume-hint {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: #5f5b54;
+}
+.exam-toolbar {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+.exam-notice {
+  align-self: center;
+}
+.exam-submit {
+  justify-self: end;
+}
+.exam-dialog {
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  border: 0;
+  border-radius: 14px;
+  padding: 24px;
+  color: #3c3934;
+  box-shadow: 0 20px 80px #0003;
+}
+.exam-dialog::backdrop {
+  background: #15251c66;
+}
+.exam-dialog h2 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+.exam-dialog p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: #5f5b54;
+}
+.exam-dialog .exam-dialog-warn {
+  color: #b45309;
+}
+.exam-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
 .dash-row-col {
   min-width: 64px;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+.paper-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.paper-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .stip-warn {
   color: #b45309;

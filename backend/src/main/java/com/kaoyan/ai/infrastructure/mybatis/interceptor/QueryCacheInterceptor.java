@@ -28,6 +28,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * MyBatis 查询缓存拦截器，按 SQL 和参数缓存结果，在业务写事务提交后切换版本，排除认证及锁查询。
  * <p>主要协作依赖：{@code CatalogCache cache}；{@code ObjectMapper json}；{@code org.springframework.context.ApplicationEventPublisher events}。</p>
  */
+
+//拦住 Mapper，先查缓存。判断查询能否缓存，根据数据源、缓存版本、SQL 和参数生成 Redis Key，然后调用 cache.read(key)
 @Component
 @Intercepts({
   @Signature(type = Executor.class, method = "query", args = {MappedStatement.class, Object.class, RowBounds.class, ResultHandler.class}),
@@ -92,11 +94,15 @@ public class QueryCacheInterceptor implements Interceptor {
     String key = namespace + revision.get() + ":" + digest(executor.createCacheKey(statement,
         args[1], (RowBounds) args[2], statement.getBoundSql(args[1])).toString());
     var type = json.getTypeFactory().constructCollectionType(List.class, statement.getResultMaps().get(0).getType());
+
+
     var cached = cache.read(key);
+    // ① Redis 有数据：还原结果，直接返回
     if (cached.isPresent()) {
       try { return json.readValue(cached.get(), type); }
       catch (Exception malformed) { /* 旧格式、损坏缓存按未命中处理。 */ }
     }
+    // ② Redis 没数据：继续执行原来的 MyBatis 查询
     Object result = invocation.proceed();
     try { cache.write(key, json.writeValueAsString(result)); }
     catch (Exception serialization) { /* 缓存失败不能改变业务查询结果。 */ }

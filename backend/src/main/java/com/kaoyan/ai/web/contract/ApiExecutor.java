@@ -26,6 +26,7 @@ public class ApiExecutor {
   }
 
   // 身份解析、契约校验与业务执行继续参与同一事务，避免迁移改变原有回滚语义。
+  //检查参数，解析登录用户，把请求交给业务执行器
   @Transactional
   public ResponseEntity<?> execute(String op, Map<String, String> paths, JsonNode body,
       HttpServletRequest request) {

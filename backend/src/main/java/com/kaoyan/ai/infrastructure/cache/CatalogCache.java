@@ -225,6 +225,7 @@ public class CatalogCache {
    * @param key 完整 Redis 缓存键或预热锁键，由调用方提供命名空间
    * @param json JSON 序列化器或已序列化正文
    */
+  //回填redis
   public void write(String key, String json) { // 写入 JSON 字符串缓存并设置默认 TTL，连接失败时记录告警而不改变业务结果。
     if (!usable()) return;
     try {

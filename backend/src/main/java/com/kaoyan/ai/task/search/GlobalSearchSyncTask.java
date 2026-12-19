@@ -5,7 +5,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-
+/*
+* 后端定时读取待同步事件
+* 这个任务运行在 Spring Boot 进程中，默认每轮处理结束后，间隔约1秒再检查一次。
+实际处理在：
+com.kaoyan.ai.service.search.impl.
+* [SearchIndexServiceImpl.java (line 38)]
+* */
 @Component
 public class GlobalSearchSyncTask {
   private static final Logger log=LoggerFactory.getLogger(GlobalSearchSyncTask.class);

@@ -227,6 +227,18 @@ const router = createRouter({
     },
     { path: '/planning', component: () => import('../views/PlanningLiveView.vue') },
     { path: '/exams', component: () => import('../views/ExamsLiveView.vue') },
+    {
+      path: '/exams/records',
+      name: 'exams-records',
+      component: () => import('../views/ExamsRecordsView.vue'),
+      meta: { title: '我的作答' },
+    },
+    {
+      path: '/exams/records/:id',
+      name: 'exam-record-detail',
+      component: () => import('../views/ExamRecordDetailView.vue'),
+      meta: { title: '作答详情' },
+    },
     { path: '/interview', component: () => import('../views/InterviewLiveView.vue') },
     { path: '/news', component: () => import('../views/NewsLiveView.vue') },
     { path: '/:pathMatch(.*)*', component: () => import('../views/NotFoundView.vue') },

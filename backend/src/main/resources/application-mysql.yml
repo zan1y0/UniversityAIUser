@@ -24,7 +24,8 @@ app:
   seed-local: false
   learning:
     kafka:
-      enabled: ${APP_LEARNING_KAFKA_ENABLED:false}
+      # 推荐基础设施由 docker-compose.learning.yml 随项目启动；默认开启闭环，确有需要时显式设为 false。
+      enabled: ${APP_LEARNING_KAFKA_ENABLED:true}
       bootstrap-servers: ${APP_LEARNING_KAFKA_BOOTSTRAP:127.0.0.1:19092}
       topic: learning-behavior
       state-topic: learning-recommendation-state

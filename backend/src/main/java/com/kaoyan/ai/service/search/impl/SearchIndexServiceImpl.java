@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** 快照导入 + 事务触发器写入屏障 + 水位追平 + 逐文档验证；不删除任何物理索引。 */
+//建立和维护 ES 索引，让 ES 中的数据跟数据库保持一致
 @Service
 public class SearchIndexServiceImpl implements SearchIndexService {
   private static final Logger log=LoggerFactory.getLogger(SearchIndexServiceImpl.class);
@@ -43,17 +44,21 @@ public class SearchIndexServiceImpl implements SearchIndexService {
       Integer processed=transactions.execute(status -> {
         Integer maintenance=jdbc.queryForObject("SELECT maintenance FROM global_search_state WHERE id=1 FOR UPDATE",Integer.class);
         if(maintenance==null || maintenance!=0) return 0;
+        ////实际读取事件
         var events=jdbc.queryForList("SELECT * FROM global_search_outbox WHERE status='PENDING' AND next_attempt_at<=CURRENT_TIMESTAMP(3) ORDER BY id LIMIT 1 FOR UPDATE");
         if(events.isEmpty()) return 0;
         var event=events.get(0);long id=((Number)event.get("id")).longValue();
         try {
           apply(event,props.getIndexAlias());
+          //// 成功标记，ES 同步成功后，标记事件完成并清除错误
           jdbc.update("UPDATE global_search_outbox SET status='DONE',last_error=NULL WHERE id=?",id);
         } catch(RuntimeException error) {
+          //// 从这里开始处理失败重试，捕获异常，增加次数，保存错误和下次重试时间
           int attempt=((Number)event.get("attempts")).intValue()+1;
           String message=Objects.toString(error.getMessage(),error.getClass().getSimpleName());
           if(message.length()>480) message=message.substring(0,480);
           jdbc.update("UPDATE global_search_outbox SET status=?,attempts=?,next_attempt_at=TIMESTAMPADD(SECOND,?,CURRENT_TIMESTAMP(3)),last_error=? WHERE id=?",
+            //失败时会记录错误、增加尝试次数，并设置下次执行时间
               attempt>=10?"FAILED":"PENDING",attempt,Math.min(60,1<<Math.min(6,attempt)),message,id);
           if(attempt>=10) log.error("GLOBAL_SEARCH_SYNC_FAILED id={} reason={}",id,message);
           else log.warn("全局搜索事件等待重试 id={} reason={}",id,message);
@@ -81,6 +86,14 @@ public class SearchIndexServiceImpl implements SearchIndexService {
       updateSchool(source.schoolName(id),index); return;
     }
     if(!GlobalSearchConverter.TABLES.contains(table)) throw new IllegalArgumentException("非法事件来源表");
+    /*
+    * 根据数据库最新状态更新 ES
+    * 这里会重新查询数据库，而不是直接采用事件发生时的旧内容。
+- 数据仍存在、公开且已发布：转换为搜索文档，写入 ES。
+- 数据已删除或不再允许展示：删除对应 ES 文档。
+- 专业发生变化：还会更新相关学校的聚合文档。
+* 最终通过ElasticsearchHttpGateway.bulk() 向 Docker 中的 ES 发送请求
+    * */
     var row=source.current(table,id);
     GlobalSearchDocument document=source.document(row);
     String type=switch(table) {case "questions"->"QUESTION";case "notices"->"ARTICLE";case "programs"->"MAJOR";default->"COURSE";};
@@ -106,6 +119,9 @@ public class SearchIndexServiceImpl implements SearchIndexService {
     return Jsons.obj("events",jdbc.queryForList("SELECT status,COUNT(*) AS total FROM global_search_outbox GROUP BY status"),
         "oldestPending",jdbc.queryForList("SELECT MIN(created_at) AS oldest FROM global_search_outbox WHERE status='PENDING'"));
   }
+
+  //定期对账补偿遗漏
+  //它只补偿实际差异，不把全部数据重新同步一遍
   @Override public int reconcile() {
     if(!props.isEnabled() || !props.isSyncEnabled()) return 0;
     if(!gateway.aliasReady()) return 0;

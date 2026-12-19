@@ -52,6 +52,7 @@ export type ExamSession = { "id": string; "paperVersionId": string; "status": "i
 export type Submission = { "submissionId": string; "sessionId": string; "jobId": string; "status": "queued" | "running" | "completed" | "failed_retryable" | "failed"; "scoringStatus": "queued" | "running" | "completed" | "failed_retryable" | "failed"; "submittedAt": string; "serverTime": string; "resultUrl": string };
 export type ScoreDimension = { "name": string; "score": number; "maxScore": number; "feedback": string };
 export type ExamResult = { "kind": "examScore"; "sessionId": string; "paperVersionId": string; "scoringStatus": "queued" | "running" | "completed" | "failed_retryable" | "failed"; "objectiveScore": (number) | (null); "subjectiveEstimate": (number) | (null); "totalScore": (number) | (null); "maxScore": number; "dimensions": (ExamScoreDimension)[]; "weakSubjectIds": (string)[]; "rubricVersion": string; "modelVersion": (string) | (null); "scoreSnapshotId": (string) | (null); "version": number; "scoredAt"?: (string) | (null) };
+export type ExamAttempt = { "sessionId": string; "startedAt": string; "submittedAt": string; "scoringStatus": "queued" | "running" | "completed" | "failed_retryable" | "failed"; "objectiveScore": (number) | (null); "subjectiveEstimate": (number) | (null); "totalScore": (number) | (null); "maxScore": number; "answeredCount": number; "questionCount": number; "scoredAt": (string) | (null) };
 export type RankingEntry = { "rank": number; "anonymousName": string; "score": number; "submittedAt": string };
 export type Ranking = { "paperVersionId": string; "sampleCount": number; "myRank": (number) | (null); "items": (RankingEntry)[]; "page": number; "pageSize": number; "total": number };
 export type ScoreEstimate = { "kind": "scoreEstimate"; "estimatedScore": number; "lowerBound": number; "upperBound": number; "strategy": (string)[]; "scoreSnapshotIds": (string)[]; "methodVersion": string; "sources": (Source)[]; "modelVersion": string };
@@ -179,7 +180,8 @@ export type Response054 = { "code": "OK"; "message": string; "data": Accepted; "
 export type CompleteTaskInput = { "version": number; "eventId": string };
 export type Response055 = { "code": "OK"; "message": string; "data": PlanTask; "traceId": string };
 export type Response056 = { "code": "OK"; "message": string; "data": PlanProgress; "traceId": string };
-export type PaperPage = { "items": (Paper)[]; "page": number; "pageSize": number; "total": number };
+export type PaperPage = { "items": (Paper)[]; "page": number; "pageSize": number; "total": number; "activeSessions"?: (ActiveExamSession)[] };
+export type ExamAttemptPage = { "paper": Paper; "items": (ExamAttempt)[]; "page": number; "pageSize": number; "total": number };
 export type Response057 = { "code": "OK"; "message": string; "data": PaperPage; "traceId": string };
 export type ExamStartInput = { "paperVersionId": string; "requestId": string };
 export type Response058 = { "code": "OK"; "message": string; "data": ExamSession; "traceId": string };
@@ -190,6 +192,7 @@ export type ExamSubmitInput = { "version": number };
 export type Response061 = { "code": "OK"; "message": string; "data": Submission; "traceId": string };
 export type Response062 = { "code": "OK"; "message": string; "data": ExamResult; "traceId": string };
 export type Response063 = { "code": "OK"; "message": string; "data": Ranking; "traceId": string };
+export type Response148 = { "code": "OK"; "message": string; "data": ExamAttemptPage; "traceId": string };
 export type ScoreEstimateInput = { "scoreSnapshotIds": (string)[]; "profileVersion": number };
 export type Response064 = { "code": "OK"; "message": string; "data": Accepted; "traceId": string };
 export type InterviewInput = { "programId": string; "mode": "professional" | "english" | "pressure"; "language": "zh-CN" | "en-US"; "duration": number; "consent": true };
@@ -420,6 +423,7 @@ export type Response908 = { "code": "OK"; "message": string; "data": UploadSessi
 export type Response909 = { "code": "OK"; "message": string; "data": UploadPartAck; "traceId": string };
 export type Response910 = { "code": "OK"; "message": string; "data": UploadSession; "traceId": string };
 export type Response911 = { "code": "OK"; "message": string; "data": ChunkedFile; "traceId": string };
+export type ActiveExamSession = { "id": string; "paperVersionId": string; "title": string; "subject": "politics" | "english" | "math"; "examType": string; "startedAt": string; "deadlineAt": string; "questionCount": number; "answeredCount": number };
 export interface Operations {
   op001: { input: {  }; output: Csrf };
   op002: { input: { body: LoginInput }; output: AuthIdentity };
@@ -484,6 +488,7 @@ export interface Operations {
   op061: { input: { path: { "id": string }; body: ExamSubmitInput }; output: Submission };
   op062: { input: { path: { "id": string } }; output: ExamResult };
   op063: { input: { path: { "id": string }; query: { "paperVersionId": string; "page"?: number; "pageSize"?: number } }; output: Ranking };
+  op148: { input: { path: { "id": string }; query: { "paperVersionId": string; "page"?: number; "pageSize"?: number } }; output: ExamAttemptPage };
   op064: { input: { body: ScoreEstimateInput }; output: Accepted };
   op065: { input: { body: InterviewInput }; output: Interview };
   op066: { input: { path: { "id": string }; body: InterviewTurnInput }; output: Accepted };

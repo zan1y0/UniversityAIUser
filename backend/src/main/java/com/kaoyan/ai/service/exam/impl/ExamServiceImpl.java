@@ -168,6 +168,7 @@ public class ExamServiceImpl implements ExamService {
         yield saved;
       }
       case "op062" -> db.get("exam_results", c.path("id"), uid);
+      case "op148" -> attempts(uid, c);
       case "op063" -> {
         ObjectNode stored = paper(c.q("paperVersionId"));
         require(stored.path("paper").path("id").asText().equals(c.path("id")), "试卷与版本不匹配");
@@ -226,6 +227,65 @@ public class ExamServiceImpl implements ExamService {
       }
       default -> throw new IllegalArgumentException(op);
     };
+  }
+
+  /**
+   * 分页查询当前用户在指定试卷版本下已交卷的历史作答记录。
+   *
+   * @param uid 当前用户 ID
+   * @param c 领域请求上下文，包含用户及请求参数
+   * @return 历史作答分页结果，含试卷信息和按交卷时间倒序排列的记录
+   */
+  private ObjectNode attempts(String uid, DomainContext c) { // 查询已交卷的历史作答记录。
+    ObjectNode stored = paper(c.q("paperVersionId"));
+    require(stored.path("paper").path("id").asText().equals(c.path("id")), "试卷与版本不匹配");
+    Map<String, ObjectNode> results = new HashMap<>();
+    for (ObjectNode result : db.list("exam_results", uid))
+      results.put(result.path("sessionId").asText(), result);
+    List<ObjectNode> rows = new ArrayList<>();
+    for (ObjectNode session : db.list("exam_sessions", uid)) {
+      if (!session.path("status").asText().equals("submitted")
+          || !session.path("paperVersionId").asText().equals(c.q("paperVersionId"))) continue;
+      ObjectNode result = results.get(session.path("id").asText());
+      if (result == null) continue;
+      int answered = 0;
+      for (JsonNode answer : session.path("answers"))
+        if (answer.hasNonNull("answer")) answered++;
+      String submittedAt =
+          session.path("submittedAt").isTextual()
+              ? session.path("submittedAt").asText()
+              : session.path("startedAt").asText();
+      rows.add(
+          obj(
+              "sessionId",
+              session.get("id"),
+              "startedAt",
+              session.get("startedAt"),
+              "submittedAt",
+              submittedAt,
+              "scoringStatus",
+              result.get("scoringStatus"),
+              "objectiveScore",
+              result.get("objectiveScore"),
+              "subjectiveEstimate",
+              result.get("subjectiveEstimate"),
+              "totalScore",
+              result.get("totalScore"),
+              "maxScore",
+              result.get("maxScore"),
+              "answeredCount",
+              answered,
+              "questionCount",
+              session.path("questions").size(),
+              "scoredAt",
+              result.get("scoredAt")));
+    }
+    rows.sort(
+        Comparator.comparing((JsonNode row) -> Instant.parse(row.path("submittedAt").asText()))
+            .reversed());
+    ObjectNode out = page(rows, c.query());
+    out.set("paper", stored.path("paper"));
+    return out;
   }
 
   /**

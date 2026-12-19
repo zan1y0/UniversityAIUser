@@ -14,7 +14,7 @@ import com.kaoyan.ai.service.search.GlobalSearchService;
 import com.kaoyan.ai.service.catalog.CatalogService;
 import java.util.*;
 import org.springframework.stereotype.Service;
-
+//处理用户搜索，返回搜索结果
 @Service
 public class GlobalSearchServiceImpl implements GlobalSearchService {
   private final GlobalSearchGateway gateway;
@@ -45,6 +45,10 @@ public class GlobalSearchServiceImpl implements GlobalSearchService {
         JsonNode hit=hits.get(n),stored=hit.path("_source");
         var type=SearchBizType.valueOf(stored.path("bizType").asText());
         String table=stored.path("sourceTable").asText(),id=stored.path("bizId").asText();
+        /*ES 返回后，后端再核对数据库
+        * - stored：ES 中的搜索文档。
+  - current：重新查询数据库后生成的当前文档
+        * */
         GlobalSearchDocument current=type==SearchBizType.SCHOOL?source.school(source.schoolName(id)):source.document(source.current(table,id));
         // 索引是最终一致投影，响应前再次以数据库校验公开状态与内容，不能泄露已撤回内容。
         if(current==null || !current.json().equals(stored)) throw new SearchUnavailableException("搜索索引正在同步，请稍后重试");
@@ -55,12 +59,16 @@ public class GlobalSearchServiceImpl implements GlobalSearchService {
           var values=new ArrayList<String>();for(JsonNode fragment:fragments) {if(!fragment.isTextual()) throw new SearchUnavailableException("高亮内容非法");values.add(fragment.asText());}
           if(!values.isEmpty()) highlights.put(field,values);
         }
+
+        //核对通过后，组装前端需要的字段
         items.add(new SearchItemDTO(current.id(),current.bizType(),id,current.parentId(),table,current.title(),current.summary(),current.tags(),highlights));
       }
       boolean more=hits.size()>size;
       String next=more?cursors.encode(pit,hits.get(size-1).path("sort"),scope,seen+items.size()):null;
       retain=more;
+      //最终返回结果
       return new GlobalSearchPage(items,response.path("hits").path("total").path("value").asLong(),more,next);
+
     } catch(SearchUnavailableException error) {
       throw new ApiException(503,"DEPENDENCY_UNAVAILABLE",error.getMessage());
     } catch(IllegalArgumentException error) {

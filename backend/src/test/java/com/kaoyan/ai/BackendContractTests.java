@@ -986,6 +986,33 @@ class BackendContractTests {
     JsonNode otherBatch = call(login("student2"), "GET", export, null, null, 200);
     for (JsonNode event : otherBatch.path("items")) assertNotEquals(sid, event.path("sessionId").asText());
     call(c, "GET", "/mock-exams/sessions/" + sid + "/result", null, null, 200);
+    JsonNode attempts =
+        call(
+            c,
+            "GET",
+            "/mock-exams/papers/60000000-0000-4000-8000-000000000001/attempts?paperVersionId=" + PV,
+            null,
+            null,
+            200);
+    assertEquals(1, attempts.path("total").asInt());
+    JsonNode attempt = attempts.path("items").path(0);
+    assertEquals(sid, attempt.path("sessionId").asText());
+    assertEquals("completed", attempt.path("scoringStatus").asText());
+    assertEquals(5, attempt.path("totalScore").asDouble());
+    assertEquals(1, attempt.path("answeredCount").asInt());
+    assertEquals(s.path("questions").size(), attempt.path("questionCount").asInt());
+    assertEquals(
+        "60000000-0000-4000-8000-000000000001", attempts.path("paper").path("id").asText());
+    JsonNode otherAttempts =
+        call(
+            login("student2"),
+            "GET",
+            "/mock-exams/papers/60000000-0000-4000-8000-000000000001/attempts?paperVersionId=" + PV,
+            null,
+            null,
+            200);
+    for (JsonNode item : otherAttempts.path("items"))
+      assertNotEquals(sid, item.path("sessionId").asText());
     call(
         c,
         "GET",

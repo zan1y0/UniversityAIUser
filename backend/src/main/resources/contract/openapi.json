@@ -16616,6 +16616,297 @@
         }
       }
     },
+    "/api/v1/mock-exams/papers/{id}/attempts": {
+      "get": {
+        "operationId": "op148",
+        "tags": [
+          "M08 模考与估分系统"
+        ],
+        "summary": "分页查询本人本试卷的历史作答记录",
+        "description": "id 是试卷 id，paperVersionId 是同一试卷版本；仅返回当前用户已交卷且已写入成绩记录的尝试，按交卷时间倒序。没有记录时返回空 items。",
+        "security": [
+          {
+            "JwtCookie": []
+          },
+          {
+            "BearerJwt": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "资源 UUID；必须属于当前会话用户或公开资料",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID",
+              "examples": [
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "paperVersionId",
+            "in": "query",
+            "required": true,
+            "description": "公开资源 UUID；禁止数字 ID",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "公开资源 UUID；禁止数字 ID",
+              "examples": [
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "default": 1
+            },
+            "example": 1
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "description": "pageSize",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查询历史作答记录成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response148"
+                },
+                "example": {
+                  "code": "OK",
+                  "message": "example-value",
+                  "data": {
+                    "paper": {
+                      "id": "00000013-1111-4111-8111-111111111111",
+                      "versionId": "00000014-1111-4111-8111-111111111111",
+                      "title": "政治·基础自测卷（平台自编）",
+                      "subject": "politics",
+                      "examType": "自编模拟卷",
+                      "year": 2027,
+                      "durationMinutes": 45,
+                      "maxScore": 50,
+                      "questionCount": 10,
+                      "sources": []
+                    },
+                    "items": [
+                      {
+                        "sessionId": "00000015-1111-4111-8111-111111111111",
+                        "startedAt": "2026-10-13T09:14:07Z",
+                        "submittedAt": "2026-10-13T09:44:07Z",
+                        "scoringStatus": "completed",
+                        "objectiveScore": 15,
+                        "subjectiveEstimate": 0,
+                        "totalScore": 15,
+                        "maxScore": 50,
+                        "answeredCount": 10,
+                        "questionCount": 10,
+                        "scoredAt": "2026-10-13T09:44:08Z"
+                      }
+                    ],
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1
+                  },
+                  "traceId": "example-value"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED,INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                },
+                "example": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                },
+                "example": {
+                  "code": "RESOURCE_NOT_FOUND",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VERSION_CONFLICT,INVALID_STATE,IDEMPOTENCY_MISMATCH,PLAN_NOT_DRAFT,EXAM_CLOSED,ACCOUNT_EXISTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error409"
+                },
+                "example": {
+                  "code": "VERSION_CONFLICT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED,INSUFFICIENT_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error422"
+                },
+                "example": {
+                  "code": "VALIDATION_FAILED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error429"
+                },
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "重试等待秒数",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
+                },
+                "example": {
+                  "code": "INTERNAL_ERROR",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DEPENDENCY_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                },
+                "example": {
+                  "code": "DEPENDENCY_UNAVAILABLE",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "PROVIDER_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error504"
+                },
+                "example": {
+                  "code": "PROVIDER_TIMEOUT",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/mock-exams/estimates": {
       "post": {
         "operationId": "op064",
@@ -39436,6 +39727,132 @@
           }
         ]
       },
+      "ExamAttempt": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "公开资源 UUID；禁止数字 ID",
+            "examples": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "UTC ISO 8601，必须以 Z 结尾",
+            "examples": [
+              "2026-10-13T09:14:07Z"
+            ]
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "UTC ISO 8601，必须以 Z 结尾",
+            "examples": [
+              "2026-10-13T09:14:07Z"
+            ]
+          },
+          "scoringStatus": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed_retryable",
+              "failed"
+            ],
+            "description": "固定枚举；区分大小写"
+          },
+          "objectiveScore": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 500,
+                "description": "JSON 数值，不传字符串"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "无可用数据时明确返回 null"
+          },
+          "subjectiveEstimate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 500,
+                "description": "JSON 数值，不传字符串"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "无可用数据时明确返回 null"
+          },
+          "totalScore": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 500,
+                "description": "JSON 数值，不传字符串"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "无可用数据时明确返回 null"
+          },
+          "maxScore": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "JSON 数值，不传字符串"
+          },
+          "answeredCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "questionCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "scoredAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sessionId",
+          "startedAt",
+          "submittedAt",
+          "scoringStatus",
+          "objectiveScore",
+          "subjectiveEstimate",
+          "totalScore",
+          "maxScore",
+          "answeredCount",
+          "questionCount",
+          "scoredAt"
+        ],
+        "additionalProperties": false
+      },
       "RankingEntry": {
         "type": "object",
         "properties": {
@@ -45348,9 +45765,57 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 2147483647
+          },
+          "activeSessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveExamSession"
+            },
+            "minItems": 0,
+            "maxItems": 20,
+            "description": "当前用户尚未到期的进行中模考，按开始时间倒序"
           }
         },
         "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "ExamAttemptPage": {
+        "type": "object",
+        "properties": {
+          "paper": {
+            "$ref": "#/components/schemas/Paper"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamAttempt"
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "paper",
           "items",
           "page",
           "pageSize",
@@ -45659,6 +46124,37 @@
           },
           "data": {
             "$ref": "#/components/schemas/Ranking"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "Response148": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ExamAttemptPage"
           },
           "traceId": {
             "type": "string",
@@ -53414,6 +53910,88 @@
           "message",
           "data",
           "traceId"
+        ],
+        "additionalProperties": false
+      },
+      "ActiveExamSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "公开资源 UUID；禁止数字 ID",
+            "examples": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          },
+          "paperVersionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "公开资源 UUID；禁止数字 ID",
+            "examples": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "subject": {
+            "type": "string",
+            "enum": [
+              "politics",
+              "english",
+              "math"
+            ],
+            "description": "固定枚举；区分大小写"
+          },
+          "examType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "UTC ISO 8601，必须以 Z 结尾",
+            "examples": [
+              "2026-10-11T08:00:00Z"
+            ]
+          },
+          "deadlineAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "UTC ISO 8601，必须以 Z 结尾",
+            "examples": [
+              "2026-10-11T08:00:00Z"
+            ]
+          },
+          "questionCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "answeredCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          }
+        },
+        "required": [
+          "id",
+          "paperVersionId",
+          "title",
+          "subject",
+          "examType",
+          "startedAt",
+          "deadlineAt",
+          "questionCount",
+          "answeredCount"
         ],
         "additionalProperties": false
       }

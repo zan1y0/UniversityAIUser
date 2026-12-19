@@ -36,18 +36,22 @@
 
 ## Windows PowerShell 启动
 
-在后端根目录执行。
+在后端根目录执行。启动脚本会构建 Flink 作业，并通过 Compose 启动或恢复学习推荐基础设施，最后等待推荐作业进入运行状态。
 
 ```powershell
 Set-Location D:\STUDY\UniversityAIUser
 $env:JAVA_HOME = 'C:\Program Files\Java\jdk-17'
 $env:Path = "$env:JAVA_HOME\bin;" + $env:Path
 java -version
-docker compose -f docker-compose.learning.yml up -d
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-learning.ps1
 docker compose -f docker-compose.learning.yml ps
 ```
 
-Compose 创建 KRaft 单节点、两个 Topic、持久化 broker/checkpoint 卷，并通过 state-init 为 Flink 用户准备卷权限。Windows 后端连接 `127.0.0.1:19092`，容器内 Flink 连接 `kafka:9092`。
+`backend/scripts/start-mysql.ps1` 会先调用同一个脚本，因此 MySQL 模式直接启动后端也会拉起这套基础设施；不需要时加 `-SkipLearningInfra`。`scripts/start-learning.ps1 -SkipBuild` 可跳过作业构建。
+
+Compose 创建 ZooKeeper、KRaft 单节点、两个 Topic、持久化 broker/checkpoint 卷，并通过 state-init 为 Flink 用户准备卷权限。Windows 后端连接 `127.0.0.1:19092`，容器内 Flink 连接 `kafka:9092`。
+
+容器设置 `restart: unless-stopped`，Docker 重启或容器异常退出后自动拉起。Flink 使用 ZooKeeper 高可用保存作业图与 leader，JobManager/TaskManager 重启后作业自动恢复。`job-submit` 是一次性幂等服务：已有运行或恢复中的学习作业时跳过，作业缺失时自动提交，因此正常启动不再需要手动执行 `flink run`。
 
 ```powershell
 docker exec kaoyan-learning-kafka-1 /opt/kafka/bin/kafka-configs.sh `
@@ -56,16 +60,9 @@ docker exec kaoyan-learning-kafka-1 /opt/kafka/bin/kafka-configs.sh `
 
 应看到 `cleanup.policy=delete`、`retention.ms=259200000`。Kafka 按日志段异步清理，超过 72 小时后消息仍可能短暂可见。答题历史、错题本、推荐等级和最新统计保存在数据库，独立于消息保留期。
 
-在后端根目录构建并提交 Flink。
-
-```powershell
-mvn -f flink/learning-recommendation-job/pom.xml package
-docker exec kaoyan-learning-jobmanager-1 flink run -d `
-  -c com.kaoyan.ai.flink.LearningRecommendationJob /jobs/learning-recommendation-job.jar `
-  --bootstrap kafka:9092 --checkpoint file:///opt/flink/state/checkpoints --parallelism 2
-```
-
 作业参数支持 `--recent-count 5 --upgrade-count 3 --minimum-samples 3 --weak-rate 0.6`。Flink UI 为 [本机 18081](http://127.0.0.1:18081)。同一时间运行一份学习推荐作业。
+
+MySQL 后端默认已开启学习推荐 Kafka（`app.learning.kafka.enabled`，可用 `APP_LEARNING_KAFKA_ENABLED=false` 显式关闭）。Kafka 暂时不可用时后端仍可启动，作答先写入 outbox，基础设施恢复后自动追赶。
 
 另开 PowerShell，在后端根目录启动服务。
 
@@ -149,19 +146,21 @@ python tools/verify_learning_recovery.py --password 'Demo1234!'
 
 ## 恢复与超过保留期重建
 
-在后端根目录执行，替换实际 JobID 和返回路径。
+日常的容器重启、容器异常退出或 Docker 重启不需要人工操作，由 restart 策略和 Flink HA 自动恢复。升级作业或需要主动从某个 savepoint 恢复时，在后端根目录执行，替换实际 JobID 和返回路径：
 
 ```powershell
 docker exec kaoyan-learning-jobmanager-1 flink list
 docker exec kaoyan-learning-jobmanager-1 flink savepoint <JobID> file:///opt/flink/state/savepoints
 docker exec kaoyan-learning-jobmanager-1 flink cancel <JobID>
-docker exec kaoyan-learning-jobmanager-1 flink run -d -s <SavepointPath> `
-  -c com.kaoyan.ai.flink.LearningRecommendationJob /jobs/learning-recommendation-job.jar `
-  --bootstrap kafka:9092 --checkpoint file:///opt/flink/state/checkpoints --parallelism 2
+$env:FLINK_LEARNING_SAVEPOINT = 'file:///opt/flink/state/savepoints/<SavepointDir>'
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-learning.ps1 -SkipBuild
+Remove-Item Env:FLINK_LEARNING_SAVEPOINT
 
 docker exec kaoyan-learning-kafka-1 /opt/kafka/bin/kafka-console-consumer.sh `
   --bootstrap-server kafka:9092 --topic learning-behavior --from-beginning --max-messages 5
 ```
+
+`job-submit` 会在没有运行中作业时使用 `FLINK_LEARNING_SAVEPOINT` 提交，已有作业则跳过；恢复提交后应清除该环境变量，避免下次误用旧 savepoint。
 
 停机超过 3 天后，保留 checkpoint 并将后端临时加 `--app.learning.replay=true` 重启。重建器从数据库 attempts 补齐待发送事件，并将已持久保存的 answer_submit outbox 标记为待发送，沿用原 attemptId 与发生时间。后续正常启动移除这个参数。Flink 去重后能恢复近期统计、错题信号及带独立性证据的等级进度。旧记录若没有独立性证据，保守地只计作答统计。已删除题目版本无法补齐可靠标签的历史记录会跳过。丢失 checkpoint 时需全量重放持久 outbox，并等待追上数据库当前 revision。原有交互事件如未永久保留，无法仅凭作答记录重建曝光与停留。
 

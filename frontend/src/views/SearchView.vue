@@ -32,6 +32,7 @@ const active = computed(() => tabs.find((tab) => tab.key === route.query.type)?.
 const submitted = computed(() => (typeof route.query.q === 'string' ? route.query.q.trim() : ''));
 let delay: ReturnType<typeof setTimeout> | undefined;
 let disposed = false;
+//navigate() 会把关键词和分类保存到页面地址中，方便刷新和返回时恢复
 function navigate(type: BizType | 'ALL' = active.value, replace = false) {
   clearTimeout(delay);
   const q = keyword.value.trim();
@@ -50,6 +51,7 @@ watch(keyword, (value) => {
     delay = setTimeout(() => navigate(active.value, true), 400);
   }
 });
+//前端页面收集关键词，触发搜索
 watch(
   () => [submitted.value, active.value, app.user?.id],
   async () => {

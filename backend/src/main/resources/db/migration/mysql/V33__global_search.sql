@@ -47,6 +47,7 @@ BEGIN
 UPDATE global_search_state SET generation=generation+1 WHERE id=1;
 INSERT INTO global_search_outbox(source_table,biz_id,old_school) VALUES('questions',NEW.id,NULL);
 END;
+/*数据库发生变化，触发器自动记录事件*/
 CREATE TRIGGER trg_global_search_questions_update
 AFTER UPDATE ON questions FOR EACH ROW
 BEGIN

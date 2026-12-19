@@ -67,6 +67,7 @@ public class SchoolController {
    * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
+  //Controller 在这里负责映射接口，然后把请求交给 ApiExecutor，没有直接访问 Redis 或数据库
   @GetMapping("/api/v1/schools/programs")
   public ResponseEntity<?> op019(
       @PathVariable Map<String, String> paths,

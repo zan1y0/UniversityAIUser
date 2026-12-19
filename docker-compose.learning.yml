@@ -1,12 +1,51 @@
 name: kaoyan-learning
 
 # 固定版本：
+#   ZooKeeper 3.9（Flink 高可用元数据与 leader 选举）
 #   Kafka 4.3.1（单节点 KRaft，3 天 retention）
 #   Flink 1.20.0 + flink-connector-kafka 3.4.0-1.20（作业 jar 内已打包）
 # Windows Docker Desktop：宿主机地址 127.0.0.1:19092；容器内地址 kafka:9092。
+# 容器异常退出或 Docker 重启后自动恢复；Flink 作业通过 ZooKeeper HA 恢复，
+# 首次启动或作业缺失时由 job-submit 自动提交作业。
+x-flink-common: &flink-common
+  image: flink:1.20.0-scala_2.12-java17
+  environment:
+    FLINK_PROPERTIES: |
+      jobmanager.rpc.address: jobmanager
+      state.checkpoints.dir: file:///opt/flink/state/checkpoints
+      state.savepoints.dir: file:///opt/flink/state/savepoints
+      taskmanager.numberOfTaskSlots: 2
+      high-availability.type: zookeeper
+      high-availability.zookeeper.quorum: zookeeper:2181
+      high-availability.zookeeper.path.root: /kaoyan-learning
+      high-availability.cluster-id: /default
+      high-availability.storageDir: file:///opt/flink/state/ha
+      restart-strategy.type: fixed-delay
+      restart-strategy.fixed-delay.attempts: 10
+      restart-strategy.fixed-delay.delay: 10s
+  volumes:
+    - flink-state:/opt/flink/state
+    - ./flink/learning-recommendation-job/target:/jobs:ro
+
 services:
+  zookeeper:
+    image: zookeeper:3.9
+    restart: unless-stopped
+    environment:
+      # ruok 用于健康检查，srvr 便于人工排查。
+      ZOO_4LW_COMMANDS_WHITELIST: "ruok,srvr"
+    volumes:
+      - zookeeper-data:/data
+      - zookeeper-datalog:/datalog
+    healthcheck:
+      test: ["CMD-SHELL", "echo ruok | nc 127.0.0.1 2181 | grep -q imok"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   kafka:
     image: apache/kafka:4.3.1
+    restart: unless-stopped
     ports: ["127.0.0.1:19092:19092"]
     environment:
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
@@ -74,33 +113,52 @@ services:
     image: flink:1.20.0-scala_2.12-java17
     user: "0:0"
     entrypoint: ["/bin/sh", "-c"]
-    command: ["mkdir -p /opt/flink/state/checkpoints /opt/flink/state/savepoints && chown -R 9999:9999 /opt/flink/state"]
+    command: ["mkdir -p /opt/flink/state/checkpoints /opt/flink/state/savepoints /opt/flink/state/ha && chown -R 9999:9999 /opt/flink/state"]
     volumes: [flink-state:/opt/flink/state]
 
-  jobmanager: &flink
-    image: flink:1.20.0-scala_2.12-java17
+  jobmanager:
+    <<: *flink-common
     command: jobmanager
+    restart: unless-stopped
     ports: ["127.0.0.1:18081:8081"]
-    environment:
-      FLINK_PROPERTIES: |
-        jobmanager.rpc.address: jobmanager
-        state.checkpoints.dir: file:///opt/flink/state/checkpoints
-        state.savepoints.dir: file:///opt/flink/state/savepoints
-        taskmanager.numberOfTaskSlots: 2
-    volumes:
-      - flink-state:/opt/flink/state
-      - ./flink/learning-recommendation-job/target:/jobs:ro
     depends_on:
+      zookeeper: {condition: service_healthy}
       kafka: {condition: service_healthy}
       state-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/overview"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
 
   taskmanager:
-    <<: *flink
+    <<: *flink-common
     command: taskmanager
+    restart: unless-stopped
     ports: []
     depends_on:
       jobmanager: {condition: service_started}
 
+  # 幂等提交：已有运行/恢复中的学习作业时跳过；缺失时提交一份。
+  job-submit:
+    image: flink:1.20.0-scala_2.12-java17
+    restart: on-failure:3
+    environment:
+      FLINK_RECOVERY_GRACE_SECONDS: "15"
+      # 仅在需要从指定 savepoint 恢复时设置该环境变量。
+      FLINK_JOB_SAVEPOINT: ${FLINK_LEARNING_SAVEPOINT:-}
+    volumes:
+      - ./flink/learning-recommendation-job/target:/jobs:ro
+      - ./scripts/ensure-learning-job.sh:/scripts/ensure-learning-job.sh:ro
+    entrypoint: ["/bin/bash", "/scripts/ensure-learning-job.sh"]
+    depends_on:
+      jobmanager: {condition: service_healthy}
+      taskmanager: {condition: service_started}
+      state-init: {condition: service_completed_successfully}
+
 volumes:
   broker:
   flink-state:
+  zookeeper-data:
+  zookeeper-datalog:

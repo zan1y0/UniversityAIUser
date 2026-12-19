@@ -43,12 +43,14 @@ IDEA 导入 `backend/pom.xml`，所有后端运行配置的工作目录设为 `b
 ```powershell
 cd backend
 $env:LOCAL_STUDENT_PASSWORD = '<设置自己的本地种子密码>'
-# 未运行推荐基础设施时关闭 Kafka
-$env:APP_LEARNING_KAFKA_ENABLED = 'false'
+# 启动/恢复学习推荐所需 Kafka、ZooKeeper、Flink（推荐）
+powershell -NoProfile -ExecutionPolicy Bypass -File ../scripts/start-learning.ps1
+# 确定不需要推荐基础设施时再显式关闭
+# $env:APP_LEARNING_KAFKA_ENABLED = 'false'
 ./scripts/start-local.ps1
 ```
 
-跨平台可执行 `mvn spring-boot:run -Dspring-boot.run.profiles=local`。H2 文件位于 `backend/.local-data/`。MySQL 模式参考根 `.env.example`，使用进程环境或被忽略的 `backend/.local-data/mysql-local.properties`、`auth-local.properties` 等文件提供真实配置，再运行 `backend/scripts/start-mysql.ps1`。Spring Boot **不会自动加载根 `.env`**。JWT 初始化工具为 `backend/scripts/setup-local-auth.ps1`。
+跨平台可执行 `mvn spring-boot:run -Dspring-boot.run.profiles=local`。H2 文件位于 `backend/.local-data/`。MySQL 模式参考根 `.env.example`，使用进程环境或被忽略的 `backend/.local-data/mysql-local.properties`、`auth-local.properties` 等文件提供真实配置，再运行 `backend/scripts/start-mysql.ps1`（默认先启动/恢复学习推荐基础设施，不需要时加 `-SkipLearningInfra`）。Spring Boot **不会自动加载根 `.env`**。JWT 初始化工具为 `backend/scripts/setup-local-auth.ps1`。
 
 ```powershell
 cd backend
@@ -85,7 +87,7 @@ pwsh -File scripts/start-demo.ps1   # 或单独：cd model-serving; python -m uv
 
 `compose.production.yml` 分别从 `backend/`、`frontend/` 构建镜像。独立镜像命令为 `docker build -t university-backend backend` 和 `docker build -t university-frontend frontend`。Nginx 模板保留在 `frontend/deploy/`，保证前端可独立构建；Windows 管理工具在 `deploy/scripts/`。
 
-学习推荐编排为根 `docker-compose.learning.yml`，挂载 `flink/learning-recommendation-job/target/`。见 [运行说明](docs/learning-recommendation.md)。
+学习推荐编排为根 `docker-compose.learning.yml`，挂载 `flink/learning-recommendation-job/target/`。容器配置自动重启，Flink 通过 ZooKeeper HA 恢复作业，`job-submit` 自动提交缺失的学习作业；可用 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-learning.ps1` 一键启动并等待作业运行。见 [运行说明](docs/learning-recommendation.md)。
 
 ## 协作
 

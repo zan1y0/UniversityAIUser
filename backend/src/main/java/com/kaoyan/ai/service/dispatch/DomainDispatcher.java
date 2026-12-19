@@ -33,6 +33,7 @@ import org.springframework.stereotype.Service;
  * <p>调用方式：由接口执行器、Controller 或其他业务组件调用；带权限、事务和调度注解的方法以对应注解为执行边界。</p>
  * <p>主要协作依赖：{@code ProfileService profiles}；{@code CatalogService catalog}；{@code AvatarService avatar}；{@code PracticeService practice}；{@code PlanService plans}；{@code ExamService exams}；{@code QaService qa}；{@code AnalyticsService analytics}；{@code KnowledgeTracingService knowledgeTracing}；{@code NewsService news}。</p>
  */
+//业务请求的分发器：根据操作编号，把请求交给对应的业务服务处理
 @Service
 public class DomainDispatcher {
   private static final Set<String> ASYNC =
@@ -147,7 +148,7 @@ public class DomainDispatcher {
       };
     }
     if (n >= 51 && n <= 56) return plans.execute(op, c);
-    if (n >= 58 && n <= 64) return exams.execute(op, c);
+    if (n >= 58 && n <= 64 || n == 148) return exams.execute(op, c);
     if (n >= 65 && n <= 69) return interviews.execute(op, c);
     if (n >= 71 && n <= 74) return analytics.execute(op, c);
     if (n >= 139 && n <= 141) return knowledgeTracing.execute(op, c);

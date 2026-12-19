@@ -21,6 +21,7 @@ import org.springframework.stereotype.Repository;
  * <p>职责边界：向业务层提供持久化操作，复用 Mapper 或 JDBC 访问数据库；与调用方共享 Spring 事务上下文。</p>
  * <p>主要协作依赖：{@code ProgramQueryMapper mapper}；{@code RecordRepository records}。</p>
  */
+
 @Repository
 public class ProgramQueryRepository {
   private final ProgramQueryMapper mapper;
@@ -35,6 +36,8 @@ public class ProgramQueryRepository {
    * @param source 请求来源、数据来源或推理来源标识
    * @throws SQLException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
+
+  ////MySQL 下调用 Mapper，分别查询符合条件的总数和当前页专业列表
   public ProgramQueryRepository(ProgramQueryMapper mapper, RecordRepository records, DataSource source)
       throws SQLException { // 初始化ProgramQueryRepository，保存依赖或初始数据。
     this.mapper = mapper;

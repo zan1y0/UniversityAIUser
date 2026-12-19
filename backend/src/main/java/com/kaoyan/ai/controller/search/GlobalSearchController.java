@@ -17,9 +17,14 @@ public class GlobalSearchController {
   private final SessionService sessions;
   private final com.kaoyan.ai.web.contract.ContractRegistry contract;
   public GlobalSearchController(GlobalSearchService search,SessionService sessions,com.kaoyan.ai.web.contract.ContractRegistry contract) {this.search=search;this.sessions=sessions;this.contract=contract;}
+/*这一层做三件事：
+1. 检查请求格式。
+2. 获取当前登录用户。
+3. 把 JSON 转成 GlobalSearchRequest，交给业务 Service*/
   @PostMapping("/api/v1/global-search")
   public ObjectNode search(@RequestBody com.fasterxml.jackson.databind.JsonNode body,HttpServletRequest request) {
     contract.request("globalSearch",body,java.util.Map.of(),request);
+    //拿到 Service 的结果，调用包装方法。search.search(...) 返回分页结果，作为 data 传给 envelope()
     return envelope(request,search.search(sessions.user(request),Jsons.MAPPER.convertValue(body,GlobalSearchRequest.class)));
   }
   @PostMapping("/api/v1/global-search/close")

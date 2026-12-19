@@ -1,0 +1,174 @@
+name: university-ai-delivery
+
+x-application-environment: &application-environment
+  SPRING_PROFILES_ACTIVE: mysql
+  SERVER_ADDRESS: 0.0.0.0
+  SERVER_FORWARD_HEADERS_STRATEGY: native
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+  MYSQL_HOST: mysql
+  MYSQL_DB: kaoyan_ai
+  MYSQL_USER: university_ai
+  MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "6"
+  TOMCAT_MAX_THREADS: "48"
+  APP_ALLOWED_ORIGINS: http://127.0.0.1:${WEB_PORT:-18088}
+  APP_PUBLIC_URL: http://127.0.0.1:${WEB_PORT:-18088}
+  APP_JWT_SECRET: ${APP_JWT_SECRET:?}
+  APP_EMAIL_CODE_SECRET: ${APP_EMAIL_CODE_SECRET:?}
+  APP_SEARCH_CURSOR_SECRET: ${APP_SEARCH_CURSOR_SECRET:?}
+  APP_SMTP_HOST: ${APP_SMTP_HOST:-mailpit}
+  APP_SMTP_PORT: ${APP_SMTP_PORT:-1025}
+  APP_SMTP_USERNAME: ${APP_SMTP_USERNAME:-}
+  APP_SMTP_PASSWORD: ${APP_SMTP_PASSWORD:-}
+  APP_SMTP_AUTH: ${APP_SMTP_AUTH:-false}
+  APP_SMTP_STARTTLS: ${APP_SMTP_STARTTLS:-false}
+  APP_SMTP_SSL: ${APP_SMTP_SSL:-false}
+  APP_MAIL_FROM: ${APP_MAIL_FROM:-university-ai@example.test}
+  APP_FILES_DIRECTORY: /app/private-files
+  APP_FFPROBE_EXECUTABLE: /usr/bin/ffprobe
+  APP_REDIS_CACHE_ENABLED: "true"
+  REDIS_HOST: redis
+  APP_MQ_ENABLED: "true"
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_USERNAME: university_ai
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  APP_LEARNING_KAFKA_BOOTSTRAP: kafka:9092
+  APP_LEARNING_KAFKA_ENABLED: "true"
+  APP_ELASTICSEARCH_ENABLED: "true"
+  APP_ELASTICSEARCH_SYNC_ENABLED: "true"
+  APP_GLOBAL_SEARCH_ENABLED: "true"
+  APP_GLOBAL_SEARCH_SYNC_ENABLED: "true"
+  ES_URL: http://elasticsearch:9200
+  ES_USERNAME: ""
+  JAVA_TOOL_OPTIONS: "-Xms96m -Xmx384m"
+
+x-application: &application
+  image: university-ai-delivery/backend:delivery-1.1.0
+  restart: unless-stopped
+  init: true
+  environment: *application-environment
+  volumes:
+    - private-files:/app/private-files
+  healthcheck:
+    test: [CMD, curl, -fsS, -o, /dev/null, http://127.0.0.1:8080/actuator/health/readiness]
+    interval: 5s
+    timeout: 4s
+    retries: 145
+    start_period: 30s
+
+services:
+  job-submit:
+    depends_on:
+      topics: {condition: service_completed_successfully}
+      topics-state: {condition: service_completed_successfully}
+
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    command: ["--skip-log-bin", "--performance-schema=OFF", "--innodb-buffer-pool-size=64M", "--max-connections=40"]
+    environment:
+      MYSQL_DATABASE: kaoyan_ai
+      MYSQL_USER: university_ai
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -Nse "SELECT 1"']
+      interval: 5s
+      timeout: 5s
+      retries: 45
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: university_ai
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?}
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
+      interval: 8s
+      timeout: 8s
+      retries: 30
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.7
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms384m -Xmx384m"
+    volumes:
+      - elastic-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: [CMD, curl, -fsS, 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=3s']
+      interval: 8s
+      timeout: 5s
+      retries: 35
+
+  mailpit:
+    image: axllent/mailpit:v1.27.8
+    restart: unless-stopped
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    ports:
+      - '127.0.0.1:${MAIL_PORT:-18089}:8025'
+    volumes:
+      - mail-data:/data
+
+  backend-a:
+    <<: *application
+    environment:
+      <<: *application-environment
+      APP_SEED_LOCAL: "true"
+      APP_SEED_LEARNING_RECOMMENDATION: "true"
+      APP_LOCAL_STUDENT_PASSWORD: ${DEMO_PASSWORD:?}
+      DELIVERY_ROUTE: a
+      DELIVERY_INITIALIZE_SEARCH: "true"
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@example.test}
+      BOOTSTRAP_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      elasticsearch: {condition: service_healthy}
+      mailpit: {condition: service_started}
+      topics: {condition: service_completed_successfully}
+      topics-state: {condition: service_completed_successfully}
+
+  backend-b:
+    <<: *application
+    environment:
+      <<: *application-environment
+      DELIVERY_ROUTE: b
+    depends_on:
+      backend-a: {condition: service_healthy}
+
+  frontend:
+    image: university-ai-delivery/frontend:1.1.0
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${WEB_PORT:-18088}:80'
+    depends_on:
+      backend-a: {condition: service_healthy}
+      backend-b: {condition: service_healthy}
+      job-submit: {condition: service_completed_successfully}
+
+volumes:
+  mysql-data:
+  private-files:
+  rabbit-data:
+  elastic-data:
+  mail-data:
