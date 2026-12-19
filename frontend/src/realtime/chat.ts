@@ -46,6 +46,7 @@ const CHAT_ROLES = ['STUDENT', 'TEACHER'];
 const EVICTED = 4429;
 
 /** 由页面地址推导 WebSocket 端点，开发环境走 Vite 代理，生产环境走同源反向代理。 */
+// 步骤 1：由页面地址推导 WebSocket 地址：配了绝对地址就换成 ws/wss，否则同源拼接；https 页面必须用 wss。
 export function socketUrl(): string {
   const base = (import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '');
   if (/^https?:\/\//.test(base)) return base.replace(/^http/, 'ws') + '/ws';
@@ -67,21 +68,28 @@ const PROBE_TIMEOUT = 5000;
  */
 export async function probeUpgrade(url: string = socketUrl(), timeoutMs = PROBE_TIMEOUT): Promise<UpgradeProbe> {
   if (typeof fetch !== 'function') return 'unknown';
+  // fetch 只支持 http(s)：探测目标与 WebSocket 端点同路径，把协议换成 http(s) 再发普通 GET。
+  // 步骤 2：fetch 不支持 ws 协议，把地址换成 http(s) 后对同一路径发一次普通 GET 做探测。
+  const probeUrl = url.replace(/^ws:/, 'http:').replace(/^wss:/, 'https:');
   const controller = typeof AbortController === 'function' ? new AbortController() : undefined;
+
+  // 步骤 3：探测最多等 5 秒，超时就放弃，别让诊断拖住后面的重连。
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
   try {
-    const response = await fetch(url, {
+    const response = await fetch(probeUrl, {
       method: 'GET',
       cache: 'no-store',
       redirect: 'manual',
       credentials: 'same-origin',
       signal: controller?.signal,
     });
+    // 步骤 4：2xx 说明代理把 /ws 当普通接口返回了，判定为“假连接”；400/401/403/405/426 才说明端点存在、等着升级，其它按未知处理。
     // 只把 2xx 当作“假连接”：3xx 可能是会话过期后的登录跳转，不能据此断定代理配置错误。
     if (response.status >= 200 && response.status < 300) return 'blocked';
     if ([400, 401, 403, 405, 426].includes(response.status)) return 'upgrade';
     return 'unknown';
   } catch {
+    // 步骤 5：网络错误、超时、被中断都返回 unknown：探测只用来给提示，不改变原来的重连策略。
     return 'unknown';
   } finally {
     if (timer) clearTimeout(timer);
@@ -99,6 +107,7 @@ export async function probeUpgrade(url: string = socketUrl(), timeoutMs = PROBE_
  * <p>每次连接成功都会重新订阅四个个人队列，订阅建立后才 publish /app/chat.ready 并通知上层补拉，
  * 避免服务端推送早于订阅生效而丢失。</p>
  */
+// 步骤 6：建一条实时通道。下面这些局部变量记录“当前处在什么状态”，所有事件回调都靠改它们来协调。
 export function connectChat(handlers: ChatHandlers): ChatLink {
   let state: LinkState = 'idle';
   let closed = false;
@@ -109,12 +118,14 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
   let blocked = false;
   let probeTimer: ReturnType<typeof setTimeout> | undefined;
 
+  // 步骤 7：状态只在真的变化时才回调上层，避免界面被重复刷新。
   const setState = (next: LinkState) => {
     if (state === next) return;
     state = next;
     handlers.onState(next);
   };
 
+  // 步骤 8：重连交给 stompjs 自带策略：首次等 1 秒，之后每次翻倍，最长 15 秒；心跳收发各 10 秒，CONNECT 最多等 10 秒。
   const client = new Client({
     brokerURL: socketUrl(),
     reconnectDelay: 1000,
@@ -124,6 +135,8 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
     heartbeatOutgoing: 10000,
     connectionTimeout: 10000,
     debug: () => undefined,
+
+    // 步骤 9：每次连接前清掉缓存的 CSRF 再重新取（登录会轮换令牌）；取不到也照常连，让服务端拒绝后走统一重试。
     beforeConnect: async () => {
       // 登录会轮换 CSRF 令牌，缓存里可能是旧会话的令牌；每次连接都以服务端最新令牌为准。
       clearCsrf();
@@ -137,6 +150,7 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
     },
   });
 
+  // 步骤 10：订阅四个个人队列。每次重连成功都要重订一次——旧的订阅随旧连接一起失效了。
   const subscribeAll = () => {
     client.subscribe('/user/queue/messages', (frame: IMessage) => {
       const inbound = parseFrameSafe(frame);
@@ -161,12 +175,14 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
     });
   };
 
+  // 步骤 11：收到的帧先过协议校验，不合法就丢弃并上报计数，不让脏数据进业务。
   const parseFrameSafe = (frame: IMessage) => {
     const inbound = parseFrame(frame.body);
     if (!inbound) handlers.onDropped('入站帧未通过协议校验');
     return inbound;
   };
 
+  // 步骤 12：连上后的固定顺序：清失败计数 → 订阅 → 发 ready → 通知上层补拉。顺序反了，服务端推送会早于订阅而丢失。
   client.onConnect = () => {
     connectFailures = 0;
     if (blocked) {
@@ -186,6 +202,7 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
   };
 
   /** 4401/4403：服务端复核后关闭。先取消库内定时器，续期成功再重新激活。 */
+  // 步骤 13：4401/4403 是服务端复核后主动关的：先取消库内重连定时器，再问一次 /auth/me 判断是登录失效还是角色被撤，然后决定重连还是停掉。
   const recoverAuth = async (code: number) => {
     if (recovering || closed) return;
     recovering = true;
@@ -211,6 +228,7 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
     }
   };
 
+  // 步骤 14：恢复结果落地：续期成功就重新激活；失败就彻底关闭并通知上层回登录页。
   const recovered = (ok: boolean) => {
     recovering = false;
     setState('idle');
@@ -222,6 +240,7 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
   };
 
   /** CONNECT/CSRF 失败：清掉缓存的 CSRF，延迟后重连（库内定时器可能已排上，双保险）。 */
+  // 步骤 15：CONNECT/CSRF 失败时自己排一次重连，延迟 = 1 秒 × 2^失败次数（次数最多算到 4），上限 15 秒。
   const retryConnect = () => {
     if (closed || recovering) return;
     clearCsrf();
@@ -243,6 +262,7 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
    *
    * <p>探测只是诊断：结论为 upgrade 或 unknown 时完全沿用原有重连策略，不改变建连时机。</p>
    */
+  // 步骤 16：先探一次代理有没有把 /ws 当普通 HTTP 处理；判定被拦就停掉重连，每 15 秒重探一次，代理修好后不用刷新页面就能恢复。
   const detectFakeUpgrade = async () => {
     const probe = await probeUpgrade();
     if (closed || client.connected) return;
@@ -265,6 +285,7 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
     }, MAX_BACKOFF);
   };
 
+  // 步骤 17：断线分类处理：4429 是被挤出连接上限（不重连）、4401/4403 走恢复流程、其它交给 stompjs 按指数退避重连。
   client.onWebSocketClose = (event) => {
     setState('idle');
     if (closed || recovering) return;
@@ -281,14 +302,17 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
     // 其余断线（网络中断、服务重启、1006）由 stompjs scheduleReconnect 指数退避重连。
   };
 
+  // 步骤 18：收到 STOMP ERROR 帧（多半是 CONNECT 被拒）：清缓存并按退避重连。
   client.onStompError = () => {
     if (closed) return;
     setState('idle');
     retryConnect();
   };
 
+  // 步骤 19：正常的断开帧：只把界面状态改回 idle。
   client.onDisconnect = () => setState('idle');
 
+  // 步骤 20：浏览器网络恢复时补一次激活；库内重连已经排上的话，ACTIVE 状态下会被安全忽略，不会重复连。
   const online = () => {
     if (closed || recovering) return;
     if (client.connected) return;
@@ -300,8 +324,10 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
     // 网络恢复时若没有待执行的库内重连，主动激活一次；ACTIVE 时会被库安全忽略。
     if (!client.active) client.activate();
   };
+  // 步骤 21：监听浏览器的网络恢复事件。
   globalThis.addEventListener?.('online', online);
 
+  // 步骤 22：先告诉界面“正在连”，再真正激活；同时并行探测，握手注定失败时也能尽早给出可执行的提示。
   setState('connecting');
   void client.activate();
   // 握手大概率会失败时（代理没转发 Upgrade），失败前先拿到明确的“假连接”结论，界面才能给出可执行的提示。
@@ -314,6 +340,7 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
     get connected() {
       return client.connected;
     },
+    // 步骤 23：没连上就直接返回 false，由上层把消息留在待发队列里排队；连上了才真正发 /app/chat.send。
     send(peerId, clientId, content) {
       if (closed || !client.connected) return false;
       try {
@@ -327,6 +354,7 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
         return false;
       }
     },
+    // 步骤 24：用户主动关闭：先标记 closed（之后所有回调都不再重连），再清定时器、停客户端。
     async close() {
       closed = true;
       globalThis.removeEventListener?.('online', online);
@@ -341,6 +369,7 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
 }
 
 /** 判断一个失败是否属于登录失效（401）；仅用于 REST 降级路径。 */
+// 步骤 25：REST 降级路径上判断是不是 401（登录失效）。
 export function isAuthLoss(failure: unknown): boolean {
   return failure instanceof ApiError && failure.status === 401;
 }

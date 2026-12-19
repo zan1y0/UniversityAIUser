@@ -63,7 +63,14 @@ public class ApiAdvice {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @ExceptionHandler({HttpMessageNotReadableException.class, MaxUploadSizeExceededException.class,
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  public ResponseEntity<?> tooLarge(MaxUploadSizeExceededException e, HttpServletRequest r) {
+    // 上传体积超限属于客户端可修正问题，统一返回 413 并保持响应体结构不变。
+    LOG.warn("上传内容超过限制 {} {} traceId={}", r.getMethod(), r.getRequestURI(), r.getAttribute("traceId"));
+    return business(new ApiException(413, "PAYLOAD_TOO_LARGE", "上传内容超过大小限制"), r);
+  }
+
+  @ExceptionHandler({HttpMessageNotReadableException.class,
       org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
       org.springframework.web.bind.MissingServletRequestParameterException.class})
   public ResponseEntity<?> invalid(Exception e, HttpServletRequest r) {

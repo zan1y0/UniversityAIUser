@@ -2,6 +2,7 @@
 # 外部来源：APP_ALLOWED_ORIGINS 必须显式提供，与 Spring Security 的 CORS 规则共同使用。
 # 安全通道：会话 Cookie 启用 Secure；代理传入的协议头用于识别外部 HTTPS，配合安全过滤器要求安全请求。
 # 文件说明：生产环境配置，连接 MySQL、关闭种子数据并要求显式跨域配置及安全会话 Cookie。
+# 接口文档：生产关闭 OpenAPI 文档与 Swagger UI，避免匿名枚举全部接口（审计 SEC-03）。
 spring:
   # 数据库连接配置；驱动和 URL 决定 H2 或 MySQL，业务表由 Flyway 迁移创建维护。
   datasource:
@@ -14,9 +15,20 @@ spring:
     locations: classpath:db/migration/mysql,classpath:com/kaoyan/ai/persistence/migration
 app:
   seed-local: false
+  # 生产默认失败关闭：密文解不开直接报错，不静默降级为占位文本，可用 APP_CRYPTO_DB_STRICT=false 临时放宽。
+  security:
+    crypto:
+      database:
+        strict: ${APP_CRYPTO_DB_STRICT:true}
   # 允许携带认证 Cookie 的前端来源，由 SecurityConfiguration 构造跨域规则。
   cors:
     allowed-origins: ${APP_ALLOWED_ORIGINS}
+# 生产不暴露 /v3/api-docs 与 /swagger-ui；如需临时排查，用 SPRINGDOC_API_DOCS_ENABLED=true 覆盖即可。
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
 server:
   # Tomcat 仅信任内网代理；Nginx 覆写 X-Forwarded-Proto 后才能正确识别外部 HTTPS。
   forward-headers-strategy: native

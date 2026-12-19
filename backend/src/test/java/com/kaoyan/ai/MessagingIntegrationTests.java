@@ -26,6 +26,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.*;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -53,6 +54,7 @@ class MessagingIntegrationTests {
   @Autowired IdentityMapper identities;
   @Autowired RbacMapper roles;
   @Autowired MessagingMapper messages;
+  @Autowired JdbcTemplate jdbc;
   String student, peer, teacher, outsider;
   Client s, p, t, o;
   static final String PASSWORD="MessageTest2026!";
@@ -304,5 +306,25 @@ class MessagingIntegrationTests {
     var noCsrf=new Client();noCsrf.cookie=s.cookie;
     request(noCsrf,"POST","/messages/requests",obj("userId",peer),403);
     roles.revoke(teacher,"TEACHER");request(t,"GET","/messages/overview",null,403);
+  }
+  /**
+   * 验证消息、好友申请与教学通知以 v1: 密文落库，同时接口仍返回明文。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
+  @Test void messagingTextsAreCiphertextAtRestButPlaintextOnApi() throws Exception { // 验证文本字段落库加密而 API 返回明文。
+    befriend();
+    String content="落库加密检查 😊";
+    var sent=send(s,peer,id(),content);
+    String stored=jdbc.queryForObject("SELECT content FROM message_chat_records WHERE id=?",String.class,sent.path("id").asLong());
+    assertNotNull(stored);assertTrue(stored.startsWith("v1:"),stored);
+    assertEquals(content,data(s,"GET","/messages/chats/"+peer,null,200).path("items").get(0).path("content").asText());
+    String greeting=jdbc.queryForObject("SELECT greeting FROM message_friend_requests WHERE sender_id=? ORDER BY updated_at DESC LIMIT 1",String.class,student);
+    assertTrue(greeting.startsWith("v1:"),greeting);
+    assertEquals("一起学习吧",data(s,"GET","/messages/requests",null,200).path("items").get(0).path("greeting").asText());
+    assign(false);
+    String title=jdbc.queryForObject("SELECT title FROM message_teaching_notices WHERE owner_id=? ORDER BY id DESC LIMIT 1",String.class,student);
+    assertTrue(title.startsWith("v1:"),title);
+    assertEquals("数学专项练习",data(s,"GET","/messages/notices",null,200).path("items").get(0).path("title").asText().replace("新任务：",""));
   }
 }

@@ -82,6 +82,7 @@ public class HttpMasteryPredictor implements MasteryPredictor, ApplicationRunner
     try {
       URI url = URI.create(baseUrl);
       if (url.getHost() != null && ("http".equals(url.getScheme()) || "https".equals(url.getScheme()))) {
+        com.kaoyan.ai.infrastructure.outbound.OutboundUrlGuard.verify(url);
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Math.max(1, timeout));
         factory.setReadTimeout(Math.max(1, timeout));

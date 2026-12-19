@@ -18,7 +18,7 @@
     "e2e:chat": "playwright test tests/e2e/chat-realtime.spec.ts --project=desktop --reporter=line",
     "e2e:mq-recovery": "node mq-recovery-verify.mjs",
     "test:protocol": "node scripts/copy-chat-frames.mjs && vitest run tests/unit/chat-protocol-captured.test.ts",
-    "contract:generate": "python scripts/generate-contract.py"
+    "contract:generate": "node scripts/generate-contract.mjs"
   },
   "dependencies": {
     "@stomp/stompjs": "^7.5.0",
@@ -35,7 +35,7 @@
     "prettier": "^3.6.0",
     "typescript": "~5.9.0",
     "vite": "^7.3.0",
-    "vitest": "^4.0.0",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.1.0"
   }
 }

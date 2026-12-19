@@ -26,7 +26,9 @@ public class SessionFilter extends OncePerRequestFilter {
   public static final Set<String> PUBLIC = Set.of("/api/v1/session/csrf", "/api/v1/session/login", "/api/v1/auth/login",
       "/api/v1/auth/register", "/api/v1/auth/email/code", "/api/v1/auth/password/reset",
       "/api/v1/auth/invitation/check", "/api/v1/auth/invitation/activate",
-      "/api/v1/auth/refresh", "/api/v1/auth/logout", "/api/v1/session/logout");
+      "/api/v1/auth/refresh", "/api/v1/auth/logout", "/api/v1/session/logout",
+      // 传输加密握手不返回用户数据，客户端需在登录前获取令牌，因此保持公开。
+      "/api/v1/security/handshake");
   /**
    * 去掉应用上下文前缀，得到供公开接口判断和安全规则使用的请求路径。
    *

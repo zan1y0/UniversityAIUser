@@ -246,6 +246,22 @@ app:
     # 仅运维显式触发：启动时重建索引，完成后可退出进程。
     rebuild-on-startup: ${APP_ELASTICSEARCH_REBUILD_ON_STARTUP:false}
     rebuild-exit: ${APP_ELASTICSEARCH_REBUILD_EXIT:false}
+  # 安全加密配置：数据库敏感字段、应用层传输加密与 ENC(...) 配置项解密。
+  # 生产环境必须显式提供 APP_CRYPTO_DB_KEY 与 APP_CONFIG_MASTER_KEY，仓库内不保存任何真实密钥。
+  security:
+    crypto:
+      database:
+        key: ${APP_CRYPTO_DB_KEY:}
+        strict: ${APP_CRYPTO_DB_STRICT:false}
+      transport:
+        secret: ${APP_CRYPTO_TRANSPORT_SECRET:}
+        ttl-seconds: ${APP_CRYPTO_TRANSPORT_TTL_SECONDS:600}
+        required: ${APP_CRYPTO_TRANSPORT_REQUIRED:false}
+      config:
+        master-key: ${APP_CONFIG_MASTER_KEY:}
+      outbound:
+        allow-private: ${APP_OUTBOUND_ALLOW_PRIVATE:true}
+        allowed-hosts: ${APP_OUTBOUND_ALLOWED_HOSTS:}
 ai:
   # 知识追踪 HTTP 服务开关、地址、超时和模型版本，失败由预测器降级。
   # model-version 必须与模型服务 /health 返回的 modelVersion 完全一致，否则按版本不符降级为规则兜底。

@@ -48,7 +48,7 @@ class SharedProfessionalKnowledgeTests {
   @Test void sharedCatalogPersistsAndRestartDoesNotOverwriteDataOrTarget() throws Exception {
     var first = source();
     try (var c = first.getConnection(); var s = c.createStatement()) {
-      for (String table : new String[] {"subjects", "knowledge_trees", "profiles"})
+      for (String table : new String[] {"subjects", "knowledge_trees", "profiles", "questions"})
         s.execute("CREATE TABLE " + table + " (id VARCHAR(100) PRIMARY KEY, owner_id VARCHAR(100), version INT, payload CLOB, created_at TIMESTAMP, updated_at TIMESTAMP)");
     }
     String subjectId = ProfessionalCategories.stableId("computer:data-structures");

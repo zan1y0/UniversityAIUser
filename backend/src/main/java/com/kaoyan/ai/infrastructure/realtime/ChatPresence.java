@@ -71,6 +71,7 @@ public class ChatPresence {
    * @param events 在线状态变化事件发布器，由实时网关转发给好友
    * @param ttlMs 单条连接的存活时长，超过且未续期即视为离线
    */
+  // 步骤 1：保存 Redis 客户端、事件发布器和连接存活时长（app.realtime.presence-ttl-ms，默认 90 秒）。
   public ChatPresence(ObjectProvider<StringRedisTemplate> redis, ApplicationEventPublisher events,
       @Value("${app.realtime.presence-ttl-ms:90000}") long ttlMs) { // 初始化ChatPresence，保存依赖或初始数据。
     this.redis = redis;
@@ -84,6 +85,7 @@ public class ChatPresence {
    * @param userId 用户 ID
    * @param connectionId 连接 ID
    */
+  // 步骤 2：上线：用 Lua 先剪掉过期成员再写入本连接，返回 1 表示“这个人从离线变成在线”。Redis 不可用时改记本机内存，功能降级但不阻断聊天。
   public void join(String userId, String connectionId) { // 登记一条连接。
     long now = System.currentTimeMillis();
     long shared = run(JOIN, userId, connectionId, now + ttlMs, now);
@@ -93,6 +95,7 @@ public class ChatPresence {
   }
 
   /** 为已存在的连接续期；已被移除的连接不会被复活。 */
+  // 步骤 3：续期：只刷新已经存在的成员，已经被移除/淘汰的连接不会被“复活”。
   public void refresh(String userId, String connectionId) { // 为已存在的连接续期。
     long now = System.currentTimeMillis();
     run(TOUCH, userId, connectionId, now + ttlMs, now);
@@ -110,6 +113,7 @@ public class ChatPresence {
    * @param userId 用户 ID
    * @param connectionId 连接 ID
    */
+  // 步骤 4：注销一条连接；剩余有效连接数为 0 才算真正离线，才发事件。
   public void leave(String userId, String connectionId) { // 注销一条连接。
     long now = System.currentTimeMillis();
     long shared = run(LEAVE, userId, connectionId, now + ttlMs, now);
@@ -124,6 +128,7 @@ public class ChatPresence {
    * @param userId 用户 ID
    * @return 至少存在一个未过期的连接时为 true
    */
+  // 步骤 5：判断是否在线：数 Redis 里“过期时间在现在之后”的成员；Redis 出错就退回本机状态。
   public boolean online(String userId) { // 判断用户当前是否在线。
     var template = redis.getIfAvailable();
     if (template != null) {
@@ -143,6 +148,7 @@ public class ChatPresence {
    * @param userIds 待查询的用户 ID
    * @return 用户 ID 到在线状态的映射，顺序与入参一致
    */
+  // 步骤 6：批量版，连接成功后一次性下发好友在线快照时用。
   public Map<String, Boolean> onlineOf(Collection<String> userIds) { // 批量读取在线状态，用于连接成功时向客户端下发好友快照。
     var result = new LinkedHashMap<String, Boolean>();
     for (String userId : userIds) result.put(userId, online(userId));
@@ -150,6 +156,7 @@ public class ChatPresence {
   }
 
   /** 本机兜底是否在线，供 Redis 故障与测试环境使用。 */
+  // 步骤 7：本机兜底判断：先清掉过期成员，再看还有没有。
   public boolean localOnline(String userId) { // 本机兜底是否在线，供 Redis 故障与测试环境使用。
     var members = local.get(userId);
     if (members == null) return false;
@@ -159,6 +166,7 @@ public class ChatPresence {
     }
   }
 
+  // 步骤 8：本机版本的上线登记，返回“这是不是该用户的第一条连接”。
   private boolean localJoin(String userId, String connectionId, long now) { // 在本地登记连接并续期，返回用户是否从离线转为在线。
     var members = local.computeIfAbsent(userId, key -> new java.util.HashMap<>());
     synchronized (members) {
@@ -169,6 +177,7 @@ public class ChatPresence {
     }
   }
 
+  // 步骤 9：本机版本的注销，最后一个连接消失时返回 true。
   private boolean localLeave(String userId, String connectionId) { // 从本地移除连接并清理过期记录，返回用户是否已无在线连接。
     var members = local.get(userId);
     if (members == null) return true;
@@ -181,6 +190,7 @@ public class ChatPresence {
     return true;
   }
 
+  // 步骤 10：统一执行 Redis 脚本；没有 Redis 或执行失败就返回 -1，让调用方按本机状态判断。
   private long run(DefaultRedisScript<Long> script, String userId, String connectionId, long expireAt, long now) { // 执行 Redis 在线状态脚本，Redis 不可用或执行失败时返回降级标记。
     var template = redis.getIfAvailable();
     if (template == null) return -1L;

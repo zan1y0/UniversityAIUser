@@ -352,11 +352,22 @@ public class ElasticsearchHttpGateway implements ProgramSearchGateway {
     return value.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?");
   }
 
+  /**
+   * 校验并返回出站地址，保证搜索请求不会被配置或注入引向内网地址。
+   *
+   * @param uri 目标地址
+   * @return 同一地址
+   */
+  private static URI verified(URI uri) {
+    com.kaoyan.ai.infrastructure.outbound.OutboundUrlGuard.verify(uri);
+    return uri;
+  }
+
   JsonNode request(
       String method, String path, Object body, int timeoutMs, boolean allowNotFound) { // 向 Elasticsearch 发送 HTTP 请求并处理响应。
     try {
       HttpRequest.Builder builder =
-          HttpRequest.newBuilder(URI.create(base + path))
+          HttpRequest.newBuilder(verified(URI.create(base + path)))
               .timeout(Duration.ofMillis(timeoutMs))
               .header("Accept", JSON);
       if (authorization != null) builder.header("Authorization", authorization);

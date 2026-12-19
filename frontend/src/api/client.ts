@@ -1,11 +1,20 @@
 import { ApiError, isRecord } from './errors';
+import {
+  encryptJsonBody,
+  parseTransportHandshake,
+  type TransportHandshake,
+} from './transportCrypto';
 export { ApiError, isRecord } from './errors';
 
 const base = (import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '');
+// 传输加密默认关闭以兼容既有 e2e/契约测试；与后端 APP_CRYPTO_TRANSPORT_REQUIRED 成对开启。
+const transportEncryption = import.meta.env.VITE_TRANSPORT_ENCRYPT === 'true';
 const inflight = new Map<string, Promise<unknown>>();
 let csrfToken: string | undefined;
 let csrfRequest: Promise<string> | undefined;
 let refreshRequest: Promise<void> | undefined;
+let handshake: { value: TransportHandshake; expiresAt: number } | undefined;
+let handshakeRequest: Promise<TransportHandshake> | undefined;
 // 这些接口本身的 401 表示凭据错误或未登录，不能再用刷新令牌续期。
 const publicAuthPaths = new Set([
   '/auth/login',
@@ -24,10 +33,16 @@ export function clearCsrf() {
   inflight.clear();
   csrfToken = undefined;
   csrfRequest = undefined;
+  handshake = undefined;
+  handshakeRequest = undefined;
 }
 /** 供行为采集等非契约请求复用同一份 CSRF 令牌。 */
 export function getCsrfToken(): Promise<string> {
   return csrf();
+}
+/** 暴露握手结果，便于按需预热或测试；只有开启 VITE_TRANSPORT_ENCRYPT 时才真正被请求使用。 */
+export function getTransportHandshake(signal?: AbortSignal): Promise<TransportHandshake> {
+  return handshakeFor(signal);
 }
 export function unwrapResult(value: unknown): unknown {
   if (
@@ -68,6 +83,35 @@ async function csrf(signal?: AbortSignal): Promise<string> {
     return await csrfRequest;
   } finally {
     csrfRequest = undefined;
+  }
+}
+
+// 握手令牌短时效（默认 600 秒）。提前 30 秒认为过期，避免请求在传输途中跨越有效期。
+async function handshakeFor(signal?: AbortSignal): Promise<TransportHandshake> {
+  const now = Date.now();
+  if (handshake && handshake.expiresAt > now) return handshake.value;
+  handshakeRequest ??= (async () => {
+    const response = await fetch(`${base}/security/handshake`, {
+      credentials: 'include',
+      signal,
+      headers: { Accept: 'application/json' },
+    });
+    const raw: unknown = await response.json().catch(() => undefined);
+    if (!response.ok) throw new ApiError('无法获取传输加密令牌', 'HANDSHAKE_REJECTED', undefined, response.status);
+    const data = unwrapResult(raw);
+    let parsed: TransportHandshake;
+    try {
+      parsed = parseTransportHandshake(data);
+    } catch (error) {
+      throw new ApiError((error as Error).message, 'INVALID_RESPONSE');
+    }
+    handshake = { value: parsed, expiresAt: Date.now() + Math.max(30, parsed.ttlSeconds - 30) * 1000 };
+    return parsed;
+  })();
+  try {
+    return await handshakeRequest;
+  } finally {
+    handshakeRequest = undefined;
   }
 }
 export interface RequestOptions {
@@ -127,7 +171,11 @@ function replay(options: RequestOptions): RequestOptions {
   };
 }
 
-async function withCsrfRetry(path: string, options: RequestOptions): Promise<unknown> {
+async function withCsrfRetry(
+  path: string,
+  options: RequestOptions,
+  retriedTransport = false,
+): Promise<unknown> {
   try {
     return await attempt(path, options);
   } catch (error) {
@@ -138,9 +186,24 @@ async function withCsrfRetry(path: string, options: RequestOptions): Promise<unk
       error.status === 403 &&
       error.code === 'CSRF_REJECTED' &&
       !options.signal?.aborted;
-    if (!retry) throw error;
-    clearCsrf();
-    return await attempt(path, replay(options));
+    if (retry) {
+      clearCsrf();
+      return await attempt(path, replay(options));
+    }
+    // 握手令牌过期或密钥轮换后，解密失败会返回 400；重新握手并只重放一次，避免死循环。
+    const transportRetry =
+      !retriedTransport &&
+      transportEncryption &&
+      error instanceof ApiError &&
+      error.status === 400 &&
+      error.code === 'INVALID_REQUEST' &&
+      /(传输令牌|解密)/.test(error.message) &&
+      !options.signal?.aborted;
+    if (transportRetry) {
+      clearCsrf();
+      return await withCsrfRetry(path, replay(options), true);
+    }
+    throw error;
   }
 }
 
@@ -186,20 +249,28 @@ async function attempt(path: string, options: RequestOptions = {}): Promise<unkn
   try {
     const method = options.method || 'GET';
     const multipart = options.body instanceof FormData;
+    const encrypt = transportEncryption && !multipart && !['GET', 'HEAD'].includes(method);
     const headers: Record<string, string> = { Accept: options.binary ? '*/*' : 'application/json' };
-    if (options.body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
+    if ((options.body !== undefined || encrypt) && !multipart) headers['Content-Type'] = 'application/json';
     if (!['GET', 'HEAD'].includes(method)) headers['X-CSRF-Token'] = await csrf(controller.signal);
     if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
+    let body: string | FormData | undefined;
+    if (multipart) body = options.body as FormData;
+    else if (options.body !== undefined) body = JSON.stringify(options.body);
+    if (encrypt) {
+      // 只加密 JSON 请求体：multipart 上传的二进制内容需要流式处理，不能整体塞进 Base64 信封。
+      const session = await handshakeFor(controller.signal);
+      headers['X-Crypto'] = session.algorithm;
+      headers['X-Crypto-Token'] = session.token;
+      body = JSON.stringify({
+        data: await encryptJsonBody(session.key, session.token, JSON.stringify(options.body ?? {})),
+      });
+    }
     const response = await fetch(`${base}${path}`, {
       method,
       credentials: 'include',
       headers,
-      body:
-        options.body === undefined
-          ? undefined
-          : multipart
-            ? (options.body as FormData)
-            : JSON.stringify(options.body),
+      body,
       signal: controller.signal,
     });
     if (response.status === 204) return undefined;

@@ -17,10 +17,12 @@ export const QUEUED_TTL = 24 * 60 * 60 * 1000;
 const NON_RETRYABLE = new Set(['VALIDATION_FAILED', 'IDEMPOTENCY_CONFLICT', 'NOT_FRIENDS', 'FORBIDDEN', 'ROLE_NOT_ASSIGNED']);
 
 /** 业务拒绝（重试也不会成功）与可重试错误（网络、内部错误、需先续期）的区分。 */
+// 步骤 1：判断错误码能不能重试：业务拒绝（校验失败、幂等冲突、非好友、权限变化）重试也不会成功。
 export function isRetryableCode(code: string): boolean {
   return !NON_RETRYABLE.has(code);
 }
 
+// 步骤 2：会话按最后消息时间倒序；时间相同或解析不出来时，退回按消息 ID 比较。
 function sortConversations(list: Conversation[]): void {
   list.sort((left, right) => {
     const byTime = Date.parse(right.createdAt) - Date.parse(left.createdAt);
@@ -33,12 +35,14 @@ function sortConversations(list: Conversation[]): void {
  * 接收方收到的 person.id 等于发送者，发送方（含第二设备）收到的 person.id 等于接收者。
  * 只接受与当前会话对方一致的资料，防止把本人姓名写进会话。
  */
+// 步骤 3：只接受“对方”的资料：person.id 必须等于会话对方，否则宁可为空，也不把本人名字写进会话。
 export function peerPerson(person: Person | undefined, peerId: string): Person | undefined {
   if (!person || !person.id || person.id !== peerId) return undefined;
   return person;
 }
 
 /** 正文按数据库 ID 升序排列：ID 是服务端提交顺序，也是分页游标。 */
+// 步骤 4：正文按数据库 ID 升序——ID 就是服务端提交顺序，也是分页游标。
 function sortChat(list: ChatMessage[]): void {
   list.sort((left, right) => left.id - right.id);
 }
@@ -48,6 +52,7 @@ function sortChat(list: ChatMessage[]): void {
  * <p>优先数据库 ID；`clientId` 只在同一发送者内才有幂等意义——数据库唯一约束是
  * `(sender_id, client_id)`，不同发送者对同一个 `clientId` 是两条合法消息。</p>
  */
+// 步骤 5：判断是不是同一条已提交消息：数据库 ID 相同就算同一条；否则要求发送者和 clientId 都相同（唯一约束正是这两者的组合）。
 export function sameChatMessage(left: ChatMessage, right: ChatMessage): boolean {
   if (left.id === right.id) return true;
   return left.senderId === right.senderId && left.clientId === right.clientId;
@@ -60,6 +65,7 @@ export function sameChatMessage(left: ChatMessage, right: ChatMessage): boolean 
  * @param message 实时推送或历史返回的一条正文
  * @returns 是否真正新增；重复推送、同一发送者的重试回显返回 false
  */
+// 步骤 6：把一条实时或历史正文并进列表：先按上一步去重，再插入并重排；重复推送返回 false。
 export function insertChatMessage(list: ChatMessage[], message: ChatMessage): boolean {
   if (list.some((item) => sameChatMessage(item, message))) return false;
   list.push(message);
@@ -75,6 +81,7 @@ export function insertChatMessage(list: ChatMessage[], message: ChatMessage): bo
  * @param incoming 历史查询返回的正文
  * @returns 新增条数，重复历史返回 0
  */
+// 步骤 7：把一页历史合并进已展示列表（原地合并，保住查询期间实时新增的消息），返回真正新增的条数。
 export function mergeChatHistory(list: ChatMessage[], incoming: ChatMessage[]): number {
   let added = 0;
   for (const message of incoming) if (insertChatMessage(list, message)) added += 1;
@@ -101,6 +108,7 @@ export interface MergeResult {
  *   <li>未读不在这里计算：服务端未读基数与本机增量由未读账本（UnreadLedger）分开记录。</li>
  * </ul>
  */
+// 步骤 8：把一条实时/查询到的消息并进会话列表：按消息 ID 去重；摘要只接受比当前 lastId 更新的，乱序旧消息不覆盖；还没有会话就用对方资料新建一条。
 export function mergeMessage(list: Conversation[], seen: Set<number>, message: ChatMessage, options: MergeOptions): MergeResult {
   if (seen.has(message.id)) return { created: false, duplicate: true };
   seen.add(message.id);
@@ -134,6 +142,7 @@ export function mergeMessage(list: Conversation[], seen: Set<number>, message: C
  *
  * @returns 是否真的推进
  */
+// 步骤 9：推进本人阅读游标，只许前进：重复或迟到的已读事件不能把游标退回去。
 export function advanceCursor(cursors: Map<string, number>, peerId: string, lastReadId: number | null | undefined): boolean {
   if (!lastReadId || !Number.isFinite(lastReadId)) return false;
   const current = cursors.get(peerId) ?? 0;
@@ -147,6 +156,7 @@ export function advanceCursor(cursors: Map<string, number>, peerId: string, last
  *
  * @returns 实际清除的条数
  */
+// 步骤 10：清未读时只删游标覆盖到的那些消息 ID，比游标新的仍然算未读。
 export function clearUnread(unread: Map<string, Set<number>>, peerId: string, lastReadId: number | null | undefined): number {
   const ids = unread.get(peerId);
   if (!ids || !lastReadId) return 0;
@@ -169,6 +179,7 @@ export function clearUnread(unread: Map<string, Set<number>>, peerId: string, la
  *
  * @returns 需要重新对账的对方 ID
  */
+// 步骤 11：合并一次 REST 会话查询结果。查询发起后本地又变过的会话（isStale）不采用服务端的未读数，交给调用方去对账。
 export function mergeFetched(
   list: Conversation[],
   items: readonly Pick<Conversation, 'id' | 'displayName' | 'content' | 'createdAt' | 'lastId' | 'unread'>[],
@@ -206,6 +217,7 @@ export function mergeFetched(
  * 从 sessionStorage 恢复待发队列：发送中状态转为可重试失败，保留原 clientId；
  * 过期或损坏数据直接丢弃。
  */
+// 步骤 12：从 sessionStorage 恢复待发队列：发送中的一律降级成“可重试失败”，clientId 保持不变，过期或损坏的草稿直接丢。
 export function restoreQueued(raw: string | null, now: number): Queued[] {
   if (!raw) return [];
   let parsed: unknown;
@@ -244,6 +256,7 @@ export function restoreQueued(raw: string | null, now: number): Queued[] {
  * <p>发送方自己收到的正文帧只用于多设备同步：只要该消息在历史上出现过，就说明服务端已确认，
  * 因此同 clientId 的待发条目可以安全移除。</p>
  */
+// 步骤 13：拿确认帧找待发条目：只认本人发的（senderId 必须是 self），避免不同账号撞上同一个 clientId 时误匹配。
 export function findQueued(list: Queued[], clientId: string, senderId: string, self: string): Queued | undefined {
   if (senderId !== self) return undefined;
   return list.find((item) => item.clientId === clientId);
@@ -264,11 +277,13 @@ export interface UnreadLedger {
 }
 
 /** 新建空账本。 */
+// 步骤 14：新建空的未读账本：服务端基数一份、本地实时增量一份。
 export function emptyLedger(): UnreadLedger {
   return { base: new Map(), covered: new Map() };
 }
 
 /** 当前未读总数 = 服务端基数 + 基数之外的本地实时增量。 */
+// 步骤 15：未读总数 = 服务端基数 + 基数覆盖范围之外的本地实时增量，避免同一条消息被算两次。
 export function ledgerTotal(ledger: UnreadLedger, peerId: string): number {
   const base = ledger.base.get(peerId);
   const floor = base?.lastId ?? 0;
@@ -279,6 +294,7 @@ export function ledgerTotal(ledger: UnreadLedger, peerId: string): number {
 }
 
 /** 采用一次服务端快照：替换基数，并丢掉已被基数覆盖的本地增量。 */
+// 步骤 16：采用一次服务端快照：替换基数，并丢掉已经被这个基数覆盖的本地增量。
 export function ledgerSnapshot(ledger: UnreadLedger, peerId: string, count: number, lastId: number): void {
   const floor = Number.isFinite(lastId) ? Math.max(0, lastId) : 0;
   ledger.base.set(peerId, { count: Number.isFinite(count) ? Math.max(0, count) : 0, lastId: floor });
@@ -293,6 +309,7 @@ export function ledgerSnapshot(ledger: UnreadLedger, peerId: string, count: numb
  *
  * @returns 是否产生新的未读
  */
+// 步骤 17：收到一条实时消息时记增量：已经读过、或服务端基数里已经算过的消息不重复计数。
 export function ledgerReceive(ledger: UnreadLedger, peerId: string, messageId: number, ownReadId: number): boolean {
   if (!Number.isFinite(messageId) || messageId <= ownReadId) return false;
   const base = ledger.base.get(peerId);
@@ -310,6 +327,7 @@ export function ledgerReceive(ledger: UnreadLedger, peerId: string, messageId: n
  *
  * @returns 对账后仍无法确认的剩余基数（0 表示已确定清零）
  */
+// 步骤 18：本人阅读游标推进：清掉游标覆盖的增量；游标到达基数末尾时基数直接清零，只落在中间就返回剩余基数让调用方对账。
 export function ledgerClear(ledger: UnreadLedger, peerId: string, cursor: number): { remainingBase: number } {
   const covered = ledger.covered.get(peerId);
   if (covered) {
@@ -324,6 +342,7 @@ export function ledgerClear(ledger: UnreadLedger, peerId: string, cursor: number
 /**
  * 当前会话尚未被历史确认的待发消息：按“发送者 + clientId”匹配，不能用 clientId 单独去重。
  */
+// 步骤 19：挑出当前会话还没被历史确认的待发消息：按“发送者 + clientId”匹配，不能只用 clientId。
 export function unconfirmedQueued(
   queue: readonly Queued[],
   history: readonly Pick<ChatMessage, 'senderId' | 'clientId'>[],
@@ -337,6 +356,7 @@ export function unconfirmedQueued(
 }
 
 /** 会话游标（例如对方已读位置）只能前进，历史查询结果不得回退实时事件推进过的值。 */
+// 步骤 20：游标取较大值：历史查询结果不能把实时事件已经推进过的值退回去。
 export function laterCursor(current: number, incoming: number | null | undefined): number {
   if (!incoming || !Number.isFinite(incoming)) return current;
   return incoming > current ? incoming : current;

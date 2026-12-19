@@ -409,6 +409,8 @@ public class ModelGateway {
     try {
       URI uri = URI.create(base.replaceAll("/+$", "") + "/" + path);
       require(Set.of("http", "https").contains(uri.getScheme()), "模型地址必须使用 HTTP 或 HTTPS");
+      // 出站地址二次校验：即使配置被篡改也不允许访问内网或云元数据地址（可由环境变量放开本地调试）。
+      com.kaoyan.ai.infrastructure.outbound.OutboundUrlGuard.verify(uri);
       HttpClient client =
           HttpClient.newBuilder()
               .connectTimeout(Duration.ofSeconds(10))
