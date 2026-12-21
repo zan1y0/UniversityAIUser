@@ -25,13 +25,13 @@ async function sendCode() {
     error.value = '请输入邮箱';
     return;
   }
-  const result = await run(() =>
+  const result = (await run(() =>
     request('/auth/email/code', {
       method: 'POST',
       body: { email: email.value, purpose: forgot.value ? 'RESET' : 'REGISTER' },
     }),
-  );
-  if (result) sent.value = '请求已受理，请查看邮箱。';
+  )) as { accepted?: boolean; message?: string } | undefined;
+  if (result) sent.value = result.message || '验证码已发送，请查收邮箱。';
 }
 
 const displayName = ref('');

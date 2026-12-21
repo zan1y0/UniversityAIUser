@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import WorkspacePanels from '../components/WorkspacePanels.vue';
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import { useAppStore } from '../stores/app';
@@ -10,6 +10,7 @@ import type {
   InterviewQuestion,
   InterviewReport,
   InterviewTurn,
+  Program,
 } from '../api/generated';
 
 const modes = [
@@ -19,7 +20,16 @@ const modes = [
 ] as const;
 type Mode = (typeof modes)[number]['value'];
 
-const programId = ref('');
+const app = useAppStore();
+// 复试的 programId 必须是真实院校专业记录 UUID：从后端院校专业目录中选择，而不是让用户手填。
+const programId = ref(app.major?.programId ?? '');
+const year = ref(app.major?.year ?? 0);
+const school = ref(app.major?.schoolName ?? '');
+const schools = ref<string[]>([]);
+const programs = ref<Program[]>([]);
+const programLoading = ref(false);
+const optionError = ref('');
+let programRequest = 0;
 const mode = ref<Mode>('professional');
 const language = computed<'zh-CN' | 'en-US'>(() => mode.value === 'english' ? 'en-US' : 'zh-CN');
 const duration = ref(15);
@@ -31,9 +41,172 @@ const guidance = ref<InterviewGuidance | null>(null);
 const answer = ref('');
 const busy = ref(false);
 const errorText = ref('');
-const notice = ref('');
-const app = useAppStore();
+const progressTitle = ref('');
+const progressDetail = ref('');
+const elapsed = ref(0);
+let progressTimer: ReturnType<typeof setInterval> | undefined;
 const demoReport = ref<InterviewReport | null>(null);
+const progressVisible = computed(() => busy.value && !!progressTitle.value);
+
+function startProgress(title: string, detail: string) {
+  progressTitle.value = title;
+  progressDetail.value = detail;
+  elapsed.value = 0;
+  if (progressTimer) clearInterval(progressTimer);
+  progressTimer = setInterval(() => {
+    elapsed.value += 1;
+  }, 1000);
+}
+
+function updateProgress(title: string, detail: string) {
+  progressTitle.value = title;
+  progressDetail.value = detail;
+}
+
+function stopProgress() {
+  if (progressTimer) clearInterval(progressTimer);
+  progressTimer = undefined;
+  progressTitle.value = '';
+  progressDetail.value = '';
+  elapsed.value = 0;
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** 等待后台生成任务完成；模型生成通常需要十几到几十秒，期间持续刷新等待提示，避免过早判定失败。 */
+async function waitForJob(jobId: string, title: string, detail: string, timeoutMs = 150000) {
+  const started = Date.now();
+  for (;;) {
+    const job = await execute('op009', { path: { id: jobId } });
+    updateProgress(title, detail);
+    if (job.status === 'completed') return job;
+    if (['failed', 'failed_retryable', 'cancelled'].includes(job.status))
+      throw new Error(job.error?.message || '生成失败，请稍后重试');
+    if (Date.now() - started > timeoutMs)
+      throw new Error('生成耗时较长，任务仍在后台处理，请稍后刷新查看结果');
+    await sleep(800);
+  }
+}
+
+const reportStatusText = computed(() => {
+  const status = report.value?.status;
+  if (status === 'completed') return '评分完成';
+  if (status === 'failed' || status === 'failed_retryable') return '生成失败';
+  if (status === 'running') return 'AI 评分中…';
+  return 'AI 评分排队中…';
+});
+
+const reportPending = computed(
+  () => !!report.value && ['queued', 'running'].includes(report.value.status),
+);
+
+const programChoices = computed(() => {
+  const list = programs.value.map((p) => ({
+    id: p.id,
+    label: p.programName || p.major || '未命名专业',
+  }));
+  const currentId = app.major?.programId;
+  const sameSchool = !school.value || !app.major?.schoolName || school.value === app.major.schoolName;
+  if (currentId && sameSchool && !list.some((item) => item.id === currentId))
+    list.unshift({
+      id: currentId,
+      label: `${app.major?.schoolName ? `${app.major.schoolName} · ` : ''}${app.major?.programName ?? app.major?.label ?? '当前目标专业'}`,
+    });
+  return list;
+});
+
+async function loadSchools() {
+  optionError.value = '';
+  try {
+    const options = await execute(
+      'schoolOptions',
+      year.value ? { query: { year: year.value } } : {},
+    );
+    schools.value = options.schools ?? [];
+    if (!year.value && options.selectedYear) year.value = options.selectedYear;
+    if (!schools.value.length) {
+      optionError.value = '后端暂无可选的院校专业目录，请先到「个人档案」确认目标专业或稍后重试。';
+      return;
+    }
+    if (!school.value && schools.value.length === 1) school.value = schools.value[0];
+    await loadPrograms();
+  } catch (error) {
+    optionError.value = error instanceof ApiError ? error.message : '院校专业目录读取失败，请稍后重试';
+  }
+}
+
+async function loadPrograms(preferredId = programId.value) {
+  const request = ++programRequest;
+  optionError.value = '';
+  if (!school.value) {
+    programs.value = [];
+    return;
+  }
+  const requestedYear = year.value || app.major?.year;
+  if (!requestedYear) return;
+  programLoading.value = true;
+  try {
+    const result = await execute('op019', {
+      query: {
+        year: requestedYear,
+        school: school.value,
+        schoolExact: true,
+        page: 1,
+        pageSize: 100,
+      },
+    });
+    if (request !== programRequest) return;
+    programs.value = result.items;
+    if (preferredId && programs.value.some((p) => p.id === preferredId)) programId.value = preferredId;
+    else if (!programChoices.value.some((item) => item.id === programId.value)) programId.value = '';
+  } catch (error) {
+    if (request !== programRequest) return;
+    programs.value = [];
+    optionError.value = error instanceof ApiError ? error.message : '院校专业读取失败，请稍后重试';
+  } finally {
+    if (request === programRequest) programLoading.value = false;
+  }
+}
+
+function onSchoolChange() {
+  programId.value = '';
+  void loadPrograms('');
+}
+
+function resetInterview() {
+  interview.value = null;
+  question.value = null;
+  turns.value = [];
+  report.value = null;
+  guidance.value = null;
+  answer.value = '';
+  errorText.value = '';
+  stopProgress();
+  demoReport.value = null;
+  void loadPrograms(programId.value);
+}
+
+onMounted(() => {
+  void loadSchools();
+});
+
+onBeforeUnmount(() => {
+  if (progressTimer) clearInterval(progressTimer);
+});
+
+watch(
+  () => app.major?.programId,
+  (id) => {
+    if (!id || interview.value) return;
+    const changed = id !== programId.value;
+    if (app.major?.schoolName) school.value = app.major.schoolName;
+    if (app.major?.year) year.value = app.major.year;
+    programId.value = id;
+    if (changed) void loadPrograms(id);
+  },
+);
 
 async function loadDemoReport(index: number) {
   busy.value = true;
@@ -51,7 +224,9 @@ function uid(): string {
   return crypto.randomUUID();
 }
 function msg(error: unknown, fallback: string): string {
-  return error instanceof ApiError ? error.message : fallback;
+  if (error instanceof ApiError && error.message) return error.message;
+  if (error instanceof Error && error.message) return error.message;
+  return fallback;
 }
 
 async function loadGuidance() {
@@ -67,12 +242,16 @@ async function loadGuidance() {
 
 async function start() {
   if (!programId.value.trim()) {
-    errorText.value = '请先填写院校专业 ID（来自智能择校）';
+    errorText.value = school.value ? '请选择报考专业后再开始复试' : '请选择报考院校和专业后再开始复试';
+    return;
+  }
+  if (!programChoices.value.some((item) => item.id === programId.value.trim())) {
+    errorText.value = '请选择列表中的有效院校专业';
     return;
   }
   busy.value = true;
   errorText.value = '';
-  notice.value = '正在准备复试问题…';
+  startProgress('正在准备复试问题…', '正在创建面试会话');
   try {
     interview.value = await execute(
       'op065',
@@ -90,12 +269,11 @@ async function start() {
     question.value = interview.value.firstQuestion;
     turns.value = [];
     report.value = null;
-    notice.value = '';
     void loadGuidance();
   } catch (error) {
     errorText.value = msg(error, '创建复试失败，请稍后重试');
-    notice.value = '';
   } finally {
+    stopProgress();
     busy.value = false;
   }
 }
@@ -105,7 +283,10 @@ async function submitAnswer() {
   if (!content || !interview.value) return;
   busy.value = true;
   errorText.value = '';
-  notice.value = '正在生成追问…';
+  startProgress(
+    'AI 正在生成追问和评分',
+    '正在结合你的回答评估表现并生成下一轮追问，通常需要 10–30 秒，请勿关闭页面',
+  );
   try {
     const requestId = uid();
     const accepted = await execute(
@@ -113,60 +294,70 @@ async function submitAnswer() {
       { path: { id: interview.value.id }, body: { text: content, requestId } },
       { key: requestId },
     );
+    const job = await waitForJob(
+      accepted.jobId,
+      'AI 正在生成追问和评分',
+      '正在结合你的回答评估表现并生成下一轮追问，通常需要 10–30 秒，请勿关闭页面',
+    );
+    const turn = job.result as unknown as InterviewTurn | null;
+    if (!turn || turn.kind !== 'interviewTurn') throw new Error('追问结果格式异常，请重试');
+    turns.value = [...turns.value, turn];
+    question.value = turn.followup;
     answer.value = '';
-    for (let i = 0; i < 20; i += 1) {
-      const job = await execute('op009', { path: { id: accepted.jobId } });
-      if (job.status === 'completed') {
-        const turn = job.result as unknown as InterviewTurn | null;
-        if (turn && turn.kind === 'interviewTurn') {
-          turns.value = [...turns.value, turn];
-          question.value = turn.followup;
-        }
-        notice.value = '';
-        return;
-      }
-      if (['failed', 'failed_retryable', 'cancelled'].includes(job.status))
-        throw new Error(job.error?.message || '追问生成失败');
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-    }
-    notice.value = '追问仍在生成，稍后重试';
+    // 追问落库会同时把会话版本 +1，前端同步版本，结束复试时携带的 version 才与数据库一致。
+    if (interview.value) interview.value = { ...interview.value, version: interview.value.version + 1 };
   } catch (error) {
     errorText.value = msg(error, '提交回答失败，请稍后重试');
-    notice.value = '';
   } finally {
+    stopProgress();
     busy.value = false;
   }
 }
 
 async function finish() {
   if (!interview.value) return;
+  const interviewId = interview.value.id;
   busy.value = true;
   errorText.value = '';
-  notice.value = '正在生成面试总结…';
+  startProgress(
+    'AI 正在生成面试总结',
+    '正在汇总各轮回答并生成维度评分与建议，通常需要 20–40 秒，请勿关闭页面',
+  );
   try {
     const accepted = await execute(
       'op067',
-      { path: { id: interview.value.id }, body: { version: interview.value.version } },
+      { path: { id: interviewId }, body: { version: interview.value.version } },
       { key: uid() },
     );
-    for (let i = 0; i < 20; i += 1) {
-      const job = await execute('op009', { path: { id: accepted.jobId } });
-      if (job.status === 'completed') break;
-      if (['failed', 'failed_retryable', 'cancelled'].includes(job.status))
-        throw new Error(job.error?.message || '总结生成失败');
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+    // 后端已受理结束请求，会话状态立即置为 finished，避免生成失败后前端仍停留在作答界面。
+    if (interview.value) {
+      interview.value = { ...interview.value, status: 'finished', version: interview.value.version + 1 };
     }
-    for (let i = 0; i < 10; i += 1) {
-      const current = await execute('op068', { path: { id: interview.value.id } });
+    question.value = null;
+    // 先拉取一次 queued 状态的报告，让总结卡片尽早出现占位与生成提示。
+    try {
+      report.value = await execute('op068', { path: { id: interviewId } });
+    } catch {
+      /* 报告尚未创建时忽略，后续继续轮询 */
+    }
+    await waitForJob(
+      accepted.jobId,
+      'AI 正在生成面试总结',
+      '正在汇总各轮回答并生成维度评分与建议，通常需要 20–40 秒，请勿关闭页面',
+    );
+    updateProgress('正在整理面试总结', '评分已生成，正在读取最终报告…');
+    for (let i = 0; i < 30; i += 1) {
+      const current = await execute('op068', { path: { id: interviewId } });
       report.value = current;
       if (['completed', 'failed', 'failed_retryable'].includes(current.status)) break;
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await sleep(1000);
     }
-    notice.value = report.value?.status === 'completed' ? '' : '总结仍在生成，稍后刷新';
+    if (report.value?.status === 'failed' || report.value?.status === 'failed_retryable')
+      errorText.value = '面试总结生成失败，请稍后点击“再开一场”后重试';
   } catch (error) {
     errorText.value = msg(error, '结束复试失败，请稍后重试');
-    notice.value = '';
   } finally {
+    stopProgress();
     busy.value = false;
   }
 }
@@ -183,12 +374,28 @@ async function finish() {
         <section v-if="!interview" class="card">
           <div class="card-heading">
             <h2>开始一场模拟面试</h2>
-            <span class="muted small">{{ notice }}</span>
           </div>
           <div class="dash-toolbar">
             <label class="field">
-              <span>院校专业 ID</span>
-              <input v-model="programId" placeholder="专业 UUID（来自智能择校）" />
+              <span>报考院校</span>
+              <select v-model="school" :disabled="busy || programLoading || !schools.length" @change="onSchoolChange">
+                <option value="" disabled>{{ schools.length ? '请选择院校' : '暂无可选院校' }}</option>
+                <option v-for="name in schools" :key="name" :value="name">{{ name }}</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>报考专业</span>
+              <select
+                v-model="programId"
+                :disabled="busy || programLoading || !school || !programChoices.length"
+              >
+                <option value="" disabled>
+                  {{ !school ? '请先选择院校' : programLoading ? '正在加载专业…' : '请选择专业' }}
+                </option>
+                <option v-for="item in programChoices" :key="item.id" :value="item.id">
+                  {{ item.label }}
+                </option>
+              </select>
             </label>
             <label class="field">
               <span>模式</span>
@@ -200,8 +407,18 @@ async function finish() {
               <span>时长</span>
               <input v-model.number="duration" type="number" min="5" max="60" />
             </label>
-            <button class="btn" :disabled="busy" @click="start">开始复试</button>
+            <button class="btn" :disabled="busy || programLoading || !programId" @click="start">
+              {{ busy && progressTitle ? '准备中…' : '开始复试' }}
+            </button>
           </div>
+          <div v-if="progressVisible" class="interview-progress" role="status" aria-live="polite">
+            <span class="spinner" aria-hidden="true"></span>
+            <div>
+              <strong>{{ progressTitle }}</strong>
+              <span class="muted small">{{ progressDetail }} · 已用时 {{ elapsed }} 秒</span>
+            </div>
+          </div>
+          <p v-if="optionError" class="dash-error">{{ optionError }}</p>
           <p v-if="errorText" class="dash-error">{{ errorText }}</p>
           <p class="dash-notice">
             面试由服务端按院校专业出题，回答后生成追问，结束后出维度评分与建议。
@@ -231,7 +448,12 @@ async function finish() {
             <p v-else class="muted">这场面试已经结束，可以查看总结或再开一场。</p>
             <label v-if="question" class="field">
               <span>你的回答</span>
-              <textarea v-model="answer" rows="4" placeholder="先给结论，再补两点依据"></textarea>
+              <textarea
+                v-model="answer"
+                rows="4"
+                :disabled="busy"
+                placeholder="先给结论，再补两点依据"
+              ></textarea>
             </label>
             <div class="dash-toolbar">
               <button
@@ -240,11 +462,21 @@ async function finish() {
                 :disabled="busy || !answer.trim()"
                 @click="submitAnswer"
               >
-                提交回答
+                {{ busy && progressTitle ? 'AI 生成中…' : '提交回答' }}
               </button>
               <button class="btn secondary" :disabled="busy || !turns.length" @click="finish">
-                结束并看总结
+                {{ busy && progressTitle ? '生成总结中…' : '结束并看总结' }}
               </button>
+              <button v-if="!question" class="btn" :disabled="busy" @click="resetInterview">
+                再开一场
+              </button>
+            </div>
+            <div v-if="progressVisible" class="interview-progress" role="status" aria-live="polite">
+              <span class="spinner" aria-hidden="true"></span>
+              <div>
+                <strong>{{ progressTitle }}</strong>
+                <span class="muted small">{{ progressDetail }} · 已用时 {{ elapsed }} 秒</span>
+              </div>
             </div>
             <p v-if="errorText" class="dash-error">{{ errorText }}</p>
           </section>
@@ -267,9 +499,24 @@ async function finish() {
           <section v-if="report" class="card">
             <div class="card-heading">
               <h2>面试总结</h2>
-              <span class="muted small">{{ report.rubricVersion }}</span>
+              <span class="muted small">{{ reportStatusText }}</span>
             </div>
-            <p class="muted">{{ report.summary || '总结生成中…' }}</p>
+            <div v-if="reportPending" class="interview-progress" role="status" aria-live="polite">
+              <span class="spinner" aria-hidden="true"></span>
+              <div>
+                <strong>{{ progressVisible ? progressTitle : 'AI 正在生成面试总结' }}</strong>
+                <span class="muted small">
+                  {{ progressVisible ? progressDetail : '正在汇总各轮回答并生成维度评分与建议，请稍候…' }}
+                  <template v-if="progressVisible"> · 已用时 {{ elapsed }} 秒</template>
+                </span>
+              </div>
+            </div>
+            <p class="muted">
+              {{
+                report.summary ||
+                (reportPending ? 'AI 正在整理总结文字，请稍候…' : '本次总结未生成文字说明')
+              }}
+            </p>
             <div v-if="report.dimensions.length" class="dash-list">
               <div v-for="dim in report.dimensions" :key="dim.name" class="dash-row">
                 <div class="dash-row-main">
@@ -287,7 +534,7 @@ async function finish() {
         <section class="card rail-card">
           <div class="card-heading"><h2>复试礼仪</h2></div>
           <p v-if="!guidance" class="muted small">
-            填好专业 ID 后，开始面试时会加载礼仪与流程提示。
+            选好报考院校和专业后，开始面试时会加载礼仪与流程提示。
           </p>
           <template v-else>
             <p class="dash-kpi-word">{{ guidance.title }}</p>
@@ -331,5 +578,43 @@ async function finish() {
   font-size: 13px;
   line-height: 1.7;
   color: #1f1d19;
+}
+.interview-progress {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #faf6f1;
+  border: 1px solid #efe4d8;
+}
+.interview-progress div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.55;
+}
+.interview-progress strong {
+  font-size: 12.5px;
+  color: #5b3d25;
+}
+.interview-progress .muted {
+  font-size: 11.5px;
+}
+.spinner {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border: 2px solid #e3d2c0;
+  border-top-color: #9a6a43;
+  border-radius: 50%;
+  animation: interview-spin 0.9s linear infinite;
+}
+@keyframes interview-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>

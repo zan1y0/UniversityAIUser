@@ -718,27 +718,46 @@ watch(
   border-radius: 8px;
   background: #fafaf9;
   border: 1px solid #f4f1ef;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 .explain-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   font-size: 12.5px;
 }
+.explain-head strong {
+  flex: 1 1 180px;
+  min-width: 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 .explain-tag {
-  flex: none;
-  padding: 1px 7px;
-  border-radius: 999px;
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px 8px;
+  border-radius: 10px;
   background: #eef2ff;
   color: #be7b54;
   font-size: 10.5px;
+  line-height: 1.55;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .explain-summary {
   margin: 6px 0 0;
   font-size: 12px;
   line-height: 1.7;
   color: var(--c-text-2);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .explain-steps {
   margin: 8px 0 0;
@@ -746,6 +765,11 @@ watch(
   font-size: 12px;
   line-height: 1.75;
   color: var(--c-text-2);
+}
+.explain-steps li,
+.explain-hints li {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .explain-hints {
   margin: 8px 0 0;

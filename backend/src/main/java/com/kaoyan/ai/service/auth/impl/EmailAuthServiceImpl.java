@@ -93,14 +93,23 @@ public class EmailAuthServiceImpl implements EmailAuthService {
    */
   @Transactional
   public ObjectNode login(JsonNode body, HttpServletRequest request, HttpServletResponse response, boolean legacySession) { // 校验登录字段并限制来源尝试次数，通过密码认证后按 ADMIN、TEACHER、STUDENT 顺序选择已授予角色建立登录。
-    throttle(request.getRemoteAddr());
-    fields(body, "email", "password");
-    String mailbox = email(string(body, "email"));
-    EmailAccount account = authenticate(mailbox, credential(body, "password"));
-    var granted = roles.roles(account.id());
-    String role = List.of("ADMIN","TEACHER","STUDENT").stream().filter(granted::contains).findFirst()
-        .orElseThrow(EmailAuthServiceImpl::invalid);
-    return establish(account, role, request, response, legacySession);
+    String source = request.getRemoteAddr();
+    throttle(source);
+    try {
+      fields(body, "email", "password");
+      String mailbox = email(string(body, "email"));
+      EmailAccount account = authenticate(mailbox, credential(body, "password"));
+      var granted = roles.roles(account.id());
+      String role = List.of("ADMIN","TEACHER","STUDENT").stream().filter(granted::contains).findFirst()
+          .orElseThrow(EmailAuthServiceImpl::invalid);
+      ObjectNode result = establish(account, role, request, response, legacySession);
+      clearFailures(source);
+      return result;
+    } catch (ApiException e) {
+      // 只统计凭据校验失败；正常登录不消耗额度，避免连续切换账号几次就被 429。
+      if (e.status() == 401) recordFailure(source);
+      throw e;
+    }
   }
 
   /**
@@ -303,19 +312,45 @@ public class EmailAuthServiceImpl implements EmailAuthService {
         "activeRole", role, "roles", roles.roles(account.id()), "permissions", permissions.permissions(role));
   }
 
+  /** 同一来源每分钟允许的登录失败次数；成功登录不计入，误触阈值明显降低。 */
+  private static final int MAX_LOGIN_FAILURES = 20;
+
   /**
-   * 按请求来源维护一分钟登录尝试窗口，超过限制时返回 429，并清理过期来源记录。
+   * 按请求来源检查一分钟登录失败窗口，超过限制时返回 429，并清理过期来源记录。
    * <p>业务拒绝：RATE_LIMITED：登录尝试过多，请稍后重试。</p>
    *
    * @param source 请求来源、数据来源或推理来源标识
    */
-  private synchronized void throttle(String source) { // 按请求来源维护一分钟登录尝试窗口，超过限制时返回 429，并清理过期来源记录。
+  private synchronized void throttle(String source) { // 检查来源失败窗口是否已超限。
     long now = System.currentTimeMillis();
     attempts.entrySet().removeIf(entry -> entry.getValue().until() <= now);
-    Window window = attempts.getOrDefault(source, new Window(now + 60000, 0));
-    if (window.count() >= 10 || (!attempts.containsKey(source) && attempts.size() >= 10000))
+    Window window = attempts.get(source);
+    if ((window != null && window.count() >= MAX_LOGIN_FAILURES)
+        || (window == null && attempts.size() >= 10000))
       throw new ApiException(429, "RATE_LIMITED", "登录尝试过多，请稍后重试");
-    attempts.put(source, new Window(window.until(), window.count() + 1));
+  }
+
+  /**
+   * 记录一次登录失败；窗口首次出现时从当前时刻起算 60 秒。
+   *
+   * @param source 请求来源地址
+   */
+  private synchronized void recordFailure(String source) { // 累加来源失败次数。
+    long now = System.currentTimeMillis();
+    attempts.entrySet().removeIf(entry -> entry.getValue().until() <= now);
+    Window window = attempts.get(source);
+    long until = window == null ? now + 60000 : window.until();
+    int count = window == null ? 1 : window.count() + 1;
+    attempts.put(source, new Window(until, count));
+  }
+
+  /**
+   * 登录成功后清除该来源的失败计数。
+   *
+   * @param source 请求来源地址
+   */
+  private synchronized void clearFailures(String source) { // 清除来源失败计数。
+    attempts.remove(source);
   }
 
   /**

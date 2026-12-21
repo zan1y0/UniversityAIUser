@@ -108,7 +108,7 @@ public class SessionServiceImpl implements SessionService {
         session.getAttribute("loginFailures") == null
             ? 0
             : (int) session.getAttribute("loginFailures");
-    if (attempts >= 10) throw new ApiException(429, "RATE_LIMITED", "登录尝试过多，请稍后重试");
+    if (attempts >= 20) throw new ApiException(429, "RATE_LIMITED", "登录尝试过多，请稍后重试");
     var account = accounts.findByLoginName(name);
     if (account.isEmpty() || !encoder.matches(password, account.get().passwordHash())) {
       session.setAttribute("loginFailures", attempts + 1);

@@ -276,6 +276,8 @@ ai:
     base-url: ${AI_LLM_BASE_URL:}
     api-key: ${AI_LLM_API_KEY:}
     model: ${AI_LLM_MODEL:}
+    # 复试等实时交互业务可选更快模型；留空时回退到 model。
+    interview-model: ${AI_LLM_INTERVIEW_MODEL:}
     vision-model: ${AI_VISION_MODEL:}
     audio-model: ${AI_AUDIO_MODEL:}
     timeout-seconds: 45

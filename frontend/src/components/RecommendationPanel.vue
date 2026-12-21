@@ -156,6 +156,13 @@ watch(
   () => void load(),
 );
 onMounted(() => void load());
+// 把后端算法版本编码转成面向用户的中文说明，避免界面直接露出 empirical-correct-rate-v1 这类调试标识。
+function algorithmLabel(version?: string): string {
+  if (!version) return '智能推荐';
+  if (version.startsWith('empirical-correct-rate')) return '依据：历史正确率';
+  if (version.startsWith('dkt') || version.startsWith('gkt') || version.startsWith('kt-')) return '依据：知识点掌握模型';
+  return '依据：智能学情分析';
+}
 </script>
 
 <template>
@@ -165,7 +172,7 @@ onMounted(() => void load());
         <h3>{{ title || '为你推荐' }}</h3>
         <p class="rec-sub">依据最近作答与知识追踪掌握度给出建议，最多 10 条；点击即可开始专项练习。</p>
       </div>
-      <span v-if="group?.algorithmVersion" class="rec-level">{{ group.algorithmVersion }}</span>
+      <span v-if="group?.algorithmVersion" class="rec-level">{{ algorithmLabel(group.algorithmVersion) }}</span>
     </div>
 
     <p v-if="loading" class="rec-pending"><span class="rec-dot" />正在获取推荐…</p>

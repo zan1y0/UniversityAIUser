@@ -345,9 +345,10 @@ class EmailSecurityTests {
     }
     jdbc.update("INSERT INTO conversations(id,owner_id,version,payload) VALUES(?,?,1,'{}')",resource,id);
     assertTrue(operator.call("GET","/admin/users/legacy",null,200).path("items").toString().contains(id));
-    JsonNode request = obj("email",email,"reason","核对历史账号");
+    JsonNode request = obj("email",email,"reason","核对历史账号","version",userVersion(operator,id));
     operator.call("POST","/admin/users/" + id + "/legacy-binding",request,202);
-    operator.call("POST","/admin/users/" + other + "/legacy-binding",request,409);
+    operator.call("POST","/admin/users/" + other + "/legacy-binding",
+        obj("email",email,"reason","核对历史账号","version",userVersion(operator,other)),409);
     String token = links.get(email);
     var client = new Client(); client.csrf();
     assertTrue(client.call("POST","/auth/invitation/check",obj("token",token),200).path("legacy").asBoolean());
@@ -380,11 +381,12 @@ class EmailSecurityTests {
         java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(60)),email);
     publicUser.call("POST","/auth/invitation/check",obj("token",first),422);
     jdbc.update("DELETE FROM email_send_quota");
-    String userPath = "/admin/users/" + users.byEmail(email).id() + "/invitation/";
-    operator.call("POST",userPath + "resend",obj("reason","重发测试"),202);
+    String teacherId = users.byEmail(email).id();
+    String userPath = "/admin/users/" + teacherId + "/invitation/";
+    operator.call("POST",userPath + "resend",obj("reason","重发测试","version",userVersion(operator,teacherId)),202);
     String second = links.get(email);
     assertNotEquals(first,second);
-    operator.call("POST",userPath + "cancel",obj("reason","撤销测试"),200);
+    operator.call("POST",userPath + "cancel",obj("reason","撤销测试","version",userVersion(operator,teacherId)),200);
     publicUser.call("POST","/auth/invitation/check",obj("token",second),422);
 
     String failed = mailbox();
@@ -413,15 +415,34 @@ class EmailSecurityTests {
       if (!"student:study:use".equals(permission.asText())) revoked.add(permission);
     });
     try {
-      operator.call("PUT","/admin/roles/STUDENT/permissions",obj("permissions",revoked,"reason","验证即时撤销"),200);
+      operator.call("PUT","/admin/roles/STUDENT/permissions",
+          obj("permissions",revoked,"reason","验证即时撤销","version",roleVersion(operator,"STUDENT")),200);
       student.call("GET","/events",null,403);
       String event = publishFor(student.call("GET","/auth/me",null,200).path("id").asText());
       eventService.deliver();
       stream.getAsyncResult(3000);
       assertFalse(stream.getResponse().getContentAsString().contains(event));
     } finally {
-      operator.call("PUT","/admin/roles/STUDENT/permissions",obj("permissions",original,"reason","恢复测试数据"),200);
+      operator.call("PUT","/admin/roles/STUDENT/permissions",
+          obj("permissions",original,"reason","恢复测试数据","version",roleVersion(operator,"STUDENT")),200);
     }
+  }
+
+  private int userVersion(Client operator, String id) throws Exception { // 读取管理端用户详情中的乐观锁版本。
+    return operator.call("GET","/admin/users/" + id,null,200).path("version").asInt();
+  }
+
+  /**
+   * 读取角色目录中指定角色的乐观锁版本。
+   *
+   * @param operator 具备角色查看权限的管理客户端
+   * @param code 角色编码
+   * @return 该角色当前版本
+   */
+  private int roleVersion(Client operator, String code) throws Exception { // 读取管理端角色列表中的乐观锁版本。
+    for (JsonNode role : operator.call("GET","/admin/roles",null,200).path("items"))
+      if (code.equals(role.path("code").asText())) return role.path("version").asInt();
+    throw new AssertionError("角色不存在：" + code);
   }
 
   @Autowired com.kaoyan.ai.service.event.EventService eventService;
@@ -476,23 +497,30 @@ class EmailSecurityTests {
   @Test void preventsLastAdministratorLossAndRevokesDisabledAccounts() throws Exception { // 验证禁止移除最后有效管理员，停用账号后旧会话失效。
     Client operator = new Client(); operator.login(ADMIN,PASSWORD,false);
     String adminId = users.byEmail(ADMIN).id();
-    operator.call("POST","/admin/users/" + adminId + "/disable",obj("reason","安全测试"),409);
-    operator.call("PUT","/admin/roles/ADMIN/permissions",obj("permissions",arr("role:assign"),"reason","安全测试"),409);
+    operator.call("POST","/admin/users/" + adminId + "/disable",
+        obj("reason","安全测试","version",userVersion(operator,adminId)),409);
+    operator.call("PUT","/admin/roles/ADMIN/permissions",
+        obj("permissions",arr("role:assign"),"reason","安全测试","version",roleVersion(operator,"ADMIN")),409);
     operator.call("PUT","/admin/roles/ADMIN/permissions",obj("permissions",
-        arr("role:assign","permission:assign","user:enable","student:study:use"),"reason","安全测试"),403);
+        arr("role:assign","permission:assign","user:enable","student:study:use"),"reason","安全测试",
+        "version",roleVersion(operator,"ADMIN")),403);
     String email = mailbox();
     Client student = student(email);
-    String path = "/admin/users/" + users.byEmail(email).id();
-    operator.call("PUT",path + "/roles",obj("roles",arr("STUDENT","TEACHER"),"reason","安全测试"),200);
+    String studentId = users.byEmail(email).id();
+    String path = "/admin/users/" + studentId;
+    operator.call("PUT",path + "/roles",
+        obj("roles",arr("STUDENT","TEACHER"),"reason","安全测试","version",userVersion(operator,studentId)),200);
     student.call("GET","/auth/me",null,401);
     student.login(email,PASSWORD,false);
     student.call("POST","/auth/workspace",obj("workspace","STUDENT"),200);
     student.csrf();
-    operator.call("POST",path + "/disable",obj("reason","安全测试"),200);
+    operator.call("POST",path + "/disable",
+        obj("reason","安全测试","version",userVersion(operator,studentId)),200);
     student.call("GET","/auth/me",null,401);
     var login = new Client(); login.csrf();
     login.call("POST","/auth/login",obj("email",email,"password",PASSWORD),401);
-    operator.call("POST",path + "/enable",obj("reason","安全测试"),200);
+    operator.call("POST",path + "/enable",
+        obj("reason","安全测试","version",userVersion(operator,studentId)),200);
     student.call("GET","/auth/me",null,401);
   }
 

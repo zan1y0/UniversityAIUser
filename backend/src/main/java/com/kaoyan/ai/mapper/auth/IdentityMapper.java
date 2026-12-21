@@ -186,6 +186,12 @@ public interface IdentityMapper {
    */
   int renameRole(@Param("role") String role, @Param("name") String name); // 更新sys_roles记录。
   /**
+   * 更新sys_roles记录。角色权限变更后递增乐观锁版本。
+   *
+   * @param role 角色编码，例如 STUDENT、TEACHER 或 ADMIN
+   */
+  void bumpRoleVersion(@Param("role") String role); // 递增角色乐观锁版本。
+  /**
    * 删除sys_role_permissions记录。SQL 绑定条件或写入字段包含 role。
    *
    * @param role 角色编码，例如 STUDENT、TEACHER 或 ADMIN
@@ -286,6 +292,13 @@ public interface IdentityMapper {
    * @return SQL 查询或写入的返回值（{@code String}）；未匹配时的空值由调用方按业务处理
    */
   String setting(String key); // 查询managed_settings记录。
+  /**
+   * 查询managed_settings记录的乐观锁版本。
+   *
+   * @param key 业务键、缓存键或字段名称，按当前方法用途解释
+   * @return 当前配置版本
+   */
+  int settingVersion(@Param("key") String key); // 查询管理配置的乐观锁版本。
   /**
    * 更新managed_settings记录。SQL 绑定条件或写入字段包含 value、key。
    *

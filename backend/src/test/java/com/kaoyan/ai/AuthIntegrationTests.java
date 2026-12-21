@@ -335,10 +335,10 @@ class AuthIntegrationTests {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
   @Test void limitsAttemptsAcrossNewSessions() throws Exception { // 验证重新创建浏览器会话不能绕过来源登录尝试限制。
-    for (int i = 0; i < 11; i++) {
+    for (int i = 0; i < 21; i++) {
       session = null;
       csrf();
-      write("login", obj("email", name, "password", "wrongPass123"), i < 10 ? 401 : 429);
+      write("login", obj("email", name, "password", "wrongPass123"), i < 20 ? 401 : 429);
     }
   }
 

@@ -16,7 +16,7 @@ class AvatarModelResultTests {
   @Test
   void validatesAvatarRepliesWithMissingOrExplicitlyNullAudioFields() throws Exception { // 验证虚拟形象响应允许缺省或显式为空的音频字段。
     ContractRegistry contract = new ContractRegistry();
-    ModelGateway gateway = new ModelGateway("", "", "test-model", "", "", 1, contract);
+    ModelGateway gateway = new ModelGateway("", "", "test-model", "", "", "", 1, contract);
     ObjectNode reply = obj("text", "你好！", "actionCode", "speak");
     for (boolean explicitNull : new boolean[] {false, true}) {
       if (explicitNull) {

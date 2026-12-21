@@ -76,7 +76,7 @@ class BackendModelFlowTests {
      * @param c 领域请求上下文，包含用户及请求参数
      */
     TestProvider(ContractRegistry c) { // 初始化TestProvider，保存依赖或初始数据。
-      super("", "", "", "", "", 1, c);
+      super("", "", "", "", "", "", 1, c);
     }
 
     /**

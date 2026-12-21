@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
+import { scoringRubricLabel } from '../domain/scoring';
 import type { ExamAttemptPage, ExamResult, ExamSession, Paper, Ranking } from '../api/generated';
 
 const route = useRoute();
@@ -197,7 +198,7 @@ onBeforeUnmount(() => {
     <section class="card">
       <div class="card-heading">
         <h2>本次成绩</h2>
-        <span class="muted small">{{ result.rubricVersion }}</span>
+        <span class="muted small">{{ scoringRubricLabel(result.rubricVersion) }}</span>
       </div>
       <div class="exam-result">
         <div class="score-circle">

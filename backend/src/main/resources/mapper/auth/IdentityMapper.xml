@@ -12,6 +12,7 @@
       <arg column="account_status" javaType="java.lang.String"/>
       <arg column="email_verified_at" javaType="java.time.Instant"/>
       <arg column="auth_version" javaType="_long"/>
+      <arg column="version" javaType="_long"/>
     </constructor>
   </resultMap>
   <!-- 查询语句 byEmail：对应 IdentityMapper.byEmail 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
@@ -39,18 +40,18 @@
   <!-- 更新语句 activate：对应 IdentityMapper.activate 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <update id="activate">
     UPDATE app_users SET email=#{email},password_hash=#{hash},account_status='ENABLED',
-      email_verified_at=CURRENT_TIMESTAMP,auth_version=auth_version+1 WHERE id=#{id} AND account_status='PENDING_ACTIVATION'
+      email_verified_at=CURRENT_TIMESTAMP,auth_version=auth_version+1,version=version+1 WHERE id=#{id} AND account_status='PENDING_ACTIVATION'
   </update>
   <!-- 更新语句 changeEmail：对应 IdentityMapper.changeEmail 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
-  <update id="changeEmail">UPDATE app_users SET email=#{email},email_verified_at=CURRENT_TIMESTAMP,auth_version=auth_version+1 WHERE id=#{id}</update>
+  <update id="changeEmail">UPDATE app_users SET email=#{email},email_verified_at=CURRENT_TIMESTAMP,auth_version=auth_version+1,version=version+1 WHERE id=#{id}</update>
   <!-- 更新语句 changePassword：对应 IdentityMapper.changePassword 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
-  <update id="changePassword">UPDATE app_users SET password_hash=#{hash},auth_version=auth_version+1 WHERE id=#{id}</update>
+  <update id="changePassword">UPDATE app_users SET password_hash=#{hash},auth_version=auth_version+1,version=version+1 WHERE id=#{id}</update>
   <!-- 更新语句 changeStatus：对应 IdentityMapper.changeStatus 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
-  <update id="changeStatus">UPDATE app_users SET account_status=#{status},auth_version=auth_version+1 WHERE id=#{id}</update>
+  <update id="changeStatus">UPDATE app_users SET account_status=#{status},auth_version=auth_version+1,version=version+1 WHERE id=#{id}</update>
   <!-- 更新语句 renameUser：对应 IdentityMapper.renameUser 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
-  <update id="renameUser">UPDATE app_users SET display_name=#{name} WHERE id=#{id}</update>
+  <update id="renameUser">UPDATE app_users SET display_name=#{name},version=version+1 WHERE id=#{id}</update>
   <!-- 更新语句 bumpVersion：对应 IdentityMapper.bumpVersion 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
-  <update id="bumpVersion">UPDATE app_users SET auth_version=auth_version+1 WHERE id=#{id}</update>
+  <update id="bumpVersion">UPDATE app_users SET auth_version=auth_version+1,version=version+1 WHERE id=#{id}</update>
   <!-- 删除语句 revokeTokens：对应 IdentityMapper.revokeTokens 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <delete id="revokeTokens">DELETE FROM auth_tokens WHERE user_id=#{id}</delete>
   <!-- 查询语句 bootstrap：对应 IdentityMapper.bootstrap 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
@@ -64,6 +65,7 @@
   <!-- 查询语句 users：对应 IdentityMapper.users 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="users" resultType="map">
     SELECT u.id AS "id",u.email AS "email",u.display_name AS "displayName",u.account_status AS "status",
+      u.version AS "version",
       i.delivery_status AS "deliveryStatus", CASE WHEN u.email_verified_at IS NULL THEN FALSE ELSE TRUE END AS "verified"
     FROM app_users u LEFT JOIN account_invitations i ON i.user_id=u.id
     WHERE (#{email}='' OR INSTR(u.email,#{email}) &gt; 0)
@@ -73,18 +75,20 @@
   <!-- 查询语句 legacyUsers：对应 IdentityMapper.legacyUsers 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="legacyUsers" resultType="map">
     SELECT u.id AS "id",u.login_name AS "legacyLogin",t.login_name AS "teacherLogin",
-      u.display_name AS "displayName", i.email AS "email", i.delivery_status AS "deliveryStatus",
+      u.display_name AS "displayName", u.version AS "version", i.email AS "email", i.delivery_status AS "deliveryStatus",
       u.account_status AS "status" FROM app_users u
     LEFT JOIN teacher_accounts t ON t.user_id=u.id
     LEFT JOIN account_invitations i ON i.user_id=u.id
     WHERE u.email IS NULL ORDER BY u.id
   </select>
   <!-- 查询语句 roleCatalog：对应 IdentityMapper.roleCatalog 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
-  <select id="roleCatalog" resultType="map">SELECT role_code AS "code",role_name AS "name" FROM sys_roles ORDER BY role_code</select>
+  <select id="roleCatalog" resultType="map">SELECT role_code AS "code",role_name AS "name",version AS "version" FROM sys_roles ORDER BY role_code</select>
   <!-- 查询语句 permissionCatalog：对应 IdentityMapper.permissionCatalog 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="permissionCatalog" resultType="map">SELECT permission_code AS "code",permission_name AS "name" FROM sys_permissions ORDER BY permission_code</select>
   <!-- 更新语句 renameRole：对应 IdentityMapper.renameRole 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
-  <update id="renameRole">UPDATE sys_roles SET role_name=#{name} WHERE role_code=#{role}</update>
+  <update id="renameRole">UPDATE sys_roles SET role_name=#{name},version=version+1 WHERE role_code=#{role}</update>
+  <!-- 更新语句 bumpRoleVersion：角色权限变更后递增角色乐观锁版本。 -->
+  <update id="bumpRoleVersion">UPDATE sys_roles SET version=version+1 WHERE role_code=#{role}</update>
   <!-- 删除语句 clearPermissions：对应 IdentityMapper.clearPermissions 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <delete id="clearPermissions">DELETE FROM sys_role_permissions WHERE role_code=#{role}</delete>
   <!-- 新增语句 addPermission：对应 IdentityMapper.addPermission 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
@@ -133,6 +137,8 @@
   </select>
   <!-- 查询语句 setting：对应 IdentityMapper.setting 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="setting" resultType="string">SELECT setting_value FROM managed_settings WHERE setting_key=#{key}</select>
+  <!-- 查询语句 settingVersion：读取管理配置的乐观锁版本。 -->
+  <select id="settingVersion" resultType="int">SELECT version FROM managed_settings WHERE setting_key=#{key}</select>
   <!-- 更新语句 updateSetting：对应 IdentityMapper.updateSetting 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
-  <update id="updateSetting">UPDATE managed_settings SET setting_value=#{value} WHERE setting_key=#{key}</update>
+  <update id="updateSetting">UPDATE managed_settings SET setting_value=#{value},version=version+1 WHERE setting_key=#{key}</update>
 </mapper>

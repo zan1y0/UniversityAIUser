@@ -84,8 +84,9 @@ public class AccountLifecycle {
    *
    * @param body 请求正文或待写入的业务 JSON
    * @param ip 请求来源地址，用于发送或登录频率限制
+   * @return 面向用户的中文提示，说明验证码是否已发送或仅在账号存在时发送
    */
-  public void requestCode(JsonNode body, String ip) { // 根据验证码用途校验邮箱与账号条件，调度验证码发送并限制不适用的账号状态。
+  public String requestCode(JsonNode body, String ip) { // 根据验证码用途校验邮箱与账号条件，调度验证码发送并限制不适用的账号状态。
     fields(body, "email", "purpose", "token");
     String purpose = string(body, "purpose");
     if ("ACTIVATE".equals(purpose)) {
@@ -93,10 +94,12 @@ public class AccountLifecycle {
       String mailbox = (String) invite.get("email");
       codes.reserve(mailbox, ip);
       codes.send(EmailVerificationService.Purpose.ACTIVATE, mailbox, (String) invite.get("digest"));
-      return;
+      return "验证码已发送，请查收邮箱";
     }
     String mailbox = email(string(body, "email"));
     require("REGISTER".equals(purpose) || "RESET".equals(purpose), "验证码用途无效");
+    if ("REGISTER".equals(purpose) && accounts.byEmail(mailbox) != null)
+      throw new ApiException(409, "ACCOUNT_EXISTS", "该邮箱已注册，请直接登录");
     codes.reserve(mailbox, ip);
     if ("RESET".equals(purpose)) {
       try {
@@ -104,9 +107,11 @@ public class AccountLifecycle {
       } catch (org.springframework.core.task.TaskRejectedException e) {
         throw new ApiException(503, "MAIL_UNAVAILABLE", "邮件服务繁忙，请稍后重试");
       }
-    } else if (accounts.byEmail(mailbox) == null) {
-      codes.send(EmailVerificationService.Purpose.REGISTER, mailbox, "");
+      // 为防止账号枚举，重置密码对未注册邮箱同样返回受理；提示文案明确“仅当邮箱已注册才发送”。
+      return "如果该邮箱已注册，验证码将发送至该邮箱，请注意查收";
     }
+    codes.send(EmailVerificationService.Purpose.REGISTER, mailbox, "");
+    return "验证码已发送，请查收邮箱";
   }
 
   /**

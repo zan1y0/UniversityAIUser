@@ -130,6 +130,18 @@ public class ApiAdvice {
   }
 
   /**
+   * 客户端主动断开 SSE/异步流后，容器写回失败会以 AsyncRequestNotUsableException 进入错误派发。
+   * 对端已不在，无法再写出响应，这里只记录调试日志，避免被通用处理器当作服务异常刷 ERROR 堆栈和 500。
+   *
+   * @param e 异步响应写出失败异常（对端已断开）
+   */
+  @ExceptionHandler(org.springframework.web.context.request.async.AsyncRequestNotUsableException.class)
+  public void clientDisconnected(
+      org.springframework.web.context.request.async.AsyncRequestNotUsableException e) { // 客户端已断开，无需再写响应。
+    LOG.debug("客户端已断开，忽略未完成的异步响应写出: {}", e.getMessage());
+  }
+
+  /**
    * 记录未预期异常及请求追踪信息，对外返回统一服务器错误，避免暴露内部堆栈。
    *
    * @param e 待处理的异常

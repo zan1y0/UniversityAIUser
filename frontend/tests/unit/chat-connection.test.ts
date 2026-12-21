@@ -220,6 +220,9 @@ describe('连接与自动重连', () => {
   it('代理返回 200 假升级时停止重连并上报，恢复为真实端点后自动重连', async () => {
     fetchMock.mockResolvedValue({ status: 200 })
     const { link, h } = connect()
+    // 正常建连阶段不应额外发普通 GET /ws 探测请求。
+    expect(fetchMock).not.toHaveBeenCalled()
+    last.onWebSocketClose?.({ code: 1006 })
     await vi.advanceTimersByTimeAsync(0)
 
     expect(h.onBlocked).toHaveBeenCalledWith(expect.stringContaining('反向代理'))
@@ -237,9 +240,11 @@ describe('连接与自动重连', () => {
 
   it('探测请求不可用时不影响原有重连策略', async () => {
     fetchMock.mockRejectedValue(new Error('network'))
-    connect()
+    const { h } = connect()
+    last.onWebSocketClose?.({ code: 1006 })
     await vi.advanceTimersByTimeAsync(0)
     expect(last.activate).toHaveBeenCalledTimes(1)
+    expect(h.onBlocked).not.toHaveBeenCalled()
   })
 
   it('probeUpgrade 按状态码区分假升级、真实端点与未知', async () => {

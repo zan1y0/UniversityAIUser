@@ -102,7 +102,7 @@ public class AdminAccounts {
     if (account == null) throw ApiException.missing();
     var invitation = accounts.invitationByUser(id);
     return obj("id", id, "email", account.email(), "displayName", account.displayName(), "status", account.status(),
-        "verified", account.verifiedAt() != null, "roles", roles.roles(id),
+        "verified", account.verifiedAt() != null, "roles", roles.roles(id), "version", account.version(),
         "deliveryStatus", invitation == null ? null : invitation.get("status"));
   }
 
@@ -156,9 +156,14 @@ public class AdminAccounts {
    */
   @PreAuthorize("hasAuthority('user:update')")
   public Object bindLegacy(String user, JsonNode body, Action action) { // 为历史账号发起邮箱绑定邀请，保留原用户 ID 和关联业务数据。
-    fields(body,"email","reason");
-    return lifecycle.issueInvitation(user,string(body,"email"),null,"BIND",
+    fields(body,"email","reason","version");
+    var account = accounts.byId(user);
+    if (account == null) throw ApiException.missing();
+    requireVersion(body, account.version());
+    Object result = lifecycle.issueInvitation(user,string(body,"email"),null,"BIND",
         action.actor,reason(body),action.trace,action.source);
+    accounts.bumpVersion(user);
+    return result;
   }
 
   /**
@@ -172,8 +177,13 @@ public class AdminAccounts {
    */
   @PreAuthorize("hasAuthority('teacher:invite') and hasAuthority('user:update')")
   public Object resend(String user, JsonNode body, Action action) { // 根据已有邀请重新执行投递，要求具备教师邀请及用户管理权限。
-    fields(body,"reason");
-    return lifecycle.issueInvitation(user,null,null,null,action.actor,reason(body),action.trace,action.source);
+    fields(body,"reason","version");
+    var account = accounts.byId(user);
+    if (account == null) throw ApiException.missing();
+    requireVersion(body, account.version());
+    Object result = lifecycle.issueInvitation(user,null,null,null,action.actor,reason(body),action.trace,action.source);
+    accounts.bumpVersion(user);
+    return result;
   }
 
   /**
@@ -188,8 +198,9 @@ public class AdminAccounts {
   @PreAuthorize("hasAuthority('teacher:manage') and hasAuthority('user:update')")
   @Transactional
   public void cancel(String user, JsonNode body, Action action) { // 锁定待激活账号并取消邀请。
-    fields(body,"reason");
+    fields(body,"reason","version");
     var account = lock(user);
+    requireVersion(body, account.version());
     var invitation = accounts.invitationByUser(user);
     if (!"PENDING_ACTIVATION".equals(account.status()) || invitation == null)
       throw ApiException.state("账号没有待处理邀请");
@@ -197,6 +208,8 @@ public class AdminAccounts {
     if ("TEACHER".equals(invitation.get("purpose"))) {
       roles.revoke(user,"TEACHER");
       accounts.changeStatus(user,"DISABLED");
+    } else {
+      accounts.bumpVersion(user);
     }
     lifecycle.audit(action.actor,"INVITATION_CANCELLED",user,"PENDING","CANCELLED",reason(body),action.trace);
 //    审计动作业务：谁在什么操作里调用了 audit
@@ -214,8 +227,9 @@ public class AdminAccounts {
   @PreAuthorize("hasAuthority('user:update')")
   @Transactional
   public void renameUser(String user, JsonNode body, Action action) { // 锁定账号后更新显示名，记录变更前后值和管理员操作原因。
-    fields(body,"displayName","reason");
+    fields(body,"displayName","reason","version");
     var account = lock(user);
+    requireVersion(body, account.version());
     String name = name(string(body,"displayName"));
     accounts.renameUser(user,name);
     lifecycle.audit(action.actor,"USER_RENAMED",user,account.displayName(),name,reason(body),action.trace);
@@ -233,8 +247,9 @@ public class AdminAccounts {
   @PreAuthorize("hasAuthority('user:disable')")
   @Transactional
   public void disable(String user, JsonNode body, Action action) { // 停用已启用账号并撤销令牌，检查仍有有效管理员后记录安全审计。
-    fields(body,"reason");
+    fields(body,"reason","version");
     var account = lock(user);
+    requireVersion(body, account.version());
     if (!account.enabled()) throw ApiException.state("仅可停用已启用账号");
     accounts.changeStatus(user,"DISABLED");
     accounts.revokeTokens(user);
@@ -254,8 +269,9 @@ public class AdminAccounts {
   @PreAuthorize("hasAuthority('user:enable')")
   @Transactional
   public void enable(String user, JsonNode body, Action action) { // 仅恢复已验证且仍有角色的停用账号，撤销旧凭证并记录状态变更。
-    fields(body,"reason");
+    fields(body,"reason","version");
     var account = lock(user);
+    requireVersion(body, account.version());
     if (!"DISABLED".equals(account.status()) || account.verifiedAt() == null || roles.roles(user).isEmpty())
       throw ApiException.state("仅可恢复已验证且拥有角色的账号");
     accounts.changeStatus(user,"ENABLED");
@@ -275,8 +291,9 @@ public class AdminAccounts {
   @PreAuthorize("hasAuthority('role:assign')")
   @Transactional
   public void assign(String user, JsonNode body, Action action) { // 按提交的最终集合增删用户角色，阻止自增角色和超范围管理员授予，保留有效管理员并使目标用户旧登录失效。
-    fields(body,"roles","reason");
+    fields(body,"roles","reason","version");
     var account = lock(user);
+    requireVersion(body, account.version());
     if (account.verifiedAt() == null) throw ApiException.state("请先完成账号验证");
     Set<String> requested = values(body,"roles");
     require(!requested.isEmpty() && ROLES.containsAll(requested),"角色无效");
@@ -304,7 +321,7 @@ public class AdminAccounts {
   @PreAuthorize("hasAuthority('role:list')")
   public Object roles() { // 返回角色目录及每个角色当前绑定的权限编码，供管理端展示和编辑。
     return obj("items", accounts.roleCatalog().stream().map(role -> obj("code",role.get("code"),
-        "name",role.get("name"),"permissions",roles.permissions((String) role.get("code")))).toList());
+        "name",role.get("name"),"version",role.get("version"),"permissions",roles.permissions((String) role.get("code")))).toList());
   }
 
   /**
@@ -333,10 +350,10 @@ public class AdminAccounts {
   @PreAuthorize("hasAuthority('role:update')")
   @Transactional
   public void renameRole(String role, JsonNode body, Action action) { // 在管理锁保护下修改角色显示名称，角色编码不变，并记录审计。
-    fields(body,"name","reason");
+    fields(body,"name","reason","version");
     accounts.lock(1);
-    var previous = accounts.roleCatalog().stream().filter(record -> role.equals(record.get("code")))
-        .findFirst().orElseThrow(ApiException::missing);
+    Map<String,Object> previous = roleRow(role);
+    requireVersion(body, number(previous.get("version")));
     String name = name(string(body,"name"));
     accounts.renameRole(role,name);
     lifecycle.audit(action.actor,"ROLE_RENAMED",role,(String)previous.get("name"),name,reason(body),action.trace);
@@ -354,9 +371,10 @@ public class AdminAccounts {
   @PreAuthorize("hasAuthority('permission:assign')")
   @Transactional
   public void assignPermissions(String role, JsonNode body, Action action) { // 校验最终权限集合及新增权限的可授予范围，在事务内替换角色权限，保留必要管理能力并记录审计。
-    fields(body,"permissions","reason");
+    fields(body,"permissions","reason","version");
     accounts.lock(1);
     require(ROLES.contains(role),"角色无效");
+    requireVersion(body, number(roleRow(role).get("version")));
     var requested = values(body,"permissions");
     var known = accounts.permissionCatalog().stream().map(record -> record.get("code")).toList();
     require(known.containsAll(requested),"存在未知权限");
@@ -368,6 +386,7 @@ public class AdminAccounts {
       throw escalation();
     accounts.clearPermissions(role);
     requested.forEach(permission -> accounts.addPermission(role,permission));
+    accounts.bumpRoleVersion(role);
     guardAdmin();
     lifecycle.audit(action.actor,"ROLE_PERMISSIONS_CHANGED",role,previous.toString(),requested.toString(),reason(body),action.trace);
   }
@@ -408,7 +427,7 @@ public class AdminAccounts {
    */
   @PreAuthorize("hasAuthority('system:config:manage')")
   public Object settings() { // 读取平台公告，或校验并保存公告内容。
-     return obj("announcement",accounts.setting(SETTING)); }
+     return obj("announcement",accounts.setting(SETTING),"version",accounts.settingVersion(SETTING)); }
 
   /**
    * 读取平台公告，或校验并保存公告内容；写入分支加管理锁并记录变更原因和前后值。
@@ -421,10 +440,11 @@ public class AdminAccounts {
   @PreAuthorize("hasAuthority('system:config:manage')")
   @Transactional
   public void settings(JsonNode body, Action action) { // 读取平台公告，或校验并保存公告内容。
-    fields(body,"announcement","reason");
+    fields(body,"announcement","reason","version");
     String announcement = string(body,"announcement").strip();
     require(announcement.length() <= 500,"公告不能超过500个字符");
     accounts.lock(1);
+    requireVersion(body, accounts.settingVersion(SETTING));
     String old = accounts.setting(SETTING);
     accounts.updateSetting(SETTING,announcement);
     lifecycle.audit(action.actor,"SETTINGS_CHANGED",SETTING,old,announcement,reason(body),action.trace);
@@ -436,6 +456,41 @@ public class AdminAccounts {
    * @param user 当前用户或记录所属用户的 ID
    * @return 处理得到的 {@code EmailAccount} 对象，供调用链后续步骤使用
    */
+  /**
+   * 核对请求携带的 version 与当前资源版本一致，不一致时返回版本冲突，防止旧页面覆盖新数据。
+   *
+   * @param body 请求正文，必须包含正整数 version
+   * @param current 数据库中当前资源版本
+   */
+  private void requireVersion(JsonNode body, long current) { // 乐观锁版本校验。
+    JsonNode expected = body.path("version");
+    if (!expected.isIntegralNumber() || !expected.canConvertToLong())
+      throw new ApiException(422, "VALIDATION_FAILED", "请求字段不合法：version");
+    if (expected.asLong() != current)
+      throw new ApiException(409, "VERSION_CONFLICT", "数据已变化，请刷新后重试");
+  }
+
+  /**
+   * 从角色目录读取指定角色行，不存在时返回资源不存在。
+   *
+   * @param role 角色编码，例如 STUDENT、TEACHER 或 ADMIN
+   * @return 角色目录中的数据库行
+   */
+  private Map<String,Object> roleRow(String role) { // 读取角色目录行。
+    return accounts.roleCatalog().stream().filter(record -> role.equals(record.get("code")))
+        .findFirst().orElseThrow(ApiException::missing);
+  }
+
+  /**
+   * 把数据库数值列安全转为 long。
+   *
+   * @param value 数据库返回的数值对象
+   * @return 对应的 long 值
+   */
+  private long number(Object value) { // 数据库数值列转 long。
+    return value instanceof Number n ? n.longValue() : Long.parseLong(String.valueOf(value));
+  }
+
   private EmailAccount lock(String user) { // 先获取管理互斥锁，再锁定指定账号行，统一管理操作的锁顺序。
     accounts.lock(1);
     var account = accounts.lockUser(user);

@@ -1745,25 +1745,6 @@
               }
             }
           },
-          "416": {
-            "description": "请求区间越界；无响应体",
-            "headers": {
-              "Content-Range": {
-                "schema": {
-                  "type": "string",
-                  "minLength": 8,
-                  "maxLength": 64,
-                  "description": "文本"
-                }
-              },
-              "Accept-Ranges": {
-                "schema": {
-                  "type": "string",
-                  "const": "bytes"
-                }
-              }
-            }
-          },
           "400": {
             "description": "INVALID_REQUEST",
             "content": {
@@ -1828,6 +1809,25 @@
                   "data": null,
                   "traceId": "example-value",
                   "details": []
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "请求区间越界；无响应体",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 64,
+                  "description": "文本"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string",
+                  "const": "bytes"
                 }
               }
             }
@@ -25645,25 +25645,6 @@
               }
             }
           },
-          "416": {
-            "description": "请求区间越界；无响应体",
-            "headers": {
-              "Content-Range": {
-                "schema": {
-                  "type": "string",
-                  "minLength": 8,
-                  "maxLength": 64,
-                  "description": "文本"
-                }
-              },
-              "Accept-Ranges": {
-                "schema": {
-                  "type": "string",
-                  "const": "bytes"
-                }
-              }
-            }
-          },
           "400": {
             "description": "业务错误",
             "content": {
@@ -25710,6 +25691,25 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error409"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "请求区间越界；无响应体",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 64,
+                  "description": "文本"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string",
+                  "const": "bytes"
                 }
               }
             }
@@ -25877,25 +25877,6 @@
               }
             }
           },
-          "416": {
-            "description": "请求区间越界；无响应体",
-            "headers": {
-              "Content-Range": {
-                "schema": {
-                  "type": "string",
-                  "minLength": 8,
-                  "maxLength": 64,
-                  "description": "文本"
-                }
-              },
-              "Accept-Ranges": {
-                "schema": {
-                  "type": "string",
-                  "const": "bytes"
-                }
-              }
-            }
-          },
           "400": {
             "description": "业务错误",
             "content": {
@@ -25942,6 +25923,25 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error409"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "请求区间越界；无响应体",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 64,
+                  "description": "文本"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string",
+                  "const": "bytes"
                 }
               }
             }
@@ -31604,25 +31604,6 @@
               }
             }
           },
-          "416": {
-            "description": "请求区间越界；无响应体",
-            "headers": {
-              "Content-Range": {
-                "schema": {
-                  "type": "string",
-                  "minLength": 8,
-                  "maxLength": 64,
-                  "description": "文本"
-                }
-              },
-              "Accept-Ranges": {
-                "schema": {
-                  "type": "string",
-                  "const": "bytes"
-                }
-              }
-            }
-          },
           "400": {
             "description": "业务错误",
             "content": {
@@ -31669,6 +31650,25 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error409"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "请求区间越界；无响应体",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 64,
+                  "description": "文本"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string",
+                  "const": "bytes"
                 }
               }
             }
@@ -35441,66 +35441,66 @@
       }
     },
     "/api/v1/security/handshake": {
-        "get": {
-          "operationId": "securityHandshake",
-          "tags": [
-            "00 通用技术接口"
-          ],
-          "summary": "获取请求传输加密握手令牌",
-          "description": "下发短时效握手令牌与 AES-256-GCM 密钥。后续写请求可携带 X-Crypto: AES-256-GCM 与 X-Crypto-Token 请求头，把 JSON 请求体加密为 {\"data\":\"<Base64(IV||密文||标签)>\"}；令牌同时作为附加认证数据（AAD）绑定密文。该接口不返回用户数据，登录前即可调用；令牌过期或服务端轮换密钥后重新握手即可。响应禁止缓存。",
-          "security": [],
-          "parameters": [],
-          "responses": {
-            "200": {
-              "description": "获取握手令牌成功",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/ResponseHandshake"
+      "get": {
+        "operationId": "securityHandshake",
+        "tags": [
+          "00 通用技术接口"
+        ],
+        "summary": "获取请求传输加密握手令牌",
+        "description": "下发短时效握手令牌与 AES-256-GCM 密钥。后续写请求可携带 X-Crypto: AES-256-GCM 与 X-Crypto-Token 请求头，把 JSON 请求体加密为 {\"data\":\"<Base64(IV||密文||标签)>\"}；令牌同时作为附加认证数据（AAD）绑定密文。该接口不返回用户数据，登录前即可调用；令牌过期或服务端轮换密钥后重新握手即可。响应禁止缓存。",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "获取握手令牌成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseHandshake"
+                },
+                "example": {
+                  "code": "OK",
+                  "message": "操作成功",
+                  "data": {
+                    "token": "example-token",
+                    "key": "example-key",
+                    "algorithm": "AES-256-GCM",
+                    "ttlSeconds": 600
                   },
-                  "example": {
-                    "code": "OK",
-                    "message": "操作成功",
-                    "data": {
-                      "token": "example-token",
-                      "key": "example-key",
-                      "algorithm": "AES-256-GCM",
-                      "ttlSeconds": 600
-                    },
-                    "traceId": "example-value"
-                  }
-                }
-              },
-              "headers": {
-                "Cache-Control": {
-                  "description": "固定为 no-store，避免令牌被中间层缓存",
-                  "schema": {
-                    "type": "string",
-                    "const": "no-store"
-                  }
+                  "traceId": "example-value"
                 }
               }
             },
-            "400": {
-              "description": "INVALID_REQUEST",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error400"
-                  },
-                  "example": {
-                    "code": "INVALID_REQUEST",
-                    "message": "example-value",
-                    "data": null,
-                    "traceId": "example-value",
-                    "details": []
-                  }
+            "headers": {
+              "Cache-Control": {
+                "description": "固定为 no-store，避免令牌被中间层缓存",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                },
+                "example": {
+                  "code": "INVALID_REQUEST",
+                  "message": "example-value",
+                  "data": null,
+                  "traceId": "example-value",
+                  "details": []
                 }
               }
             }
           }
         }
-      },
+      }
+    },
     "/api/v1/teaching/tasks/{id}": {
       "get": {
         "operationId": "teachingTaskDetail",
@@ -35644,74 +35644,74 @@
       }
     },
     "schemas": {
-    "SecurityHandshake": {
-      "type": "object",
-      "properties": {
-        "token": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "description": "短时效握手令牌；过期后请求解密会返回 400，需要重新握手",
-          "example": "example-token"
+      "SecurityHandshake": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "短时效握手令牌；过期后请求解密会返回 400，需要重新握手",
+            "example": "example-token"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Base64URL 编码的 32 字节 AES-256-GCM 密钥，只保存在内存中",
+            "example": "example-key"
+          },
+          "algorithm": {
+            "type": "string",
+            "const": "AES-256-GCM"
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 3600,
+            "description": "令牌有效期（秒），默认 600",
+            "example": 600
+          }
         },
-        "key": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "description": "Base64URL 编码的 32 字节 AES-256-GCM 密钥，只保存在内存中",
-          "example": "example-key"
-        },
-        "algorithm": {
-          "type": "string",
-          "const": "AES-256-GCM"
-        },
-        "ttlSeconds": {
-          "type": "integer",
-          "minimum": 30,
-          "maximum": 3600,
-          "description": "令牌有效期（秒），默认 600",
-          "example": 600
-        }
+        "required": [
+          "token",
+          "key",
+          "algorithm",
+          "ttlSeconds"
+        ],
+        "additionalProperties": false
       },
-      "required": [
-        "token",
-        "key",
-        "algorithm",
-        "ttlSeconds"
-      ],
-      "additionalProperties": false
-    },
-    "ResponseHandshake": {
-      "type": "object",
-      "properties": {
-        "code": {
-          "type": "string",
-          "const": "OK"
+      "ResponseHandshake": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "OK"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "文本"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SecurityHandshake"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "文本"
+          }
         },
-        "message": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
-          "description": "文本"
-        },
-        "data": {
-          "$ref": "#/components/schemas/SecurityHandshake"
-        },
-        "traceId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "description": "文本"
-        }
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "additionalProperties": false
       },
-      "required": [
-        "code",
-        "message",
-        "data",
-        "traceId"
-      ],
-      "additionalProperties": false
-    },
       "Source": {
         "type": "object",
         "properties": {
@@ -49715,6 +49715,11 @@
       "Request124": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "displayName": {
             "type": "string",
             "minLength": 1,
@@ -49728,7 +49733,8 @@
         },
         "required": [
           "displayName",
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -49764,6 +49770,11 @@
       "Request125": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "roles": {
             "type": "array",
             "items": {
@@ -49783,7 +49794,8 @@
         },
         "required": [
           "roles",
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -49819,6 +49831,11 @@
       "Request126": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "reason": {
             "type": "string",
             "minLength": 1,
@@ -49826,7 +49843,8 @@
           }
         },
         "required": [
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -49862,6 +49880,11 @@
       "Request127": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "reason": {
             "type": "string",
             "minLength": 1,
@@ -49869,7 +49892,8 @@
           }
         },
         "required": [
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -49905,6 +49929,11 @@
       "Request128": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "reason": {
             "type": "string",
             "minLength": 1,
@@ -49912,7 +49941,8 @@
           }
         },
         "required": [
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -49948,6 +49978,11 @@
       "Request129": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "reason": {
             "type": "string",
             "minLength": 1,
@@ -49955,7 +49990,8 @@
           }
         },
         "required": [
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -50046,6 +50082,11 @@
       "Request131": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "email": {
             "type": "string",
             "minLength": 1,
@@ -50059,7 +50100,8 @@
         },
         "required": [
           "email",
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -50153,6 +50195,11 @@
       "Request134": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -50166,7 +50213,8 @@
         },
         "required": [
           "name",
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -50202,6 +50250,11 @@
       "Request135": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "permissions": {
             "type": "array",
             "items": {
@@ -50218,7 +50271,8 @@
         },
         "required": [
           "permissions",
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -50312,6 +50366,11 @@
       "Request138": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "announcement": {
             "type": "string",
             "maxLength": 500
@@ -50324,7 +50383,8 @@
         },
         "required": [
           "announcement",
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },

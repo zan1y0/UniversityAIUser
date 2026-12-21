@@ -16,9 +16,10 @@ import java.time.Instant;
  * @param status 账号业务状态编码，由 enabled() 结合邮箱验证时间判断是否可登录
  * @param verifiedAt 邮箱完成验证的时刻，未验证时为空
  * @param authVersion 账号认证版本，变更后旧会话失效
+ * @param version 管理端乐观锁版本，每次账号资料或状态变更递增
  */
 public record EmailAccount(String id, String email, String displayName, String passwordHash,
-    String status, Instant verifiedAt, long authVersion) {
+    String status, Instant verifiedAt, long authVersion, long version) {
   /**
    * 根据当前对象的状态判断是否可用，供认证或模型调用前检查。
    *

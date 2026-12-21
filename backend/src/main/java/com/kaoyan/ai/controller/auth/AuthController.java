@@ -115,8 +115,8 @@ public class AuthController {
    */
   @PostMapping("/email/code")
   public ResponseEntity<?> code(@DecryptBody JsonNode body, HttpServletRequest request) { // 请求邮箱验证码。
-    lifecycle.requestCode(body, request.getRemoteAddr());
-    return result(202, obj("accepted", true), request);
+    String message = lifecycle.requestCode(body, request.getRemoteAddr());
+    return result(202, obj("accepted", true, "message", message), request);
   }
   /**
    * 重置密码；提取当前请求参数并委托对应业务服务，返回约定的接口响应。

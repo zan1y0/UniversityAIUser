@@ -32,7 +32,7 @@ class PermissionServiceUnitTest {
 
   private static EmailAccount enabledAccount(long authVersion) {
     return new EmailAccount("u1", "u1@example.test", "测试用户", "hash", "ENABLED", Instant.now(),
-        authVersion);
+        authVersion, 1L);
   }
 
   @Test
@@ -53,7 +53,7 @@ class PermissionServiceUnitTest {
   @DisplayName("账号未启用（未验证邮箱）时返回 401")
   void validate_disabledAccount_401() {
     given(identities.byId("u1")).willReturn(
-        new EmailAccount("u1", "u1@example.test", "测试用户", "hash", "PENDING", null, 1L));
+        new EmailAccount("u1", "u1@example.test", "测试用户", "hash", "PENDING", null, 1L, 1L));
 
     assertThatThrownBy(() -> service.validate("u1", "STUDENT", 1L))
         .isInstanceOf(ApiException.class)

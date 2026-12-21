@@ -111,6 +111,13 @@ public class InterviewServiceImpl implements InterviewService {
     ObjectNode i = db.get("interviews", c.path("id"), c.user());
     version(i, c.integer("version"));
     if (!i.path("status").asText().equals("in_progress")) throw ApiException.state("复试训练已结束");
+    // 追问是异步写入的：还有排队中或正在生成的追问轮次就结束，会生成空报告并把会话锁成 finished，必须先拦住。
+    boolean pendingTurn =
+        db.list("jobs", c.user()).stream()
+            .filter(job -> "interviewTurn".equals(job.path("kind").asText()))
+            .filter(job -> c.path("id").equals(job.path("resourceId").asText()))
+            .anyMatch(job -> java.util.Set.of("queued", "running").contains(job.path("status").asText()));
+    if (pendingTurn) throw ApiException.state("上一轮回答的追问仍在生成，请等待完成后再结束复试");
     int v = i.path("version").asInt();
     i.put("status", "finished");
     i.put("version", v + 1);

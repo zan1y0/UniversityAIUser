@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { request } from '../api/client';
 import { useAppStore } from '../stores/app';
 
 type UserRow = { id: string; email?: string; displayName: string; status: string; roles: string[]; deliveryStatus?: string;
-  legacyLogin?: string; teacherLogin?: string; verified?: boolean };
-type Role = { code: string; name: string; permissions: string[] };
+  legacyLogin?: string; teacherLogin?: string; verified?: boolean; version?: number };
+type Role = { code: string; name: string; permissions: string[]; version?: number };
 type Permission = { code: string; name: string; category: string; description: string };
 type Audit = { id: string; actorId?: string; actorName?: string; action: string; actionLabel?: string; target: string; targetLabel?: string;
   occurredAt: string | number; occurredAtText?: string; reason: string; traceId: string; before?: string; after?: string; beforeLabel?: string; afterLabel?: string };
@@ -34,7 +34,11 @@ const roleFilter = ref('');
 const name = ref('');
 const email = ref('');
 const candidate = ref('');
-const announcement = ref('');
+const setting = ref<{ announcement: string; version?: number }>({ announcement: '' });
+const announcement = computed({
+  get: () => setting.value.announcement,
+  set: (value: string) => { setting.value = { ...setting.value, announcement: value }; },
+});
 const page = ref(0);
 const error = ref('');
 const notice = ref('');
@@ -116,7 +120,7 @@ async function load() {
   }
   if (panel.value === 'audit') logs.value = await items('/admin/audit?page=' + page.value);// 管理界面“操作日志”面板
   if (panel.value === 'system-logs') await loadSystemLogs();
-  if (panel.value === 'settings') announcement.value = (await request('/admin/settings') as { announcement: string }).announcement;
+  if (panel.value === 'settings') setting.value = (await request('/admin/settings') as { announcement: string; version?: number });
 }
 async function run(operation: () => Promise<unknown>, mutation = false, success = '操作已完成。') {
   if (busy.value) return;
@@ -130,11 +134,30 @@ async function run(operation: () => Promise<unknown>, mutation = false, success 
   busy.value = true;
   try {
     await operation();
-    if (mutation) { notice.value = success; await load(); }
+    if (mutation) {
+      notice.value = success;
+      if (panel.value === 'settings') {
+        setting.value = (await request('/admin/settings') as { announcement: string; version?: number });
+      } else {
+        await load();
+        if (selected.value && (panel.value === 'users' || panel.value === 'legacy')) {
+          try { selected.value = await request(userPath(selected.value.id)) as UserRow; } catch { /* 无详情权限时保留原对象 */ }
+        }
+      }
+    }
   } catch (e) {
     error.value = e instanceof Error ? e.message : '操作失败';
-    if (mutation && (panel.value === 'users' || panel.value === 'legacy')) {
-      try { await load(); } catch { /* keep original error */ }
+    if (mutation) {
+      // 版本冲突等失败后刷新列表与详情，让用户基于最新 version 重试。
+      try {
+        if (panel.value === 'settings') setting.value = (await request('/admin/settings') as { announcement: string; version?: number });
+        else {
+          await load();
+          if (selected.value && (panel.value === 'users' || panel.value === 'legacy')) {
+            try { selected.value = await request(userPath(selected.value.id)) as UserRow; } catch { /* keep original error */ }
+          }
+        }
+      } catch { /* keep original error */ }
     }
   } finally { busy.value = false; }
 }
@@ -211,16 +234,16 @@ onMounted(() => {
         <h2>{{ selected.displayName || selected.legacyLogin || selected.id }}</h2>
         <p>用户 ID {{ selected.id }} · {{ selected.email || '待绑定邮箱' }} · {{ selected.status }}</p>
         <form v-if="panel === 'legacy'" @submit.prevent="run(() =>
-          mutate(userPath(selected!.id) + '/legacy-binding', 'POST', { email: candidate }), true)">
+          mutate(userPath(selected!.id) + '/legacy-binding', 'POST', { email: candidate, version: selected!.version }), true)">
           <label>待验证邮箱<input v-model="candidate" type="email" required /></label><button class="btn primary">发送认领邀请</button>
         </form>
         <template v-else>
           <form v-if="has('user:update')" @submit.prevent="run(() =>
-            mutate(userPath(selected!.id), 'PATCH', { displayName: selected!.displayName }), true)">
+            mutate(userPath(selected!.id), 'PATCH', { displayName: selected!.displayName, version: selected!.version }), true)">
             <label>姓名<input v-model="selected.displayName" required maxlength="32" /></label><button class="btn">保存姓名</button>
           </form>
           <form v-if="has('role:assign') && selected.verified" @submit.prevent="run(() =>
-            mutate(userPath(selected!.id) + '/roles', 'PUT', { roles: selected!.roles }), true)">
+            mutate(userPath(selected!.id) + '/roles', 'PUT', { roles: selected!.roles, version: selected!.version }), true)">
             <fieldset><legend>用户角色</legend>
               <label v-for="role in roles" :key="role"><input v-model="selected.roles" type="checkbox" :value="role" /> {{ role }}</label>
             </fieldset><button class="btn">保存角色</button>
@@ -235,14 +258,14 @@ onMounted(() => {
         <div class="admin-actions">
           <button v-if="has('user:list')" class="btn" @click="detail(user)">详情</button>
           <button v-if="has('user:disable') && user.status === 'ENABLED'" class="btn" @click="run(() =>
-            mutate(userPath(user.id) + '/disable', 'POST'), true)">禁用</button>
+            mutate(userPath(user.id) + '/disable', 'POST', { version: user.version }), true)">禁用</button>
           <button v-if="has('user:enable') && user.status === 'DISABLED' && user.verified" class="btn" @click="run(() =>
-            mutate(userPath(user.id) + '/enable', 'POST'), true)">恢复</button>
+            mutate(userPath(user.id) + '/enable', 'POST', { version: user.version }), true)">恢复</button>
           <template v-if="user.deliveryStatus && user.status === 'PENDING_ACTIVATION'">
             <button v-if="has('teacher:invite') && has('user:update')" class="btn" @click="run(() =>
-              mutate(userPath(user.id) + '/invitation/resend', 'POST'), true, '邮件服务已接收重发的邀请，请使用最新邮件中的链接。')">重发邀请</button>
+              mutate(userPath(user.id) + '/invitation/resend', 'POST', { version: user.version }), true, '邮件服务已接收重发的邀请，请使用最新邮件中的链接。')">重发邀请</button>
             <button v-if="has('teacher:manage') && has('user:update')" class="btn" @click="run(() =>
-              mutate(userPath(user.id) + '/invitation/cancel', 'POST'), true)">取消邀请</button>
+              mutate(userPath(user.id) + '/invitation/cancel', 'POST', { version: user.version }), true)">取消邀请</button>
           </template>
           <button v-if="panel === 'legacy'" class="btn" @click="openLegacy(user)">发起邮箱认领</button>
         </div>
@@ -257,7 +280,7 @@ onMounted(() => {
         <h2>{{ role.code }}</h2>
         <label>角色名称<input v-model="role.name" :readonly="!has('role:update')" /></label>
         <div class="admin-actions">
-          <button v-if="has('role:update')" class="btn" @click="run(() => mutate('/admin/roles/' + role.code, 'PATCH', { name: role.name }), true)">保存名称</button>
+          <button v-if="has('role:update')" class="btn" @click="run(() => mutate('/admin/roles/' + role.code, 'PATCH', { name: role.name, version: role.version }), true)">保存名称</button>
           <button v-if="has('user:list')" class="btn" @click="findRole(role.code)">查看角色成员</button>
         </div>
         <fieldset><legend>角色权限</legend>
@@ -267,7 +290,7 @@ onMounted(() => {
           </label>
         </fieldset>
         <button v-if="has('permission:assign') && permissions.length" class="btn primary" @click="run(() =>
-          mutate('/admin/roles/' + role.code + '/permissions', 'PUT', { permissions: role.permissions }), true)">保存权限</button>
+          mutate('/admin/roles/' + role.code + '/permissions', 'PUT', { permissions: role.permissions, version: role.version }), true)">保存权限</button>
       </article>
       <details><summary>权限目录</summary><p v-for="permission in permissions" :key="permission.code">
         {{ permission.category }} · {{ permission.name }} · {{ permission.code }} · {{ permission.description }}
@@ -308,7 +331,7 @@ onMounted(() => {
       </div>
     </template>
     <form v-if="panel === 'settings' && has('system:config:manage')" class="identity-card" @submit.prevent="run(() =>
-      mutate('/admin/settings','PUT',{ announcement }),true)">
+      mutate('/admin/settings','PUT',{ announcement, version: setting.version }),true)">
       <label>平台公告<textarea v-model="announcement" maxlength="500" /></label><button class="btn primary">保存配置</button>
     </form>
   </section>

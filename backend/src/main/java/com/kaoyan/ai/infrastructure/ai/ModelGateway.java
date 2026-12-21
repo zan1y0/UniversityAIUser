@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class ModelGateway {
-  private final String base, key, model, vision, audio;
+  private final String base, key, model, vision, audio, interviewModel;
   private final int timeout;
   private final ContractRegistry contract;
 
@@ -44,6 +44,7 @@ public class ModelGateway {
       @Value("${ai.llm.model:}") String model,
       @Value("${ai.llm.vision-model:}") String vision,
       @Value("${ai.llm.audio-model:}") String audio,
+      @Value("${ai.llm.interview-model:}") String interviewModel,
       @Value("${ai.llm.timeout-seconds:45}") int timeout,
       ContractRegistry contract) { // 初始化ModelGateway，保存依赖或初始数据。
     this.base = base;
@@ -51,6 +52,7 @@ public class ModelGateway {
     this.model = model;
     this.vision = vision;
     this.audio = audio;
+    this.interviewModel = interviewModel;
     this.timeout = timeout;
     this.contract = contract;
   }
@@ -97,8 +99,22 @@ public class ModelGateway {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   public JsonNode structured(String schemaName, String prompt, String imageMime, byte[] image) { // 使用业务 Schema 提交文本及可选图片给模型，并校验结构化响应是否符合约定。
+    return structuredWithModel(schemaName, prompt, imageMime, image, null);
+  }
+
+  /**
+   * 使用指定的文本模型提交业务 Schema 请求；未指定时使用默认模型，供实时性要求较高的业务选择更快模型。
+   *
+   * @param schemaName 契约中命名的业务模型
+   * @param prompt 提交给模型的业务提示词
+   * @param imageMime 图片媒体类型
+   * @param image 图片实际字节内容
+   * @param textModel 本次调用使用的文本模型，空值时回退到默认模型
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  private JsonNode structuredWithModel(String schemaName, String prompt, String imageMime, byte[] image, String textModel) {
     ready();
-    String selected = image == null ? model : vision;
+    String selected = image != null ? vision : (textModel == null || textModel.isBlank() ? model : textModel);
     if (selected.isBlank())
       throw new ApiException(503, "DEPENDENCY_UNAVAILABLE", "尚未配置图片识别模型 AI_VISION_MODEL");
     ObjectNode content = obj("role", "user", "content", prompt);
@@ -322,6 +338,35 @@ public class ModelGateway {
     return structured(
         schemaName,
         "输出格式：" + schema + "\n来源置空，不编造 URL。modelVersion 使用 " + model + "。学习任务输入：\n" + prompt);
+  }
+
+  /**
+   * 按业务模型定义准备结构化输出约束，并在配置了复试专用模型时优先使用更快的模型，缩短追问与总结等待时间。
+   *
+   * @param schemaName 契约中命名的业务模型
+   * @param prompt 提交给模型的业务提示词
+   * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
+   */
+  public JsonNode withSchemaQuick(String schemaName, String prompt) { // 复试实时交互优先使用配置的快速模型。
+    String schema = contract.schema(schemaName).toString();
+    String selected = interviewModel.isBlank() ? model : interviewModel;
+    try {
+      return structuredWithModel(
+          schemaName,
+          "输出格式：" + schema + "\n来源置空，不编造 URL。modelVersion 使用 " + selected + "。学习任务输入：\n" + prompt,
+          null,
+          null,
+          selected);
+    } catch (ApiException e) {
+      // 快速模型不可用、限流或输出不合规时回退到默认模型，保证复试流程不被单个模型故障阻断。
+      if (selected.equals(model) || !Set.of("DEPENDENCY_UNAVAILABLE", "PROVIDER_TIMEOUT").contains(e.code())) throw e;
+      return structuredWithModel(
+          schemaName,
+          "输出格式：" + schema + "\n来源置空，不编造 URL。modelVersion 使用 " + model + "。学习任务输入：\n" + prompt,
+          null,
+          null,
+          model);
+    }
   }
 
   /**

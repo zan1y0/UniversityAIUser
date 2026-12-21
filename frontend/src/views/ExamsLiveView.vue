@@ -5,6 +5,7 @@ import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
+import { scoringRubricLabel } from '../domain/scoring';
 import type {
   ActiveExamSession,
   Answer,
@@ -22,6 +23,15 @@ const subjects = [
   { value: 'english', label: '英语' },
   { value: 'math', label: '数学' },
 ] as const;
+// 模考结果里的 weakSubjectIds 是科目 UUID，展示前映射为中文科目名，避免把内部编号直接显示给用户。
+const SUBJECT_NAMES: Record<string, string> = {
+  '30000000-0000-4000-8000-000000000001': '数学',
+  '30000000-0000-4000-8000-000000000002': '英语',
+  '30000000-0000-4000-8000-000000000003': '政治',
+};
+function weakSubjectName(id: string): string {
+  return SUBJECT_NAMES[id] ?? '其他科目';
+}
 type Subject = (typeof subjects)[number]['value'];
 
 const subject = ref<Subject>('politics');
@@ -515,7 +525,7 @@ onBeforeUnmount(() => {
           <section class="card">
             <div class="card-heading">
               <h2>本次成绩</h2>
-              <span class="muted small">{{ result?.rubricVersion }}</span>
+              <span class="muted small">{{ scoringRubricLabel(result?.rubricVersion) }}</span>
             </div>
             <div class="exam-result">
               <div class="score-circle">
@@ -609,7 +619,7 @@ onBeforeUnmount(() => {
             本次没有识别到明显薄弱科目。
           </p>
           <ul v-else class="rail-notes">
-            <li v-for="id in result?.weakSubjectIds" :key="id">{{ id }}</li>
+            <li v-for="id in result?.weakSubjectIds" :key="id">{{ weakSubjectName(id) }}</li>
           </ul>
           <RouterLink to="/planning" class="btn secondary block">去调整学习计划</RouterLink>
         </section>

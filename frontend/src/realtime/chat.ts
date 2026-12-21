@@ -298,6 +298,9 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
     }
     if (event.code === 4401 || event.code === 4403) {
       void recoverAuth(event.code);
+    } else if (!client.connected && !blocked) {
+      // 握手失败后才做代理探测：正常建连的页面不再额外发一次普通 GET /ws（会被网关记成 400）。
+      void detectFakeUpgrade();
     }
     // 其余断线（网络中断、服务重启、1006）由 stompjs scheduleReconnect 指数退避重连。
   };
@@ -327,11 +330,9 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
   // 步骤 21：监听浏览器的网络恢复事件。
   globalThis.addEventListener?.('online', online);
 
-  // 步骤 22：先告诉界面“正在连”，再真正激活；同时并行探测，握手注定失败时也能尽早给出可执行的提示。
+  // 步骤 22：先告诉界面“正在连”，再真正激活；代理假升级的探测改在握手关闭回调里按需触发，避免每页都发一次普通 GET /ws。
   setState('connecting');
   void client.activate();
-  // 握手大概率会失败时（代理没转发 Upgrade），失败前先拿到明确的“假连接”结论，界面才能给出可执行的提示。
-  void detectFakeUpgrade();
 
   return {
     get state() {

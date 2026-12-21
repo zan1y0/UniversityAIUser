@@ -555,7 +555,7 @@ public class DomainDispatcher {
         String tid = id();
         ObjectNode result =
             (ObjectNode)
-                model.withSchema(
+                model.withSchemaQuick(
                     "InterviewTurn",
                     "模拟复试；id="
                         + tid
@@ -575,9 +575,11 @@ public class DomainDispatcher {
             db.list("interview_turns", c.user()).stream()
                 .filter(x -> x.path("interviewId").asText().equals(c.path("id")))
                 .toList();
+        if (turns.isEmpty())
+          throw new ApiException(503, "DEPENDENCY_UNAVAILABLE", "评分服务暂不可用，请稍后重试");
         ObjectNode result =
             (ObjectNode)
-                model.withSchema(
+                model.withSchemaQuick(
                     "InterviewReport",
                     "仅基于完成的复试对话评分；interviewId="
                         + c.path("id")
@@ -590,7 +592,7 @@ public class DomainDispatcher {
         yield result;
       }
       case "op069" ->
-          model.withSchema(
+          model.withSchemaQuick(
               "IntroductionReview", "批改自我介绍，original 及 language 必须与输入一致，不编造经历：" + c.body());
       default -> throw new IllegalArgumentException(op);
     };
