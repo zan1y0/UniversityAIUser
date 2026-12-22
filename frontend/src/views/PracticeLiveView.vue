@@ -92,6 +92,15 @@ const feedbackDelta = computed<number | null>(() => {
   return item.after.percent - item.before.percent;
 });
 
+/** 把后端掌握度算法版本转换成用户可读的中文依据。 */
+function masteryVersionLabel(version?: string): string {
+  if (!version) return '智能掌握度估算';
+  if (version.startsWith('empirical-correct-rate')) return '依据：历史正确率';
+  if (version.startsWith('dkt') || version.startsWith('gkt') || version.startsWith('kt-'))
+    return '依据：知识点掌握模型';
+  return '依据：智能学情分析';
+}
+
 /** 把接口条目压成反馈卡需要的字段；掌握度为 null 的条目视为无证据。 */
 function snapshot(item: MasteryEstimate | null): MasterySnapshot | null {
   if (!item || item.mastery === null || item.mastery === undefined) return null;
@@ -628,7 +637,7 @@ onBeforeUnmount(() => {
               <div class="mf-head">
                 <span class="mf-title">本题知识点 · {{ feedback.name }}</span>
                 <span v-if="feedback.after || feedback.before" class="mf-ver">
-                  {{ (feedback.after || feedback.before)?.modelVersion }}
+                  {{ masteryVersionLabel((feedback.after || feedback.before)?.modelVersion) }}
                 </span>
               </div>
               <div class="mf-line">
