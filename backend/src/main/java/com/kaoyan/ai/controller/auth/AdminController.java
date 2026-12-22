@@ -294,6 +294,7 @@ public class AdminController {
     return wrap(systemLogs.view(source, level, keyword, limit), request);
   }
   /**
+   * AdminController 提供 GET /api/v1/admin/system-logs 接口，调用 SystemLogService.java
    * 查看平台配置；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code GET /api/v1/admin/settings}；操作标识：{@code op137}。</p>
    * <p>响应约定：200 查看平台配置；400 请求失败；401 请求失败；403 请求失败；404 请求失败；409 请求失败；422 请求失败；429 请求失败；500 请求失败；503 请求失败。</p>

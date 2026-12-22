@@ -212,7 +212,7 @@ public class AdminAccounts {
       accounts.bumpVersion(user);
     }
     lifecycle.audit(action.actor,"INVITATION_CANCELLED",user,"PENDING","CANCELLED",reason(body),action.trace);
-//    审计动作业务：谁在什么操作里调用了 audit
+//    审计动作业务（日志）：谁在什么操作里调用了 audit
   }
 
   /**

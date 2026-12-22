@@ -279,6 +279,7 @@ public interface IdentityMapper {
       @Param("target") String target, @Param("before") String before, @Param("after") String after,
       @Param("reason") String reason, @Param("trace") String trace); // 写入security_audit记录。
   /**
+   * IdentityMapper.auditList 分页查询这张表
    * 查询security_audit记录。SQL 绑定条件或写入字段包含 offset。通过 SQL 限制结果数量或执行分页。
    *
    * @param offset 分页起始偏移量

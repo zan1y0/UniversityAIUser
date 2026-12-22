@@ -13318,8 +13318,8 @@
         "tags": [
           "M07 个性化学习规划"
         ],
-        "summary": "调整候选计划任务",
-        "description": "仅 draft；至少提供 scheduledDate/minutes/content 之一；同日总预算不得超计划 dailyMinutes；version 是任务版本。",
+        "summary": "调整计划任务（改期）",
+        "description": "仅 draft；至少提供 scheduledDate/minutes/content 之一；同日总预算不得超计划 dailyMinutes；version 是任务版本。 支持草稿计划与生效计划：生效计划可把未完成任务改期到今天及以后（不超过目标日期）。",
         "security": [
           {
             "JwtCookie": []
@@ -35614,6 +35614,175 @@
           }
         }
       }
+    },
+    "/api/v1/admin/system-logs": {
+      "get": {
+        "operationId": "op913",
+        "summary": "查看系统运行日志",
+        "description": "查看系统运行日志尾部，支持按来源、级别和关键字筛选，结果为最新在前；需要 system:log:read 权限。",
+        "tags": [
+          "ADMIN"
+        ],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "description": "日志来源：all 为全量运行日志，error 为仅错误日志；其他值按 all 处理",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "error"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "description": "日志级别筛选：ALL、ERROR、WARN、INFO、DEBUG、TRACE；非法值按 ALL 处理",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALL",
+                "ERROR",
+                "WARN",
+                "INFO",
+                "DEBUG",
+                "TRACE"
+              ],
+              "default": "ALL"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "description": "关键字，不区分大小写匹配正文、traceId、线程或类名，超过 100 字符截断",
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": ""
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "返回条数上限，实际限制在 1 到 200 之间",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功返回日志条目和日志文件信息",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response913"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error403"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error409"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error422"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error429"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error500"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -39155,6 +39324,32 @@
             "examples": [
               "2026-10-11T08:00:00Z"
             ]
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "description": "计划开始排产的日期 YYYY-MM-DD"
+          },
+          "studyDays": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            },
+            "minItems": 1,
+            "maxItems": 7,
+            "uniqueItems": true,
+            "description": "每周学习日，1 为周一、7 为周日"
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanSubject"
+            },
+            "minItems": 0,
+            "maxItems": 20,
+            "description": "本计划的学科与权重"
           }
         },
         "required": [
@@ -45642,6 +45837,27 @@
             },
             "minItems": 0,
             "maxItems": 20
+          },
+          "studyDays": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            },
+            "minItems": 1,
+            "maxItems": 7,
+            "uniqueItems": true,
+            "description": "每周学习日，1 为周一、7 为周日"
+          },
+          "subjectWeights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubjectWeight"
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "各科学习权重，指定后按该顺序与权重排产"
           }
         },
         "required": [
@@ -52228,7 +52444,7 @@
           "sizeBytes": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 2097152
+            "maximum": 314572800
           }
         },
         "required": [
@@ -54295,6 +54511,194 @@
           "deadlineAt",
           "questionCount",
           "answeredCount"
+        ],
+        "additionalProperties": false
+      },
+      "SystemLogEntry": {
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "string",
+            "description": "日志时间，格式 yyyy-MM-dd HH:mm:ss.SSS"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "ERROR",
+              "WARN",
+              "INFO",
+              "DEBUG",
+              "TRACE"
+            ]
+          },
+          "levelLabel": {
+            "type": "string",
+            "description": "日志级别中文标签"
+          },
+          "thread": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "logger": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "time",
+          "level",
+          "levelLabel",
+          "thread",
+          "traceId",
+          "logger",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "SystemLogsResult": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "日志文件名"
+          },
+          "path": {
+            "type": "string",
+            "description": "日志文件绝对路径"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "all",
+              "error"
+            ]
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "ERROR",
+              "WARN",
+              "INFO",
+              "DEBUG",
+              "TRACE"
+            ]
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SystemLogEntry"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "日志文件超过 2MB 只读取尾部时为 true"
+          },
+          "message": {
+            "type": "string",
+            "description": "日志文件不存在或读取失败时的提示，正常为空字符串"
+          }
+        },
+        "required": [
+          "file",
+          "path",
+          "source",
+          "level",
+          "keyword",
+          "limit",
+          "items",
+          "truncated",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "Response913": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "const": "OK",
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "data": {
+            "$ref": "#/components/schemas/SystemLogsResult"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "traceId",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SubjectWeight": {
+        "type": "object",
+        "properties": {
+          "subjectId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "学科标识"
+          },
+          "weight": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 10,
+            "description": "学习时间权重，1 为标准，越大分到的每日时长越多"
+          }
+        },
+        "required": [
+          "subjectId",
+          "weight"
+        ],
+        "additionalProperties": false
+      },
+      "PlanSubject": {
+        "type": "object",
+        "properties": {
+          "subjectId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "学科标识"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "学科展示名称"
+          },
+          "weight": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 10,
+            "description": "学习时间权重"
+          }
+        },
+        "required": [
+          "subjectId",
+          "name",
+          "weight"
         ],
         "additionalProperties": false
       }

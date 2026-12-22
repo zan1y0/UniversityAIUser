@@ -126,7 +126,7 @@ async function publish() {
 </script>
 
 <template>
-  <form class="composer" @submit.prevent="publish">
+  <form class="task-composer" @submit.prevent="publish">
     <div class="composer-row">
       <label class="dl-field">
         <span>任务标题</span>
@@ -228,7 +228,7 @@ async function publish() {
 </template>
 
 <style scoped>
-.composer {
+.task-composer {
   display: grid;
   gap: 14px;
 }

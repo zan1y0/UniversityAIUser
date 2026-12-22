@@ -59,27 +59,245 @@ public class PlanServiceImpl implements PlanService {
   }
 
   /**
-   * 结合个人资料、目标和目录生成计划或替换候选，并准备任务进度初始数据。
+   * 结合个人资料、目标和目录生成滚动计划（默认只排未来 7 天）或替换候选，并准备任务进度初始数据。
    *
    * @param c 领域请求上下文，包含用户及请求参数
    * @param replaceId 需要替换的已有学习计划标识
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
-  public ObjectNode generate(DomainContext c, String replaceId) { // 结合个人资料、目标和目录生成计划或替换候选，并准备任务进度初始数据。
+private static final int WINDOW_DAYS = 7;
+
+  private static List<Integer> parseStudyDays(JsonNode b) {
+    List<Integer> days = new ArrayList<>();
+    JsonNode arr = b.path("studyDays");
+    if (arr.isArray() && !arr.isEmpty()) {
+      for (JsonNode d : arr) {
+        int v = d.asInt(0);
+        require(v >= 1 && v <= 7, "每周学习日需为 1 到 7 的数字");
+        if (!days.contains(v)) days.add(v);
+      }
+      Collections.sort(days);
+    }
+    if (days.isEmpty()) days.addAll(List.of(1, 2, 3, 4, 5, 6, 7));
+    return days;
+  }
+
+  private static List<Integer> studyDaysOf(JsonNode p) {
+    List<Integer> days = new ArrayList<>();
+    for (JsonNode d : p.path("studyDays")) {
+      int v = d.asInt(0);
+      if (v >= 1 && v <= 7 && !days.contains(v)) days.add(v);
+    }
+    if (days.isEmpty()) days.addAll(List.of(1, 2, 3, 4, 5, 6, 7));
+    return days;
+  }
+
+  private Map<String, List<JsonNode>> leavesBySubject(List<String> subjects) {
+    Map<String, List<JsonNode>> result = new HashMap<>();
+    for (String sid : subjects) {
+      JsonNode nodes = catalog.subject(sid).path("nodes");
+      Set<String> parentIds = new HashSet<>();
+      for (JsonNode n : nodes) {
+        String parentId = n.path("parentId").asText("");
+        if (!parentId.isBlank()) parentIds.add(parentId);
+      }
+      List<JsonNode> leaves = new ArrayList<>();
+      Set<String> seen = new HashSet<>();
+      for (JsonNode n : nodes) {
+        String nodeId = n.path("id").asText("");
+        if (!nodeId.isEmpty() && !parentIds.contains(nodeId) && seen.add(nodeId)) leaves.add(n);
+      }
+      result.put(sid, leaves);
+    }
+    return result;
+  }
+
+  private String subjectName(String sid) {
+    for (ObjectNode s : catalog.records("subjects"))
+      if (s.path("id").asText().equals(sid) && !s.path("name").asText().isBlank())
+        return s.path("name").asText();
+    JsonNode tree = catalog.subject(sid);
+    for (JsonNode n : tree.path("nodes"))
+      if (n.path("depth").asInt(0) == 0 && !n.path("name").asText().isBlank())
+        return n.path("name").asText();
+    return sid;
+  }
+
+  private void addDayTasks(
+      ArrayNode tasks,
+      LocalDate day,
+      int dayIndex,
+      List<String> subjects,
+      Map<String, Double> weights,
+      double weightSum,
+      int budget,
+      Map<String, List<JsonNode>> leavesBySubject) {
+    int remaining = budget;
+    for (int i = 0; i < subjects.size() && remaining > 0; i++) {
+      String sid = subjects.get(i);
+      int minutes =
+          i == subjects.size() - 1
+              ? remaining
+              : Math.min(remaining, Math.max(1, (int) Math.floor(budget * weights.get(sid) / weightSum)));
+      remaining -= minutes;
+      List<JsonNode> leaves = leavesBySubject.getOrDefault(sid, List.of());
+      JsonNode k = leaves.isEmpty() ? null : leaves.get(Math.floorMod(dayIndex, leaves.size()));
+      tasks.add(
+          obj(
+              "id", id(),
+              "subjectId", sid,
+              "knowledgeId", k == null ? null : k.get("id"),
+              "scheduledDate", day.toString(),
+              "minutes", minutes,
+              "content", (dayIndex % 7 == 6 ? "周测与错题复盘：" : "知识点复习与练习：")
+                  + (k == null ? "课程综合复习" : k.path("name").asText()),
+              "status", "pending",
+              "completedAt", null,
+              "version", 1));
+    }
+  }
+
+  private ObjectNode rollForward(String uid, String pid, ObjectNode p) {
+    if (!"active".equals(p.path("status").asText())) return p;
+    LocalDate today = today();
+    LocalDate target = LocalDate.parse(p.path("targetDate").asText());
+    LocalDate lastDay = target.minusDays(1);
+    if (lastDay.isBefore(today)) return p;
+    ArrayNode tasks = p.path("tasks").isArray() ? (ArrayNode) p.path("tasks") : arr();
+    List<Integer> studyDays = studyDaysOf(p);
+    LocalDate minDate = null;
+    LocalDate maxDate = null;
+    for (JsonNode t : tasks) {
+      LocalDate d = LocalDate.parse(t.path("scheduledDate").asText());
+      if (minDate == null || d.isBefore(minDate)) minDate = d;
+      if (maxDate == null || d.isAfter(maxDate)) maxDate = d;
+    }
+    LocalDate start =
+        p.path("startDate").isTextual() && !p.path("startDate").asText().isBlank()
+            ? LocalDate.parse(p.path("startDate").asText())
+            : (minDate != null ? minDate : today);
+    List<String> subjects = new ArrayList<>();
+    Map<String, Double> weights = new LinkedHashMap<>();
+    for (JsonNode s : p.path("subjects")) {
+      String sid = s.path("subjectId").asText("");
+      if (!sid.isEmpty() && !subjects.contains(sid)) {
+        subjects.add(sid);
+        weights.put(sid, s.path("weight").asDouble(1.0));
+      }
+    }
+    if (subjects.isEmpty()) {
+      for (JsonNode t : tasks) {
+        String sid = t.path("subjectId").asText("");
+        if (!sid.isEmpty() && !subjects.contains(sid)) {
+          subjects.add(sid);
+          weights.put(sid, 1.0);
+        }
+      }
+    }
+    if (subjects.isEmpty()) return p;
+    int budget = p.path("dailyMinutes").asInt(120);
+    double weightSum = weights.values().stream().mapToDouble(Double::doubleValue).sum();
+    boolean changed = false;
+
+    LocalDate until = today.plusDays(WINDOW_DAYS - 1);
+    if (until.isAfter(lastDay)) until = lastDay;
+    if (maxDate == null || maxDate.isBefore(until)) {
+      LocalDate from = maxDate == null ? today : maxDate.plusDays(1);
+      if (from.isBefore(today)) from = today;
+      Set<LocalDate> completedDates = new HashSet<>();
+      for (JsonNode t : tasks)
+        if ("completed".equals(t.path("status").asText()))
+          completedDates.add(LocalDate.parse(t.path("scheduledDate").asText()));
+      if (!from.isAfter(until)) {
+        Map<String, List<JsonNode>> leaves = leavesBySubject(subjects);
+        for (LocalDate day = from; !day.isAfter(until); day = day.plusDays(1)) {
+          if (!studyDays.contains(day.getDayOfWeek().getValue())) continue;
+          if (completedDates.contains(day)) continue;
+          int d = (int) java.time.temporal.ChronoUnit.DAYS.between(start, day);
+          addDayTasks(tasks, day, d, subjects, weights, weightSum, budget, leaves);
+          changed = true;
+        }
+      }
+    }
+
+    for (String sid : subjects) {
+      List<ObjectNode> pending = new ArrayList<>();
+      boolean hasOverdue = false;
+      Set<LocalDate> completedDates = new HashSet<>();
+      for (JsonNode t : tasks) {
+        if (!sid.equals(t.path("subjectId").asText(""))) continue;
+        LocalDate d = LocalDate.parse(t.path("scheduledDate").asText());
+        if ("completed".equals(t.path("status").asText())) completedDates.add(d);
+        else {
+          pending.add((ObjectNode) t);
+          if (d.isBefore(today)) hasOverdue = true;
+        }
+      }
+      if (!hasOverdue) continue;
+      pending.sort(Comparator.comparing((ObjectNode t) -> t.path("scheduledDate").asText()));
+      List<LocalDate> slots = new ArrayList<>();
+      for (LocalDate day = today; !day.isAfter(lastDay); day = day.plusDays(1))
+        if (studyDays.contains(day.getDayOfWeek().getValue()) && !completedDates.contains(day))
+          slots.add(day);
+      if (slots.isEmpty()) continue;
+      for (int i = 0; i < pending.size(); i++) {
+        ObjectNode t = pending.get(i);
+        LocalDate want = slots.get(Math.min(i, slots.size() - 1));
+        if (!want.toString().equals(t.path("scheduledDate").asText())) {
+          t.put("scheduledDate", want.toString());
+          t.put("version", t.path("version").asInt(1) + 1);
+          changed = true;
+        }
+      }
+    }
+
+    if (changed) {
+      List<ObjectNode> ordered = new ArrayList<>();
+      for (JsonNode t : tasks) ordered.add((ObjectNode) t);
+      ordered.sort(
+          Comparator.comparing((ObjectNode t) -> t.path("scheduledDate").asText())
+              .thenComparing(t -> t.path("content").asText()));
+      ArrayNode sorted = arr();
+      ordered.forEach(sorted::add);
+      p.set("tasks", sorted);
+      int pv = p.path("version").asInt(1);
+      p.put("version", pv + 1);
+      try {
+        db.update("plans", pid, uid, p, pv);
+      } catch (ApiException e) {
+        if ("VERSION_CONFLICT".equals(e.code())) return db.get("plans", pid, uid);
+        throw e;
+      }
+    }
+    return p;
+  }
+
+  public ObjectNode generate(DomainContext c, String replaceId) { // 结合个人资料、目标和目录生成滚动计划或替换候选。
     JsonNode b = c.body();
     LocalDate target = LocalDate.parse(c.b("targetDate"));
     require(target.isAfter(today()) && target.isBefore(today().plusYears(3)), "目标日期必须晚于今天且在三年内");
     ObjectNode profile = profiles.get(c.user());
     version(profile, c.integer("profileVersion"));
     int budget = c.integer("dailyMinutes");
+    List<Integer> studyDays = parseStudyDays(b);
     List<String> subjects = new ArrayList<>();
-    Map<String, Double> weights = new HashMap<>();
+    Map<String, Double> weights = new LinkedHashMap<>();
     for (JsonNode x : b.path("baseline")) {
       catalog.subject(x.path("subjectId").asText());
       require(x.path("score").asDouble() <= x.path("maxScore").asDouble(), "基础分数不得超过满分");
       String sid = x.path("subjectId").asText();
-      subjects.add(sid);
+      if (!subjects.contains(sid)) subjects.add(sid);
       weights.put(sid, 1.0 + (1 - x.path("score").asDouble() / x.path("maxScore").asDouble()));
+    }
+    if (subjects.isEmpty() && b.path("subjectWeights").isArray() && !b.path("subjectWeights").isEmpty()) {
+      for (JsonNode x : b.path("subjectWeights")) {
+        String sid = x.path("subjectId").asText();
+        double weight = x.path("weight").asDouble(1.0);
+        require(weight >= 0.1 && weight <= 10, "学科权重需在 0.1 到 10 之间");
+        catalog.subject(sid);
+        if (!subjects.contains(sid)) subjects.add(sid);
+        weights.put(sid, weight);
+      }
     }
     if (subjects.isEmpty()) {
       String targetProgram = profile.path("targetProgramId").asText("");
@@ -89,8 +307,9 @@ public class PlanServiceImpl implements PlanService {
         boolean selected = shared ? !category.isBlank() && t.path("discipline").asText().equals(category)
             : t.has("category") && !t.path("category").asText().equals("professional");
         if (selected && !subjects.contains(t.path("subjectId").asText())) {
-          subjects.add(t.path("subjectId").asText());
-          weights.put(t.path("subjectId").asText(), 1.0);
+          String sid = t.path("subjectId").asText();
+          subjects.add(sid);
+          weights.put(sid, 1.0);
         }
       }
     }
@@ -104,48 +323,17 @@ public class PlanServiceImpl implements PlanService {
           retained.add((ObjectNode) t);
           retainedDates.add(LocalDate.parse(t.path("scheduledDate").asText()));
         }
-    int maxDays = (int) java.time.temporal.ChronoUnit.DAYS.between(today(), target);
+    LocalDate start = today();
+    LocalDate windowEnd = start.plusDays(WINDOW_DAYS - 1);
+    LocalDate lastDay = target.minusDays(1);
+    if (windowEnd.isAfter(lastDay)) windowEnd = lastDay;
     double weightSum = weights.values().stream().mapToDouble(Double::doubleValue).sum();
-    for (int d = 0; d < maxDays; d++) {
-      LocalDate day = today().plusDays(d);
+    Map<String, List<JsonNode>> leavesBySubject = leavesBySubject(subjects);
+    for (LocalDate day = start; !day.isAfter(windowEnd); day = day.plusDays(1)) {
       if (retainedDates.contains(day)) continue;
-      int remaining = budget;
-      for (int i = 0; i < subjects.size() && remaining > 0; i++) {
-        String sid = subjects.get(i);
-        int minutes =
-            i == subjects.size() - 1
-                ? remaining
-                : Math.min(
-                    remaining,
-                    Math.max(1, (int) Math.floor(budget * weights.get(sid) / weightSum)));
-        remaining -= minutes;
-        JsonNode tree = catalog.subject(sid);
-        JsonNode k =
-            tree.path("nodes").isEmpty()
-                ? null
-                : tree.path("nodes").get(d % tree.path("nodes").size());
-        tasks.add(
-            obj(
-                "id",
-                id(),
-                "subjectId",
-                sid,
-                "knowledgeId",
-                k == null ? null : k.get("id"),
-                "scheduledDate",
-                day.toString(),
-                "minutes",
-                minutes,
-                "content",
-                (d % 7 == 6 ? "周测与错题复盘：" : "知识点复习与练习：")
-                    + (k == null ? "课程综合复习" : k.path("name").asText()),
-                "status",
-                "pending",
-                "completedAt",
-                null,
-                "version",
-                1));
-      }
+      if (!studyDays.contains(day.getDayOfWeek().getValue())) continue;
+      int d = (int) java.time.temporal.ChronoUnit.DAYS.between(start, day);
+      addDayTasks(tasks, day, d, subjects, weights, weightSum, budget, leavesBySubject);
     }
     List<ObjectNode> ordered = new ArrayList<>(retained);
     for (JsonNode t : tasks) ordered.add((ObjectNode) t);
@@ -155,41 +343,38 @@ public class PlanServiceImpl implements PlanService {
     tasks = arr();
     ordered.forEach(tasks::add);
 
+    for (ObjectNode old : db.list("plans", c.user()))
+      if ("draft".equals(old.path("status").asText()) && !old.path("id").asText().isBlank())
+        db.delete("plans", old.path("id").asText(), c.user());
+
+    ArrayNode subjectsMeta = arr();
+    for (String sid : subjects)
+      subjectsMeta.add(obj("subjectId", sid, "name", subjectName(sid), "weight", weights.get(sid)));
     String pid = id();
     ObjectNode p =
         obj(
-            "id",
-            pid,
-            "status",
-            "draft",
-            "targetDate",
-            target.toString(),
-            "dailyMinutes",
-            budget,
-            "profileVersion",
-            profile.get("version"),
-            "tasks",
-            tasks,
-            "view",
-            "day",
-            "viewDate",
-            today().toString(),
-            "version",
-            1,
-            "createdAt",
-            now());
+            "id", pid,
+            "status", "draft",
+            "targetDate", target.toString(),
+            "dailyMinutes", budget,
+            "profileVersion", profile.get("version"),
+            "tasks", tasks,
+            "view", "day",
+            "viewDate", today().toString(),
+            "version", 1,
+            "createdAt", now(),
+            "startDate", start.toString(),
+            "studyDays", studyDays,
+            "subjects", subjectsMeta);
     db.create("plans", pid, c.user(), p);
     return obj(
-        "kind",
-        "plan",
-        "plan",
-        p,
-        "reason",
-        replaceId == null ? "按剩余时间、每日预算和基础薄弱程度分配；确认后才生效。" : "基于已完成任务生成调整草稿，确认前原计划继续生效。",
-        "sources",
-        arr(),
-        "modelVersion",
-        "rule-planner-v1");
+        "kind", "plan",
+        "plan", p,
+        "reason", replaceId == null
+            ? "按未来 7 天滚动排产，未完成的任务会自动顺延；确认后才生效。"
+            : "基于已完成任务生成调整草稿，确认前原计划继续生效。",
+        "sources", arr(),
+        "modelVersion", "rule-planner-v2");
   }
 
   /**
@@ -255,7 +440,7 @@ public class PlanServiceImpl implements PlanService {
     int pv = p.path("version").asInt();
     return switch (op) {
       case "op051" -> {
-        ObjectNode result = p.deepCopy();
+        ObjectNode result = rollForward(uid, pid, p).deepCopy();
         String view = c.q("view");
         LocalDate date = LocalDate.parse(c.q("date"));
         LocalDate from =
@@ -284,20 +469,29 @@ public class PlanServiceImpl implements PlanService {
         version(task, c.integer("version"));
         int tv = task.path("version").asInt();
         if (op.equals("op052")) {
-          if (!p.path("status").asText().equals("draft"))
-            throw new ApiException(409, "PLAN_NOT_DRAFT", "仅草稿计划可以直接修改任务");
+          String status = p.path("status").asText();
+          if (!status.equals("draft") && !status.equals("active"))
+            throw new ApiException(409, "PLAN_NOT_DRAFT", "仅草稿或生效计划可以直接修改任务");
+          if (status.equals("active") && "completed".equals(task.path("status").asText()))
+            throw ApiException.state("已完成任务不能调整");
           for (String k : List.of("scheduledDate", "minutes", "content"))
             if (c.body().has(k)) task.set(k, c.body().get(k));
+          LocalDate taskDate = LocalDate.parse(task.path("scheduledDate").asText());
           require(
-              !LocalDate.parse(task.path("scheduledDate").asText())
-                  .isAfter(LocalDate.parse(p.path("targetDate").asText())),
+              !taskDate.isAfter(LocalDate.parse(p.path("targetDate").asText())),
               "任务日期不能晚于目标日期");
-          int dayMinutes = 0;
-          for (JsonNode t : p.path("tasks"))
-            if (t.path("scheduledDate").asText().equals(task.path("scheduledDate").asText()))
-              dayMinutes += t.path("minutes").asInt();
-          int dayLimit = p.path("dailyMinutes").asInt(1440);
-          require(dayMinutes <= dayLimit, "单日计划超过计划每日时长");
+          if (status.equals("active"))
+            require(!taskDate.isBefore(today()), "生效计划的任务只能改到今天或之后");
+          if (status.equals("draft")) {
+            int dayMinutes = task.path("minutes").asInt();
+            for (JsonNode t : p.path("tasks")) {
+              if (t.path("id").asText().equals(task.path("id").asText())) continue;
+              if (t.path("scheduledDate").asText().equals(task.path("scheduledDate").asText()))
+                dayMinutes += t.path("minutes").asInt();
+            }
+            int dayLimit = p.path("dailyMinutes").asInt(1440);
+            require(dayMinutes <= dayLimit, "单日计划超过计划每日时长");
+          }
         } else {
           if (!p.path("status").asText().equals("active")) throw ApiException.state("仅生效计划可完成任务");
           if (task.path("status").asText().equals("completed")) throw ApiException.state("任务已完成");
@@ -349,7 +543,7 @@ public class PlanServiceImpl implements PlanService {
     require(p.path("status").asText().equals("active"), "只能调整生效计划");
     version(p, c.integer("progressVersion"));
     ObjectNode profile = profiles.get(c.user());
-    JsonNode input =
+    ObjectNode input =
         obj(
             "profileVersion",
             profile.get("version"),
@@ -359,6 +553,14 @@ public class PlanServiceImpl implements PlanService {
             c.integer("timeBudget"),
             "baseline",
             profile.get("baseline"));
+    if (p.path("studyDays").isArray() && !p.path("studyDays").isEmpty())
+      input.set("studyDays", p.get("studyDays"));
+    if (p.path("subjects").isArray() && !p.path("subjects").isEmpty()) {
+      ArrayNode subjectWeights = arr();
+      for (JsonNode s : p.path("subjects"))
+        subjectWeights.add(obj("subjectId", s.path("subjectId"), "weight", s.path("weight").asDouble(1.0)));
+      input.set("subjectWeights", subjectWeights);
+    }
     return generate(new DomainContext(c.user(), c.paths(), c.query(), input), c.path("id"));
   }
 }

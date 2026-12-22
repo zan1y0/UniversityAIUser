@@ -6,7 +6,7 @@ import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import { useCatalogStore } from '../stores/catalog';
 import { localDate } from '../domain/logic';
-import type { Plan, PlanProgress, PlanTask } from '../api/generated';
+import type { Plan, PlanInput, PlanProgress, PlanTask } from '../api/generated';
 
 const catalog = useCatalogStore();
 const route = useRoute();
@@ -17,11 +17,30 @@ const planId = ref('');
 const plan = ref<Plan | null>(null);
 const progress = ref<PlanProgress | null>(null);
 const view = ref<'day' | 'week' | 'month'>('day');
+const browseDate = ref(localDate());
+const todayText = ref(localDate());
 const busy = ref(false);
+const formOpen = ref(false);
+const activeTab = ref('main');
 const jobText = ref('');
 const errorText = ref('');
 const adjustReason = ref('进度落后，需要压缩每日任务');
 const adjustBudget = ref(90);
+const studyDays = ref<number[]>([1, 2, 3, 4, 5, 6, 7]);
+const subjectWeights = ref<Record<string, number>>({});
+const rescheduleId = ref('');
+const rescheduleDate = ref('');
+
+const weekdayOptions = [
+  { value: 1, label: '周一' },
+  { value: 2, label: '周二' },
+  { value: 3, label: '周三' },
+  { value: 4, label: '周四' },
+  { value: 5, label: '周五' },
+  { value: 6, label: '周六' },
+  { value: 7, label: '周日' },
+];
+const weekdayNames = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
 const taskStatusText: Record<string, string> = {
   pending: '待完成',
@@ -31,6 +50,29 @@ const taskStatusText: Record<string, string> = {
 
 const totalMinutes = computed(() => plan.value?.tasks.reduce((n, t) => n + t.minutes, 0) ?? 0);
 const rate = computed(() => progress.value?.completionRate ?? null);
+const formSubjects = computed(() => plan.value?.subjects ?? []);
+const draftSummary = computed(() => {
+  const p = plan.value;
+  if (!p || p.status !== 'draft') return '';
+  const parts: string[] = [];
+  if (p.subjects?.length)
+    parts.push('学科：' + p.subjects.map((s) => `${s.name} ×${s.weight}`).join('、'));
+  parts.push(`每天 ${p.dailyMinutes} 分钟`);
+  if (p.studyDays?.length)
+    parts.push(
+      '学习日：' +
+        (p.studyDays.length === 7 ? '每天' : p.studyDays.map((d) => weekdayNames[d]).join('、')),
+    );
+  const dates = p.tasks.map((t) => t.scheduledDate).sort();
+  if (dates.length)
+    parts.push(
+      `已排 ${dates[0]} 至 ${dates[dates.length - 1]}，共 ${p.tasks.length} 条 · ${p.tasks.reduce((n, t) => n + t.minutes, 0)} 分钟`,
+    );
+  parts.push(`目标考试日期 ${p.targetDate}`);
+  const retained = p.tasks.filter((t) => t.status === 'completed').length;
+  if (retained) parts.push(`沿用已完成任务 ${retained} 条`);
+  return parts.join(' · ');
+});
 
 function uid(): string {
   return crypto.randomUUID();
@@ -73,23 +115,53 @@ async function waitJob(jobId: string): Promise<unknown> {
   return null;
 }
 
+function openForm() {
+  errorText.value = '';
+  jobText.value = '';
+  const weights: Record<string, number> = {};
+  for (const s of plan.value?.subjects ?? []) weights[s.subjectId] = s.weight;
+  subjectWeights.value = weights;
+  studyDays.value = plan.value?.studyDays?.length
+    ? [...plan.value.studyDays]
+    : [1, 2, 3, 4, 5, 6, 7];
+  formOpen.value = true;
+}
+
+function closeForm() {
+  errorText.value = '';
+  formOpen.value = false;
+}
+
+function toggleStudyDay(day: number) {
+  if (studyDays.value.includes(day)) {
+    if (studyDays.value.length <= 1) return;
+    studyDays.value = studyDays.value.filter((d) => d !== day);
+  } else {
+    studyDays.value = [...studyDays.value, day].sort((a, b) => a - b);
+  }
+}
+
 async function generate() {
   busy.value = true;
   errorText.value = '';
   jobText.value = '正在创建计划生成任务…';
   try {
-    const accepted = await execute(
-      'op050',
-      {
-        body: {
-          profileVersion: catalog.profile?.version ?? 1,
-          targetDate: targetDate.value,
-          dailyMinutes: Number(dailyMinutes.value),
-          baseline: [],
-        },
-      },
-      { key: uid() },
-    );
+    const profile = (await catalog.loadProfile()) ?? catalog.profile;
+    const body: PlanInput = {
+      profileVersion: profile?.version ?? 1,
+      targetDate: targetDate.value,
+      dailyMinutes: Number(dailyMinutes.value),
+      baseline: [],
+      studyDays: [...studyDays.value].sort((a, b) => a - b),
+    };
+    const weights = Object.entries(subjectWeights.value)
+      .map(([subjectId, weight]) => ({
+        subjectId,
+        weight: Math.min(10, Math.max(0.1, Number(weight) || 1)),
+      }))
+      .filter((w) => Number.isFinite(w.weight));
+    if (weights.length) body.subjectWeights = weights;
+    const accepted = await execute('op050', { body }, { key: uid() });
     const result = await waitJob(accepted.jobId);
     if (!result) {
       jobText.value = '任务仍在生成，稍后可在下方查看';
@@ -98,6 +170,9 @@ async function generate() {
     const id = planIdFromResult(result);
     if (!id) throw new Error('任务已完成，但没有返回计划编号');
     planId.value = id;
+    formOpen.value = false;
+    todayText.value = localDate();
+    browseDate.value = todayText.value;
     await loadPlan();
   } catch (error) {
     errorText.value =
@@ -110,10 +185,11 @@ async function generate() {
 async function loadPlan() {
   if (!planId.value) return;
   errorText.value = '';
+  rescheduleId.value = '';
   try {
     plan.value = await execute('op051', {
       path: { id: planId.value },
-      query: { view: view.value, date: localDate() },
+      query: { view: view.value, date: browseDate.value || todayText.value },
     });
     progress.value = await execute('op056', {
       path: { id: planId.value },
@@ -124,9 +200,35 @@ async function loadPlan() {
   }
 }
 
+async function goToday() {
+  todayText.value = localDate();
+  browseDate.value = todayText.value;
+  await loadPlan();
+}
+
 async function setView(next: 'day' | 'week' | 'month') {
   view.value = next;
   await loadPlan();
+}
+
+function startReschedule(task: PlanTask) {
+  errorText.value = '';
+  rescheduleId.value = task.id;
+  rescheduleDate.value = task.scheduledDate;
+}
+
+async function applyReschedule(task: PlanTask) {
+  if (!plan.value || !rescheduleDate.value) return;
+  try {
+    await execute('op052', {
+      path: { id: plan.value.id, taskId: task.id },
+      body: { version: task.version, scheduledDate: rescheduleDate.value },
+    });
+    jobText.value = `已将「${task.content || '学习任务'}」改期到 ${rescheduleDate.value}`;
+    await loadPlan();
+  } catch (error) {
+    errorText.value = error instanceof ApiError ? error.message : '改期失败，请稍后重试';
+  }
 }
 
 async function complete(task: PlanTask) {
@@ -158,19 +260,23 @@ async function complete(task: PlanTask) {
 async function confirmPlan() {
   if (!plan.value) return;
   try {
-    plan.value = await execute(
+    await execute(
       'op053',
       { path: { id: plan.value.id }, body: { version: plan.value.version } },
       { key: uid() },
     );
+    await loadPlan();
+    await catalog.loadProfile();
   } catch (error) {
     errorText.value = error instanceof ApiError ? error.message : '确认计划失败，请稍后重试';
   }
 }
 
 async function adjust() {
-  if (!plan.value || !progress.value) return;
+  if (!plan.value || !progress.value || plan.value.status !== 'active') return;
   busy.value = true;
+  errorText.value = '';
+  jobText.value = '正在创建计划调整任务…';
   try {
     const accepted = await execute(
       'op054',
@@ -185,7 +291,18 @@ async function adjust() {
       { key: uid() },
     );
     const result = await waitJob(accepted.jobId);
-    if (result) await loadPlan();
+    if (!result) {
+      jobText.value = '任务仍在生成，稍后可在下方查看';
+      return;
+    }
+    const id = planIdFromResult(result);
+    if (!id) throw new Error('任务已完成，但没有返回计划编号');
+    planId.value = id;
+    todayText.value = localDate();
+    browseDate.value = todayText.value;
+    await loadPlan();
+    activeTab.value = 'main';
+    jobText.value = '已生成新的候选计划，确认后才会替换当前生效计划';
   } catch (error) {
     errorText.value = error instanceof ApiError ? error.message : '调整计划失败，请稍后重试';
   } finally {
@@ -207,6 +324,7 @@ onMounted(async () => {
 
 <template>
   <WorkspacePanels
+    v-model="activeTab"
     :tabs="[
       { id: 'main', label: '计划与任务' },
       { id: 'secondary', label: '进度与调整' },
@@ -215,11 +333,11 @@ onMounted(async () => {
       ><div class="panel-content">
         <section class="card">
           <div class="card-heading">
-            <h2>{{ plan ? '计划任务' : '生成候选计划' }}</h2>
+            <h2>{{ plan && !formOpen ? '计划任务' : '生成候选计划' }}</h2>
             <span class="muted small">{{ jobText }}</span>
           </div>
 
-          <div v-if="!plan" class="dash-toolbar">
+          <div v-if="!plan || formOpen" class="dash-toolbar">
             <label class="field">
               <span>目标考试日期</span>
               <input v-model="targetDate" type="date" />
@@ -230,6 +348,9 @@ onMounted(async () => {
             </label>
             <button class="btn" :disabled="busy" @click="generate">
               {{ busy ? '生成中…' : '生成候选计划' }}
+            </button>
+            <button v-if="formOpen" class="btn secondary" :disabled="busy" @click="closeForm">
+              返回当前计划
             </button>
           </div>
           <div v-else class="dash-toolbar">
@@ -246,6 +367,13 @@ onMounted(async () => {
                 <option value="month">按月</option>
               </select>
             </label>
+            <label class="field field-narrow">
+              <span>查看日期</span>
+              <input v-model="browseDate" type="date" @change="loadPlan" />
+            </label>
+            <button v-if="browseDate !== todayText" class="btn secondary" @click="goToday">
+              回到今天
+            </button>
             <button
               class="btn secondary"
               :disabled="!plan"
@@ -254,16 +382,59 @@ onMounted(async () => {
             >
               确认这份计划
             </button>
+            <button class="btn secondary" :disabled="busy" @click="openForm">重新选择条件</button>
             <button class="btn secondary" @click="loadPlan">刷新</button>
           </div>
 
+          <div v-if="!plan || formOpen" class="dash-options">
+            <div class="option-group">
+              <span class="option-label">每周学习日</span>
+              <div class="option-row">
+                <label v-for="d in weekdayOptions" :key="d.value" class="check-item">
+                  <input
+                    type="checkbox"
+                    :checked="studyDays.includes(d.value)"
+                    @change="toggleStudyDay(d.value)"
+                  />
+                  <span>{{ d.label }}</span>
+                </label>
+              </div>
+            </div>
+            <div v-if="formSubjects.length" class="option-group">
+              <span class="option-label">学科时间权重（越大分到的时间越多，1 为标准）</span>
+              <div class="option-row">
+                <label v-for="s in formSubjects" :key="s.subjectId" class="weight-item">
+                  <span>{{ s.name }}</span>
+                  <input
+                    v-model.number="subjectWeights[s.subjectId]"
+                    type="number"
+                    min="0.1"
+                    max="10"
+                    step="0.1"
+                  />
+                </label>
+              </div>
+            </div>
+            <p v-else-if="!plan" class="muted small">首次生成后，可在这里按学科调整时间权重。</p>
+          </div>
+
           <p v-if="errorText" class="dash-error">{{ errorText }}</p>
-          <p class="dash-notice">
-            计划生成需要一些时间。候选计划确认后生效，任务完成情况会自动保存。
+          <p v-if="plan && plan.status === 'draft' && !formOpen" class="dash-notice">
+            这是尚未生效的候选计划。点击「确认这份计划」后才会替换当前生效计划。
+          </p>
+          <p v-else class="dash-notice">
+            {{
+              formOpen && plan
+                ? '重新生成只会创建新的候选计划，不会覆盖当前生效计划；确认后才会替换。'
+                : '计划每次只排未来 7 天，未完成的任务会自动顺延；候选计划确认后生效，任务完成情况会自动保存。'
+            }}
+          </p>
+          <p v-if="plan && plan.status === 'draft' && !formOpen && draftSummary" class="dash-summary">
+            {{ draftSummary }}
           </p>
         </section>
 
-        <section v-if="plan" class="card">
+        <section v-if="plan && !formOpen" class="card">
           <div class="card-heading">
             <h2>任务清单</h2>
             <span class="muted small"
@@ -272,7 +443,7 @@ onMounted(async () => {
           </div>
           <div v-if="!plan.tasks.length" class="dash-empty">
             <h3>这个视图还没有任务</h3>
-            <p>换一个视图，或调整目标日期后重新生成。</p>
+            <p>换一个视图，或调整查看日期后刷新。</p>
           </div>
           <div v-else class="dash-list">
             <div v-for="task in plan.tasks" :key="task.id" class="dash-row">
@@ -282,15 +453,38 @@ onMounted(async () => {
                   <span class="tag">{{ taskStatusText[task.status] || task.status }}</span>
                 </div>
                 <div class="dash-row-meta">{{ task.scheduledDate }} · {{ task.minutes }} 分钟</div>
+                <div v-if="rescheduleId === task.id" class="reschedule-row">
+                  <input
+                    v-model="rescheduleDate"
+                    type="date"
+                    :min="todayText"
+                    :max="plan.targetDate"
+                  />
+                  <button class="btn secondary dash-row-btn" @click="applyReschedule(task)">
+                    确定改期
+                  </button>
+                  <button class="btn secondary dash-row-btn" @click="rescheduleId = ''">
+                    取消
+                  </button>
+                </div>
               </div>
-              <button
-                v-if="task.status !== 'completed'"
-                class="btn secondary dash-row-btn"
-                @click="complete(task)"
-              >
-                标记完成
-              </button>
-              <span v-else class="muted small">已完成</span>
+              <div class="dash-row-actions">
+                <button
+                  v-if="task.status !== 'completed'"
+                  class="btn secondary dash-row-btn"
+                  @click="startReschedule(task)"
+                >
+                  改期
+                </button>
+                <button
+                  v-if="task.status !== 'completed'"
+                  class="btn secondary dash-row-btn"
+                  @click="complete(task)"
+                >
+                  标记完成
+                </button>
+                <span v-else class="muted small">已完成</span>
+              </div>
             </div>
           </div>
         </section>
@@ -331,17 +525,24 @@ onMounted(async () => {
             <span>新的每日分钟</span>
             <input v-model.number="adjustBudget" type="number" min="30" max="600" step="10" />
           </label>
-          <button class="btn secondary block" :disabled="busy" @click="adjust">
+          <button
+            class="btn secondary block"
+            :disabled="busy || plan.status !== 'active'"
+            @click="adjust"
+          >
             {{ busy ? '调整中…' : '按进度调整' }}
           </button>
+          <p v-if="plan.status !== 'active'" class="muted small">
+            候选计划需要先在「计划与任务」确认生效，才能按进度调整。
+          </p>
         </section>
 
         <section class="card rail-card">
           <div class="card-heading"><h2>计划提醒</h2></div>
           <ul class="rail-notes">
-            <li>计划由服务端按目标日期与每日时长排布。</li>
-            <li>候选计划确认后才进入执行状态。</li>
-            <li>完成情况会进入学习数据页的统计。</li>
+            <li>计划每次只排未来 7 天，打开页面时会自动补齐新的一天。</li>
+            <li>昨天没完成的任务会自动顺延到今天，也可以手动改期。</li>
+            <li>候选计划确认后才进入执行状态，完成情况进入学习数据页统计。</li>
           </ul>
           <RouterLink to="/dashboard" class="btn secondary block">去看学习数据</RouterLink>
         </section>
@@ -362,5 +563,77 @@ onMounted(async () => {
 }
 .field-narrow {
   flex: 0 0 150px;
+}
+.dash-toolbar {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.dash-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+.option-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.option-label {
+  font-size: 11.5px;
+  color: var(--c-text-2);
+}
+.option-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+.check-item,
+.weight-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--c-text-3);
+}
+.weight-item input {
+  width: 64px;
+  border: 1px solid var(--c-line);
+  background: #ffffff;
+  padding: 5px 7px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+.dash-summary {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--c-muted);
+}
+.dash-list .dash-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.dash-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.reschedule-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.reschedule-row input {
+  border: 1px solid var(--c-line);
+  background: #ffffff;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--c-text-3);
 }
 </style>

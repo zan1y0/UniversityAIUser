@@ -1,13 +1,13 @@
 {
   "version": "1.11.0-unified-contract",
-  "paths": 174,
-  "operations": 191,
-  "schemas": 426,
+  "paths": 175,
+  "operations": 192,
+  "schemas": 431,
   "examplesValidated": 1709,
   "negativeCases": 5,
   "businessModules": 11,
-  "sha256": "c570e2093d0490aa99341eb24ed51c476b8298006c2e7a75e52fa2572db581d5",
-  "status": "contract_validated_existing_admin_system_logs_route_missing",
+  "sha256": "34dc69afd64a8918113712aeeaa3728d793858a7bf9f757273fbe5baa7e4264c",
+  "status": "contract_validated_routes_matched",
   "moduleOperations": {
     "00 通用技术接口": 22,
     "M01 AI数字人陪伴督学": 12,
@@ -23,7 +23,7 @@
     "M11 资讯与政策提醒": 7,
     "T01 教学与指导": 25,
     "AUTH": 7,
-    "ADMIN": 18,
+    "ADMIN": 19,
     "C01 我的消息": 14,
     "S01 全局搜索": 11
   },

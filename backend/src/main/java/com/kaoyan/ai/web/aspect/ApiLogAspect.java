@@ -26,7 +26,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 @Component
 public class ApiLogAspect {
   private static final Logger LOG = LoggerFactory.getLogger(ApiLogAspect.class);
-
+  //logger打日志
   /**
    * 环绕控制器方法，按执行结果记一行访问日志：成功记 info，业务拒绝记 warn 并带错误码，未知异常记 warn 后原样抛出。
    *

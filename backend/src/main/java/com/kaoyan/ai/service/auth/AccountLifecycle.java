@@ -452,7 +452,9 @@ public class AccountLifecycle {
    * @param trace 请求追踪标识，供日志和审计关联
    */
 
-  void audit(String actor, String action, String target, String before, String after, String reason, String trace) { // 生成安全审计记录，保存操作者、目标、动作、前后值、原因和请求追踪标识。
+  void audit(String actor, String action, String target, String before, String after, String reason, String trace) {
+    // 生成安全审计记录，保存操作者、目标、动作、前后值、原因和请求追踪标识。
+//    调用 AccountLifecycle.audit，通过 IdentityMapper.audit 对应的 SQL 插入 security_audit 表
     accounts.audit(id(), actor, action, target, before, after, reason, trace);
   }
 
