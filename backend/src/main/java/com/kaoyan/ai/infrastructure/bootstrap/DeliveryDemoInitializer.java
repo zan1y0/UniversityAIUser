@@ -80,7 +80,10 @@ public class DeliveryDemoInitializer implements ApplicationRunner {
       throw new IllegalStateException("Delivery demo requires the seeded student account and password");
     }
     db.lockOwner(USER);
-    if (db.find("notices", MARKER, "public").isPresent()) return;
+    if (db.find("notices", MARKER, "public").isPresent()) {
+      activateDemoTeacherIfNeeded();
+      return;
+    }
     importSichuanCatalog();
     seedTeacher();
     seedPractice();
@@ -106,7 +109,7 @@ public class DeliveryDemoInitializer implements ApplicationRunner {
     if (!accounts.existsById(TEACHER)) {
       accounts.createTeacher(new UserAccount(TEACHER, "teacher1", "演示教师",
           new BCryptPasswordEncoder(12).encode(password)));
-      identities.markDevelopmentAccount(TEACHER, "teacher@example.test");
+      activateDemoTeacherIfNeeded();
       teaching.insertClass(new TeachingClass(CLASS, TEACHER, "DEMO2027", "研途 AI 演示班", null, 0));
       for (String student : List.of(USER, SECOND)) {
         teaching.connect(TEACHER, student);
@@ -128,6 +131,16 @@ public class DeliveryDemoInitializer implements ApplicationRunner {
     messaging.send(SECOND, USER, obj("clientId", id(), "content", "【演示】今天先完成数学练习，再复盘错题。"));
     messaging.send(USER, SECOND, obj("clientId", id(), "content", "【演示】好的，晚上一起交流复习进度。"));
     messaging.apply(TEACHER, obj("userId", USER, "greeting", "【演示】我是本班指导教师。"));
+  }
+
+  private void activateDemoTeacherIfNeeded() {
+    var teacher = identities.lockUser(TEACHER);
+    if (teacher != null && "!TEACHER_LOGIN_ONLY".equals(teacher.passwordHash())) {
+      // The compatibility teacher repository stores the actual hash in teacher_accounts.
+      // Email login requires the same hash on the common identity record.
+      identities.markDevelopmentAccount(TEACHER, "teacher@example.test");
+      identities.changePassword(TEACHER, identities.legacyTeacherHash(TEACHER));
+    }
   }
 
   private void seedPractice() {
@@ -213,8 +226,12 @@ public class DeliveryDemoInitializer implements ApplicationRunner {
         "region", null, "year", 2027, "category", "policy", "publishedAt", now(), "sources", arr(), "version", 1);
     db.create("notices", noticeId, "public", notice);
     db.create("notice_revisions", noticeId + ":1", "public", notice);
-    String event = events.publish(USER, "policy.updated", noticeId, 1, obj("noticeId", noticeId));
-    events.notify(USER, "policy.updated", noticeId, title, content, event);
+    String notification = id();
+    String event = events.publish(USER, "policy.updated", noticeId, 1,
+        obj("noticeId", noticeId, "notificationId", notification, "noticeVersion", 1));
+    db.create("notifications", notification, USER, obj("id", notification, "eventId", event,
+        "type", "policy.updated", "title", title, "content", content, "resourceId", noticeId,
+        "read", false, "readAt", null, "createdAt", now(), "version", 1));
   }
 
   private static DomainContext context(Map<String, String> paths, JsonNode body) {

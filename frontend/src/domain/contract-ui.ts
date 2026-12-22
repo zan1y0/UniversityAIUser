@@ -1,5 +1,6 @@
 import type { Schema } from '../api/schema';
 import { displaySchema } from '../api/schema';
+import { majors } from './majors';
 
 export const labels: Record<string, string> = {
   loginName: '账号',
@@ -263,11 +264,7 @@ export const enumLabels: Record<string, string> = {
   derivation: '公式推导',
   classification: '题型归类',
   guidance: '解题思路',
-  computer: '计算机',
-  education: '教育学',
-  economicsManagement: '经管',
-  medicine: '医学',
-  engineering: '工学',
+  ...Object.fromEntries(majors.map((major) => [major.api, major.label])),
   highFrequency: '高频考点',
   errorProne: '易错考点',
   memorize: '必背清单',

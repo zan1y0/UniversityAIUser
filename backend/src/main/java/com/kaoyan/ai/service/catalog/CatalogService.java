@@ -15,6 +15,8 @@ public interface CatalogService {
 
   ObjectNode program(String id);
 
+  List<ObjectNode> disciplineSubjects(String discipline);
+
   void rememberPointNote(String knowledgeId, String type, String content);
 
   String pointNote(String knowledgeId, String type);

@@ -76,6 +76,25 @@ public class CatalogServiceImpl implements CatalogService {
   }
 
   /**
+   * 读取当前大纲中该专业类别包含的共享科目，过滤掉旧版本已移除的科目记录。
+   *
+   * @param discipline 专业类别标识
+   * @return 按配置顺序排列的学科列表
+   */
+  public List<ObjectNode> disciplineSubjects(String discipline) {
+    Set<String> active = ProfessionalCategories.subjectIds(discipline);
+    return records("subjects").stream()
+        .filter(
+            x ->
+                x.path("scope").asText().equals("discipline")
+                    && x.path("discipline").asText().equals(discipline)
+                    && active.contains(x.path("id").asText()))
+        .sorted(Comparator.comparingInt(x -> x.path("order").asInt()))
+        .map(this::withBooks)
+        .toList();
+  }
+
+  /**
    * 查询缓存统一由 Mapper 拦截器处理，避免业务层出现两套不一致的缓存键。
    * 读取指定公共目录表的全部公开记录，缓存由 Mapper 查询拦截器统一处理。
    *
@@ -386,11 +405,7 @@ public class CatalogServiceImpl implements CatalogService {
         // 兼容旧客户端传 programId，但它只用于复核分类，不参与知识体系筛选。
         if (!c.q("programId").isBlank())
           require(discipline.equals(ProfessionalCategories.classify(program(c.q("programId")))), "报考专业与知识类别不匹配");
-        yield obj("items", records("subjects").stream()
-            .filter(x -> x.path("scope").asText().equals("discipline")
-                && x.path("discipline").asText().equals(discipline))
-            .sorted(Comparator.comparingInt(x -> x.path("order").asInt()))
-            .map(this::withBooks).toList());
+        yield obj("items", disciplineSubjects(discipline));
       }
       case "op032" -> {
         ObjectNode tree = subject(c.q("subjectId"));

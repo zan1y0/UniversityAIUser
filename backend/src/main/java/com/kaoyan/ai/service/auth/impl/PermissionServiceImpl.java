@@ -10,7 +10,7 @@ import com.kaoyan.ai.mapper.auth.IdentityMapper;
 import com.kaoyan.ai.mapper.auth.RbacMapper;
 import java.util.List;
 import org.springframework.stereotype.Service;
-
+//查询角色、查询权限、校验角色归属
 /**
  * RBAC 身份权限校验服务，验证账号状态和认证版本，确认当前角色归属并读取该角色的实时权限。
  * <p>调用方式：由接口执行器、Controller 或其他业务组件调用；带权限、事务和调度注解的方法以对应注解为执行边界。</p>
@@ -37,7 +37,7 @@ public class PermissionServiceImpl implements PermissionService {
    * @return 用户当前已授予的角色编码列表；不代表当前角色的权限集合
    */
   public List<String> roles(String user) { // 按用户 ID 实时查询已授予的角色编码，结果用于角色选择和角色归属校验。
-     return mapper.roles(user); }
+     return mapper.roles(user); }//查询角色、查询权限、校验角色归属
   /**
    * 按角色编码实时查询权限编码；仅返回该角色权限，不合并用户的其他角色。
    *

@@ -62,6 +62,7 @@ public class SecurityConfiguration {
    * @param origins 允许跨域访问的前端来源列表
    * @return 处理得到的 {@code SecurityFilterChain} 对象，供调用链后续步骤使用
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   * 配置 HTTP 接口访问权限
    */
   @Bean SecurityFilterChain security(HttpSecurity http,JwtService jwt,PermissionService permissions,
       org.springframework.core.env.Environment environment,

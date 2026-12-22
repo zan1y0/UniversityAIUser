@@ -61,7 +61,7 @@ const editionText = computed(() =>
   editions.value
     ? editions.value
         .split('、')
-        .map((item) => (item === 'shared-v1' ? '通用共享版' : item))
+        .map((item) => (item === 'shared-v1' || item === 'shared-v2' ? '通用共享版' : item))
         .join('、')
     : '未标注',
 );

@@ -10,6 +10,8 @@
 **/.env
 **/.env.*
 !**/.env.example
+/deploy/delivery/runtime-*.env
+/deploy/delivery/.images-*
 apifox-reports/
 
 .tools/

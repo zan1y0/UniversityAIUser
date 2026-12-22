@@ -7778,10 +7778,66 @@
               "type": "string",
               "enum": [
                 "computer",
+                "electronicInformation",
                 "education",
-                "economicsManagement",
-                "medicine",
-                "engineering"
+                "educationMaster",
+                "economics",
+                "finance",
+                "appliedStatistics",
+                "taxation",
+                "internationalBusiness",
+                "insurance",
+                "assetValuation",
+                "managementJoint",
+                "management",
+                "statistics",
+                "law",
+                "politicalScience",
+                "marxism",
+                "sociology",
+                "publicSecurity",
+                "psychology",
+                "sport",
+                "internationalChinese",
+                "chinese",
+                "foreignLanguages",
+                "journalism",
+                "historyStudies",
+                "archaeology",
+                "arts",
+                "philosophy",
+                "mathematics",
+                "physics",
+                "chemistry",
+                "geographyEarth",
+                "lifeScience",
+                "biomedicalEngineering",
+                "mechanicsMechanical",
+                "energyElectrical",
+                "materialsChemical",
+                "textileLight",
+                "civilArchitecture",
+                "transport",
+                "surveying",
+                "environment",
+                "resources",
+                "safety",
+                "food",
+                "aerospaceDefense",
+                "agronomy",
+                "animalVeterinary",
+                "forestry",
+                "agricultureMaster",
+                "military",
+                "clinicalMedicine",
+                "basicMedicine",
+                "tcm",
+                "stomatology",
+                "publicHealth",
+                "pharmacy",
+                "chinesePharmacy",
+                "nursing",
+                "medicalTechnology"
               ],
               "description": "固定枚举；区分大小写"
             },
@@ -36647,10 +36703,66 @@
             "type": "string",
             "enum": [
               "computer",
+              "electronicInformation",
               "education",
-              "economicsManagement",
-              "medicine",
-              "engineering"
+              "educationMaster",
+              "economics",
+              "finance",
+              "appliedStatistics",
+              "taxation",
+              "internationalBusiness",
+              "insurance",
+              "assetValuation",
+              "managementJoint",
+              "management",
+              "statistics",
+              "law",
+              "politicalScience",
+              "marxism",
+              "sociology",
+              "publicSecurity",
+              "psychology",
+              "sport",
+              "internationalChinese",
+              "chinese",
+              "foreignLanguages",
+              "journalism",
+              "historyStudies",
+              "archaeology",
+              "arts",
+              "philosophy",
+              "mathematics",
+              "physics",
+              "chemistry",
+              "geographyEarth",
+              "lifeScience",
+              "biomedicalEngineering",
+              "mechanicsMechanical",
+              "energyElectrical",
+              "materialsChemical",
+              "textileLight",
+              "civilArchitecture",
+              "transport",
+              "surveying",
+              "environment",
+              "resources",
+              "safety",
+              "food",
+              "aerospaceDefense",
+              "agronomy",
+              "animalVeterinary",
+              "forestry",
+              "agricultureMaster",
+              "military",
+              "clinicalMedicine",
+              "basicMedicine",
+              "tcm",
+              "stomatology",
+              "publicHealth",
+              "pharmacy",
+              "chinesePharmacy",
+              "nursing",
+              "medicalTechnology"
             ],
             "description": "固定枚举；区分大小写"
           },
@@ -37954,10 +38066,66 @@
             "type": "string",
             "enum": [
               "computer",
+              "electronicInformation",
               "education",
-              "economicsManagement",
-              "medicine",
-              "engineering"
+              "educationMaster",
+              "economics",
+              "finance",
+              "appliedStatistics",
+              "taxation",
+              "internationalBusiness",
+              "insurance",
+              "assetValuation",
+              "managementJoint",
+              "management",
+              "statistics",
+              "law",
+              "politicalScience",
+              "marxism",
+              "sociology",
+              "publicSecurity",
+              "psychology",
+              "sport",
+              "internationalChinese",
+              "chinese",
+              "foreignLanguages",
+              "journalism",
+              "historyStudies",
+              "archaeology",
+              "arts",
+              "philosophy",
+              "mathematics",
+              "physics",
+              "chemistry",
+              "geographyEarth",
+              "lifeScience",
+              "biomedicalEngineering",
+              "mechanicsMechanical",
+              "energyElectrical",
+              "materialsChemical",
+              "textileLight",
+              "civilArchitecture",
+              "transport",
+              "surveying",
+              "environment",
+              "resources",
+              "safety",
+              "food",
+              "aerospaceDefense",
+              "agronomy",
+              "animalVeterinary",
+              "forestry",
+              "agricultureMaster",
+              "military",
+              "clinicalMedicine",
+              "basicMedicine",
+              "tcm",
+              "stomatology",
+              "publicHealth",
+              "pharmacy",
+              "chinesePharmacy",
+              "nursing",
+              "medicalTechnology"
             ],
             "description": "固定枚举；区分大小写"
           },
@@ -38577,7 +38745,8 @@
             "enum": [
               "daily",
               "weekly",
-              "special"
+              "special",
+              "professional"
             ],
             "description": "固定枚举；区分大小写"
           },
@@ -45246,7 +45415,8 @@
             "enum": [
               "daily",
               "weekly",
-              "special"
+              "special",
+              "professional"
             ],
             "description": "固定枚举；区分大小写"
           },
@@ -49800,6 +49970,11 @@
       "Request124": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "displayName": {
             "type": "string",
             "minLength": 1,
@@ -49813,7 +49988,8 @@
         },
         "required": [
           "displayName",
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -49849,6 +50025,11 @@
       "Request125": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "roles": {
             "type": "array",
             "items": {
@@ -49868,7 +50049,8 @@
         },
         "required": [
           "roles",
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -49904,6 +50086,11 @@
       "Request126": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "reason": {
             "type": "string",
             "minLength": 1,
@@ -49911,7 +50098,8 @@
           }
         },
         "required": [
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -49947,6 +50135,11 @@
       "Request127": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "reason": {
             "type": "string",
             "minLength": 1,
@@ -49954,7 +50147,8 @@
           }
         },
         "required": [
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -49990,6 +50184,11 @@
       "Request128": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "reason": {
             "type": "string",
             "minLength": 1,
@@ -49997,7 +50196,8 @@
           }
         },
         "required": [
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -50033,6 +50233,11 @@
       "Request129": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "reason": {
             "type": "string",
             "minLength": 1,
@@ -50040,7 +50245,8 @@
           }
         },
         "required": [
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -50131,6 +50337,11 @@
       "Request131": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "email": {
             "type": "string",
             "minLength": 1,
@@ -50144,7 +50355,8 @@
         },
         "required": [
           "email",
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -50238,6 +50450,11 @@
       "Request134": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -50251,7 +50468,8 @@
         },
         "required": [
           "name",
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -50287,6 +50505,11 @@
       "Request135": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "permissions": {
             "type": "array",
             "items": {
@@ -50303,7 +50526,8 @@
         },
         "required": [
           "permissions",
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },
@@ -50397,6 +50621,11 @@
       "Request138": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "乐观锁版本号，取自对应资源详情/列表返回的 version；与数据库不一致时返回 409 VERSION_CONFLICT"
+          },
           "announcement": {
             "type": "string",
             "maxLength": 500
@@ -50409,7 +50638,8 @@
         },
         "required": [
           "announcement",
-          "reason"
+          "reason",
+          "version"
         ],
         "additionalProperties": false
       },

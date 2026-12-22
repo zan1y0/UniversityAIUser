@@ -87,6 +87,7 @@ public class PlanServiceImpl implements PlanService {
       for (ObjectNode t : catalog.records("knowledge_trees")) {
         boolean shared = t.path("scope").asText().equals("discipline");
         boolean selected = shared ? !category.isBlank() && t.path("discipline").asText().equals(category)
+            && ProfessionalCategories.subjectIds(category).contains(t.path("subjectId").asText())
             : t.has("category") && !t.path("category").asText().equals("professional");
         if (selected && !subjects.contains(t.path("subjectId").asText())) {
           subjects.add(t.path("subjectId").asText());

@@ -82,9 +82,9 @@ class BackendContractTests {
     assertEquals("discipline", knowledge.path("scope").asText());
     assertFalse(knowledge.has("year"));
     assertFalse(knowledge.path("nodes").isEmpty());
-    JsonNode medicine = call(client, "GET", "/professional-courses/subjects?discipline=medicine", null, null, 200);
-    assertEquals(declaredSubjects("medicine"), medicine.path("items").size());
-    medicine.path("items").forEach(item -> assertNotEquals(shared, item.path("id").asText()));
+    JsonNode clinical = call(client, "GET", "/professional-courses/subjects?discipline=clinicalMedicine", null, null, 200);
+    assertEquals(declaredSubjects("clinicalMedicine"), clinical.path("items").size());
+    clinical.path("items").forEach(item -> assertNotEquals(shared, item.path("id").asText()));
   }
 
   /** 学科科目数从维护源读取，避免新增课程后断言过期。 */

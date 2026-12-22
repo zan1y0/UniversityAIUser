@@ -52,8 +52,8 @@ async function setup(page: Page, failSave = false, configured = false) {
                 ...program,
                 id: '00000005-1111-4111-8111-111111111111',
                 schoolName: '另一大学',
-                programName: '材料与化工',
-                major: '材料与化工',
+                programName: '未配置专业',
+                major: '未配置专业',
               }
             : program,
         ],
@@ -208,10 +208,10 @@ test('切换学校后仅显示新学校专业，未支持门类不会冒充计�
   await page.getByRole('option', { name: '测试大学', exact: true }).click();
   await expect(page.locator('.picker-program-name')).toContainText('人工智能');
   await page.getByRole('option', { name: '另一大学', exact: true }).click();
-  await expect(page.locator('.picker-program-name')).toContainText('材料与化工');
+  await expect(page.locator('.picker-program-name')).toContainText('未配置专业');
   await expect(page.locator('.picker-program-name')).toHaveCount(1);
   await page.getByRole('button', { name: '选择', exact: true }).click();
-  await expect(page.locator('.current-title')).toHaveText('材料与化工');
+  await expect(page.locator('.current-title')).toHaveText('未配置专业');
   await page.getByRole('link', { name: '查看专业课知识体系' }).click();
   await expect(page.getByText('该专业尚未匹配到知识体系类别')).toBeVisible();
   expect(queries.some((url) => url.pathname.endsWith('/professional-courses/subjects'))).toBe(

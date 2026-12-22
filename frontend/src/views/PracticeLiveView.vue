@@ -8,7 +8,9 @@ import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import { track, usePageDwell } from '../composables/useBehaviorTracker';
 import { useCatalogStore } from '../stores/catalog';
+import { useAppStore } from '../stores/app';
 import { PUBLIC_SUBJECTS, resolveSubjectTree } from '../domain/live-subjects';
+import { apiDiscipline } from '../domain/majors';
 import { modelVersionLabel } from '../domain/mastery';
 import type {
   Answer,
@@ -20,6 +22,7 @@ import type {
 } from '../api/generated';
 
 const catalog = useCatalogStore();
+const app = useAppStore();
 const route = useRoute();
 const router = useRouter();
 const activePanel = ref('main');
@@ -29,7 +32,7 @@ let searchLoadSequence = 0;
 let searchController: AbortController | undefined;
 const searchCreationKeys = new Map<string, string>();
 
-const type = ref<'daily' | 'weekly' | 'special'>('daily');
+const type = ref<'daily' | 'weekly' | 'special' | 'professional'>('daily');
 const difficulty = ref<'easy' | 'medium' | 'hard'>('medium');
 const subjectId = ref('');
 const knowledgeId = ref('');
@@ -72,6 +75,33 @@ const masteryFeedback = ref<Record<string, MasteryFeedback>>({});
 
 // 刷题页自己维护可练习的公共课列表，不能直接复用全局 catalog 中其它页面塞进来的单一学科。
 const subjects = ref<Array<{ value: string; text: string }>>([]);
+const professionalSubjects = ref<Array<{ value: string; text: string }>>([]);
+const loadingProfessional = ref(false);
+const professionalError = ref('');
+const isProfessional = computed(() => type.value === 'professional');
+/** 学科下拉中的“专业课”哨兵值；真实学科 id 是后端生成的 UUID。 */
+const PROFESSIONAL_SUBJECT_VALUE = '__professional__';
+const subjectChoice = computed({
+  get: () => (isProfessional.value ? PROFESSIONAL_SUBJECT_VALUE : subjectId.value),
+  set: (value: string) => {
+    if (value === PROFESSIONAL_SUBJECT_VALUE) {
+      type.value = 'professional';
+      return;
+    }
+    if (isProfessional.value) type.value = 'daily';
+    subjectId.value = value;
+  },
+});
+const professionalDiscipline = computed(() => apiDiscipline(app.major?.discipline || ''));
+const professionalSummary = computed(() => {
+  if (!app.major) return '请先在个人主页选择报考专业';
+  if (!professionalDiscipline.value)
+    return `当前报考专业「${app.major.label || app.major.discipline}」暂无专业课考试科目`;
+  if (loadingProfessional.value) return '正在加载专业课科目…';
+  if (professionalError.value) return professionalError.value;
+  if (!professionalSubjects.value.length) return '该专业类别暂无可练习的专业课科目';
+  return `按个人主页报考专业生成：${professionalSubjects.value.map((item) => item.text).join('、')}`;
+});
 const knowledgePoints = computed(() => {
   // 只列叶子知识点：章节级节点在题库里没有题，选中后必然创建练习失败。
   const list = trees.value[subjectId.value] || [];
@@ -93,7 +123,7 @@ const feedbackDelta = computed<number | null>(() => {
   return item.after.percent - item.before.percent;
 });
 
-/** 把后端掌握度算法版本转换成用户可读的中文依据。 */
+/** 掌握度模型版本按用户可读口径解释，避免直接展示内部算法标识。 */
 function masteryVersionLabel(version?: string): string {
   return `依据：${modelVersionLabel(version)}`;
 }
@@ -186,11 +216,36 @@ async function loadSubjects() {
   }
 }
 
-async function start() {
-  if (!subjectId.value) {
-    errorText.value = '请先从学科列表里选择学科（可在公共课学习页加载后回来）。';
+/** 按个人主页选定专业所属类别读取共享专业课科目，取首科作为会话的学科锚点。 */
+async function loadProfessionalSubjects() {
+  professionalSubjects.value = [];
+  professionalError.value = '';
+  if (!professionalDiscipline.value) {
+    professionalError.value = app.major
+      ? `当前报考专业「${app.major.label || app.major.discipline}」暂无专业课考试科目`
+      : '请先在个人主页选择报考专业';
     return;
   }
+  loadingProfessional.value = true;
+  try {
+    const data = await execute('op031', {
+      query: { discipline: professionalDiscipline.value },
+    });
+    const items = (data.items || []) as Array<{ id?: string; name?: string }>;
+    professionalSubjects.value = items.flatMap((item) =>
+      item.id && item.name ? [{ value: item.id, text: item.name }] : [],
+    );
+    if (!professionalSubjects.value.length)
+      professionalError.value = '该专业类别暂无可练习的专业课科目';
+  } catch (error) {
+    professionalError.value =
+      error instanceof ApiError ? error.message : '专业课科目加载失败，请稍后重试';
+  } finally {
+    loadingProfessional.value = false;
+  }
+}
+
+async function start() {
   if (type.value === 'special' && !knowledgeId.value) {
     errorText.value = '专项训练需要先选择知识点，可在公共课学习页加载知识体系后重试。';
     return;
@@ -198,12 +253,28 @@ async function start() {
   busy.value = true;
   errorText.value = '';
   try {
+    let requestSubjectId = subjectId.value;
+    if (isProfessional.value) {
+      if (!professionalDiscipline.value) {
+        errorText.value = professionalSummary.value;
+        return;
+      }
+      if (!professionalSubjects.value.length) await loadProfessionalSubjects();
+      if (!professionalSubjects.value.length) {
+        errorText.value = professionalError.value || professionalSummary.value;
+        return;
+      }
+      requestSubjectId = professionalSubjects.value[0]!.value;
+    } else if (!requestSubjectId) {
+      errorText.value = '请先从学科列表里选择学科（可在公共课学习页加载后回来）。';
+      return;
+    }
     session.value = await execute(
       'op043',
       {
         body: {
           type: type.value,
-          subjectId: subjectId.value,
+          subjectId: requestSubjectId,
           knowledgeId: type.value === 'special' ? knowledgeId.value : null,
           difficulty: difficulty.value,
         },
@@ -223,8 +294,8 @@ async function start() {
       { practiceType: type.value, difficulty: difficulty.value },
       {
         source: 'practice',
-        subjectId: subjectId.value,
-        knowledgeId: knowledgeId.value || undefined,
+        subjectId: requestSubjectId,
+        knowledgeId: type.value === 'special' ? knowledgeId.value || undefined : undefined,
       },
     );
   } catch (error) {
@@ -451,6 +522,15 @@ watch(subjectId, () => {
 });
 watch(type, (next) => {
   if (next === 'special' && !knowledgeId.value) knowledgeId.value = defaultKnowledge();
+  if (next === 'professional') {
+    void loadProfessionalSubjects();
+    return;
+  }
+  if (subjectId.value && !subjects.value.some((item) => item.value === subjectId.value))
+    subjectId.value = subjects.value[0]?.value ?? '';
+});
+watch(professionalDiscipline, () => {
+  if (isProfessional.value) void loadProfessionalSubjects();
 });
 
 onMounted(() => {
@@ -496,17 +576,19 @@ onBeforeUnmount(() => {
           </div>
           <div class="dash-toolbar">
             <label class="field">
-              <span>练习类型</span>
-              <select v-model="type">
+              <span>刷题类型</span>
+              <select v-model="type" aria-label="刷题类型">
                 <option value="daily">每日一练</option>
                 <option value="weekly">周测</option>
                 <option value="special">专项训练</option>
+                <option value="professional">专业课</option>
               </select>
             </label>
             <label class="field">
               <span>学科</span>
-              <select v-model="subjectId">
+              <select v-model="subjectChoice" aria-label="学科">
                 <option value="">请选择学科</option>
+                <option :value="PROFESSIONAL_SUBJECT_VALUE">专业课</option>
                 <option v-for="s in subjects" :key="s.value" :value="s.value">
                   {{ s.text }}
                 </option>
@@ -541,10 +623,13 @@ onBeforeUnmount(() => {
               {{ busy ? '处理中…' : session ? '重新生成' : '生成练习' }}
             </button>
           </div>
-          <p v-if="!subjects.length" class="dash-notice">
+          <p v-if="isProfessional" class="dash-notice">{{ professionalSummary }}</p>
+          <p v-else-if="!subjects.length" class="dash-notice">
             {{ loadingSubjects ? '正在加载可选学科…' : '暂时没有可选学科，稍后重试或刷新页面。' }}
           </p>
-          <p v-else class="dash-notice">题目、选项与批改结果全部来自接口；答错会自动写入错题本。</p>
+          <p v-else class="dash-notice">
+            公共课请选“学科”；考研专业课可在“学科”或“刷题类型”中选择“专业课”。题目与批改结果来自接口，答错会自动写入错题本。
+          </p>
           <p v-if="searchedQuestion" class="dash-notice">正在练习从搜索结果选中的题目。</p>
           <p v-if="errorText" class="dash-error" role="alert">{{ errorText }}</p>
         </section>
@@ -562,7 +647,10 @@ onBeforeUnmount(() => {
           </div>
           <div v-else-if="!session" class="dash-empty">
             <h3>还没有生成练习</h3>
-            <p>选择学科与难度，点「生成练习」，题目会按难度从题库抽取。</p>
+            <p v-if="isProfessional">
+              已按个人主页所选专业匹配专业课范围，点「生成练习」，题目会按难度从对应科目题库抽取。
+            </p>
+            <p v-else>选择学科与难度，点「生成练习」，题目会按难度从题库抽取。</p>
           </div>
 
           <template v-else-if="question">
