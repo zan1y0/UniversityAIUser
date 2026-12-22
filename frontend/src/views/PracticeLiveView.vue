@@ -69,7 +69,8 @@ type MasteryFeedback = {
 
 const masteryFeedback = ref<Record<string, MasteryFeedback>>({});
 
-const subjects = computed(() => catalog.options('subjectId'));
+// 刷题页自己维护可练习的公共课列表，不能直接复用全局 catalog 中其它页面塞进来的单一学科。
+const subjects = ref<Array<{ value: string; text: string }>>([]);
 const knowledgePoints = computed(() => {
   // 只列叶子知识点：章节级节点在题库里没有题，选中后必然创建练习失败。
   const list = trees.value[subjectId.value] || [];
@@ -140,11 +141,8 @@ async function loadWrongItems() {
 }
 
 async function loadSubjects() {
-  if (subjects.value.length) {
-    if (!subjectId.value) subjectId.value = String(subjects.value[0]?.value ?? '');
-    return;
-  }
   loadingSubjects.value = true;
+  const resolved: Array<{ value: string; text: string }> = [];
   await Promise.all(
     PUBLIC_SUBJECTS.map(async (item) => {
       try {
@@ -161,14 +159,25 @@ async function loadSubjects() {
           depth: n.depth,
           parentId: n.parentId ?? null,
         }));
+        resolved.push({ value: tree.subjectId, text: item.label });
       } catch {
         // 单科加载失败不影响其它科目
       }
     }),
   );
   loadingSubjects.value = false;
-  if (!subjectId.value) subjectId.value = String(subjects.value[0]?.value ?? '');
-  if (!knowledgeId.value) knowledgeId.value = defaultKnowledge();
+  const order = new Map([
+    ['数学', 0],
+    ['英语', 1],
+    ['政治', 2],
+  ]);
+  resolved.sort((a, b) => (order.get(a.text) ?? 9) - (order.get(b.text) ?? 9));
+  subjects.value = Array.from(new Map(resolved.map((item) => [item.value, item])).values());
+  const currentValid = subjects.value.some((item) => item.value === subjectId.value);
+  if (!currentValid) subjectId.value = subjects.value[0]?.value ?? '';
+  if (!knowledgeId.value || !knowledgePoints.value.some((item) => item.id === knowledgeId.value)) {
+    knowledgeId.value = defaultKnowledge();
+  }
 }
 
 async function start() {
@@ -273,8 +282,10 @@ async function loadSearchedQuestion(id: string) {
     if (next.questions.length !== 1 || next.questions[0]?.versionId !== selected.versionId)
       throw new Error('练习会话与所选题目不一致，请从题目详情重新进入。');
     subjectId.value = next.subjectId;
-    if (!subjects.value.some((item) => item.value === next.subjectId))
+    if (!subjects.value.some((item) => item.value === next.subjectId)) {
       catalog.add('subjectId', next.subjectId, '题目所属学科');
+      subjects.value = [...subjects.value, { value: next.subjectId, text: '题目所属学科' }];
+    }
     difficulty.value = next.difficulty;
     type.value = next.type;
     session.value = next;
@@ -432,6 +443,9 @@ function startRecommended(nextSession: PracticeSession) {
 watch(subjectId, () => {
   knowledgeId.value = defaultKnowledge();
 });
+watch(type, (next) => {
+  if (next === 'special' && !knowledgeId.value) knowledgeId.value = defaultKnowledge();
+});
 
 onMounted(() => {
   const fromQuery = route.query.subjectId;
@@ -494,8 +508,16 @@ onBeforeUnmount(() => {
             </label>
             <label v-if="type === 'special'" class="field">
               <span>知识点</span>
-              <select v-model="knowledgeId">
-                <option value="">请选择知识点</option>
+              <select v-model="knowledgeId" :disabled="loadingSubjects || !knowledgePoints.length">
+                <option value="" disabled>
+                  {{
+                    loadingSubjects
+                      ? '正在加载知识点…'
+                      : knowledgePoints.length
+                        ? '请选择知识点'
+                        : '暂无知识点'
+                  }}
+                </option>
                 <option v-for="k in knowledgePoints" :key="k.id" :value="k.id">
                   {{ k.name }}
                 </option>
