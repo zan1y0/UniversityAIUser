@@ -21,29 +21,47 @@ import {
   type FriendRequest,
   type Conversation,
   type ChatMessage,
+  type GroupConversation,
+  type GroupMessage,
+  type GroupSummary,
   type TeachingNotice,
 } from '../api/messages';
 import { useAppStore } from '../stores/app';
 import { useMessagesStore } from '../stores/messages';
-import { insertChatMessage, laterCursor, mergeChatHistory, unconfirmedQueued } from '../realtime/chat-state';
+import {
+  insertChatMessage,
+  insertGroupChatMessage,
+  laterCursor,
+  mergeChatHistory,
+  unconfirmedQueued,
+} from '../realtime/chat-state';
 
 const app = useAppStore(),
   inbox = useMessagesStore(),
   router = useRouter();
 const tab = ref<'chats' | 'contacts'>('chats');
-const panel = ref<'empty' | 'chat' | 'requests' | 'notices'>('empty');
+const panel = ref<'empty' | 'chat' | 'group' | 'requests' | 'notices'>('empty');
 const friends = ref<Person[]>([]),
   requests = ref<FriendRequest[]>([]);
 const conversations = computed<Conversation[]>(() => inbox.conversations);
+const groupConversations = computed<GroupConversation[]>(() => inbox.groups);
 const notices = ref<TeachingNotice[]>([]),
   history = ref<ChatMessage[]>([]);
+const groupHistory = ref<GroupMessage[]>([]),
+  groupMore = ref(false),
+  groupInfo = ref<GroupSummary | null>(null);
 const selected = ref<Person | null>(null),
+  selectedGroup = ref<GroupConversation | null>(null),
   historyMore = ref(false),
   noticesMore = ref(false),
   peerReadId = ref(0);
+const currentGroup = computed(
+  () => inbox.groups.find((item) => item.id === selectedGroup.value?.id) || selectedGroup.value,
+);
 const isFriend = ref(false),
   filter = ref(''),
   draft = ref(''),
+  groupDraft = ref(''),
   error = ref(''),
   loading = ref(false),
   busy = ref(false);
@@ -51,7 +69,10 @@ const stream = ref<HTMLElement>(),
   showEmoji = ref(false),
   showMenu = ref(false);
 const addDialog = ref<HTMLDialogElement>(),
-  deleteDialog = ref<HTMLDialogElement>();
+  deleteDialog = ref<HTMLDialogElement>(),
+  groupDialog = ref<HTMLDialogElement>();
+const groupName = ref(''),
+  groupInvitees = ref<string[]>([]);
 const query = ref(''),
   greeting = ref('你好，我想添加你为好友。'),
   searchResults = ref<Person[]>([]),
@@ -67,8 +88,21 @@ const shownChats = computed(() =>
     p.displayName.toLowerCase().includes(filter.value.toLowerCase()),
   ),
 );
+const shownGroups = computed(() =>
+  groupConversations.value.filter((group) =>
+    group.name.toLowerCase().includes(filter.value.toLowerCase()),
+  ),
+);
 const visiblePending = computed(() =>
   unconfirmedQueued(inbox.queued, history.value, selected.value?.id, app.user?.id || ''),
+);
+const visibleGroupPending = computed(() =>
+  unconfirmedQueued(
+    inbox.queued.filter((entry) => entry.kind === 'group'),
+    groupHistory.value,
+    selectedGroup.value?.id,
+    app.user?.id || '',
+  ),
 );
 const requestStatus = { pending: '等待验证', accepted: '已添加', rejected: '已拒绝' };
 let disposed = false,
@@ -103,6 +137,21 @@ async function bottom() {
 function onStreamScroll() {
   awayFromBottom = !nearBottom();
   readDisplayed().catch((f) => (error.value = describe(f)));
+}
+function onGroupStreamScroll() {
+  awayFromBottom = !nearBottom();
+  readDisplayedGroup().catch((f) => (error.value = describe(f)));
+}
+function mergeGroupHistory(incoming: GroupMessage[]) {
+  for (const message of incoming) insertGroupChatMessage(groupHistory.value, message);
+}
+async function readDisplayedGroup() {
+  await nextTick();
+  const groupId = selectedGroup.value?.id,
+    last = groupHistory.value.at(-1)?.id;
+  if (disposed || document.hidden || panel.value !== 'group' || !groupId || !last || !nearBottom())
+    return;
+  await inbox.markGroupRead(groupId, last);
 }
 async function readDisplayed() {
   // 等视图把新消息渲染进 DOM、自动滚动完成后再判断“已展示到可读范围”。
@@ -148,6 +197,41 @@ async function loadChat(older = false, scroll = false) {
   else if (scroll && !awayFromBottom) await bottom();
   await readDisplayed();
 }
+async function loadGroupHistory(older = false, scroll = false) {
+  const groupId = selectedGroup.value?.id,
+    ticket = selection;
+  if (!groupId) return;
+  const previousLast = groupHistory.value.at(-1)?.id || 0,
+    firstLoad = !groupHistory.value.length;
+  const oldHeight = stream.value?.scrollHeight || 0,
+    oldTop = stream.value?.scrollTop || 0;
+  const result = await messagesApi.groupHistory(
+    groupId,
+    older ? groupHistory.value[0]?.id : undefined,
+  );
+  if (disposed || ticket !== selection) return;
+  // 断线期间的新消息超过一页时继续补取，避免历史中间出现空档。
+  if (!older && previousLast) {
+    let cursor = result.items[0]?.id,
+      more = result.hasMore;
+    while (cursor && cursor > previousLast && more) {
+      const page = await messagesApi.groupHistory(groupId, cursor);
+      if (disposed || ticket !== selection) return;
+      result.items.unshift(...page.items);
+      cursor = page.items[0]?.id;
+      more = page.hasMore;
+    }
+  }
+  mergeGroupHistory(result.items);
+  if (older || firstLoad) groupMore.value = result.hasMore;
+  groupInfo.value = result.group;
+  if (selectedGroup.value && result.group?.name) selectedGroup.value.name = result.group.name;
+  await nextTick();
+  if (older && stream.value)
+    stream.value.scrollTop = oldTop + stream.value.scrollHeight - oldHeight;
+  else if (scroll && !awayFromBottom) await bottom();
+  await readDisplayedGroup();
+}
 async function refresh() {
   if (refreshing) {
     rerun = true;
@@ -155,12 +239,17 @@ async function refresh() {
   }
   refreshing = true;
   try {
-    const [f, r] = await Promise.all([messagesApi.friends(), messagesApi.requests()]);
-    await inbox.refreshConversations();
+    const [f, r] = await Promise.all([
+      messagesApi.friends(),
+      messagesApi.requests(),
+      inbox.refreshConversations(),
+      inbox.refreshGroups(),
+    ]);
     if (disposed) return;
     friends.value = f.items;
     requests.value = r.items;
     if (panel.value === 'chat') await loadChat(false, nearBottom());
+    if (panel.value === 'group') await loadGroupHistory(false, nearBottom());
     if (panel.value === 'notices') {
       const page = await messagesApi.notices();
       if (disposed || panel.value !== 'notices') return;
@@ -183,8 +272,12 @@ async function refresh() {
 async function openChat(person: Person) {
   selection++;
   selected.value = person;
+  selectedGroup.value = null;
+  groupInfo.value = null;
+  groupHistory.value = [];
   panel.value = 'chat';
   inbox.activePeer = person.id;
+  inbox.activeGroup = null;
   showMenu.value = false;
   history.value = [];
   historyMore.value = false;
@@ -202,17 +295,44 @@ async function openChat(person: Person) {
     loading.value = false;
   }
 }
+async function openGroup(group: GroupConversation) {
+  selection++;
+  selectedGroup.value = group;
+  selected.value = null;
+  panel.value = 'group';
+  inbox.activeGroup = group.id;
+  inbox.activePeer = null;
+  showMenu.value = false;
+  groupHistory.value = [];
+  groupMore.value = false;
+  groupDraft.value = '';
+  groupInfo.value = null;
+  awayFromBottom = false;
+  error.value = '';
+  loading.value = true;
+  try {
+    await loadGroupHistory(false, true);
+  } catch (failure) {
+    error.value = describe(failure);
+  } finally {
+    loading.value = false;
+  }
+}
 function back() {
   selection++;
   panel.value = 'empty';
   selected.value = null;
+  selectedGroup.value = null;
   inbox.activePeer = null;
+  inbox.activeGroup = null;
 }
 async function openNotices() {
   selection++;
   panel.value = 'notices';
   selected.value = null;
+  selectedGroup.value = null;
   inbox.activePeer = null;
+  inbox.activeGroup = null;
   notices.value = [];
   loading.value = true;
   try {
@@ -254,6 +374,9 @@ function respond(id: string, accept: boolean) {
 async function moreHistory() {
   await action(() => loadChat(true));
 }
+async function moreGroupHistory() {
+  await action(() => loadGroupHistory(true));
+}
 async function moreNotices() {
   await action(async () => {
     const page = await messagesApi.notices(notices.value.at(-1)?.id);
@@ -270,10 +393,44 @@ async function send() {
   showEmoji.value = false;
   await bottom();
 }
+async function sendGroupMessage() {
+  if (!groupDraft.value.trim() || !selectedGroup.value || groupDraft.value.length > 2000) return;
+  inbox.sendGroup(selectedGroup.value.id, groupDraft.value);
+  groupDraft.value = '';
+  await bottom();
+}
 function keydown(event: KeyboardEvent) {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
     void send();
+  }
+}
+function groupKeydown(event: KeyboardEvent) {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    void sendGroupMessage();
+  }
+}
+function openGroupDialog() {
+  groupName.value = '';
+  groupInvitees.value = [];
+  groupDialog.value?.showModal();
+}
+async function createGroup() {
+  if (busy.value || !groupName.value.trim() || !groupInvitees.value.length) return;
+  busy.value = true;
+  error.value = '';
+  try {
+    const info = await messagesApi.createGroup(groupName.value.trim(), groupInvitees.value);
+    groupDialog.value?.close();
+    app.notify('群聊已创建');
+    await inbox.refreshGroups();
+    const target = inbox.groups.find((item) => item.id === info.id);
+    if (target) await openGroup(target);
+  } catch (failure) {
+    error.value = describe(failure);
+  } finally {
+    busy.value = false;
   }
 }
 function addFriendDialog() {
@@ -353,6 +510,9 @@ function visible() {
     void readDisplayed().catch((f) => {
       error.value = describe(f);
     });
+    void readDisplayedGroup().catch((f) => {
+      error.value = describe(f);
+    });
   }
 }
 watch(
@@ -375,6 +535,17 @@ const stopMessageHook = inbox.onMessage((message) => {
     void readDisplayed().catch(() => undefined);
   });
 });
+const stopGroupMessageHook = inbox.onGroupMessage((message, group) => {
+  const groupId = selectedGroup.value?.id;
+  if (disposed || !groupId || message.groupId !== groupId) return;
+  if (group?.name && selectedGroup.value) selectedGroup.value.name = group.name;
+  const stick = nearBottom();
+  if (!insertGroupChatMessage(groupHistory.value, message)) return;
+  void nextTick().then(async () => {
+    if (stick) await bottom();
+    void readDisplayedGroup().catch(() => undefined);
+  });
+});
 const stopReadHook = inbox.onRead((peerId, lastReadId, readerId) => {
   // readerId 是本人的事件表示“我在其它设备读过该会话”，未读清零由 Store 处理；
   // 这里只接收对方的阅读回执，避免把自己的阅读当成对方已读。
@@ -394,7 +565,9 @@ onUnmounted(() => {
   disposed = true;
   selection++;
   inbox.activePeer = null;
+  inbox.activeGroup = null;
   stopMessageHook();
+  stopGroupMessageHook();
   stopReadHook();
   stopSyncHook();
   document.removeEventListener('visibilitychange', visible);
@@ -438,9 +611,19 @@ onUnmounted(() => {
     <aside class="message-list">
       <header class="list-header">
         <h2>{{ tab === 'chats' ? '我的消息' : '通讯录' }}</h2>
-        <button aria-label="添加好友" title="添加好友" @click="addFriendDialog">
-          <UserPlus :size="20" />
-        </button>
+        <div class="list-header-actions">
+          <button
+            v-if="tab === 'chats'"
+            aria-label="发起群聊"
+            title="发起群聊"
+            @click="openGroupDialog"
+          >
+            <Users :size="20" />
+          </button>
+          <button aria-label="添加好友" title="添加好友" @click="addFriendDialog">
+            <UserPlus :size="20" />
+          </button>
+        </div>
       </header>
       <label class="list-search"
         ><Search :size="15" /><input
@@ -469,15 +652,32 @@ onUnmounted(() => {
           ><span class="row-copy"><strong>新的朋友</strong><small>好友申请与验证</small></span
           ><b v-if="inbox.pendingRequests" class="count">{{ badge(inbox.pendingRequests) }}</b>
         </button>
-        <p class="list-label">
-          {{ tab === 'chats' ? '最近聊天' : `我的好友 · ${friends.length}` }}
-        </p>
         <template v-if="tab === 'chats'">
+          <template v-if="shownGroups.length">
+            <p class="list-label">群聊 · {{ shownGroups.length }}</p>
+            <button
+              v-for="group in shownGroups"
+              :key="group.id"
+              class="contact-row"
+              :class="{ chosen: panel === 'group' && selectedGroup?.id === group.id }"
+              @click="openGroup(group)"
+            >
+              <span class="contact-avatar group-avatar"><Users :size="20" /></span
+              ><span class="row-copy"
+                ><strong>{{ group.name }}</strong
+                ><small>{{ group.content || '群聊已创建，开始聊天吧' }}</small></span
+              ><span class="row-tail"
+                ><time>{{ time(group.createdAt) }}</time
+                ><b v-if="group.unread" class="count">{{ badge(group.unread) }}</b></span
+              >
+            </button>
+          </template>
+          <p class="list-label">最近聊天</p>
           <button
             v-for="person in shownChats"
             :key="person.id"
             class="contact-row"
-            :class="{ chosen: selected?.id === person.id }"
+            :class="{ chosen: panel === 'chat' && selected?.id === person.id }"
             @click="openChat(person)"
           >
             <span class="contact-avatar">{{ person.displayName[0] }}</span
@@ -489,12 +689,13 @@ onUnmounted(() => {
               ><b v-if="person.unread" class="count">{{ badge(person.unread) }}</b></span
             >
           </button>
-          <div v-if="!shownChats.length" class="list-empty">
+          <div v-if="!shownChats.length && !shownGroups.length" class="list-empty">
             {{ filter ? '没有匹配的会话' : '还没有聊天记录'
             }}<button v-if="!filter" @click="tab = 'contacts'">去通讯录找好友聊天</button>
           </div>
         </template>
         <template v-else>
+          <p class="list-label">我的好友 · {{ friends.length }}</p>
           <button
             v-for="person in shownFriends"
             :key="person.id"
@@ -547,16 +748,20 @@ onUnmounted(() => {
               {{
                 panel === 'chat'
                   ? selected?.displayName
-                  : panel === 'requests'
-                    ? '新的朋友'
-                    : '教学通知'
+                  : panel === 'group'
+                    ? currentGroup?.name
+                    : panel === 'requests'
+                      ? '新的朋友'
+                      : '教学通知'
               }}
             </h2>
             <small>{{
               panel === 'chat'
                 ? (isFriend ? '好友 · 私聊' : '对方还不是你的好友') +
                   (inbox.online[selected?.id || ''] ? ' · 在线' : '')
-                : ''
+                : panel === 'group'
+                  ? `群聊 · ${groupInfo?.memberCount || currentGroup?.memberCount || 0} 人`
+                  : ''
             }}</small>
           </div>
           <div class="panel-header-actions">
@@ -685,6 +890,99 @@ onUnmounted(() => {
           </div>
           <div v-else class="not-friends">添加对方为好友，通过验证后即可发送消息。</div>
         </template>
+        <template v-else-if="panel === 'group'">
+          <div
+            ref="stream"
+            class="chat-stream"
+            role="log"
+            aria-label="群聊记录"
+            @scroll="onGroupStreamScroll"
+          >
+            <button
+              v-if="groupMore"
+              class="history-button"
+              :disabled="busy"
+              @click="moreGroupHistory"
+            >
+              加载更早的消息
+            </button>
+            <p v-if="!loading && !groupHistory.length" class="chat-hint">
+              群里还没有消息，发一句打个招呼吧。
+            </p>
+            <article
+              v-for="(message, index) in groupHistory"
+              :key="message.id"
+              class="chat-message"
+              :class="{ own: message.senderId === app.user?.id }"
+            >
+              <time
+                v-if="
+                  index === 0 ||
+                  Date.parse(message.createdAt) - Date.parse(groupHistory[index - 1].createdAt) >
+                    300000
+                "
+                class="message-time"
+                >{{ time(message.createdAt) }}</time
+              >
+              <div class="bubble-row">
+                <span class="bubble-avatar">{{ (message.senderName || '?')[0] }}</span>
+                <div class="bubble-content">
+                  <small v-if="message.senderId !== app.user?.id" class="bubble-sender">{{
+                    message.senderName
+                  }}</small>
+                  <p class="bubble">{{ message.content }}</p>
+                  <small v-if="message.senderId === app.user?.id" class="receipt">已发送</small>
+                </div>
+              </div>
+            </article>
+            <article
+              v-for="message in visibleGroupPending"
+              :key="message.clientId"
+              class="chat-message own"
+            >
+              <div class="bubble-row">
+                <span class="bubble-avatar">{{ app.displayName[0] }}</span>
+                <div class="bubble-content">
+                  <p class="bubble">{{ message.content }}</p>
+                  <small v-if="message.state === 'sending'" class="receipt">发送中…</small
+                  ><template v-else
+                    ><small class="receipt">{{ message.error || '发送失败' }}</small
+                    ><button
+                      v-if="message.retryable !== false"
+                      class="retry-button"
+                      @click="inbox.retry(message.clientId)"
+                    >
+                      点击重试
+                    </button>
+                    <small v-else class="receipt">该消息无法重试</small></template
+                  >
+                </div>
+              </div>
+            </article>
+          </div>
+          <div class="chat-composer">
+            <div class="composer-tools">
+              <span>Enter 发送 · Shift + Enter 换行</span>
+            </div>
+            <textarea
+              v-model="groupDraft"
+              maxlength="2000"
+              placeholder="发送群消息，和好友一起聊聊…"
+              aria-label="群消息内容"
+              @keydown="groupKeydown"
+            ></textarea>
+            <div class="composer-footer">
+              <small>{{ groupDraft.length }} / 2000</small
+              ><button
+                class="green-button"
+                :disabled="!groupDraft.trim()"
+                @click="sendGroupMessage"
+              >
+                <Send :size="15" />发送
+              </button>
+            </div>
+          </div>
+        </template>
         <div v-else-if="panel === 'requests'" class="request-list">
           <p v-if="!requests.length" class="chat-hint">暂无好友申请</p>
           <article v-for="item in requests" :key="item.id" class="friend-request">
@@ -800,6 +1098,44 @@ onUnmounted(() => {
         ><button class="danger-button" :disabled="busy" @click="removeFriend">删除好友</button>
       </footer>
     </dialog>
+    <dialog ref="groupDialog" class="message-dialog">
+      <form @submit.prevent="createGroup">
+        <header>
+          <h2>发起群聊</h2>
+          <button type="button" aria-label="关闭发起群聊" @click="groupDialog?.close()">
+            <X :size="20" />
+          </button>
+        </header>
+        <p>填写群名称并选择好友，创建后群成员即可实时聊天。</p>
+        <label
+          >群名称
+          <input
+            v-model="groupName"
+            required
+            maxlength="60"
+            placeholder="例如：高数冲刺小组"
+          />
+        </label>
+        <p class="group-pick-label">选择好友（已选 {{ groupInvitees.length }} 人）</p>
+        <div v-if="friends.length" class="group-members">
+          <label v-for="person in friends" :key="person.id" class="group-member-option">
+            <input v-model="groupInvitees" type="checkbox" :value="person.id" />
+            <span class="contact-avatar">{{ person.displayName[0] }}</span>
+            <span>{{ person.displayName }}</span>
+          </label>
+        </div>
+        <p v-else>暂无好友，请先添加好友后再发起群聊。</p>
+        <footer>
+          <button type="button" @click="groupDialog?.close()">取消</button
+          ><button
+            class="green-button"
+            :disabled="busy || !groupName.trim() || !groupInvitees.length"
+          >
+            {{ busy ? '创建中…' : '创建群聊' }}
+          </button>
+        </footer>
+      </form>
+    </dialog>
   </div>
 </template>
 
@@ -905,6 +1241,45 @@ onUnmounted(() => {
 }
 .list-header button {
   padding: 4px;
+}
+.list-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.group-avatar {
+  background: #dfe8f0;
+  color: #5e7890;
+}
+.group-members {
+  max-height: 260px;
+  overflow-y: auto;
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+.group-member-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 6px;
+  background: #f7f6f4;
+  cursor: pointer;
+}
+.group-member-option input {
+  width: auto;
+  margin: 0;
+}
+.group-member-option .contact-avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+.group-pick-label {
+  margin-top: 12px;
+  font-size: 12px;
+  color: #8f8a83;
 }
 .list-search {
   margin: 0 16px 18px;
@@ -1151,6 +1526,12 @@ onUnmounted(() => {
 .bubble-content {
   max-width: 76%;
   min-width: 0;
+}
+.bubble-sender {
+  display: block;
+  margin-bottom: 4px;
+  color: #8d8880;
+  font-size: 11px;
 }
 .bubble {
   margin: 0;

@@ -3,7 +3,10 @@ import type { ChatMessage, Conversation, Person } from '../api/messages';
 /** 待发消息：刷新后 sending 一律降级为可重试 failed，clientId 始终保持不变。 */
 export interface Queued {
   clientId: string;
+  /** 私聊为对方用户 ID，群聊为群 ID。 */
   peer: string;
+  /** 缺省视为私聊，兼容旧版本地待发队列；群聊用于选择 sendGroup / /app/chat.send 的 groupId。 */
+  kind?: 'direct' | 'group';
   content: string;
   createdAt: number;
   state: 'sending' | 'failed';
@@ -86,6 +89,24 @@ export function mergeChatHistory(list: ChatMessage[], incoming: ChatMessage[]): 
   let added = 0;
   for (const message of incoming) if (insertChatMessage(list, message)) added += 1;
   return added;
+}
+
+/** 群聊正文结构与私聊共享 ID/发送者/客户端幂等键，按相同规则去重并按数据库 ID 升序。 */
+export function insertGroupChatMessage<T extends { id: number; senderId: string; clientId: string }>(
+  list: T[],
+  message: T,
+): boolean {
+  if (
+    list.some(
+      (item) =>
+        item.id === message.id ||
+        (item.senderId === message.senderId && item.clientId === message.clientId),
+    )
+  )
+    return false;
+  list.push(message);
+  list.sort((left, right) => left.id - right.id);
+  return true;
 }
 
 export interface MergeOptions {
@@ -240,6 +261,7 @@ export function restoreQueued(raw: string | null, now: number): Queued[] {
     restored.push({
       clientId: record.clientId,
       peer: record.peer,
+      kind: record.kind === 'group' ? 'group' : 'direct',
       content: record.content,
       createdAt: record.createdAt,
       state: 'failed',

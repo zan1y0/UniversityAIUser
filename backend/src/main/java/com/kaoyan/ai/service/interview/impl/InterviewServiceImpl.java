@@ -4,6 +4,7 @@
 package com.kaoyan.ai.service.interview.impl;
 
 import com.kaoyan.ai.service.interview.InterviewService;
+import com.kaoyan.ai.service.interview.InterviewSummaries;
 
 import static com.kaoyan.ai.common.util.Jsons.*;
 
@@ -82,7 +83,10 @@ public class InterviewServiceImpl implements InterviewService {
         db.create("interviews", interview.path("id").asText(), c.user(), interview);
         yield interview;
       }
-      case "op068" -> db.get("interview_reports", c.path("id"), c.user());
+      case "op068" -> {
+        JsonNode stored = db.get("interview_reports", c.path("id"), c.user());
+        yield stored instanceof ObjectNode report ? InterviewSummaries.withSummary(report) : stored;
+      }
       default -> throw new IllegalArgumentException(op);
     };
   }

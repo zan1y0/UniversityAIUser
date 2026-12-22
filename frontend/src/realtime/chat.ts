@@ -1,7 +1,7 @@
 import { Client, ReconnectionTimeMode, type IMessage } from '@stomp/stompjs';
 import { clearCsrf, getCsrfToken, request } from '../api/client';
 import { ApiError } from '../api/errors';
-import type { ChatMessage } from '../api/messages';
+import type { ChatMessage, GroupMessage } from '../api/messages';
 import { parseFrame, type AckFrame, type ChatEvent, type NakFrame, type Person } from './protocol';
 
 export type LinkState = 'idle' | 'connecting' | 'online';
@@ -13,6 +13,8 @@ export interface ChatHandlers {
   onConnected(): void;
   /** 收到完整消息正文（含对方展示信息，用于首次建立会话）。 */
   onMessage(message: ChatMessage, person?: Person): void;
+  /** 收到群聊完整消息正文及群摘要；兼容未关心群聊的实现。 */
+  onGroupMessage?(message: GroupMessage, group?: { id: string; name: string }): void;
   /** 服务端已提交数据库的业务 ACK。 */
   onAck(ack: AckFrame): void;
   /** 业务拒绝：调用方必须保留待发消息并按 retryable 决定是否重试。 */
@@ -36,6 +38,7 @@ export interface ChatLink {
   readonly state: LinkState;
   readonly connected: boolean;
   send(peerId: string, clientId: string, content: string): boolean;
+  sendGroup(groupId: string, clientId: string, content: string): boolean;
   close(): Promise<void>;
 }
 
@@ -155,6 +158,7 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
     client.subscribe('/user/queue/messages', (frame: IMessage) => {
       const inbound = parseFrameSafe(frame);
       if (inbound?.kind === 'message') handlers.onMessage(inbound.message, inbound.person);
+      else if (inbound?.kind === 'group-message') handlers.onGroupMessage?.(inbound.message, inbound.group);
       else if (inbound) handlers.onDropped(`消息队列收到 ${inbound.kind} 帧`);
     });
     client.subscribe('/user/queue/acks', (frame: IMessage) => {
@@ -348,6 +352,20 @@ export function connectChat(handlers: ChatHandlers): ChatLink {
         client.publish({
           destination: '/app/chat.send',
           body: JSON.stringify({ peerId, clientId, content }),
+          headers: { 'content-type': 'text/plain;charset=UTF-8' },
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    // 群聊与私聊共用同一入口，服务端按 groupId 分流到群聊业务链路。
+    sendGroup(groupId, clientId, content) {
+      if (closed || !client.connected) return false;
+      try {
+        client.publish({
+          destination: '/app/chat.send',
+          body: JSON.stringify({ groupId, clientId, content }),
           headers: { 'content-type': 'text/plain;charset=UTF-8' },
         });
         return true;

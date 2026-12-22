@@ -182,6 +182,8 @@ app:
     event-exchange: ${APP_MQ_EVENT_EXCHANGE:kaoyan.event.exchange}
     # 广播队列由每个实例自动声明为独立匿名队列，断线后重建。
     event-routing-key: ${APP_MQ_EVENT_ROUTING_KEY:event.broadcast}
+    # 群聊消息跨实例广播路由键：每个实例匿名独占队列绑定到同一 topic 交换机，收到后只推给本机在线群成员
+    group-chat-routing-key: ${APP_MQ_GROUP_CHAT_ROUTING_KEY:group-chat.broadcast}
     # MQ 开启后轮询只做兜底，扫描间隔拉长到 30 秒
     safety-scan-millis: ${APP_MQ_SAFETY_SCAN_MILLIS:30000}
     # 启动时连不上 broker，之后每隔这么久重试一次（毫秒）

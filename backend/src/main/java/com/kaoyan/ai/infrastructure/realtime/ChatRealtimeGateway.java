@@ -6,7 +6,9 @@ package com.kaoyan.ai.infrastructure.realtime;
 import static com.kaoyan.ai.common.util.Jsons.obj;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.kaoyan.ai.model.event.dto.GroupMessageBroadcast;
 import com.kaoyan.ai.model.messaging.dto.projection.MessagingModels.Chat;
+import com.kaoyan.ai.model.messaging.dto.projection.MessagingModels.GroupChat;
 import com.kaoyan.ai.model.messaging.dto.projection.MessagingModels.Person;
 import com.kaoyan.ai.mapper.messaging.MessagingMapper;
 import com.kaoyan.ai.service.messaging.MessagingSignals;
@@ -14,6 +16,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
@@ -52,6 +55,8 @@ public class ChatRealtimeGateway {
   private final MessagingMapper db;
   private final ChatPresence presence;
   private final ChatSessions sessions;
+  /** 当前实例唯一标识，用于跨实例群聊广播回环去重；每次进程启动生成。 */
+  private final String instanceId = UUID.randomUUID().toString();
 
   /**
    * @param ws STOMP 消息模板
@@ -92,6 +97,61 @@ public class ChatRealtimeGateway {
   }
 
   /**
+   * 当前实例标识，跨实例群聊广播携带并据此跳过本实例自己发出的回环消息。
+   *
+   * @return 当前实例唯一 ID
+   */
+  public String instanceId() {
+    return instanceId;
+  }
+
+  /**
+   * 群聊消息提交后先推送给本实例上的群成员连接；跨实例投递由广播监听器完成。
+   *
+   * @param signal 已提交的群聊消息信号
+   */
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+  public void onGroupMessageSent(MessagingSignals.GroupMessageSent signal) {
+    deliverGroupMessage(signal.groupId(), signal.groupName(), signal.message());
+  }
+
+  /**
+   * 跨实例收到群聊广播后调用：若来源不是本实例则推送给本机在线的当前群成员。
+   *
+   * @param broadcast 跨实例群聊广播
+   */
+  public void deliverGroupMessage(GroupMessageBroadcast broadcast) {
+    if (broadcast == null || instanceId.equals(broadcast.origin())) return;
+    deliverGroupMessage(broadcast.groupId(), broadcast.groupName(), broadcast.message());
+  }
+
+  /**
+   * 把一条已提交的群聊消息只推给连接在本实例上的当前群成员。
+   * <p>成员列表每次从数据库实时读取，避免群成员变化后继续向已离群用户推送；离线成员不建立服务端离线队列，
+   * 上线后通过历史接口补拉。</p>
+   *
+   * @param groupId 群聊 ID
+   * @param groupName 群名称
+   * @param message 已提交的群聊消息
+   */
+  private void deliverGroupMessage(String groupId, String groupName, GroupChat message) {
+    if (groupId == null || message == null) return;
+    List<String> members;
+    try {
+      members = db.groupMemberIds(groupId);
+    } catch (RuntimeException error) {
+      log.warn("群成员读取失败，跳过本次群聊推送：{}", error.getMessage());
+      return;
+    }
+    if (members == null || members.isEmpty() || !members.contains(message.senderId())) return;
+    JsonNode frame = obj("type", "group-message", "message", message,
+        "group", obj("id", groupId, "name", groupName));
+    for (String member : members) {
+      if (sessions.count(member) > 0) send(member, MESSAGES, frame);
+    }
+  }
+
+/**
    * 已读位置推进后通知对端；双方各自看到“对方读到哪一条”。
    * <p>帧里显式带 readerId：接收方据此区分“我（本人）在其它设备读到这里”与“对方已读到这里”，
    * 不再靠 peerId 的方向猜测。</p>

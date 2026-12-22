@@ -65,6 +65,11 @@ public class MqProperties {
   private String eventRoutingKey = "event.broadcast";
 
   /**
+   * 群聊消息跨实例广播路由键；与事件广播共用 topic 交换机，各实例用独立匿名队列接收。
+   */
+  private String groupChatRoutingKey = "group-chat.broadcast";
+
+  /**
    * MQ 开启时数据库兜底扫描的间隔（毫秒）。
    */
   private long safetyScanMillis = 30_000L;
@@ -249,6 +254,24 @@ public class MqProperties {
    */
   public void setEventRoutingKey(String eventRoutingKey) { // 设置事件广播路由键，供配置绑定或结果映射使用。
     this.eventRoutingKey = eventRoutingKey;
+  }
+
+  /**
+   * 读取群聊消息广播路由键。
+   *
+   * @return 群聊消息广播路由键
+   */
+  public String getGroupChatRoutingKey() {
+    return groupChatRoutingKey;
+  }
+
+  /**
+   * 设置群聊消息广播路由键。
+   *
+   * @param groupChatRoutingKey 群聊消息广播路由键
+   */
+  public void setGroupChatRoutingKey(String groupChatRoutingKey) {
+    this.groupChatRoutingKey = groupChatRoutingKey;
   }
 
   /**

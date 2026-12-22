@@ -169,6 +169,28 @@ public class RabbitConfig {
   }
 
   /**
+   * 为本实例声明独立群聊队列，每个实例各收一份群聊消息广播后再推给本地连接。
+   *
+   * @return 本实例独立的匿名独占队列
+   */
+  @Bean
+  public Queue mqGroupChatQueue() {
+    return new org.springframework.amqp.core.AnonymousQueue();
+  }
+
+  /**
+   * 将群聊队列绑定到广播交换机，使跨实例群聊消息扇出到所有存活实例。
+   *
+   * @param mqGroupChatQueue 本实例独立群聊队列
+   * @param mqEventExchange 已声明的广播交换机
+   * @return 群聊广播绑定
+   */
+  @Bean
+  public Binding mqGroupChatBinding(Queue mqGroupChatQueue, TopicExchange mqEventExchange) {
+    return BindingBuilder.bind(mqGroupChatQueue).to(mqEventExchange).with(props.getGroupChatRoutingKey());
+  }
+
+  /**
    * 装配消息发布模板、转换器及发布确认和退回处理。
    *
    * @param connectionFactory RabbitMQ 连接工厂

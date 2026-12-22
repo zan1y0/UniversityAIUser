@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.kaoyan.ai.model.auth.data.UserAccount;
+import com.kaoyan.ai.model.event.dto.GroupMessageBroadcast;
+import com.kaoyan.ai.model.messaging.dto.projection.MessagingModels.GroupChat;
 import com.kaoyan.ai.mapper.auth.IdentityMapper;
 import com.kaoyan.ai.mapper.messaging.MessagingMapper;
 import com.kaoyan.ai.mapper.auth.RbacMapper;
@@ -72,6 +74,7 @@ class ChatSocketIntegrationTests {
   @Autowired MessagingService messaging;
   @Autowired com.kaoyan.ai.infrastructure.realtime.ChatSessions sessionTable;
   @Autowired com.kaoyan.ai.infrastructure.realtime.ChatPresence presenceTable;
+  @Autowired com.kaoyan.ai.infrastructure.realtime.ChatRealtimeGateway realtime;
   @LocalServerPort int port;
 
   String student, peer, teacher;
@@ -231,8 +234,60 @@ class ChatSocketIntegrationTests {
     link.session.send(out, "{\"peerId\":\"" + peerId + "\",\"clientId\":\"" + clientId + "\",\"content\":\"" + content + "\"}");
   }
 
+  void sendGroup(Link link, String groupId, String clientId, String content) {
+    var out = new StompHeaders();
+    out.setDestination("/app/chat.send");
+    out.setContentType(MediaType.TEXT_PLAIN);
+    link.session.send(out, "{\"groupId\":\"" + groupId + "\",\"clientId\":\"" + clientId + "\",\"content\":\"" + content + "\"}");
+  }
+
   JsonNode ack(Link link) throws InterruptedException { // 等待并读取测试消息的业务确认。
      return link.acks.next(); }
+
+  /**
+   * 验证群聊消息通过 STOMP 发送后仅群成员收到完整帧，且跨实例广播按来源去重、按当前成员列表本地投递。
+   *
+   * @throws Exception 连接或断言失败时抛出
+   */
+  @Test void groupMessageFansOutToMembersAndRemoteBroadcastSkipsOrigin() throws Exception {
+    befriend();
+    String groupId = data(s, "POST", "/messages/groups",
+        obj("name", "学习小组", "memberIds", arr(peer)), 200).path("id").asText();
+    var sender = open(s);
+    var receiver = open(p);
+    var outsider = open(t);
+    try {
+      String clientId = id();
+      sendGroup(sender, groupId, clientId, "群聊第一句");
+      var confirmation = ack(sender);
+      assertEquals("ack", confirmation.path("type").asText());
+      assertEquals(clientId, confirmation.path("clientId").asText());
+      long messageId = confirmation.path("message").path("id").asLong();
+      assertTrue(messageId > 0);
+      assertEquals(groupId, confirmation.path("message").path("groupId").asText());
+
+      var senderFrame = sender.messages.next("group-message");
+      var receiverFrame = receiver.messages.next("group-message");
+      assertEquals(messageId, senderFrame.path("message").path("id").asLong());
+      assertEquals(messageId, receiverFrame.path("message").path("id").asLong());
+      assertEquals("群聊第一句", receiverFrame.path("message").path("content").asText());
+      assertEquals(groupId, receiverFrame.path("group").path("id").asText());
+      assertEquals("学习小组", receiverFrame.path("group").path("name").asText());
+      assertNull(outsider.messages.items.poll(500, TimeUnit.MILLISECONDS), "非群成员不能收到群消息");
+
+      // 模拟另一实例发布 RabbitMQ 广播：本实例应投递给本地在线群成员；来源为本实例时忽略回环。
+      var chat = new GroupChat(messageId, groupId, student, receiverFrame.path("message").path("senderName").asText(),
+          clientId, "群聊第一句", confirmation.path("message").path("createdAt").asText());
+      realtime.deliverGroupMessage(new GroupMessageBroadcast("remote-instance", groupId, "学习小组", chat));
+      assertEquals(messageId, sender.messages.next("group-message").path("message").path("id").asLong());
+      assertEquals(messageId, receiver.messages.next("group-message").path("message").path("id").asLong());
+      realtime.deliverGroupMessage(new GroupMessageBroadcast(realtime.instanceId(), groupId, "学习小组", chat));
+      assertNull(sender.messages.poll(), "来源实例必须忽略自己的回环广播");
+      assertNull(receiver.messages.poll(), "来源实例必须忽略自己的回环广播");
+    } finally {
+      sender.close(); receiver.close(); outsider.close();
+    }
+  }
 
   /**
    * 验证 A/B 双向直接收到正文，发送方其它设备同步收到同一条消息，ACK 携带数据库消息 ID，

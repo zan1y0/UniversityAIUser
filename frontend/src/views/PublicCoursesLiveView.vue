@@ -94,9 +94,6 @@ const pointTotal = computed(() => points.value.length);
 function childrenOf(id: string) {
   return nodes.value.filter((n) => n.parentId === id);
 }
-function pointCount(id: string): number {
-  return points.value.filter((p) => p.knowledgeId === id).length;
-}
 function tagOf(node: KnowledgeNode): string {
   if (node.depth === 0) return '章节';
   const own = points.value.find((p) => p.knowledgeId === node.id);
@@ -107,7 +104,28 @@ function localSubject(): DomainSubject {
   return subjects.find((s) => s.value === subject.value)?.local ?? '数学';
 }
 function done(node: KnowledgeNode): boolean {
-  return study.state.completedUnits.includes(node.id);
+  const children = childrenOf(node.id);
+  if (!children.length) return study.state.completedUnits.includes(node.id);
+  return children.every((child) => done(child));
+}
+function leafIds(id: string): string[] {
+  const children = childrenOf(id);
+  if (!children.length) return [id];
+  return children.flatMap((child) => leafIds(child.id));
+}
+function remainingCount(node: KnowledgeNode): number {
+  return leafIds(node.id).filter((id) => !study.state.completedUnits.includes(id)).length;
+}
+function rootChapterOf(node: KnowledgeNode): KnowledgeNode {
+  let current = node;
+  const seen = new Set<string>();
+  while (current.parentId && !seen.has(current.id)) {
+    const parent = nodes.value.find((n) => n.id === current.parentId);
+    if (!parent) break;
+    seen.add(current.id);
+    current = parent;
+  }
+  return current;
 }
 function msg(error: unknown, fallback: string): string {
   if (error instanceof ApiError && error.message) return error.message;
@@ -230,14 +248,19 @@ async function explain() {
 
 function markDone() {
   const node = activeNode.value;
-  if (!node) return;
+  if (!node || childrenOf(node.id).length) return;
   if (study.state.completedUnits.includes(node.id)) {
     study.uncompleteUnit(node.id);
-    app.notify('已把这个知识点改回未学习');
+    app.notify('已取消学完标记');
     return;
   }
   study.completeUnit(node.id, localSubject(), 0);
-  app.notify('已记录本地学习进度，时长按 0 分钟计，不参与真实成绩统计');
+  const chapter = rootChapterOf(node);
+  if (chapter.id !== node.id && done(chapter)) {
+    app.notify(`已标记为学完，章节「${chapter.name}」已全部学完`);
+  } else {
+    app.notify('已标记为学完，课程列表和详情中会显示“已学完”');
+  }
 }
 
 function readAloud() {
@@ -267,7 +290,6 @@ onBeforeUnmount(() => explainController?.abort());
           <select v-model.number="year" class="subject-select" aria-label="招生年份" @change="load">
             <option v-for="y in years" :key="y" :value="y">{{ y }}</option>
           </select>
-          <span class="mini-input" aria-label="大纲版本">{{ examTypeLabel }}</span>
           <button class="text-btn" :disabled="busy" @click="load">刷新</button>
         </div>
       </div>
@@ -297,9 +319,7 @@ onBeforeUnmount(() => explainController?.abort());
               </p>
               <p class="unit-meta">{{ childrenOf(node.id).length }} 个子知识点</p>
             </div>
-            <span class="unit-count" :class="{ empty: !pointCount(node.id) }">
-              {{ pointCount(node.id) ? pointCount(node.id) + ' 条考点' : '—' }}
-            </span>
+            <span v-if="done(node)" class="done-chip">已学完</span>
             <button class="btn secondary unit-btn" @click.stop="choose(node)">查看</button>
           </div>
 
@@ -318,9 +338,7 @@ onBeforeUnmount(() => explainController?.abort());
                   {{ child.name }}
                 </p>
               </div>
-              <span class="unit-count" :class="{ empty: !pointCount(child.id) }">
-                {{ pointCount(child.id) ? pointCount(child.id) + ' 条考点' : '—' }}
-              </span>
+              <span v-if="done(child)" class="done-chip">已学完</span>
               <button
                 v-if="childrenOf(child.id).length"
                 type="button"
@@ -345,9 +363,7 @@ onBeforeUnmount(() => explainController?.abort());
                   @click="choose(leaf)"
                 >
                   <span class="unit-point__name">{{ leaf.name }}</span>
-                  <span class="unit-count" :class="{ empty: !pointCount(leaf.id) }">
-                    {{ pointCount(leaf.id) ? pointCount(leaf.id) + ' 条考点' : '—' }}
-                  </span>
+                  <span v-if="done(leaf)" class="done-chip">已学完</span>
                 </button>
               </li>
             </ul>
@@ -377,7 +393,7 @@ onBeforeUnmount(() => explainController?.abort());
         <span v-if="tagOf(activeNode)" class="tag">{{ tagOf(activeNode) }}</span>
         <span>{{ subjects.find((s) => s.value === subject)?.label }}</span>
         <span>{{ examTypeLabel }} {{ year }}</span>
-        <span>{{ pointCount(activeNode.id) }} 条考点</span>
+        <span v-if="done(activeNode)" class="done-chip">已学完</span>
         <span v-if="notice" class="reader-notice">{{ notice }}</span>
       </p>
 
@@ -428,9 +444,16 @@ onBeforeUnmount(() => explainController?.abort());
           <p v-else class="point-empty">这个知识点暂无该类型考点。</p>
 
 <div class="reader-actions">
-            <button class="btn secondary" @click="markDone">
+            <button v-if="!childrenOf(activeNode.id).length" class="btn secondary" @click="markDone">
               <AppIcon :name="done(activeNode) ? 'arrow' : 'check'" :size="15" />{{
                 done(activeNode) ? '取消学完' : '标记已学完'
+              }}
+            </button>
+            <button v-else class="btn secondary" type="button" disabled>
+              <AppIcon :name="done(activeNode) ? 'check' : 'arrow'" :size="15" />{{
+                done(activeNode)
+                  ? '本章节已学完'
+                  : `还差 ${remainingCount(activeNode)} 个知识点`
               }}
             </button>
             <button class="btn secondary" :disabled="!explanation" @click="readAloud">
@@ -471,15 +494,6 @@ onBeforeUnmount(() => explainController?.abort());
   font-size: 12px;
   color: #3c372f;
   cursor: pointer;
-}
-.mini-input {
-  width: 96px;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid #f2ece9;
-  border-radius: 7px;
-  font-size: 12px;
-  color: #3c372f;
 }
 .text-btn {
   border: 0;
@@ -573,19 +587,23 @@ onBeforeUnmount(() => explainController?.abort());
   font-size: 11.5px;
   color: #7d8e9d;
 }
-.unit-count {
-  flex: none;
-  font-size: 11.5px;
-  color: #6f8291;
-  font-variant-numeric: tabular-nums;
-}
-.unit-count.empty {
-  color: #cabfb8;
-}
 .unit-btn {
   flex: none;
   padding: 5px 12px;
   font-size: 12px;
+}
+.done-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef5e8;
+  color: #48702b;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
 }
 /* 章节下知识点的折叠开关：默认收起，点开后展开知识点列表。 */
 .unit-toggle {

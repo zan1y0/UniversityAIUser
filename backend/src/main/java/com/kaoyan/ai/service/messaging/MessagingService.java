@@ -35,6 +35,20 @@ public interface MessagingService {
 
   JsonNode readChat(String user, String peer, JsonNode body);
 
+  JsonNode groups(String user);
+
+  JsonNode createGroup(String user, JsonNode body);
+
+  JsonNode groupDetail(String user, String groupId);
+
+  JsonNode groupHistory(String user, String groupId, long before, int limit);
+
+  JsonNode sendGroup(String user, String groupId, JsonNode body);
+
+  SendOutcome sendGroupOutcome(String user, String groupId, JsonNode body);
+
+  JsonNode readGroup(String user, String groupId, JsonNode body);
+
   JsonNode notices(String user, long before, int limit);
 
   JsonNode readNotice(String user, long id);

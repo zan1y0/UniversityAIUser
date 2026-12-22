@@ -110,6 +110,28 @@ const reportPending = computed(
   () => !!report.value && ['queued', 'running'].includes(report.value.status),
 );
 
+/** 面试总评：优先使用模型生成的 summary；历史报告缺失时按维度评分生成可读总结。 */
+const reportSummary = computed(() => {
+  const current = report.value;
+  if (!current) return '';
+  const stored = (current.summary ?? '').trim();
+  if (stored) return stored;
+  if (current.status !== 'completed') return '';
+  const dimensions = current.dimensions.filter((item) => item.maxScore > 0);
+  if (!dimensions.length) return '';
+  const totalScore = dimensions.reduce((sum, item) => sum + Math.min(item.maxScore, Math.max(0, item.score)), 0);
+  const totalMax = dimensions.reduce((sum, item) => sum + item.maxScore, 0);
+  const average = Math.round((totalScore / totalMax) * 100);
+  const sorted = [...dimensions].sort((a, b) => a.score / a.maxScore - b.score / b.maxScore);
+  const weakest = sorted[0];
+  const strongest = sorted[sorted.length - 1];
+  if (dimensions.length > 1 && strongest.name !== weakest.name) {
+    return `本次复试各维度平均得分约 ${average}%。其中「${strongest.name}」表现相对较好，「${weakest.name}」还有较大提升空间。建议结合下方各维度反馈，补充具体项目细节、技术栈与个人贡献，并按“背景—任务—行动—结果”组织回答。`;
+  }
+  const percent = Math.round((strongest.score / strongest.maxScore) * 100);
+  return `本次复试各维度平均得分约 ${average}%。其中「${strongest.name}」得分率约 ${percent}%。建议结合下方各维度反馈，补充具体项目细节、技术栈与个人贡献，并按“背景—任务—行动—结果”组织回答。`;
+});
+
 const programChoices = computed(() => {
   const list = programs.value.map((p) => ({
     id: p.id,
@@ -519,12 +541,8 @@ async function finish() {
                 </span>
               </div>
             </div>
-            <p class="muted">
-              {{
-                report.summary ||
-                (reportPending ? 'AI 正在整理总结文字，请稍候…' : '本次总结未生成文字说明')
-              }}
-            </p>
+            <p v-if="reportSummary" class="muted">{{ reportSummary }}</p>
+            <p v-else-if="reportPending" class="muted">AI 正在整理总结文字，请稍候…</p>
             <div v-if="report.dimensions.length" class="dash-list">
               <div v-for="dim in report.dimensions" :key="dim.name" class="dash-row">
                 <div class="dash-row-main">

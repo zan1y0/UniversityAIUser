@@ -1,7 +1,13 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { ApiError } from '../api/errors';
-import { messagesApi, type ChatMessage, type Conversation } from '../api/messages';
+import {
+  messagesApi,
+  type ChatMessage,
+  type Conversation,
+  type GroupConversation,
+  type GroupMessage,
+} from '../api/messages';
 import { connectChat, isAuthLoss, type ChatLink, type LinkState } from '../realtime/chat';
 import {
   advanceCursor,
@@ -48,14 +54,30 @@ export const useMessagesStore = defineStore('messages', () => {
   const connections = ref(0);
   const online = ref<Record<string, boolean>>({});
   const conversations = ref<Conversation[]>([]);
+  const groups = ref<GroupConversation[]>([]);
   const queued = ref<Queued[]>([]);
   const activePeer = ref<string | null>(null);
+  const activeGroup = ref<string | null>(null);
   const connected = computed(() => status.value === 'online');
-  /** 全局未读会话数由会话列表推导：消息事件与已读游标只改一处，不会互相覆盖。 */
-  const unreadChats = computed(() => conversations.value.reduce((sum, item) => sum + (item.unread || 0), 0));
+  /** 全局未读会话数由私聊与群聊会话列表共同推导。 */
+  const unreadChats = computed(
+    () =>
+      conversations.value.reduce((sum, item) => sum + (item.unread || 0), 0) +
+      groups.value.reduce((sum, item) => sum + (item.unread || 0), 0),
+  );
 
   /** 长期持有的消息 ID 集合：去重必须跨 REST 查询与实时推送共享。 */
   const seen = new Set<number>();
+  /** 群聊消息 ID 集合；群消息来自独立自增表，与私聊 ID 分开去重。 */
+  const groupSeen = new Set<number>();
+  /** 群聊本地变更序号与查询序号：防止过期 REST 未读数覆盖刚收到的实时消息。 */
+  let groupMutationSeq = 0;
+  let groupQuerySeq = 0;
+  let appliedGroupQueries = 0;
+  const groupMutated = new Map<string, number>();
+  const groupMessageHooks = new Set<
+    (message: GroupMessage, group?: { id: string; name: string }) => void
+  >();
   /** 本人已确认的阅读游标（对方 ID → 数据库中最后已读的消息 ID），只增不减。 */
   const ownCursor = new Map<string, number>();
   /** 未读账本：服务端基数与本地实时增量分开记录，见 chat-state 的 UnreadLedger。 */
@@ -108,6 +130,13 @@ export const useMessagesStore = defineStore('messages', () => {
   function onSync(hook: () => void) {
     syncHooks.add(hook);
     return () => syncHooks.delete(hook);
+  }
+  /** 订阅群聊实时正文；返回取消订阅函数。 */
+  function onGroupMessage(
+    hook: (message: GroupMessage, group?: { id: string; name: string }) => void,
+  ) {
+    groupMessageHooks.add(hook);
+    return () => groupMessageHooks.delete(hook);
   }
 
   function persist() {
@@ -200,8 +229,65 @@ export const useMessagesStore = defineStore('messages', () => {
     }, RECONCILE_DELAY);
   }
 
+  function touchGroup(groupId: string) {
+    groupMutationSeq += 1;
+    groupMutated.set(groupId, groupMutationSeq);
+  }
+
+  function sortGroups() {
+    groups.value.sort((left, right) => {
+      const byTime = Date.parse(right.createdAt) - Date.parse(left.createdAt);
+      return Number.isNaN(byTime) || byTime === 0 ? right.lastId - left.lastId : byTime;
+    });
+  }
+
+  /** 群聊列表以服务端为事实来源；查询期间本地收到新消息的群保留本地未读并在合并时只前进摘要。 */
+  function mergeGroupFetched(items: GroupConversation[], start: number) {
+    for (const item of items) {
+      let current = groups.value.find((group) => group.id === item.id);
+      if (!current) {
+        current = { ...item, unread: item.unread || 0 };
+        groups.value.push(current);
+        continue;
+      }
+      current.name = item.name || current.name;
+      current.ownerId = item.ownerId || current.ownerId;
+      current.memberCount = item.memberCount || current.memberCount;
+      if (item.lastId > current.lastId) {
+        current.content = item.content ?? '';
+        current.createdAt = item.createdAt;
+        current.lastId = item.lastId;
+      }
+      if ((groupMutated.get(item.id) ?? 0) <= start) current.unread = item.unread || 0;
+    }
+    sortGroups();
+  }
+
+  async function refreshGroups(): Promise<boolean> {
+    if (!self) return true;
+    const ticket = generation;
+    const start = groupMutationSeq;
+    const seq = ++groupQuerySeq;
+    try {
+      const data = await messagesApi.groups();
+      if (ticket !== generation) return true;
+      if (seq <= appliedGroupQueries) return true;
+      appliedGroupQueries = seq;
+      mergeGroupFetched(data.items || [], start);
+      return true;
+    } catch (failure) {
+      if (ticket === generation && isAuthLoss(failure)) expire();
+      return false;
+    }
+  }
+
   async function refreshAll(): Promise<boolean> {
-    const [overview, list] = await Promise.all([refresh(), refreshConversations()]);
+    const [overview, list] = await Promise.all([
+      refresh(),
+      refreshConversations(),
+      // 群聊列表是补充数据：群接口短暂失败不应阻塞私聊同步和页面刷新钩子。
+      refreshGroups(),
+    ]);
     return overview && list;
   }
 
@@ -272,6 +358,60 @@ export const useMessagesStore = defineStore('messages', () => {
     }
     messageHooks.forEach((hook) => hook(message, person));
     return true;
+  }
+
+  /** 收到一条已提交群聊消息：去重、更新群摘要与未读数，再通知页面。 */
+  function receiveGroup(message: GroupMessage, group?: { id: string; name: string }): boolean {
+    if (!self || !message || typeof message.id !== 'number') return false;
+    const queuedEntry = findQueued(queued.value, message.clientId, message.senderId, self);
+    if (queuedEntry) {
+      queued.value.splice(queued.value.indexOf(queuedEntry), 1);
+      clearAck(queuedEntry.clientId);
+      persist();
+    }
+    if (groupSeen.has(message.id)) return false;
+    groupSeen.add(message.id);
+    let conversation = groups.value.find((item) => item.id === message.groupId);
+    if (!conversation) {
+      conversation = {
+        id: message.groupId,
+        name: group?.name || '群聊',
+        ownerId: '',
+        memberCount: 0,
+        content: message.content,
+        createdAt: message.createdAt,
+        lastId: message.id,
+        unread: 0,
+      };
+      groups.value.push(conversation);
+    } else if (message.id > conversation.lastId) {
+      conversation.content = message.content;
+      conversation.createdAt = message.createdAt;
+      conversation.lastId = message.id;
+    }
+    if (group?.name) conversation.name = group.name;
+    if (message.senderId !== self) conversation.unread = (conversation.unread || 0) + 1;
+    touchGroup(message.groupId);
+    sortGroups();
+    groupMessageHooks.forEach((hook) => hook(message, group));
+    return true;
+  }
+
+  /** 推进当前用户在群聊中的已读位置；成功后以服务端返回的剩余未读为准。 */
+  async function markGroupRead(groupId: string, lastReadId: number): Promise<void> {
+    if (!self || !groupId || !lastReadId) return;
+    const ticket = generation;
+    try {
+      const result = await messagesApi.readGroup(groupId, lastReadId);
+      if (ticket !== generation) return;
+      const conversation = groups.value.find((item) => item.id === groupId);
+      if (conversation) {
+        conversation.unread = Number.isFinite(result?.unread) ? result.unread : 0;
+        touchGroup(groupId);
+      }
+    } catch (failure) {
+      if (ticket === generation && isAuthLoss(failure)) expire();
+    }
   }
 
   /**
@@ -357,7 +497,10 @@ export const useMessagesStore = defineStore('messages', () => {
     entry.state = 'sending';
     entry.error = undefined;
     persist();
-    if (link?.send(entry.peer, entry.clientId, entry.content)) {
+    const accepted = entry.kind === 'group'
+      ? link?.sendGroup(entry.peer, entry.clientId, entry.content)
+      : link?.send(entry.peer, entry.clientId, entry.content);
+    if (accepted) {
       clearAck(entry.clientId);
       ackTimers.set(`${sender}:${entry.clientId}`, {
         generation: ticket,
@@ -371,11 +514,14 @@ export const useMessagesStore = defineStore('messages', () => {
       });
       return;
     }
-    void messagesApi
-      .send(entry.peer, entry.clientId, entry.content)
+    const grouped = entry.kind === 'group';
+    const requestSend = grouped
+      ? messagesApi.sendGroup(entry.peer, entry.clientId, entry.content)
+      : messagesApi.send(entry.peer, entry.clientId, entry.content);
+    void requestSend
       .then((sent) => {
         if (ticket !== generation) return;
-        const accepted = receive(sent);
+        const accepted = grouped ? receiveGroup(sent as GroupMessage) : receive(sent as ChatMessage);
         // REST 兼容路径若没有返回完整消息（例如代理返回空对象），不能把待发消息永久留在“发送中”。
         if (!accepted && queued.value.includes(entry)) {
           fail(entry, '服务端未返回确认，可重试', true);
@@ -403,6 +549,22 @@ export const useMessagesStore = defineStore('messages', () => {
     deliver(entry);
   }
 
+  /** 发送一条群聊消息：与私聊共用待发队列、超时重试和持久化恢复，按 kind 选择群聊发送路径。 */
+  function sendGroup(groupId: string, content: string) {
+    const text = content.trim();
+    if (!groupId || !text || text.length > 2000) return;
+    const entry: Queued = {
+      clientId: crypto.randomUUID(),
+      peer: groupId,
+      kind: 'group',
+      content: text,
+      createdAt: Date.now(),
+      state: 'sending',
+    };
+    queued.value.push(entry);
+    deliver(entry);
+  }
+
   /** 重试失败消息，沿用原 clientId 以保证服务端幂等。 */
   function retry(clientId: string) {
     const entry = queued.value.find((q) => q.clientId === clientId);
@@ -421,6 +583,11 @@ export const useMessagesStore = defineStore('messages', () => {
       if (result.code === 'UNAUTHENTICATED' || result.code === 'ROLE_NOT_ASSIGNED') {
         void requestMe();
       }
+      return;
+    }
+    if (result.groupMessage) {
+      clearAck(result.clientId);
+      receiveGroup(result.groupMessage);
       return;
     }
     if (result.message) {
@@ -482,6 +649,7 @@ export const useMessagesStore = defineStore('messages', () => {
     connections.value = 0;
     online.value = {};
     activePeer.value = null;
+    activeGroup.value = null;
     ackTimers.forEach(({ timer }) => clearTimeout(timer));
     ackTimers.clear();
     pendingRead.clear();
@@ -503,6 +671,13 @@ export const useMessagesStore = defineStore('messages', () => {
     storageKey = '';
     queued.value = [];
     conversations.value = [];
+    groups.value = [];
+    groupSeen.clear();
+    groupMutated.clear();
+    groupMutationSeq = 0;
+    groupQuerySeq = 0;
+    appliedGroupQueries = 0;
+    activeGroup.value = null;
     seen.clear();
     ownCursor.clear();
     ledger.base.clear();
@@ -576,6 +751,9 @@ export const useMessagesStore = defineStore('messages', () => {
       onMessage: (message, person) => {
         if (ticket === generation) receive(message, person);
       },
+      onGroupMessage: (message, group) => {
+        if (ticket === generation) receiveGroup(message, group);
+      },
       onAck: (ack) => {
         if (ticket === generation) settle(ack);
       },
@@ -621,21 +799,27 @@ export const useMessagesStore = defineStore('messages', () => {
     connections,
     online,
     conversations,
+    groups,
     queued,
     activePeer,
+    activeGroup,
     start,
     stop,
     logout,
     refresh,
     refreshAll,
     refreshConversations,
+    refreshGroups,
     send,
+    sendGroup,
+    markGroupRead,
     retry,
     markRead,
     onMessage,
+    onGroupMessage,
     onRead,
     onSync,
     /** 仅供单元测试同步驱动内部状态；生产代码不应调用。 */
-    __test: { receive, settle, handleEvent, deliver, retryFailed, mergeFetched, markRead, applyOwnCursor, retry, logout, expire },
+    __test: { receive, receiveGroup, settle, handleEvent, deliver, retryFailed, mergeFetched, mergeGroupFetched, markRead, markGroupRead, applyOwnCursor, retry, logout, expire },
   };
 });

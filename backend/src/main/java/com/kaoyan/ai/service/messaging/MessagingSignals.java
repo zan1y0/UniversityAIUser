@@ -4,6 +4,7 @@
 package com.kaoyan.ai.service.messaging;
 
 import com.kaoyan.ai.model.messaging.dto.projection.MessagingModels.Chat;
+import com.kaoyan.ai.model.messaging.dto.projection.MessagingModels.GroupChat;
 
 /**
  * 站内消息领域信号：在业务事务内发布，只在提交成功后投递到实时通道。
@@ -17,6 +18,9 @@ public final class MessagingSignals {
 
   /** 一条聊天消息已提交，需要推送给接收方与发送方的其它连接。 */
   public record MessageSent(Chat message) {}
+
+  /** 一条群聊消息已提交，需要推送给本实例及集群内其它实例上的群成员连接。 */
+  public record GroupMessageSent(String groupId, String groupName, GroupChat message) {}
 
   /** 已读位置已推进，需要通知对端。 */
   public record Read(String readerId, String peerId, long lastReadId) {}

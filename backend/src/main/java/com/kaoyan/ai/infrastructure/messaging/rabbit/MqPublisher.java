@@ -4,6 +4,7 @@
 package com.kaoyan.ai.infrastructure.messaging.rabbit;
 
 import com.kaoyan.ai.model.event.dto.EventBroadcast;
+import com.kaoyan.ai.model.event.dto.GroupMessageBroadcast;
 import com.kaoyan.ai.model.event.dto.JobQueued;
 
 import com.kaoyan.ai.service.event.EventService;
@@ -94,6 +95,17 @@ public class MqPublisher {
            publish.run(); }
       });
     } else publish.run();
+  }
+
+  /**
+   * 群聊消息提交后广播到所有实例；各实例只向本机在线的群成员连接推送完整正文，
+   * 来源实例收到自己的回环消息时会忽略。广播失败只记告警，在线客户端可通过同步信号和数据库历史补拉。
+   *
+   * @param message 群聊广播消息
+   */
+  public void broadcastGroupMessage(GroupMessageBroadcast message) {
+    send(props.getEventExchange(), props.getGroupChatRoutingKey(), message,
+        "群聊广播 " + message.message().id());
   }
 
   /**

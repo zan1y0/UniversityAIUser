@@ -17,6 +17,7 @@ import com.kaoyan.ai.service.profile.AvatarService;
 import com.kaoyan.ai.service.catalog.CatalogService;
 import com.kaoyan.ai.service.exam.ExamService;
 import com.kaoyan.ai.service.interview.InterviewService;
+import com.kaoyan.ai.service.interview.InterviewSummaries;
 import com.kaoyan.ai.service.job.JobService;
 import com.kaoyan.ai.service.news.NewsService;
 import com.kaoyan.ai.service.plan.PlanService;
@@ -583,8 +584,14 @@ public class DomainDispatcher {
                     "InterviewReport",
                     "仅基于完成的复试对话评分；interviewId="
                         + c.path("id")
-                        + "，status=completed，version=2，rubricVersion=interview-v1；turns="
+                        + "，status=completed，version=2，rubricVersion=interview-v1；"
+                        + "summary 必须是 2 到 3 句中文总评，依次概括整体表现、相对优势和主要改进方向，"
+                        + "不能省略，不能为 null 或空字符串；"
+                        + "dimensions 汇总各轮考察维度并按维度名称合并，保留 name、score、maxScore、feedback；turns="
                         + turns);
+        if (result.path("summary").isNull() || result.path("summary").asText("").isBlank()) {
+          result.put("summary", InterviewSummaries.derive(result.path("dimensions")));
+        }
         result.put("interviewId", c.path("id"));
         result.set("turns", MAPPER.valueToTree(turns));
         ObjectNode old = db.get("interview_reports", c.path("id"), c.user());

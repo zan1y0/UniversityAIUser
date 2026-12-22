@@ -33,7 +33,7 @@ public class ChatMessagingController {
   private static final Logger log = LoggerFactory.getLogger(ChatMessagingController.class);
   private static final Pattern UUID =
       Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
-  private static final List<String> FIELDS = List.of("peerId", "clientId", "content");
+  private static final List<String> FIELDS = List.of("peerId", "groupId", "clientId", "content");
 
   private final MessagingService messages;
   private final ChatRealtimeGateway gateway;
@@ -71,10 +71,20 @@ public class ChatMessagingController {
       var body = body(message.getPayload());
       clientId = text(body, "clientId");
       rejectUnknown(body);
-      String peer = text(body, "peerId");
-      if (!UUID.matcher(peer).matches()) throw new ApiException(422, "VALIDATION_FAILED", "peerId 必须为 UUID");
-      var outcome = messages.sendOutcome(user, peer, body);
-      gateway.ack(user, text(outcome.message(), "clientId"), outcome.message());
+      boolean direct = body.hasNonNull("peerId");
+      boolean grouped = body.hasNonNull("groupId");
+      if (direct == grouped) throw new ApiException(422, "VALIDATION_FAILED", "必须且只能提供 peerId 或 groupId");
+      if (direct) {
+        String peer = text(body, "peerId");
+        if (!UUID.matcher(peer).matches()) throw new ApiException(422, "VALIDATION_FAILED", "peerId 必须为 UUID");
+        var outcome = messages.sendOutcome(user, peer, body);
+        gateway.ack(user, text(outcome.message(), "clientId"), outcome.message());
+      } else {
+        String group = text(body, "groupId");
+        if (!UUID.matcher(group).matches()) throw new ApiException(422, "VALIDATION_FAILED", "groupId 必须为 UUID");
+        var outcome = messages.sendGroupOutcome(user, group, body);
+        gateway.ack(user, text(outcome.message(), "clientId"), outcome.message());
+      }
     } catch (ApiException error) {
       gateway.nak(user, clientId, error.code(), error.getMessage());
     } catch (RuntimeException error) {
@@ -95,11 +105,12 @@ public class ChatMessagingController {
   }
 
   /**
-   * 只接受 peerId、clientId、content 三个字段；出现 senderId 等字段说明客户端试图越权。
+   * 只接受 peerId、groupId、clientId、content 四个字段，其中 peerId 与 groupId 必须二选一；
+   * 出现 senderId 等字段说明客户端试图越权。
    *
    * @param body 客户端载荷
    */
-  private void rejectUnknown(JsonNode body) { // 只接受 peerId、clientId、content 三个字段。
+  private void rejectUnknown(JsonNode body) { // 只接受 peerId、groupId、clientId、content 四个字段。
     var names = body.fieldNames();
     while (names.hasNext()) {
       String name = names.next();
