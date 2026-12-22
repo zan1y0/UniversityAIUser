@@ -2,14 +2,17 @@ package com.kaoyan.ai.service.catalog;
 
 import static com.kaoyan.ai.common.util.Jsons.*;
 import static org.junit.jupiter.api.Assertions.*;
+import com.kaoyan.ai.common.exception.ApiException;
 import com.kaoyan.ai.infrastructure.bootstrap.SharedProfessionalKnowledgeInitializer;
 import com.kaoyan.ai.mapper.record.AggregateMapper;
 import com.kaoyan.ai.repository.record.RecordRepository;
 import com.kaoyan.ai.service.catalog.impl.CatalogServiceImpl;
 import com.kaoyan.ai.service.dispatch.DomainContext;
+import com.kaoyan.ai.service.practice.impl.PracticeServiceImpl;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import org.apache.ibatis.session.SqlSession;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
@@ -45,12 +48,17 @@ class SharedProfessionalKnowledgeTests {
     try (var c = source.getConnection(); var s = c.createStatement()) { s.execute("SHUTDOWN"); }
   }
 
-  @Test void sharedCatalogPersistsAndRestartDoesNotOverwriteDataOrTarget() throws Exception {
-    var first = source();
-    try (var c = first.getConnection(); var s = c.createStatement()) {
-      for (String table : new String[] {"subjects", "knowledge_trees", "profiles", "questions"})
+  private void createTables(JdbcDataSource source) throws Exception {
+    try (var c = source.getConnection(); var s = c.createStatement()) {
+      for (String table : new String[] {
+          "subjects", "knowledge_trees", "profiles", "questions", "programs", "practice_sessions"})
         s.execute("CREATE TABLE " + table + " (id VARCHAR(100) PRIMARY KEY, owner_id VARCHAR(100), version INT, payload CLOB, created_at TIMESTAMP, updated_at TIMESTAMP)");
     }
+  }
+
+  @Test void sharedCatalogPersistsAndRestartDoesNotOverwriteDataOrTarget() throws Exception {
+    var first = source();
+    createTables(first);
     String subjectId = ProfessionalCategories.stableId("computer:data-structures");
     try (var session = session(first)) {
       var db = repository(session);
@@ -60,9 +68,10 @@ class SharedProfessionalKnowledgeTests {
       assertEquals(declaredSubjects(), db.list("subjects", "public").size());
       assertEquals(declaredSubjects(), db.list("knowledge_trees", "public").size());
       var service = new CatalogServiceImpl(db, null, null);
-      for (String discipline : new String[] {"computer", "medicine", "education", "economicsManagement"}) {
+      for (var category : ProfessionalCategories.definitions().path("categories")) {
+        String discipline = category.path("key").asText();
         var subjects = service.execute("op031", new DomainContext("student", Map.of(), obj("discipline", discipline), obj())).path("items");
-        assertFalse(subjects.isEmpty());
+        assertFalse(subjects.isEmpty(), discipline);
         for (var subject : subjects) {
           assertFalse(subject.has("programId"));
           assertFalse(subject.has("year"));
@@ -93,5 +102,37 @@ class SharedProfessionalKnowledgeTests {
       assertEquals("my-school-program", db.get("profiles", "student", "student").path("targetProgramId").asText());
     }
     shutdown(second);
+  }
+
+  @Test void professionalPracticeFollowsProfileTargetAndUsesOnlyCurrent408Subjects() throws Exception {
+    var source = source();
+    createTables(source);
+    try (var session = session(source)) {
+      var db = repository(session);
+      db.create("programs", "software-program", "public", obj("id", "software-program", "major", "软件工程"));
+      db.create("programs", "medicine-program", "public", obj("id", "medicine-program", "major", "临床医学"));
+      db.create("profiles", "student", "student", obj("targetProgramId", "software-program"));
+      db.create("profiles", "doctor", "doctor", obj("targetProgramId", "medicine-program"));
+      db.create("profiles", "unset", "unset", obj());
+      new SharedProfessionalKnowledgeInitializer(db).run(null);
+      var catalog = new CatalogServiceImpl(db, null, null);
+      var practice = new PracticeServiceImpl(db, catalog, null, null, null, null);
+      var input = obj("type", "professional", "subjectId", java.util.UUID.randomUUID().toString(),
+          "knowledgeId", null, "difficulty", "medium");
+      var computer = practice.execute("op043", new DomainContext("student", Map.of(), obj(), input));
+      assertEquals("professional", computer.path("type").asText());
+      assertEquals(20, computer.path("questions").size());
+      Set<String> computerSubjects = ProfessionalCategories.subjectIds("computer");
+      assertEquals(4, catalog.disciplineSubjects("computer").size());
+      for (var question : computer.path("questions"))
+        assertTrue(computerSubjects.contains(question.path("subjectId").asText()));
+      var medicine = practice.execute("op043", new DomainContext("doctor", Map.of(), obj(), input));
+      Set<String> medicineSubjects = ProfessionalCategories.subjectIds("clinicalMedicine");
+      for (var question : medicine.path("questions"))
+        assertTrue(medicineSubjects.contains(question.path("subjectId").asText()));
+      assertThrows(ApiException.class,
+          () -> practice.execute("op043", new DomainContext("unset", Map.of(), obj(), input)));
+    }
+    shutdown(source);
   }
 }

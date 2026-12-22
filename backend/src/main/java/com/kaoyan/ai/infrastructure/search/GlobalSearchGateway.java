@@ -50,6 +50,7 @@ public class GlobalSearchGateway {
     //planner.plan() 会将把输入的词拆开
     var body=body(keyword, types, size, pit, after,plan);
     JsonNode response;
+    //发送到 ES 执行分词和检索
     try {response=client().request("POST", "/_search", body, 5000, false);}
     catch(SearchUnavailableException error) {
       if(error.getMessage().contains("search_context_missing_exception") || error.getMessage().contains("resource_not_found_exception"))
@@ -82,12 +83,14 @@ public class GlobalSearchGateway {
           Jsons.obj("bool",Jsons.obj("filter",List.of(Jsons.obj("term",Jsons.obj("bizType","MAJOR")),Jsons.obj("terms",Jsons.obj("parentId",plan.schoolIds()))))),
           Jsons.obj("bool",Jsons.obj("filter",List.of(Jsons.obj("term",Jsons.obj("bizType","SCHOOL")),Jsons.obj("terms",Jsons.obj("bizId",plan.schoolIds())))))))));
     }
+
     var matching=bool.putArray("must").addObject().putObject("bool");
     matching.put("minimum_should_match",1);
     var should=matching.putArray("should");
     should.add(Jsons.obj("term",Jsons.obj("programCode",Jsons.obj("value",keyword,"boost",30))));
     should.add(Jsons.obj("term",Jsons.obj("title.keyword",Jsons.obj("value",keyword,"boost",20))));
     should.add(Jsons.obj("match_phrase",Jsons.obj("title",Jsons.obj("query",keyword,"boost",8))));
+    //构造 ES 搜索语句
     should.add(Jsons.obj("multi_match",Jsons.obj("query",keyword,"fields",List.of("title^4","summary^2","content","keywords^3"),"type","cross_fields","operator","and")));
     //全文匹配的核心代码：
     if(!plan.text().equals(keyword)) {

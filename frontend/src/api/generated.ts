@@ -97,7 +97,68 @@ export type KnowledgeTree = {
   nodes: KnowledgeNode[];
   sources: Source[];
   scope?: 'discipline';
-  discipline?: 'computer' | 'education' | 'economicsManagement' | 'medicine';
+  discipline?:
+    | 'computer'
+    | 'electronicInformation'
+    | 'education'
+    | 'educationMaster'
+    | 'economics'
+    | 'finance'
+    | 'appliedStatistics'
+    | 'taxation'
+    | 'internationalBusiness'
+    | 'insurance'
+    | 'assetValuation'
+    | 'managementJoint'
+    | 'management'
+    | 'statistics'
+    | 'law'
+    | 'politicalScience'
+    | 'marxism'
+    | 'sociology'
+    | 'publicSecurity'
+    | 'psychology'
+    | 'sport'
+    | 'internationalChinese'
+    | 'chinese'
+    | 'foreignLanguages'
+    | 'journalism'
+    | 'historyStudies'
+    | 'archaeology'
+    | 'arts'
+    | 'philosophy'
+    | 'mathematics'
+    | 'physics'
+    | 'chemistry'
+    | 'geographyEarth'
+    | 'lifeScience'
+    | 'biomedicalEngineering'
+    | 'mechanicsMechanical'
+    | 'energyElectrical'
+    | 'materialsChemical'
+    | 'textileLight'
+    | 'civilArchitecture'
+    | 'transport'
+    | 'surveying'
+    | 'environment'
+    | 'resources'
+    | 'safety'
+    | 'food'
+    | 'aerospaceDefense'
+    | 'agronomy'
+    | 'animalVeterinary'
+    | 'forestry'
+    | 'agricultureMaster'
+    | 'military'
+    | 'clinicalMedicine'
+    | 'basicMedicine'
+    | 'tcm'
+    | 'stomatology'
+    | 'publicHealth'
+    | 'pharmacy'
+    | 'chinesePharmacy'
+    | 'nursing'
+    | 'medicalTechnology';
   curriculumVersion?: string;
   name?: string;
 };
@@ -250,7 +311,68 @@ export type SchoolEvaluation = {
 export type Subject = {
   id: string;
   name: string;
-  discipline: 'computer' | 'education' | 'economicsManagement' | 'medicine';
+  discipline:
+    | 'computer'
+    | 'electronicInformation'
+    | 'education'
+    | 'educationMaster'
+    | 'economics'
+    | 'finance'
+    | 'appliedStatistics'
+    | 'taxation'
+    | 'internationalBusiness'
+    | 'insurance'
+    | 'assetValuation'
+    | 'managementJoint'
+    | 'management'
+    | 'statistics'
+    | 'law'
+    | 'politicalScience'
+    | 'marxism'
+    | 'sociology'
+    | 'publicSecurity'
+    | 'psychology'
+    | 'sport'
+    | 'internationalChinese'
+    | 'chinese'
+    | 'foreignLanguages'
+    | 'journalism'
+    | 'historyStudies'
+    | 'archaeology'
+    | 'arts'
+    | 'philosophy'
+    | 'mathematics'
+    | 'physics'
+    | 'chemistry'
+    | 'geographyEarth'
+    | 'lifeScience'
+    | 'biomedicalEngineering'
+    | 'mechanicsMechanical'
+    | 'energyElectrical'
+    | 'materialsChemical'
+    | 'textileLight'
+    | 'civilArchitecture'
+    | 'transport'
+    | 'surveying'
+    | 'environment'
+    | 'resources'
+    | 'safety'
+    | 'food'
+    | 'aerospaceDefense'
+    | 'agronomy'
+    | 'animalVeterinary'
+    | 'forestry'
+    | 'agricultureMaster'
+    | 'military'
+    | 'clinicalMedicine'
+    | 'basicMedicine'
+    | 'tcm'
+    | 'stomatology'
+    | 'publicHealth'
+    | 'pharmacy'
+    | 'chinesePharmacy'
+    | 'nursing'
+    | 'medicalTechnology';
   programId?: string;
   year?: number;
   bookIds: string[];
@@ -322,7 +444,7 @@ export type QaMessage = {
 export type QaResult = { kind: 'qa'; message: QaMessage };
 export type PracticeSession = {
   id: string;
-  type: 'daily' | 'weekly' | 'special';
+  type: 'daily' | 'weekly' | 'special' | 'professional';
   subjectId: string;
   knowledgeId: string | null;
   difficulty: 'easy' | 'medium' | 'hard';
@@ -992,7 +1114,7 @@ export type Response041 = { code: 'OK'; message: string; data: QaMessage; traceI
 export type CancelMessageInput = { version: number };
 export type Response042 = { code: 'OK'; message: string; data: QaMessage; traceId: string };
 export type PracticeSessionInput = {
-  type: 'daily' | 'weekly' | 'special';
+  type: 'daily' | 'weekly' | 'special' | 'professional';
   subjectId: string;
   knowledgeId: string | null;
   difficulty: 'easy' | 'medium' | 'hard';
@@ -2024,6 +2146,9 @@ export type ActiveExamSession = {
   questionCount: number;
   answeredCount: number;
 };
+export type PlanSubject = { subjectId: string; name: string; weight: number };
+export type SubjectWeight = { subjectId: string; weight: number };
+export type Response913 = { code: 'OK'; message: string; traceId: string; data: SystemLogsResult };
 export type SystemLogEntry = {
   time: string;
   level: 'ERROR' | 'WARN' | 'INFO' | 'DEBUG' | 'TRACE';
@@ -2044,9 +2169,6 @@ export type SystemLogsResult = {
   truncated: boolean;
   message: string;
 };
-export type Response913 = { code: 'OK'; message: string; traceId: string; data: SystemLogsResult };
-export type SubjectWeight = { subjectId: string; weight: number };
-export type PlanSubject = { subjectId: string; name: string; weight: number };
 export interface Operations {
   op001: { input: {}; output: Csrf };
   op002: { input: { body: LoginInput }; output: AuthIdentity };
@@ -2115,7 +2237,68 @@ export interface Operations {
   op031: {
     input: {
       query: {
-        discipline: 'computer' | 'education' | 'economicsManagement' | 'medicine';
+        discipline:
+          | 'computer'
+          | 'electronicInformation'
+          | 'education'
+          | 'educationMaster'
+          | 'economics'
+          | 'finance'
+          | 'appliedStatistics'
+          | 'taxation'
+          | 'internationalBusiness'
+          | 'insurance'
+          | 'assetValuation'
+          | 'managementJoint'
+          | 'management'
+          | 'statistics'
+          | 'law'
+          | 'politicalScience'
+          | 'marxism'
+          | 'sociology'
+          | 'publicSecurity'
+          | 'psychology'
+          | 'sport'
+          | 'internationalChinese'
+          | 'chinese'
+          | 'foreignLanguages'
+          | 'journalism'
+          | 'historyStudies'
+          | 'archaeology'
+          | 'arts'
+          | 'philosophy'
+          | 'mathematics'
+          | 'physics'
+          | 'chemistry'
+          | 'geographyEarth'
+          | 'lifeScience'
+          | 'biomedicalEngineering'
+          | 'mechanicsMechanical'
+          | 'energyElectrical'
+          | 'materialsChemical'
+          | 'textileLight'
+          | 'civilArchitecture'
+          | 'transport'
+          | 'surveying'
+          | 'environment'
+          | 'resources'
+          | 'safety'
+          | 'food'
+          | 'aerospaceDefense'
+          | 'agronomy'
+          | 'animalVeterinary'
+          | 'forestry'
+          | 'agricultureMaster'
+          | 'military'
+          | 'clinicalMedicine'
+          | 'basicMedicine'
+          | 'tcm'
+          | 'stomatology'
+          | 'publicHealth'
+          | 'pharmacy'
+          | 'chinesePharmacy'
+          | 'nursing'
+          | 'medicalTechnology';
         programId?: string;
         year?: number;
       };

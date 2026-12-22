@@ -57,7 +57,14 @@ const books = computed(() =>
     })),
   ),
 );
-const editionText = computed(() => editions.value || '未标注');
+const editionText = computed(() =>
+  editions.value
+    ? editions.value
+        .split('、')
+        .map((item) => (item === 'shared-v1' || item === 'shared-v2' ? '通用共享版' : item))
+        .join('、')
+    : '未标注',
+);
 const allExpanded = computed(
   () =>
     courses.value.length > 0 &&

@@ -16,6 +16,7 @@ import com.kaoyan.ai.service.analytics.LearningEventOutbox;
 import com.kaoyan.ai.repository.record.RecordRepository;
 import com.kaoyan.ai.service.analytics.KnowledgeTracingService;
 import com.kaoyan.ai.service.catalog.CatalogService;
+import com.kaoyan.ai.service.catalog.ProfessionalCategories;
 import com.kaoyan.ai.service.dispatch.DomainContext;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -117,44 +118,61 @@ public class PracticeServiceImpl implements PracticeService {
     JsonNode b = c.body(), q = c.query();
     return switch (op) {
       case "op043" -> {
-        catalog.subject(c.b("subjectId"));
+        String type = c.b("type");
+        String anchorSubjectId = c.b("subjectId");
         String kid = b.path("knowledgeId").isNull() ? null : c.b("knowledgeId");
-        if (kid != null)
-          require(
-              catalog.knowledge(kid).path("subjectId").asText().equals(c.b("subjectId")),
-              "知识点不属于该科目");
         List<ObjectNode> all;
-        if (b.hasNonNull("questionId")) {
-          // 搜索跳转按数据库记录 ID 选择原题，不从同科目的题库随机替换。
-          ObjectNode stored = db.publicGet("questions", c.b("questionId"));
-          require(stored.path("question").isObject(),"题目内容不可用");
-          for (JsonNode value : List.of(stored,stored.path("question"))) {
-            String status=value.path("status").asText("published");
-            require((!value.has("published") || value.path("published").asBoolean())
-                && (status.equalsIgnoreCase("published") || status.equalsIgnoreCase("active"))
-                && value.path("visibility").asText("public").equalsIgnoreCase("public"),"该题目当前不可用于练习");
-          }
-          ObjectNode selected=catalog.displayQuestion(stored);
-          require(selected.path("subjectId").asText().equals(c.b("subjectId")),"题目不属于所选科目");
-          require(kid==null || kid.equals(selected.path("knowledgeId").asText()),"题目不属于所选知识点");
-          require(c.b("difficulty").equals(selected.path("difficulty").asText())
-              || c.b("difficulty").equals(selected.path("difficultyGrade").asText()),"题目难度与请求不一致");
-          all=new ArrayList<>(List.of(selected));
-          kid=selected.path("knowledgeId").asText(null);
+        if (type.equals("professional")) {
+          // 专业课不按学员手选的学科出题，而是按个人主页目标专业所属类别汇总共享专业课题目。
+          require(!b.hasNonNull("questionId"), "专业课练习不支持指定单题");
+          String targetProgram = db.get("profiles", user, user).path("targetProgramId").asText("");
+          require(!targetProgram.isBlank(), "请先在个人主页设置报考专业");
+          String discipline = ProfessionalCategories.classify(catalog.program(targetProgram));
+          List<ObjectNode> subjects = catalog.disciplineSubjects(discipline);
+          require(!subjects.isEmpty(), "当前报考专业暂无专业课知识体系");
+          all = new ArrayList<>();
+          for (ObjectNode subject : subjects)
+            all.addAll(catalog.questions(subject.path("id").asText(), null, c.b("difficulty")));
+          anchorSubjectId = subjects.get(0).path("id").asText();
+          kid = null;
         } else {
-          all=new ArrayList<>(catalog.questions(c.b("subjectId"), kid, c.b("difficulty")));
+          catalog.subject(anchorSubjectId);
+          if (kid != null)
+            require(
+                catalog.knowledge(kid).path("subjectId").asText().equals(anchorSubjectId),
+                "知识点不属于该科目");
+          if (b.hasNonNull("questionId")) {
+            // 搜索跳转按数据库记录 ID 选择原题，不从同科目的题库随机替换。
+            ObjectNode stored = db.publicGet("questions", c.b("questionId"));
+            require(stored.path("question").isObject(),"题目内容不可用");
+            for (JsonNode value : List.of(stored,stored.path("question"))) {
+              String status=value.path("status").asText("published");
+              require((!value.has("published") || value.path("published").asBoolean())
+                  && (status.equalsIgnoreCase("published") || status.equalsIgnoreCase("active"))
+                  && value.path("visibility").asText("public").equalsIgnoreCase("public"),"该题目当前不可用于练习");
+            }
+            ObjectNode selected=catalog.displayQuestion(stored);
+            require(selected.path("subjectId").asText().equals(anchorSubjectId),"题目不属于所选科目");
+            require(kid==null || kid.equals(selected.path("knowledgeId").asText()),"题目不属于所选知识点");
+            require(c.b("difficulty").equals(selected.path("difficulty").asText())
+                || c.b("difficulty").equals(selected.path("difficultyGrade").asText()),"题目难度与请求不一致");
+            all=new ArrayList<>(List.of(selected));
+            kid=selected.path("knowledgeId").asText(null);
+          } else {
+            all=new ArrayList<>(catalog.questions(anchorSubjectId, kid, c.b("difficulty")));
+          }
         }
         require(!all.isEmpty(), "题库中暂无符合条件的题目");
         Collections.shuffle(all);
-        int size = Math.min(all.size(), c.b("type").equals("daily") ? 5 : 20);
+        int size = Math.min(all.size(), type.equals("daily") ? 5 : 20);
         ObjectNode s =
             obj(
                 "id",
                 id(),
                 "type",
-                c.b("type"),
+                type,
                 "subjectId",
-                c.b("subjectId"),
+                anchorSubjectId,
                 "knowledgeId",
                 kid,
                 "difficulty",

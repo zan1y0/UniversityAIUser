@@ -65,9 +65,10 @@ function gapClass(p: Program): string {
 }
 
 function metaOf(p: Program): string[] {
+  const program = p.programName?.trim() || p.major || '专业待补充';
   return [
+    program,
     p.region || '地区待补充',
-    p.major || p.programName,
     p.admissionRatio ? `报录比 ${p.admissionRatio}:1` : '报录比待补充',
   ];
 }
@@ -234,7 +235,7 @@ onBeforeUnmount(() => {
               <div class="group-head">
                 <span class="tier-dot" :class="g.key"></span>
                 <span class="group-label">{{ g.label }}</span>
-                <span class="group-count">{{ g.rows.length }} 所</span>
+                <span class="group-count">{{ g.rows.length }} 个专业</span>
               </div>
               <div class="school-scroll">
                 <div v-for="p in g.rows" :key="p.id" class="dash-row">
@@ -247,11 +248,11 @@ onBeforeUnmount(() => {
                   </div>
                   <div class="dash-row-col">
                     <span>参考线</span>
-                    <b>{{ p.scoreLine ?? '—' }}</b>
+                    <b>{{ p.scoreLine ?? '待补充' }}</b>
                   </div>
                   <div class="dash-row-col">
-                    <span>招生</span>
-                    <b>{{ p.enrollment ?? '—' }}</b>
+                    <span>统考计划</span>
+                    <b>{{ p.enrollment || '待补充' }}</b>
                   </div>
                   <div class="dash-row-col">
                     <span>分数差</span>

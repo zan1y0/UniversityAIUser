@@ -52,6 +52,18 @@ const invitationLabels: Record<string, string> = {
   SENT: '邮件服务已接收',
   FAILED: '邀请发送失败，可重发',
 };
+const accountStatusLabels: Record<string, string> = {
+  PENDING_ACTIVATION: '待激活',
+  ENABLED: '已启用',
+  DISABLED: '已停用',
+};
+const roleLabels: Record<string, string> = {
+  STUDENT: '学生',
+  TEACHER: '老师',
+  ADMIN: '管理员',
+};
+const statusText = (status?: string) => (status ? accountStatusLabels[status] ?? status : '—');
+const rolesText = (list?: string[]) => (list ?? []).map((role) => roleLabels[role] ?? role).join('、') || '未分配角色';
 const actionLabels: Record<string, string> = {
   ADMIN_BOOTSTRAPPED: '初始化管理员账号',
   ACCOUNT_ACTIVATED: '账号激活',
@@ -223,7 +235,7 @@ onMounted(() => {
       </form>
       <form v-if="panel === 'users' && has('user:list')" class="admin-actions" @submit.prevent="page = 0; run(load)">
         <label>邮箱搜索 <input v-model="search" /></label>
-        <label>角色 <select v-model="roleFilter"><option value="">全部</option><option v-for="role in roles" :key="role">{{ role }}</option></select></label>
+        <label>角色 <select v-model="roleFilter"><option value="">全部</option><option v-for="role in roles" :key="role" :value="role">{{ roleLabels[role] || role }}</option></select></label>
         <button class="btn" :disabled="busy">查询</button>
       </form>
       <article v-if="selected" ref="detailCard" class="identity-card">
@@ -232,7 +244,7 @@ onMounted(() => {
           <button class="text-btn small" type="button" @click="selected = undefined">关闭</button>
         </div>
         <h2>{{ selected.displayName || selected.legacyLogin || selected.id }}</h2>
-        <p>用户 ID {{ selected.id }} · {{ selected.email || '待绑定邮箱' }} · {{ selected.status }}</p>
+        <p>用户 ID {{ selected.id }} · {{ selected.email || '待绑定邮箱' }} · {{ statusText(selected.status) }} · {{ panel === 'legacy' ? '历史账号' : rolesText(selected.roles) }}</p>
         <form v-if="panel === 'legacy'" @submit.prevent="run(() =>
           mutate(userPath(selected!.id) + '/legacy-binding', 'POST', { email: candidate, version: selected!.version }), true)">
           <label>待验证邮箱<input v-model="candidate" type="email" required /></label><button class="btn primary">发送认领邀请</button>
@@ -245,16 +257,20 @@ onMounted(() => {
           <form v-if="has('role:assign') && selected.verified" @submit.prevent="run(() =>
             mutate(userPath(selected!.id) + '/roles', 'PUT', { roles: selected!.roles, version: selected!.version }), true)">
             <fieldset><legend>用户角色</legend>
-              <label v-for="role in roles" :key="role"><input v-model="selected.roles" type="checkbox" :value="role" /> {{ role }}</label>
+              <label v-for="role in roles" :key="role"><input v-model="selected.roles" type="checkbox" :value="role" /> {{ roleLabels[role] || role }}</label>
             </fieldset><button class="btn">保存角色</button>
           </form>
         </template>
       </article>
       <article v-for="user in users" :key="user.id" class="identity-card">
         <strong>{{ user.displayName || user.teacherLogin || user.legacyLogin || user.id }}</strong>
-        <span>{{ user.email }} {{ user.status === 'PENDING_ACTIVATION' ? '待激活' : user.status }} {{ user.roles.join('、') }}</span>
+        <span>{{ user.email || '待绑定邮箱' }} · {{ statusText(user.status) }} · {{ panel === 'legacy' ? '历史账号' : rolesText(user.roles) }}</span>
+        <span v-if="user.legacyLogin" class="muted small">原登录名：{{ user.legacyLogin }}</span>
+        <span v-else-if="user.teacherLogin" class="muted small">原教师账号：{{ user.teacherLogin }}</span>
         <span v-if="user.deliveryStatus">{{ invitationLabels[user.deliveryStatus] ?? user.deliveryStatus }}</span>
-        <span v-else-if="user.status === 'PENDING_ACTIVATION' && !user.email">尚未绑定邮箱，可在「历史账号」发起认领。</span>
+        <span v-else-if="user.status === 'PENDING_ACTIVATION' && !user.email">{{
+          panel === 'legacy' ? '尚未绑定邮箱，可在本页点击「发起邮箱认领」。' : '尚未绑定邮箱，可到「历史账号」发起认领。'
+        }}</span>
         <div class="admin-actions">
           <button v-if="has('user:list')" class="btn" @click="detail(user)">详情</button>
           <button v-if="has('user:disable') && user.status === 'ENABLED'" class="btn" @click="run(() =>
@@ -277,7 +293,7 @@ onMounted(() => {
     </template>
     <template v-if="panel === 'roles'">
       <article v-for="role in catalog" :key="role.code" class="identity-card">
-        <h2>{{ role.code }}</h2>
+        <h2>{{ roleLabels[role.code] || role.name }}</h2>
         <label>角色名称<input v-model="role.name" :readonly="!has('role:update')" /></label>
         <div class="admin-actions">
           <button v-if="has('role:update')" class="btn" @click="run(() => mutate('/admin/roles/' + role.code, 'PATCH', { name: role.name, version: role.version }), true)">保存名称</button>
@@ -286,14 +302,14 @@ onMounted(() => {
         <fieldset><legend>角色权限</legend>
           <label v-for="permission in permissions" :key="permission.code" :title="permission.description">
             <input v-model="role.permissions" type="checkbox" :value="permission.code" :disabled="!has('permission:assign')" />
-            {{ permission.name }} · {{ permission.code }}
+            {{ permission.name }}
           </label>
         </fieldset>
         <button v-if="has('permission:assign') && permissions.length" class="btn primary" @click="run(() =>
           mutate('/admin/roles/' + role.code + '/permissions', 'PUT', { permissions: role.permissions, version: role.version }), true)">保存权限</button>
       </article>
       <details><summary>权限目录</summary><p v-for="permission in permissions" :key="permission.code">
-        {{ permission.category }} · {{ permission.name }} · {{ permission.code }} · {{ permission.description }}
+        <b>{{ permission.name }}</b> · {{ permission.category }} · {{ permission.description }}
       </p></details>
     </template>
     <template v-if="panel === 'audit'">

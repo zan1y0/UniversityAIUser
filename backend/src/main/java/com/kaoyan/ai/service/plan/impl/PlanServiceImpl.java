@@ -305,6 +305,7 @@ private static final int WINDOW_DAYS = 7;
       for (ObjectNode t : catalog.records("knowledge_trees")) {
         boolean shared = t.path("scope").asText().equals("discipline");
         boolean selected = shared ? !category.isBlank() && t.path("discipline").asText().equals(category)
+            && ProfessionalCategories.subjectIds(category).contains(t.path("subjectId").asText())
             : t.has("category") && !t.path("category").asText().equals("professional");
         if (selected && !subjects.contains(t.path("subjectId").asText())) {
           String sid = t.path("subjectId").asText();
@@ -543,12 +544,17 @@ private static final int WINDOW_DAYS = 7;
     require(p.path("status").asText().equals("active"), "只能调整生效计划");
     version(p, c.integer("progressVersion"));
     ObjectNode profile = profiles.get(c.user());
+    LocalDate target = LocalDate.parse(p.path("targetDate").asText());
+    // 原计划的目标日期可能已经过期，调整时顺延为未来 60 天，避免生成调整草稿时校验失败。
+    if (!target.isAfter(today()) || !target.isBefore(today().plusYears(3))) {
+      target = today().plusDays(60);
+    }
     ObjectNode input =
         obj(
             "profileVersion",
             profile.get("version"),
             "targetDate",
-            p.get("targetDate"),
+            target.toString(),
             "dailyMinutes",
             c.integer("timeBudget"),
             "baseline",

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onMounted, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import { useCatalogStore } from '../stores/catalog';
@@ -10,6 +10,7 @@ import type { Plan, PlanInput, PlanProgress, PlanTask } from '../api/generated';
 
 const catalog = useCatalogStore();
 const route = useRoute();
+const router = useRouter();
 
 const targetDate = ref(localDate(new Date(Date.now() + 60 * 86400000)));
 const dailyMinutes = ref(120);
@@ -21,11 +22,14 @@ const browseDate = ref(localDate());
 const todayText = ref(localDate());
 const busy = ref(false);
 const formOpen = ref(false);
-const activeTab = ref('main');
+const panel = ref('main');
 const jobText = ref('');
 const errorText = ref('');
 const adjustReason = ref('进度落后，需要压缩每日任务');
 const adjustBudget = ref(90);
+const adjustMessage = ref('');
+const adjustError = ref('');
+const adjustProgress = ref('');
 const studyDays = ref<number[]>([1, 2, 3, 4, 5, 6, 7]);
 const subjectWeights = ref<Record<string, number>>({});
 const rescheduleId = ref('');
@@ -103,14 +107,16 @@ const jobStatusText: Record<string, string> = {
   cancelled: '已取消',
 };
 
-async function waitJob(jobId: string): Promise<unknown> {
-  for (let i = 0; i < 20; i += 1) {
+async function waitJob(jobId: string, onProgress?: (text: string) => void): Promise<unknown> {
+  for (let i = 0; i < 180; i += 1) {
     const job = await execute('op009', { path: { id: jobId } });
-    jobText.value = `计划生成${jobStatusText[job.status] || job.status} · ${job.progress}%`;
+    const text = `计划生成${jobStatusText[job.status] || job.status} · ${job.progress}%`;
+    jobText.value = text;
+    onProgress?.(text);
     if (job.status === 'completed') return job.result;
     if (['failed', 'failed_retryable', 'cancelled'].includes(job.status))
       throw new Error(job.error?.message || '计划生成失败');
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await new Promise((resolve) => setTimeout(resolve, 1500));
   }
   return null;
 }
@@ -144,6 +150,7 @@ function toggleStudyDay(day: number) {
 async function generate() {
   busy.value = true;
   errorText.value = '';
+  adjustMessage.value = '';
   jobText.value = '正在创建计划生成任务…';
   try {
     const profile = (await catalog.loadProfile()) ?? catalog.profile;
@@ -273,38 +280,58 @@ async function confirmPlan() {
 }
 
 async function adjust() {
-  if (!plan.value || !progress.value || plan.value.status !== 'active') return;
+  if (!plan.value || plan.value.status !== 'active') return;
   busy.value = true;
   errorText.value = '';
-  jobText.value = '正在创建计划调整任务…';
+  adjustError.value = '';
+  adjustMessage.value = '';
+  adjustProgress.value = '';
+  const previousTarget = plan.value.targetDate;
   try {
+    const reason = adjustReason.value.trim();
+    if (!reason) throw new Error('请填写调整原因');
+    const timeBudget = Number(adjustBudget.value);
+    if (!Number.isFinite(timeBudget) || timeBudget < 30 || timeBudget > 600) {
+      throw new Error('每日学习时长请在 30 到 600 分钟之间');
+    }
     const accepted = await execute(
       'op054',
       {
         path: { id: plan.value.id },
         body: {
-          reason: adjustReason.value,
-          timeBudget: Number(adjustBudget.value),
-          progressVersion: progress.value.version,
+          reason,
+          timeBudget,
+          progressVersion: progress.value?.version ?? plan.value.version,
         },
       },
       { key: uid() },
     );
-    const result = await waitJob(accepted.jobId);
+    adjustProgress.value = '正在生成调整草稿…';
+    const result = await waitJob(accepted.jobId, (text) => {
+      adjustProgress.value = text;
+    });
     if (!result) {
-      jobText.value = '任务仍在生成，稍后可在下方查看';
+      adjustProgress.value = '调整任务仍在生成，请稍后点击“刷新”查看';
       return;
     }
     const id = planIdFromResult(result);
-    if (!id) throw new Error('任务已完成，但没有返回计划编号');
+    if (!id) throw new Error('调整完成，但没有返回新的计划编号');
     planId.value = id;
     todayText.value = localDate();
     browseDate.value = todayText.value;
+    await router.replace({ query: { ...route.query, planId: id } });
     await loadPlan();
-    activeTab.value = 'main';
-    jobText.value = '已生成新的候选计划，确认后才会替换当前生效计划';
+    panel.value = 'main';
+    if (plan.value?.targetDate && plan.value.targetDate !== previousTarget) {
+      adjustMessage.value = `原目标日期已过期，新草稿的目标日期已顺延至 ${plan.value.targetDate}，请在“计划与任务”中确认后生效。`;
+    } else if ((plan.value?.status as string | undefined) === 'draft') {
+      adjustMessage.value = '已生成调整后的候选计划，请在“计划与任务”中确认后生效。';
+    } else {
+      adjustMessage.value = '计划已按进度调整。';
+    }
   } catch (error) {
-    errorText.value = error instanceof ApiError ? error.message : '调整计划失败，请稍后重试';
+    adjustError.value =
+      error instanceof ApiError ? error.message : String((error as Error)?.message ?? error);
   } finally {
     busy.value = false;
   }
@@ -324,7 +351,7 @@ onMounted(async () => {
 
 <template>
   <WorkspacePanels
-    v-model="activeTab"
+    v-model="panel"
     :tabs="[
       { id: 'main', label: '计划与任务' },
       { id: 'secondary', label: '进度与调整' },
@@ -419,6 +446,7 @@ onMounted(async () => {
           </div>
 
           <p v-if="errorText" class="dash-error">{{ errorText }}</p>
+          <p v-if="adjustMessage" class="dash-success">{{ adjustMessage }}</p>
           <p v-if="plan && plan.status === 'draft' && !formOpen" class="dash-notice">
             这是尚未生效的候选计划。点击「确认这份计划」后才会替换当前生效计划。
           </p>
@@ -517,13 +545,23 @@ onMounted(async () => {
 
         <section v-if="plan" class="card rail-card">
           <div class="card-heading"><h2>调整计划</h2></div>
+          <p v-if="plan.status !== 'active'" class="dash-notice">
+            当前为候选计划（草稿），确认生效后才能按进度调整。
+          </p>
           <label class="field">
             <span>调整原因</span>
             <input v-model="adjustReason" placeholder="例如：进度落后" />
           </label>
           <label class="field">
             <span>新的每日分钟</span>
-            <input v-model.number="adjustBudget" type="number" min="30" max="600" step="10" />
+            <input
+              v-model.number="adjustBudget"
+              type="number"
+              min="30"
+              max="600"
+              step="10"
+              :disabled="plan.status !== 'active'"
+            />
           </label>
           <button
             class="btn secondary block"
@@ -532,9 +570,9 @@ onMounted(async () => {
           >
             {{ busy ? '调整中…' : '按进度调整' }}
           </button>
-          <p v-if="plan.status !== 'active'" class="muted small">
-            候选计划需要先在「计划与任务」确认生效，才能按进度调整。
-          </p>
+          <p v-if="adjustProgress" class="dash-notice">{{ adjustProgress }}</p>
+          <p v-if="adjustError" class="dash-error">{{ adjustError }}</p>
+          <p v-if="adjustMessage" class="dash-success">{{ adjustMessage }}</p>
         </section>
 
         <section class="card rail-card">
@@ -560,6 +598,11 @@ onMounted(async () => {
   margin: 8px 0 0;
   font-size: 11.5px;
   color: #b91c1c;
+}
+.dash-success {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: #166534;
 }
 .field-narrow {
   flex: 0 0 150px;

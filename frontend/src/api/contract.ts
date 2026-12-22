@@ -81,8 +81,8 @@ function pause(milliseconds: number, signal?: AbortSignal) {
   });
 }
 export async function waitJob(id: string, signal: AbortSignal, onUpdate?: (job: Job) => void) {
-  const deadline = Date.now() + 120000;
-  for (let count = 0; count < 90 && Date.now() < deadline; count++) {
+  const deadline = Date.now() + 240000;
+  for (let count = 0; count < 180 && Date.now() < deadline; count++) {
     const job = await execute('op009', { path: { id } }, { signal });
     onUpdate?.(job);
     if (job.status === 'completed') return job.result;

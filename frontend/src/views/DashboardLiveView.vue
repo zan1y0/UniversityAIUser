@@ -6,6 +6,7 @@ import { useCatalogStore } from '../stores/catalog';
 import { execute, type OperationId } from '../api/contract';
 import { analytics } from '../api/analytics';
 import { localDate } from '../domain/logic';
+import { modelVersionLabel } from '../domain/mastery';
 import ChartPanel from '../components/ChartPanel.vue';
 import AppIcon from '../components/AppIcon.vue';
 import MasteryPanel from '../components/MasteryPanel.vue';
@@ -122,6 +123,10 @@ function hours(minutes: number): string {
   return (minutes / 60).toFixed(1);
 }
 
+function minutesText(minutes: number): number {
+  return Math.round(minutes * 10) / 10;
+}
+
 function percent(value: number | null): string {
   return value === null || value === undefined ? '—' : `${Math.round(value * 100)}`;
 }
@@ -158,7 +163,7 @@ const trendOption = computed(() => {
         smooth: true,
         symbolSize: 5,
         areaStyle: { color: '#f4eeeb' },
-        data: curve.map((p) => p.studyMinutes),
+        data: curve.map((p) => minutesText(p.studyMinutes)),
       },
     ],
   };
@@ -509,7 +514,7 @@ onMounted(async () => {
           <template v-else-if="dashboard && dashboard.studyMinutes > 0">
             <ChartPanel
               :option="trendOption"
-              :summary="`近${days}天共学习${dashboard.studyMinutes}分钟，曲线按天展示有效学习时长。`"
+              :summary="`近${days}天共学习${minutesText(dashboard.studyMinutes)}分钟，曲线按天展示有效学习时长。`"
             />
           </template>
           <div v-else class="dash-empty">
@@ -605,7 +610,9 @@ onMounted(async () => {
           <ul v-if="weeklySuggestions.length" class="dash-steps">
             <li v-for="(item, index) in weeklySuggestions" :key="index">{{ item }}</li>
           </ul>
-          <p class="muted small space-top">报告由后台按周聚合生成；未到生成时间会返回 pending。</p>
+          <p class="muted small space-top">
+            报告由后台按周自动汇总；本周数据尚未生成时会显示“待生成”，生成后会自动更新。
+          </p>
         </section>
       </div></template
     >
@@ -670,7 +677,9 @@ onMounted(async () => {
           <p class="muted small">
             本页所有数字来自学习数据仪表盘接口，按中国标准时间聚合；没有样本的指标显示「—」，不做估算。
           </p>
-          <p class="muted small">算法版本：{{ dashboard?.algorithmVersion || '—' }}</p>
+          <p class="muted small">
+            统计口径：{{ modelVersionLabel(dashboard?.algorithmVersion) }}
+          </p>
         </section>
       </div></template
     ></WorkspacePanels

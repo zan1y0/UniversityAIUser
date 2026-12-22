@@ -14,7 +14,7 @@ assert {category['key'] for category in source['categories']} == allowed, 'ä¸“ä¸
 metadata = {'version': source['version'], 'categories': [
     {key: category[key] for key in ['key', 'label', 'keywords', 'codePrefixes']}
     for category in source['categories']
-]}
+], 'majorNameRules': source.get('majorNameRules', [])}
 content = json.dumps(metadata, ensure_ascii=False, indent=2) + '\n'
 destination = root / 'frontend/src/data/professional-categories.json'
 if args.check:

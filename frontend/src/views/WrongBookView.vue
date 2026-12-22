@@ -299,18 +299,31 @@ onMounted(() => {
             <h2>错题本复习</h2>
             <span class="muted small">{{ loading ? '加载中…' : `共 ${items.length} 条` }}</span>
           </div>
-          <div class="dash-toolbar">
-            <div class="seg">
-              <button
-                class="seg-btn"
-                :class="{ on: tab === 'pending' }"
-                @click="switchTab('pending')"
-              >
-                待复习
-              </button>
-              <button class="seg-btn" :class="{ on: tab === 'all' }" @click="switchTab('all')">
-                全部错题
-              </button>
+          <div class="dash-toolbar wrong-toolbar">
+            <div class="field wrong-scope">
+              <span>复习范围</span>
+              <div class="seg" role="tablist" aria-label="错题复习范围">
+                <button
+                  type="button"
+                  role="tab"
+                  class="seg-btn"
+                  :class="{ on: tab === 'pending' }"
+                  :aria-selected="tab === 'pending'"
+                  @click="switchTab('pending')"
+                >
+                  待复习
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="seg-btn"
+                  :class="{ on: tab === 'all' }"
+                  :aria-selected="tab === 'all'"
+                  @click="switchTab('all')"
+                >
+                  全部错题
+                </button>
+              </div>
             </div>
             <label class="field">
               <span>课程类型</span>
@@ -500,26 +513,72 @@ onMounted(() => {
   width: 100%;
   margin-top: 10px;
 }
+.wrong-toolbar {
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+.wrong-scope {
+  min-width: max-content;
+}
 .seg {
   display: inline-flex;
-  padding: 2px;
-  border: 1px solid #e5e7eb;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  height: 38px;
+  padding: 3px;
+  box-sizing: border-box;
+  border: 1px solid #f0e9e5;
   border-radius: 10px;
-  background: #f9fafb;
+  background: #fbfdfe;
 }
 .seg-btn {
-  padding: 6px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 14px;
   border: 0;
   border-radius: 8px;
   background: transparent;
+  font-family: inherit;
   font-size: 12.5px;
-  color: #5b5853;
+  color: #6b6259;
   cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.seg-btn:hover:not(.on) {
+  color: #625a4d;
+  background: #f8f3ef;
 }
 .seg-btn.on {
-  background: #fff;
-  color: #1f1d19;
-  box-shadow: 0 1px 2px rgb(32 29 25 / 8%);
+  background: #f4eeeb;
+  color: #625a4d;
+  font-weight: 600;
+  box-shadow:
+    inset 0 0 0 1px #e8d9d0,
+    0 1px 2px rgb(70 64 55 / 6%);
+}
+@media (max-width: 1180px) {
+  .wrong-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 860px) {
+  .wrong-toolbar {
+    grid-template-columns: 1fr;
+  }
+  .wrong-scope {
+    min-width: 0;
+  }
+  .seg {
+    width: 100%;
+  }
+  .seg-btn {
+    flex: 1;
+  }
 }
 .wrong-list {
   list-style: none;

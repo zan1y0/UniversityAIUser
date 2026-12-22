@@ -5396,9 +5396,66 @@ paths:
           type: string
           enum:
           - computer
+          - electronicInformation
           - education
-          - economicsManagement
-          - medicine
+          - educationMaster
+          - economics
+          - finance
+          - appliedStatistics
+          - taxation
+          - internationalBusiness
+          - insurance
+          - assetValuation
+          - managementJoint
+          - management
+          - statistics
+          - law
+          - politicalScience
+          - marxism
+          - sociology
+          - publicSecurity
+          - psychology
+          - sport
+          - internationalChinese
+          - chinese
+          - foreignLanguages
+          - journalism
+          - historyStudies
+          - archaeology
+          - arts
+          - philosophy
+          - mathematics
+          - physics
+          - chemistry
+          - geographyEarth
+          - lifeScience
+          - biomedicalEngineering
+          - mechanicsMechanical
+          - energyElectrical
+          - materialsChemical
+          - textileLight
+          - civilArchitecture
+          - transport
+          - surveying
+          - environment
+          - resources
+          - safety
+          - food
+          - aerospaceDefense
+          - agronomy
+          - animalVeterinary
+          - forestry
+          - agricultureMaster
+          - military
+          - clinicalMedicine
+          - basicMedicine
+          - tcm
+          - stomatology
+          - publicHealth
+          - pharmacy
+          - chinesePharmacy
+          - nursing
+          - medicalTechnology
           description: 固定枚举；区分大小写
         example: computer
       - name: programId
@@ -24845,9 +24902,66 @@ components:
           type: string
           enum:
           - computer
+          - electronicInformation
           - education
-          - economicsManagement
-          - medicine
+          - educationMaster
+          - economics
+          - finance
+          - appliedStatistics
+          - taxation
+          - internationalBusiness
+          - insurance
+          - assetValuation
+          - managementJoint
+          - management
+          - statistics
+          - law
+          - politicalScience
+          - marxism
+          - sociology
+          - publicSecurity
+          - psychology
+          - sport
+          - internationalChinese
+          - chinese
+          - foreignLanguages
+          - journalism
+          - historyStudies
+          - archaeology
+          - arts
+          - philosophy
+          - mathematics
+          - physics
+          - chemistry
+          - geographyEarth
+          - lifeScience
+          - biomedicalEngineering
+          - mechanicsMechanical
+          - energyElectrical
+          - materialsChemical
+          - textileLight
+          - civilArchitecture
+          - transport
+          - surveying
+          - environment
+          - resources
+          - safety
+          - food
+          - aerospaceDefense
+          - agronomy
+          - animalVeterinary
+          - forestry
+          - agricultureMaster
+          - military
+          - clinicalMedicine
+          - basicMedicine
+          - tcm
+          - stomatology
+          - publicHealth
+          - pharmacy
+          - chinesePharmacy
+          - nursing
+          - medicalTechnology
           description: 固定枚举；区分大小写
         curriculumVersion:
           type: string
@@ -25800,9 +25914,66 @@ components:
           type: string
           enum:
           - computer
+          - electronicInformation
           - education
-          - economicsManagement
-          - medicine
+          - educationMaster
+          - economics
+          - finance
+          - appliedStatistics
+          - taxation
+          - internationalBusiness
+          - insurance
+          - assetValuation
+          - managementJoint
+          - management
+          - statistics
+          - law
+          - politicalScience
+          - marxism
+          - sociology
+          - publicSecurity
+          - psychology
+          - sport
+          - internationalChinese
+          - chinese
+          - foreignLanguages
+          - journalism
+          - historyStudies
+          - archaeology
+          - arts
+          - philosophy
+          - mathematics
+          - physics
+          - chemistry
+          - geographyEarth
+          - lifeScience
+          - biomedicalEngineering
+          - mechanicsMechanical
+          - energyElectrical
+          - materialsChemical
+          - textileLight
+          - civilArchitecture
+          - transport
+          - surveying
+          - environment
+          - resources
+          - safety
+          - food
+          - aerospaceDefense
+          - agronomy
+          - animalVeterinary
+          - forestry
+          - agricultureMaster
+          - military
+          - clinicalMedicine
+          - basicMedicine
+          - tcm
+          - stomatology
+          - publicHealth
+          - pharmacy
+          - chinesePharmacy
+          - nursing
+          - medicalTechnology
           description: 固定枚举；区分大小写
         programId:
           type: string
@@ -26279,6 +26450,7 @@ components:
           - daily
           - weekly
           - special
+          - professional
           description: 固定枚举；区分大小写
         subjectId:
           type: string
@@ -31140,6 +31312,7 @@ components:
           - daily
           - weekly
           - special
+          - professional
           description: 固定枚举；区分大小写
         subjectId:
           type: string
@@ -36356,7 +36529,7 @@ components:
         sizeBytes:
           type: integer
           minimum: 1
-          maximum: 314572800
+          maximum: 2097152
       required:
       - id
       - fileName
@@ -37890,6 +38063,66 @@ components:
       - questionCount
       - answeredCount
       additionalProperties: false
+    PlanSubject:
+      type: object
+      properties:
+        subjectId:
+          type: string
+          format: uuid
+          description: 学科标识
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 学科展示名称
+        weight:
+          type: number
+          minimum: 0.1
+          maximum: 10
+          description: 学习时间权重
+      required:
+      - subjectId
+      - name
+      - weight
+      additionalProperties: false
+    SubjectWeight:
+      type: object
+      properties:
+        subjectId:
+          type: string
+          format: uuid
+          description: 学科标识
+        weight:
+          type: number
+          minimum: 0.1
+          maximum: 10
+          description: 学习时间权重，1 为标准，越大分到的每日时长越多
+      required:
+      - subjectId
+      - weight
+      additionalProperties: false
+    Response913:
+      type: object
+      properties:
+        code:
+          const: OK
+          type: string
+        message:
+          type: string
+          minLength: 1
+          maxLength: 200
+        traceId:
+          type: string
+          minLength: 1
+          maxLength: 64
+        data:
+          $ref: '#/components/schemas/SystemLogsResult'
+      required:
+      - code
+      - message
+      - traceId
+      - data
+      additionalProperties: false
     SystemLogEntry:
       type: object
       properties:
@@ -37973,64 +38206,4 @@ components:
       - items
       - truncated
       - message
-      additionalProperties: false
-    Response913:
-      type: object
-      properties:
-        code:
-          const: OK
-          type: string
-        message:
-          type: string
-          minLength: 1
-          maxLength: 200
-        traceId:
-          type: string
-          minLength: 1
-          maxLength: 64
-        data:
-          $ref: '#/components/schemas/SystemLogsResult'
-      required:
-      - code
-      - message
-      - traceId
-      - data
-      additionalProperties: false
-    SubjectWeight:
-      type: object
-      properties:
-        subjectId:
-          type: string
-          format: uuid
-          description: 学科标识
-        weight:
-          type: number
-          minimum: 0.1
-          maximum: 10
-          description: 学习时间权重，1 为标准，越大分到的每日时长越多
-      required:
-      - subjectId
-      - weight
-      additionalProperties: false
-    PlanSubject:
-      type: object
-      properties:
-        subjectId:
-          type: string
-          format: uuid
-          description: 学科标识
-        name:
-          type: string
-          minLength: 1
-          maxLength: 100
-          description: 学科展示名称
-        weight:
-          type: number
-          minimum: 0.1
-          maximum: 10
-          description: 学习时间权重
-      required:
-      - subjectId
-      - name
-      - weight
       additionalProperties: false

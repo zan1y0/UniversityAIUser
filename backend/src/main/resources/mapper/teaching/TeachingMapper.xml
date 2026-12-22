@@ -63,7 +63,7 @@
   </select>
   <!-- 查询语句 students：对应 TeachingMapper.students 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="students" resultMap="com.kaoyan.ai.mapper.auth.UserAccountMapper.account">
-    SELECT u.* FROM app_users u
+    SELECT u.id, COALESCE(u.email, u.login_name) AS login_name, u.display_name, u.password_hash FROM app_users u
     JOIN sys_user_roles r ON u.id=r.user_id AND r.role_code='STUDENT'
     WHERE EXISTS (
       SELECT 1 FROM teacher_students ts WHERE ts.teacher_id=#{teacher} AND ts.student_id=u.id AND ts.status='active'
@@ -131,7 +131,7 @@
   </select>
   <!-- 查询语句 classStudents：对应 TeachingMapper.classStudents 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="classStudents" resultMap="com.kaoyan.ai.mapper.auth.UserAccountMapper.account">
-    SELECT u.* FROM teaching_class_members m JOIN app_users u ON u.id=m.student_id
+    SELECT u.id, COALESCE(u.email, u.login_name) AS login_name, u.display_name, u.password_hash FROM teaching_class_members m JOIN app_users u ON u.id=m.student_id
     JOIN sys_user_roles r ON r.user_id=m.student_id AND r.role_code='STUDENT'
     WHERE m.class_id=#{id} ORDER BY u.display_name,u.id
   </select>

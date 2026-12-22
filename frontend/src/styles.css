@@ -5179,6 +5179,8 @@ html.deck-mode {
   --primary: #a57051;
   --primary-dark: #8a5540;
   --primary-soft: #f4ece7;
+  --c-surface-soft: var(--warm-surface-2);
+  --surface: var(--warm-surface-2);
 }
 body { background: var(--warm-bg); }
 .app-shell:is(.mode-demo, .mode-live) {

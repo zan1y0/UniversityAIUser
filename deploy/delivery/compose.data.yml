@@ -1,0 +1,57 @@
+name: university-ai-data-delivery
+
+# Optional overlay for the private full-business-data edition.
+services:
+  mysql:
+    command: ["--skip-log-bin", "--performance-schema=OFF", "--innodb-buffer-pool-size=256M", "--max-connections=40"]
+    volumes:
+      - ./data/mysql.sql.gz:/docker-entrypoint-initdb.d/01-business-snapshot.sql.gz:ro
+    healthcheck:
+      start_period: 300s
+      retries: 180
+
+  files-restore:
+    image: university-ai-delivery/backend:delivery-1.2.0
+    user: "0:0"
+    restart: "no"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        marker=/app/private-files/.delivery-data-imported
+        if [ ! -f "$$marker" ]; then
+          tar -xzf /snapshot/private-files.tar.gz -C /app/private-files
+          chown -R 10001:10001 /app/private-files
+          touch "$$marker"
+          chown 10001:10001 "$$marker"
+        fi
+    volumes:
+      - private-files:/app/private-files
+      - ./data/private-files.tar.gz:/snapshot/private-files.tar.gz:ro
+
+  elasticsearch:
+    environment:
+      ES_JAVA_OPTS: "-Xms768m -Xmx768m"
+
+  backend-a:
+    environment:
+      APP_SEED_LOCAL: "false"
+      APP_SEED_LEARNING_RECOMMENDATION: "false"
+      APP_SEED_DELIVERY_DEMO: "false"
+      BOOTSTRAP_ADMIN_EMAIL: ""
+      BOOTSTRAP_ADMIN_PASSWORD: ""
+      # A full catalog is queried and indexed in pages; never warm all 200k programs into RAM.
+      APP_REDIS_WARMUP_TABLES: "subjects,books,knowledge_trees,questions,papers,notices,milestones"
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx1024m -XX:+ExitOnOutOfMemoryError"
+    depends_on:
+      files-restore: {condition: service_completed_successfully}
+    healthcheck:
+      start_period: 600s
+      retries: 450
+
+  backend-b:
+    environment:
+      APP_REDIS_WARMUP_TABLES: "subjects,books,knowledge_trees,questions,papers,notices,milestones"
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx768m -XX:+ExitOnOutOfMemoryError"
+    healthcheck:
+      start_period: 300s
+      retries: 450

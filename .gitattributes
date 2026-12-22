@@ -4,3 +4,5 @@
 
 # 前端文本统一 LF，图片等二进制自动识别。
 frontend/** text=auto eol=lf
+
+/scripts/ensure-learning-job.sh text eol=lf

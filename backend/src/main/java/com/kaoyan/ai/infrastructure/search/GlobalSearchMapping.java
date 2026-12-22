@@ -3,7 +3,7 @@ package com.kaoyan.ai.infrastructure.search;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kaoyan.ai.common.util.Jsons;
 import java.util.List;
-
+//配置分词器
 public final class GlobalSearchMapping {
   private GlobalSearchMapping() {}
   public static ObjectNode build() {
