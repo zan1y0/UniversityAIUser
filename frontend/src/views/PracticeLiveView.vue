@@ -9,6 +9,7 @@ import { ApiError } from '../api/client';
 import { track, usePageDwell } from '../composables/useBehaviorTracker';
 import { useCatalogStore } from '../stores/catalog';
 import { PUBLIC_SUBJECTS, resolveSubjectTree } from '../domain/live-subjects';
+import { modelVersionLabel } from '../domain/mastery';
 import type {
   Answer,
   MasteryEstimate,
@@ -94,11 +95,7 @@ const feedbackDelta = computed<number | null>(() => {
 
 /** 把后端掌握度算法版本转换成用户可读的中文依据。 */
 function masteryVersionLabel(version?: string): string {
-  if (!version) return '智能掌握度估算';
-  if (version.startsWith('empirical-correct-rate')) return '依据：历史正确率';
-  if (version.startsWith('dkt') || version.startsWith('gkt') || version.startsWith('kt-'))
-    return '依据：知识点掌握模型';
-  return '依据：智能学情分析';
+  return `依据：${modelVersionLabel(version)}`;
 }
 
 /** 把接口条目压成反馈卡需要的字段；掌握度为 null 的条目视为无证据。 */

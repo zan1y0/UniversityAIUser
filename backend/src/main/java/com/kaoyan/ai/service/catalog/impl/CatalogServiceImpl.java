@@ -420,7 +420,8 @@ public class CatalogServiceImpl implements CatalogService {
                             x.path("paper").path("subject").asText().equals(c.q("subject"))
                                 && (x.path("paper").path("examType").asText().equals(c.q("examType"))
                                     || (c.q("examType").equals("自编模拟卷")
-                                        && x.path("paper").path("title").asText().startsWith("本地联调练习卷"))))
+                                        && (x.path("paper").path("title").asText().contains("模拟卷")
+                                            || x.path("paper").path("title").asText().contains("练习卷")))))
                     .map(x -> (ObjectNode) x.path("paper"))
                     .filter(x -> !q.has("year") || x.path("year").asInt() == q.path("year").asInt())
                     .toList(),

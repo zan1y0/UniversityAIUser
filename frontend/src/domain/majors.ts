@@ -5,7 +5,7 @@ import categories from '../data/professional-categories.json';
 
 export interface MajorOption {
   key: string;
-  api: 'computer' | 'education' | 'economicsManagement' | 'medicine';
+  api: 'computer' | 'education' | 'economicsManagement' | 'medicine' | 'engineering';
   label: string;
 }
 

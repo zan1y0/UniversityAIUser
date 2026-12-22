@@ -67,7 +67,7 @@ const jobStatusText: Record<string, string> = {
 };
 
 async function waitJob(jobId: string, onProgress?: (text: string) => void): Promise<unknown> {
-  for (let i = 0; i < 60; i += 1) {
+  for (let i = 0; i < 180; i += 1) {
     const job = await execute('op009', { path: { id: jobId } });
     const text = `计划生成${jobStatusText[job.status] || job.status} · ${job.progress}%`;
     jobText.value = text;
@@ -75,7 +75,7 @@ async function waitJob(jobId: string, onProgress?: (text: string) => void): Prom
     if (job.status === 'completed') return job.result;
     if (['failed', 'failed_retryable', 'cancelled'].includes(job.status))
       throw new Error(job.error?.message || '计划生成失败');
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await new Promise((resolve) => setTimeout(resolve, 1500));
   }
   return null;
 }

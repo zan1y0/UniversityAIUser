@@ -15,8 +15,8 @@ afterEach(() => {
   clearCsrf();
 });
 describe('正式接口契约边界', () => {
-  it('覆盖191个接口与11个业务模块，包含全局搜索、推荐、题目偏好、行为采集、教学附件、分片上传及传输加密握手', () => {
-    expect(Object.keys(operations)).toHaveLength(191);
+  it('覆盖192个接口与11个业务模块，包含全局搜索、推荐、题目偏好、行为采集、教学附件、分片上传及传输加密握手', () => {
+    expect(Object.keys(operations)).toHaveLength(192);
     expect(operations.securityHandshake?.path).toBe('/api/v1/security/handshake');
     expect(operations.securityHandshake?.method).toBe('GET');
     expect(schemas.SecurityHandshake).toBeTruthy();

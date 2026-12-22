@@ -7,6 +7,7 @@ import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import { track, trackExposure } from '../composables/useBehaviorTracker';
 import type { KnowledgeRecommendations, PracticeSession } from '../api/generated';
+import { modelVersionLabel } from '../domain/mastery';
 
 type Item = {
   knowledgeId: string;
@@ -47,7 +48,7 @@ const sourceText: Record<string, string> = {
   blend: '模型混合',
   bandit: 'UCB 探索',
   greedy: '掌握度排序',
-  rule: '规则兜底',
+  rule: '规则估算',
 };
 let exposedFor = '';
 
@@ -156,12 +157,10 @@ watch(
   () => void load(),
 );
 onMounted(() => void load());
-// 把后端算法版本编码转成面向用户的中文说明，避免界面直接露出 empirical-correct-rate-v1 这类调试标识。
+// 把后端算法版本编码转成面向用户的中文说明，避免界面直接露出调试标识。
 function algorithmLabel(version?: string): string {
   if (!version) return '智能推荐';
-  if (version.startsWith('empirical-correct-rate')) return '依据：历史正确率';
-  if (version.startsWith('dkt') || version.startsWith('gkt') || version.startsWith('kt-')) return '依据：知识点掌握模型';
-  return '依据：智能学情分析';
+  return `依据：${modelVersionLabel(version)}`;
 }
 </script>
 

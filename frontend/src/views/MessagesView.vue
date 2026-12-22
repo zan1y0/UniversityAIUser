@@ -240,7 +240,7 @@ async function action(work: () => Promise<unknown>, success = '') {
   }
 }
 function copyId() {
-  void action(() => navigator.clipboard.writeText(app.user?.id || ''), '用户 ID 已复制');
+  void action(() => navigator.clipboard.writeText(app.user?.id || ''), '账号编号已复制');
 }
 function readAll() {
   void action(() => messagesApi.readAllNotices(), '通知已全部标为已读');
@@ -514,7 +514,7 @@ onUnmounted(() => {
         </template>
       </div>
       <footer class="list-footer">
-        我的 ID <button title="点击复制用户 ID" @click="copyId()">{{ app.user?.id }}</button>
+        我的账号编号 <button title="点击复制账号编号" @click="copyId()">点击复制</button>
       </footer>
     </aside>
 

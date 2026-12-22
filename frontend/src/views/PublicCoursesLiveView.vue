@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { execute } from '../api/contract';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { execute, waitJob } from '../api/contract';
 import { ApiError } from '../api/client';
 import type { KnowledgeNode } from '../api/generated';
 import type { Subject as DomainSubject } from '../domain/types';
@@ -47,6 +47,18 @@ const subject = ref<ApiSubject>('math');
 const examTypes: Record<ApiSubject, string> = { math: 'math1', english: 'english', politics: 'politics' };
 const year = ref(2027);
 const examType = computed(() => subject.value === 'politics' && year.value === 2026 ? '公共课' : examTypes[subject.value]);
+const examTypeLabel = computed(() => {
+  const value = examType.value;
+  if (value === 'math1') return '数学一';
+  if (value === 'english') return '英语';
+  if (value === 'politics') return '政治';
+  return value;
+});
+function explanationVersionLabel(version?: string): string {
+  if (!version) return '智能讲解';
+  if (version.startsWith('local-fixed')) return '本地预置讲解';
+  return 'AI 生成讲解';
+}
 const years = computed(() => subject.value === 'politics' ? [2027, 2026] : [2027]);
 const nodes = ref<KnowledgeNode[]>([]);
 const points = ref<ExamPointItem[]>([]);
@@ -60,6 +72,7 @@ const notice = ref('');
 // 未配置大模型时，讲解改用本地固定内容；命中一次后后续不再重复请求后端。
 const fixedOnly = ref(false);
 const FIXED_NOTICE = '当前显示本地固定讲解，未调用 AI 模型；接入模型后会自动改为生成讲解。';
+let explainController: AbortController | undefined;
 
 const roots = computed(() => nodes.value.filter((n) => n.depth === 0));
 const activeNode = computed(() => nodes.value.find((n) => n.id === activeId.value) ?? null);
@@ -174,32 +187,30 @@ async function explain() {
   busy.value = true;
   errorText.value = '';
   notice.value = '正在生成分层讲解…';
+  explainController?.abort();
+  const controller = new AbortController();
+  explainController = controller;
   try {
     const accepted = await execute(
       'op026',
       { body: { knowledgeId: node.id, level: level.value, version: 1 } },
       { key: uid() },
     );
-    for (let i = 0; i < 20; i += 1) {
-      const job = await execute('op009', { path: { id: accepted.jobId } });
-      if (job.status === 'completed') {
-        const result = job.result as unknown as Explanation | null;
-        if (result && result.kind === 'explanation') {
-          explanation.value = result;
-          notice.value = '';
-          // 讲解生成时服务端会一起生成这个知识点的考点速记，重新拉取右侧列表。
-          await loadPoints();
-        } else {
-          notice.value = '讲解已生成，但返回内容为空';
-        }
-        return;
-      }
-      if (['failed', 'failed_retryable', 'cancelled'].includes(job.status))
-        throw new Error(job.error?.message || '讲解生成失败');
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+    const job = await waitJob(accepted.jobId, controller.signal, (current) => {
+      const status = current.status === 'running' ? '生成中' : '排队中';
+      notice.value = `讲解${status} · ${current.progress}%`;
+    });
+    const result = job as unknown as Explanation | null;
+    if (result && result.kind === 'explanation') {
+      explanation.value = result;
+      notice.value = '';
+      // 讲解生成时服务端会一起生成这个知识点的考点速记，重新拉取右侧列表。
+      await loadPoints();
+    } else {
+      notice.value = '讲解已生成，但返回内容为空';
     }
-    notice.value = '讲解仍在生成，稍后重试';
   } catch (error) {
+    if (controller.signal.aborted) return;
     if (modelMissing(error)) {
       fixedOnly.value = true;
       explanation.value = fixed(node);
@@ -210,7 +221,10 @@ async function explain() {
       notice.value = '';
     }
   } finally {
-    busy.value = false;
+    if (explainController === controller) {
+      explainController = undefined;
+      busy.value = false;
+    }
   }
 }
 
@@ -237,6 +251,7 @@ function readAloud() {
 }
 
 onMounted(load);
+onBeforeUnmount(() => explainController?.abort());
 </script>
 
 <template>
@@ -252,7 +267,7 @@ onMounted(load);
           <select v-model.number="year" class="subject-select" aria-label="招生年份" @change="load">
             <option v-for="y in years" :key="y" :value="y">{{ y }}</option>
           </select>
-          <span class="mini-input" aria-label="大纲版本">{{ examType }}</span>
+          <span class="mini-input" aria-label="大纲版本">{{ examTypeLabel }}</span>
           <button class="text-btn" :disabled="busy" @click="load">刷新</button>
         </div>
       </div>
@@ -361,7 +376,7 @@ onMounted(load);
       <p class="reader-meta">
         <span v-if="tagOf(activeNode)" class="tag">{{ tagOf(activeNode) }}</span>
         <span>{{ subjects.find((s) => s.value === subject)?.label }}</span>
-        <span>{{ examType }} {{ year }}</span>
+        <span>{{ examTypeLabel }} {{ year }}</span>
         <span>{{ pointCount(activeNode.id) }} 条考点</span>
         <span v-if="notice" class="reader-notice">{{ notice }}</span>
       </p>
@@ -378,7 +393,7 @@ onMounted(load);
             <p v-if="explanation.hints.length" class="explain-hint">
               提示：{{ explanation.hints.join('；') }}
             </p>
-            <p class="explain-meta">{{ explanation.method }} · {{ explanation.modelVersion }}</p>
+            <p class="explain-meta">{{ explanation.method }} · {{ explanationVersionLabel(explanation.modelVersion) }}</p>
             <p v-if="explanation.modelVersion === FIXED_MODEL_VERSION" class="explain-hint">
               这份讲解是本地预置的学习思路，没有调用 AI 模型，也不是针对你个人生成的；接入模型后会自动切换为生成讲解。
             </p>

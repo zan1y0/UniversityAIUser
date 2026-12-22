@@ -141,6 +141,9 @@ app:
       interval-ms: ${APP_ANALYTICS_FEATURE_INTERVAL_MS:60000}
       initial-delay-ms: ${APP_ANALYTICS_FEATURE_INITIAL_DELAY_MS:30000}
   # 系统固定定时任务：每日学习统计（Quartz CronTrigger 按配置 Cron 统计前一天）。
+  scheduling:
+    # 定时任务线程池大小；避免 Kafka 补发等阻塞任务占用唯一调度线程。
+    pool-size: ${APP_SCHEDULING_POOL_SIZE:8}
   task:
     learning-statistics:
       enabled: ${APP_TASK_LEARNING_STATISTICS_ENABLED:true}

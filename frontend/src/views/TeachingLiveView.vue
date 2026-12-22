@@ -713,7 +713,7 @@ onMounted(async () => {
         <section class="card">
           <div class="card-heading">
             <h2>我的指导老师</h2>
-            <span class="muted small">已授权 {{ connectedTeachers }} 位</span>
+            <span class="muted small">已授权 {{ connectedTeachers }} 位 · 共 {{ teachers.length }} 位老师</span>
           </div>
           <p class="muted small">
             授权后老师可查看你的学习时长、练习正确率、计划完成情况和模考成绩摘要，并为你布置任务；私人对话和附件不会共享。

@@ -87,11 +87,14 @@ const active = computed<Question | null>(
 const subjectLabel = computed(
   () => subjects.find((s) => s.value === subject.value)?.label ?? subject.value,
 );
+function paperSubjectLabel(value: string): string {
+  return subjects.find((s) => s.value === value)?.label ?? value;
+}
 const emptyHint = computed(() => {
-  if (examType.value !== PAPER_TYPES[0])
-    return `题库当前只有「${PAPER_TYPES[0]}」，把试卷类型切回「${PAPER_TYPES[0]}」即可查到试卷。`;
   if (yearText.value) return `年份 ${yearText.value} 没有试卷，清空年份后再试。`;
-  return '该科目暂无试卷，换一个科目再试。';
+  if (examType.value === PAPER_TYPES[0])
+    return '当前科目暂无模拟卷，换一个科目或切换试卷类型再试。';
+  return '当前筛选条件下暂无试卷，换一个科目或切换试卷类型再试。';
 });
 
 function uid(): string {
@@ -397,7 +400,7 @@ onBeforeUnmount(() => {
                 <div class="dash-row-main">
                   <div class="dash-row-title">{{ item.title }}</div>
                   <div class="dash-row-meta">
-                    {{ item.subject }} · {{ item.examType }} · 已答 {{ item.answeredCount }}/{{
+                    {{ paperSubjectLabel(item.subject) }} · {{ item.examType }} · 已答 {{ item.answeredCount }}/{{
                       item.questionCount
                     }}
                     题 · 剩余 {{ resumeClockText(item) }}
@@ -445,7 +448,7 @@ onBeforeUnmount(() => {
                 <div class="dash-row-main">
                   <div class="dash-row-title">{{ paper.title }}</div>
                   <div class="dash-row-meta">
-                    {{ paper.subject }} · {{ paper.examType }} · {{ paper.year }} ·
+                    {{ paperSubjectLabel(paper.subject) }} · {{ paper.examType }} · {{ paper.year }} ·
                     {{ paper.questionCount }} 题 · {{ paper.durationMinutes }} 分钟 · 满分
                     {{ paper.maxScore }}
                   </div>

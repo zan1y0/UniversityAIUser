@@ -187,6 +187,7 @@ public final class SchoolRecommendations {
     }
 
     List<Ranked> results = new ArrayList<>();
+    Set<String> seenPrograms = new HashSet<>();
     for (Program program : programs) {
       if (program.year() != year || (!regions.isEmpty() && !regions.contains(program.key().region()))) continue;
       if (SPECIAL_EXAM_MODES.contains(program.key().examMode())) continue;
@@ -196,6 +197,11 @@ public final class SchoolRecommendations {
           && !normalize(input.path("studyMode").asText()).equals(program.key().studyMode())) continue;
       if (!matchesMath(program.subjects(), input.path("mathExam").asText("any"))) continue;
       if (scale(program) != null && scale(program) != input.path("scoreScale").asInt(500)) continue;
+      String displayKey =
+          normalize(program.data().path("schoolName").asText())
+              + "|"
+              + normalize(program.data().path("programName").asText());
+      if (!seenPrograms.add(displayKey)) continue;
       ObjectNode result = describe(input, program, history.getOrDefault(program.key(), List.of()), majorMatch);
       int preference = switch (result.path("tier").asText()) {
         case "pending" -> 2;

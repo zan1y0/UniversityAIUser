@@ -99,4 +99,33 @@ export const professionalCatalog: Record<string, { books: string[]; units: Cours
       },
     ],
   },
+  工学: {
+    books: ['机械原理（参考方向）', '机械设计（参考方向）', '材料力学（参考方向）'],
+    units: [
+      {
+        id: 'eng-principles',
+        title: '机械原理 · 机构与传动',
+        tag: '重点章节',
+        duration: 40,
+        content: '从机构自由度、连杆机构、凸轮机构到齿轮机构，掌握运动分析与常用机构设计方法。',
+        points: ['机构自由度', '平面连杆机构', '齿轮与凸轮机构'],
+      },
+      {
+        id: 'eng-design',
+        title: '机械设计 · 连接与轴系',
+        tag: '高频考点',
+        duration: 40,
+        content: '围绕连接、传动和轴系零件建立设计思路，结合强度、刚度和寿命条件完成选型与校核。',
+        points: ['螺纹连接', '齿轮与带传动', '轴与滚动轴承'],
+      },
+      {
+        id: 'eng-mechanics',
+        title: '材料力学 · 强度与稳定',
+        tag: '真题思路',
+        duration: 35,
+        content: '掌握拉压、扭转、弯曲的内力与应力分析，能够完成强度、刚度及压杆稳定校核。',
+        points: ['弯曲应力', '组合变形', '压杆稳定'],
+      },
+    ],
+  },
 };

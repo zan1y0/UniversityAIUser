@@ -79,6 +79,19 @@ export function masteryDegradedLabel(source: string): string | null {
   return null;
 }
 
+/** 将后端算法/模型版本编码转成面向用户的中文依据，避免把调试标识直接显示在页面上。 */
+export function modelVersionLabel(version?: string | null): string {
+  const value = (version ?? '').trim();
+  if (!value) return '暂无估算依据';
+  if (value.includes('interval-union') || value.includes('self-report'))
+    return '学习记录按时间段去重汇总';
+  if (value.includes('empirical-correct-rate')) return '历史作答正确率';
+  if (value.startsWith('dkt') || value.startsWith('gkt') || value.startsWith('kt-'))
+    return '知识点掌握模型';
+  if (value.startsWith('local-fixed')) return '本地固定讲解';
+  return '智能学情分析';
+}
+
 /**
  * ID 兜底展示：库里 UUID 同前缀（40000000…/53000000…），取前 8 位会全一样，
  * 所以短 ID 原样显示，长 ID 只保留末 6 位。

@@ -267,6 +267,7 @@ export const enumLabels: Record<string, string> = {
   education: '教育学',
   economicsManagement: '经管',
   medicine: '医学',
+  engineering: '工学',
   highFrequency: '高频考点',
   errorProne: '易错考点',
   memorize: '必背清单',

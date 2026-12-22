@@ -7780,7 +7780,8 @@
                 "computer",
                 "education",
                 "economicsManagement",
-                "medicine"
+                "medicine",
+                "engineering"
               ],
               "description": "固定枚举；区分大小写"
             },
@@ -35614,6 +35615,88 @@
           }
         }
       }
+    },
+    "/api/v1/admin/system-logs": {
+      "get": {
+        "operationId": "op149",
+        "summary": "查看系统运行日志",
+        "description": "查看系统运行日志尾部，支持按来源、级别和关键字筛选。",
+        "tags": [
+          "ADMIN"
+        ],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "all"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "ALL"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": ""
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "系统运行日志",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response136"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error401"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error403"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -36566,7 +36649,8 @@
               "computer",
               "education",
               "economicsManagement",
-              "medicine"
+              "medicine",
+              "engineering"
             ],
             "description": "固定枚举；区分大小写"
           },
@@ -37872,7 +37956,8 @@
               "computer",
               "education",
               "economicsManagement",
-              "medicine"
+              "medicine",
+              "engineering"
             ],
             "description": "固定枚举；区分大小写"
           },

@@ -75,8 +75,16 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** 将多条建议规整为一句中文列举，避免出现「？；」这类标点拼接。 */
+function suggestionText(list: string[]): string {
+  const items = (list || [])
+    .map((item) => item.trim().replace(/[。；;，,？?！!]+$/u, ''))
+    .filter(Boolean);
+  return items.length ? `${items.join('；')}。` : '';
+}
+
 /** 等待后台生成任务完成；模型生成通常需要十几到几十秒，期间持续刷新等待提示，避免过早判定失败。 */
-async function waitForJob(jobId: string, title: string, detail: string, timeoutMs = 150000) {
+async function waitForJob(jobId: string, title: string, detail: string, timeoutMs = 300000) {
   const started = Date.now();
   for (;;) {
     const job = await execute('op009', { path: { id: jobId } });
@@ -346,7 +354,7 @@ async function finish() {
       '正在汇总各轮回答并生成维度评分与建议，通常需要 20–40 秒，请勿关闭页面',
     );
     updateProgress('正在整理面试总结', '评分已生成，正在读取最终报告…');
-    for (let i = 0; i < 30; i += 1) {
+    for (let i = 0; i < 60; i += 1) {
       const current = await execute('op068', { path: { id: interviewId } });
       report.value = current;
       if (['completed', 'failed', 'failed_retryable'].includes(current.status)) break;
@@ -490,7 +498,7 @@ async function finish() {
               <div v-for="turn in turns" :key="turn.id" class="dash-row">
                 <div class="dash-row-main">
                   <div class="dash-row-title">{{ turn.transcript.slice(0, 40) }}</div>
-                  <div class="dash-row-meta">{{ turn.suggestions.join('；') }}</div>
+                  <div class="dash-row-meta">{{ suggestionText(turn.suggestions) }}</div>
                 </div>
               </div>
             </div>

@@ -11,6 +11,7 @@ import {
   masterySourceLabel,
   masteryText,
   masteryTone,
+  modelVersionLabel,
 } from '../domain/mastery';
 
 const props = defineProps<{
@@ -80,7 +81,7 @@ function width(item: MasteryEstimate): string {
         </div>
         <div class="mp-meta">
           <span class="mp-badge">{{ masterySourceLabel(item.source) }}</span>
-          <span v-if="masteryDegradedLabel(item.source)" class="mp-badge mp-badge-warn">
+          <span v-if="item.source !== 'rule' && masteryDegradedLabel(item.source)" class="mp-badge mp-badge-warn">
             {{ masteryDegradedLabel(item.source) }}
           </span>
           <span v-if="masteryBandText(item)" class="mp-note">{{ masteryBandText(item) }}</span>
@@ -92,7 +93,9 @@ function width(item: MasteryEstimate): string {
       </li>
     </ul>
 
-    <p v-if="algorithmVersion" class="muted small mp-foot">算法版本：{{ algorithmVersion }}</p>
+    <p v-if="algorithmVersion" class="muted small mp-foot">
+      估算依据：{{ modelVersionLabel(algorithmVersion) }}
+    </p>
   </section>
 </template>
 

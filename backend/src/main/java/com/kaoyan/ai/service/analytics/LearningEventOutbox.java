@@ -34,6 +34,7 @@ public class LearningEventOutbox {
   private final ObjectProvider<KafkaTemplate<String, String>> templateProvider;
   private final String topic;
   private final boolean enabled;
+  private volatile long pauseUntil;
 
   public LearningEventOutbox(
       JdbcTemplate jdbc,
@@ -69,6 +70,7 @@ public class LearningEventOutbox {
   @Scheduled(fixedDelayString = "${app.learning.kafka.relay-interval-ms:2000}")
   public void relay() { // 后台补发：每次取 50 条，失败指数退避，最长 60 秒。
     if (!enabled) return;
+    if (System.currentTimeMillis() < pauseUntil) return;
     KafkaTemplate<String, String> template = templateProvider.getIfAvailable();
     if (template == null) return;
     List<Map<String, Object>> rows =
@@ -76,6 +78,7 @@ public class LearningEventOutbox {
             "SELECT id, owner_id, payload, attempts FROM learning_outbox "
                 + "WHERE status = 'PENDING' AND next_attempt_at <= ? ORDER BY created_at LIMIT 50",
             Timestamp.from(Instant.now()));
+    if (rows.isEmpty()) return;
     for (Map<String, Object> row : rows) {
       String id = String.valueOf(row.get("id"));
       String owner = String.valueOf(row.get("owner_id"));
@@ -83,6 +86,7 @@ public class LearningEventOutbox {
       int attempts = ((Number) row.get("attempts")).intValue();
       try {
         template.send(topic, owner, payload).get(8, java.util.concurrent.TimeUnit.SECONDS);
+        pauseUntil = 0L;
         jdbc.update(
             "UPDATE learning_outbox SET status = 'SENT', sent_at = ?, attempts = attempts + 1, last_error = NULL WHERE id = ?",
             Timestamp.from(Instant.now()),
@@ -95,7 +99,10 @@ public class LearningEventOutbox {
             Timestamp.from(Instant.now().plusSeconds(delay)),
             truncate(e.getMessage()),
             id);
-        log.debug("Kafka 暂不可用，学习事件 {} 稍后重试：{}", id, e.getMessage());
+        // Kafka 集群不可用时，一轮投递失败即可说明 broker 不可达；暂停补发，避免每轮都等待超时。
+        pauseUntil = System.currentTimeMillis() + 15_000L;
+        log.warn("Kafka 暂不可用，学习事件补发暂停 15 秒：{}", e.getMessage());
+        break;
       }
     }
   }

@@ -60,7 +60,7 @@ const list = computed(() => props.items || []);
             <span class="rl-reason">{{ recommendationReason(item) }}</span>
             <span class="rl-meta">
               <span class="rl-badge">{{ masterySourceLabel(item.source) }}</span>
-              <span v-if="masteryDegradedLabel(item.source)" class="rl-badge rl-badge-warn">
+              <span v-if="item.source !== 'rule' && masteryDegradedLabel(item.source)" class="rl-badge rl-badge-warn">
                 {{ masteryDegradedLabel(item.source) }}
               </span>
               <span v-if="recommendationConfidence(item)" class="rl-note">
