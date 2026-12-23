@@ -72,6 +72,8 @@ public class EventServiceImpl implements EventService {
     }
   }
 
+  private static final int MAX_CLIENTS_PER_USER = 5;
+
   private final List<Client> clients = new CopyOnWriteArrayList<>();
 
   /**
@@ -173,6 +175,24 @@ public class EventServiceImpl implements EventService {
   }
 
   /**
+   * 清理同一用户已失效的 SSE 连接，避免页面刷新或网络抖动后的旧连接占用并发名额。
+   *
+   * @param user 当前用户 ID
+   */
+  private void pruneStaleClients(String user) { // 通过写入探测注释，立即回收已断开但尚未触发完成回调的连接。
+    for (Client c : clients) {
+      if (!c.user.equals(user)) continue;
+      try {
+        synchronized (c) {
+          c.emitter.send(SseEmitter.event().comment("probe"));
+        }
+      } catch (Exception e) {
+        clients.remove(c);
+      }
+    }
+  }
+
+  /**
    * 校验身份并建立 SSE 订阅，读取客户端 Last-Event-ID 游标以支持断线后的事件补发。
    * <p>业务拒绝：RATE_LIMITED：事件连接过多；INVALID_REQUEST：Last-Event-ID 不合法。</p>
    *
@@ -181,7 +201,8 @@ public class EventServiceImpl implements EventService {
    */
   public SseEmitter subscribe(HttpServletRequest r) { // 校验身份并建立 SSE 订阅，读取客户端 Last-Event-ID 游标以支持断线后的事件补发。
     String user = sessions.user(r);
-    if (clients.stream().filter(x -> x.user.equals(user)).count() >= 5)
+    pruneStaleClients(user);
+    if (clients.stream().filter(x -> x.user.equals(user)).count() >= MAX_CLIENTS_PER_USER)
       throw new ApiException(429, "RATE_LIMITED", "事件连接过多");
     long cursor = 0;
     String raw = r.getHeader("Last-Event-ID");
@@ -237,44 +258,47 @@ public class EventServiceImpl implements EventService {
    * @param c 领域请求上下文，包含用户及请求参数
    */
   private void push(Client c) { // 向单个订阅按游标发送持久化事件，并处理断线、失效身份和发送异常。
-    try {
-      var rows = outbox.after(c.user, c.cursor);
-      boolean heartbeat = System.currentTimeMillis() - c.ping > 15000;
-      if (rows.isEmpty() && !heartbeat) return;
-      java.util.List<String> granted;
-      if (c.token != null) {
-        var identity = jwt.verify(c.token);
-        granted = permissions.validate(c.user, identity.getClaimAsString("activeRole"),
-            identity.getClaims().get("authVersion"));
-      } else {
-        if (c.session == null || !c.user.equals(c.session.getAttribute("userId"))
-            || !c.sessionId.equals(c.session.getId()))
-          throw new ApiException(401, "UNAUTHENTICATED", "登录已过期");
-        granted = permissions.validate(c.user, (String) c.session.getAttribute("activeRole"),
-            c.session.getAttribute("authVersion"));
-      }
-      if (!granted.contains("student:study:use"))
-        throw new ApiException(403, "FORBIDDEN", "事件订阅权限已撤销");
-      for (var row : rows) {
-        c.emitter.send(
-            SseEmitter.event().id(Long.toString(row.id())).name(row.type()).data(row.payload()));
-        c.cursor = row.id();
-      }
-      if (heartbeat) {
-        c.emitter.send(SseEmitter.event().comment("heartbeat"));
-        c.ping = System.currentTimeMillis();
-      }
-    } catch (ApiException e) {
-      // 主动终止（登录失效/权限撤销）：连接本身还可写，正常完成以通知客户端。
-      clients.remove(c);
+    synchronized (c) {
+      if (!clients.contains(c)) return;
       try {
-        c.emitter.complete();
-      } catch (Exception ignored) {
-        // 连接已随容器关闭，忽略重复完成。
+        var rows = outbox.after(c.user, c.cursor);
+        boolean heartbeat = System.currentTimeMillis() - c.ping > 15000;
+        if (rows.isEmpty() && !heartbeat) return;
+        java.util.List<String> granted;
+        if (c.token != null) {
+          var identity = jwt.verify(c.token);
+          granted = permissions.validate(c.user, identity.getClaimAsString("activeRole"),
+              identity.getClaims().get("authVersion"));
+        } else {
+          if (c.session == null || !c.user.equals(c.session.getAttribute("userId"))
+              || !c.sessionId.equals(c.session.getId()))
+            throw new ApiException(401, "UNAUTHENTICATED", "登录已过期");
+          granted = permissions.validate(c.user, (String) c.session.getAttribute("activeRole"),
+              c.session.getAttribute("authVersion"));
+        }
+        if (!granted.contains("student:study:use"))
+          throw new ApiException(403, "FORBIDDEN", "事件订阅权限已撤销");
+        for (var row : rows) {
+          c.emitter.send(
+              SseEmitter.event().id(Long.toString(row.id())).name(row.type()).data(row.payload()));
+          c.cursor = row.id();
+        }
+        if (heartbeat) {
+          c.emitter.send(SseEmitter.event().comment("heartbeat"));
+          c.ping = System.currentTimeMillis();
+        }
+      } catch (ApiException e) {
+        // 主动终止（登录失效/权限撤销）：连接本身还可写，正常完成以通知客户端。
+        clients.remove(c);
+        try {
+          c.emitter.complete();
+        } catch (Exception ignored) {
+          // 连接已随容器关闭，忽略重复完成。
+        }
+      } catch (Exception e) {
+        // 写失败说明对端连接已断：容器会自行回收，此处再 complete 会触发一次注定失败的错误派发。
+        clients.remove(c);
       }
-    } catch (Exception e) {
-      // 写失败说明对端连接已断：容器会自行回收，此处再 complete 会触发一次注定失败的错误派发。
-      clients.remove(c);
     }
   }
 }

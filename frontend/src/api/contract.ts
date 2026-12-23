@@ -96,37 +96,63 @@ export async function waitJob(id: string, signal: AbortSignal, onUpdate?: (job: 
   throw new ApiError('生成仍在进行，可稍后查询结果', 'TIMEOUT');
 }
 export function subscribeEvents(onEvent: (event: EventPayload) => void, onReconnect?: () => void) {
-  const source = new EventSource(
-    `${(import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '')}/events`,
-    { withCredentials: true },
-  );
   const received = new Set<string>();
-  for (const name of [
-    'ai.delta',
-    'ai.completed',
-    'job.failed',
-    'task.reminder',
-    'exam.scored',
-    'policy.updated',
-    'teaching.task.assigned',
-  ])
-    source.addEventListener(name, (message) => {
-      try {
-        const raw: unknown = JSON.parse((message as MessageEvent).data);
-        assertSchema(schemas.EventPayload as Schema, raw, true);
-        const event = raw as EventPayload;
-        if (event.type !== name || received.has(event.eventId)) return;
-        received.add(event.eventId);
-        if (received.size > 2000) received.delete(received.values().next().value!);
-        onEvent(event);
-      } catch {
-        /* 不符合契约的流式事件不进入业务页面。 */
-      }
-    });
+  let source: EventSource | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let retryAttempt = 0;
   let opened = false;
-  source.onopen = () => {
-    if (opened) onReconnect?.();
-    opened = true;
+  let closed = false;
+
+  const connect = () => {
+    if (closed) return;
+    source = new EventSource(
+      `${(import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '')}/events`,
+      { withCredentials: true },
+    );
+    const current = source;
+    for (const name of [
+      'ai.delta',
+      'ai.completed',
+      'job.failed',
+      'task.reminder',
+      'exam.scored',
+      'policy.updated',
+      'teaching.task.assigned',
+    ])
+      current.addEventListener(name, (message) => {
+        try {
+          const raw: unknown = JSON.parse((message as MessageEvent).data);
+          assertSchema(schemas.EventPayload as Schema, raw, true);
+          const event = raw as EventPayload;
+          if (event.type !== name || received.has(event.eventId)) return;
+          received.add(event.eventId);
+          if (received.size > 2000) received.delete(received.values().next().value!);
+          onEvent(event);
+        } catch {
+          /* 不符合契约的流式事件不进入业务页面。 */
+        }
+      });
+    current.onopen = () => {
+      retryAttempt = 0;
+      if (opened) onReconnect?.();
+      opened = true;
+    };
+    current.onerror = () => {
+      if (closed || source !== current) return;
+      // 接管浏览器的默认重连，使用指数退避，避免 429 或短暂断网时每秒刷请求。
+      current.close();
+      source = null;
+      const delay = Math.min(30000, 2000 * 2 ** Math.min(retryAttempt, 4));
+      retryAttempt += 1;
+      retryTimer = setTimeout(connect, delay);
+    };
   };
-  return () => source.close();
+
+  connect();
+  return () => {
+    closed = true;
+    if (retryTimer !== undefined) clearTimeout(retryTimer);
+    source?.close();
+    source = null;
+  };
 }
