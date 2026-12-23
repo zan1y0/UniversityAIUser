@@ -287,7 +287,7 @@ private static final int WINDOW_DAYS = 7;
       require(x.path("score").asDouble() <= x.path("maxScore").asDouble(), "基础分数不得超过满分");
       String sid = x.path("subjectId").asText();
       if (!subjects.contains(sid)) subjects.add(sid);
-      weights.put(sid, 1.0 + (1 - x.path("score").asDouble() / x.path("maxScore").asDouble()));
+      weights.put(sid, roundWeight(1.0 + (1 - x.path("score").asDouble() / x.path("maxScore").asDouble())));
     }
     if (subjects.isEmpty() && b.path("subjectWeights").isArray() && !b.path("subjectWeights").isEmpty()) {
       for (JsonNode x : b.path("subjectWeights")) {
@@ -296,7 +296,7 @@ private static final int WINDOW_DAYS = 7;
         require(weight >= 0.1 && weight <= 10, "学科权重需在 0.1 到 10 之间");
         catalog.subject(sid);
         if (!subjects.contains(sid)) subjects.add(sid);
-        weights.put(sid, weight);
+        weights.put(sid, roundWeight(weight));
       }
     }
     if (subjects.isEmpty()) {
@@ -568,5 +568,9 @@ private static final int WINDOW_DAYS = 7;
       input.set("subjectWeights", subjectWeights);
     }
     return generate(new DomainContext(c.user(), c.paths(), c.query(), input), c.path("id"));
+  }
+
+  private static double roundWeight(double weight) {
+    return Math.round(weight * 100.0) / 100.0;
   }
 }

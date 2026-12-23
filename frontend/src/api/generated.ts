@@ -2169,6 +2169,74 @@ export type SystemLogsResult = {
   truncated: boolean;
   message: string;
 };
+export type MsgGroupMember = { id: string; displayName: string };
+export type MsgGroupConversation = {
+  id: string;
+  name: string;
+  ownerId: string;
+  memberCount: number;
+  content: string;
+  createdAt: string;
+  lastId: number;
+  unread: number;
+};
+export type MsgGroupDetail = {
+  id: string;
+  name: string;
+  ownerId: string;
+  memberCount: number;
+  members: MsgGroupMember[];
+};
+export type MsgGroupMessage = {
+  id: number;
+  groupId: string;
+  senderId: string;
+  senderName: string;
+  clientId: string;
+  content: string;
+  createdAt: string;
+};
+export type MsgGroupHistory = { items: MsgGroupMessage[]; hasMore: boolean; group: MsgGroupDetail };
+export type MsgGroupReadResult = { lastReadId: number; unread: number };
+export type MsgGroupCreateInput = { name: string; memberIds: string[] };
+export type MsgGroupMessageInput = { content: string; clientId: string };
+export type MsgGroupReadInput = { lastReadId: number };
+export type Response_groupList = {
+  code: 'OK';
+  message: string;
+  data: { items: MsgGroupConversation[] };
+  traceId: string;
+};
+export type Response_groupCreate = {
+  code: 'OK';
+  message: string;
+  data: MsgGroupDetail;
+  traceId: string;
+};
+export type Response_groupDetail = {
+  code: 'OK';
+  message: string;
+  data: MsgGroupDetail;
+  traceId: string;
+};
+export type Response_groupHistory = {
+  code: 'OK';
+  message: string;
+  data: MsgGroupHistory;
+  traceId: string;
+};
+export type Response_groupSend = {
+  code: 'OK';
+  message: string;
+  data: MsgGroupMessage;
+  traceId: string;
+};
+export type Response_groupRead = {
+  code: 'OK';
+  message: string;
+  data: MsgGroupReadResult;
+  traceId: string;
+};
 export interface Operations {
   op001: { input: {}; output: Csrf };
   op002: { input: { body: LoginInput }; output: AuthIdentity };
@@ -2654,5 +2722,20 @@ export interface Operations {
       };
     };
     output: SystemLogsResult;
+  };
+  groupList: { input: {}; output: { items: MsgGroupConversation[] } };
+  groupCreate: { input: { body: MsgGroupCreateInput }; output: MsgGroupDetail };
+  groupDetail: { input: { path: { id: string } }; output: MsgGroupDetail };
+  groupHistory: {
+    input: { path: { id: string }; query?: { before?: number; limit?: number } };
+    output: MsgGroupHistory;
+  };
+  groupSend: {
+    input: { path: { id: string }; body: MsgGroupMessageInput };
+    output: MsgGroupMessage;
+  };
+  groupRead: {
+    input: { path: { id: string }; body: MsgGroupReadInput };
+    output: MsgGroupReadResult;
   };
 }

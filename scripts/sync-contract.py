@@ -74,7 +74,7 @@ def main():
     for controller in (ROOT / 'backend/src/main/java/com/kaoyan/ai/controller').rglob('*.java'):
         code = controller.read_text(encoding='utf-8')
         prefix = re.search(r'@RequestMapping\("([^"]+)"\)', code)
-        for method, path in re.findall(r'@(Get|Post|Put|Patch|Delete)Mapping\((?:value\s*=\s*)?"([^"]+)"', code):
+        for method, path in re.findall(r'@(Get|Post|Put|Patch|Delete)Mapping(?:\((?:value\s*=\s*)?"([^"]*)"\))?', code):
             implemented.add((method.lower(), (prefix.group(1) if prefix else '') + path))
     assert routes == implemented, f'Route differences: missing={implemented-routes}, obsolete={routes-implemented}'
     for model in schemas.values():

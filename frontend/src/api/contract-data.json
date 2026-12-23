@@ -9546,6 +9546,189 @@
         "message"
       ],
       "additionalProperties": false
+    },
+    "MsgGroupMember": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "displayName": { "type": "string" }
+      },
+      "required": ["id", "displayName"],
+      "additionalProperties": false
+    },
+    "MsgGroupConversation": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "name": { "type": "string" },
+        "ownerId": { "type": "string", "format": "uuid" },
+        "memberCount": { "type": "integer", "minimum": 1 },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "lastId": { "type": "integer", "format": "int64" },
+        "unread": { "type": "integer", "minimum": 0 }
+      },
+      "required": [
+        "id",
+        "name",
+        "ownerId",
+        "memberCount",
+        "content",
+        "createdAt",
+        "lastId",
+        "unread"
+      ],
+      "additionalProperties": false
+    },
+    "MsgGroupDetail": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "name": { "type": "string" },
+        "ownerId": { "type": "string", "format": "uuid" },
+        "memberCount": { "type": "integer", "minimum": 1 },
+        "members": { "type": "array", "items": { "$ref": "#/components/schemas/MsgGroupMember" } }
+      },
+      "required": ["id", "name", "ownerId", "memberCount", "members"],
+      "additionalProperties": false
+    },
+    "MsgGroupMessage": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer", "format": "int64" },
+        "groupId": { "type": "string", "format": "uuid" },
+        "senderId": { "type": "string", "format": "uuid" },
+        "senderName": { "type": "string" },
+        "clientId": { "type": "string", "format": "uuid" },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "groupId", "senderId", "senderName", "clientId", "content", "createdAt"],
+      "additionalProperties": false
+    },
+    "MsgGroupHistory": {
+      "type": "object",
+      "properties": {
+        "items": { "type": "array", "items": { "$ref": "#/components/schemas/MsgGroupMessage" } },
+        "hasMore": { "type": "boolean" },
+        "group": { "$ref": "#/components/schemas/MsgGroupDetail" }
+      },
+      "required": ["items", "hasMore", "group"],
+      "additionalProperties": false
+    },
+    "MsgGroupReadResult": {
+      "type": "object",
+      "properties": {
+        "lastReadId": { "type": "integer", "format": "int64" },
+        "unread": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["lastReadId", "unread"],
+      "additionalProperties": false
+    },
+    "MsgGroupCreateInput": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "memberIds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 49,
+          "items": { "type": "string", "format": "uuid" }
+        }
+      },
+      "required": ["name", "memberIds"],
+      "additionalProperties": false
+    },
+    "MsgGroupMessageInput": {
+      "type": "object",
+      "properties": {
+        "content": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "clientId": { "type": "string", "format": "uuid" }
+      },
+      "required": ["content", "clientId"],
+      "additionalProperties": false
+    },
+    "MsgGroupReadInput": {
+      "type": "object",
+      "properties": { "lastReadId": { "type": "integer", "format": "int64", "minimum": 1 } },
+      "required": ["lastReadId"],
+      "additionalProperties": false
+    },
+    "Response_groupList": {
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "const": "OK" },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": { "$ref": "#/components/schemas/MsgGroupConversation" }
+            }
+          },
+          "required": ["items"],
+          "additionalProperties": false
+        },
+        "traceId": { "type": "string" }
+      },
+      "required": ["code", "message", "data", "traceId"],
+      "additionalProperties": false
+    },
+    "Response_groupCreate": {
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "const": "OK" },
+        "message": { "type": "string" },
+        "data": { "$ref": "#/components/schemas/MsgGroupDetail" },
+        "traceId": { "type": "string" }
+      },
+      "required": ["code", "message", "data", "traceId"],
+      "additionalProperties": false
+    },
+    "Response_groupDetail": {
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "const": "OK" },
+        "message": { "type": "string" },
+        "data": { "$ref": "#/components/schemas/MsgGroupDetail" },
+        "traceId": { "type": "string" }
+      },
+      "required": ["code", "message", "data", "traceId"],
+      "additionalProperties": false
+    },
+    "Response_groupHistory": {
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "const": "OK" },
+        "message": { "type": "string" },
+        "data": { "$ref": "#/components/schemas/MsgGroupHistory" },
+        "traceId": { "type": "string" }
+      },
+      "required": ["code", "message", "data", "traceId"],
+      "additionalProperties": false
+    },
+    "Response_groupSend": {
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "const": "OK" },
+        "message": { "type": "string" },
+        "data": { "$ref": "#/components/schemas/MsgGroupMessage" },
+        "traceId": { "type": "string" }
+      },
+      "required": ["code", "message", "data", "traceId"],
+      "additionalProperties": false
+    },
+    "Response_groupRead": {
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "const": "OK" },
+        "message": { "type": "string" },
+        "data": { "$ref": "#/components/schemas/MsgGroupReadResult" },
+        "traceId": { "type": "string" }
+      },
+      "required": ["code", "message", "data", "traceId"],
+      "additionalProperties": false
     }
   },
   "operations": {
@@ -15501,6 +15684,143 @@
       "body": null,
       "multipart": false,
       "response": { "$ref": "#/components/schemas/Response913" },
+      "status": 200,
+      "idempotent": false
+    },
+    "groupList": {
+      "path": "/api/v1/messages/groups",
+      "method": "GET",
+      "title": "查看群聊会话列表",
+      "tag": "C01 我的消息",
+      "description": "查看当前用户加入的群聊会话、最近消息与未读数。",
+      "parameters": [],
+      "body": null,
+      "multipart": false,
+      "response": { "$ref": "#/components/schemas/Response_groupList" },
+      "status": 200,
+      "idempotent": false
+    },
+    "groupCreate": {
+      "path": "/api/v1/messages/groups",
+      "method": "POST",
+      "title": "创建群聊",
+      "tag": "C01 我的消息",
+      "description": "创建群聊并邀请好友加入，创建者自动成为群主。",
+      "parameters": [
+        {
+          "name": "X-CSRF-Token",
+          "in": "header",
+          "required": true,
+          "schema": { "type": "string", "minLength": 1 }
+        }
+      ],
+      "body": { "$ref": "#/components/schemas/MsgGroupCreateInput" },
+      "multipart": false,
+      "response": { "$ref": "#/components/schemas/Response_groupCreate" },
+      "status": 200,
+      "idempotent": false
+    },
+    "groupDetail": {
+      "path": "/api/v1/messages/groups/{id}",
+      "method": "GET",
+      "title": "查看群聊详情",
+      "tag": "C01 我的消息",
+      "description": "读取群聊基本信息与成员列表，仅群成员可访问。",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        }
+      ],
+      "body": null,
+      "multipart": false,
+      "response": { "$ref": "#/components/schemas/Response_groupDetail" },
+      "status": 200,
+      "idempotent": false
+    },
+    "groupHistory": {
+      "path": "/api/v1/messages/groups/{id}/messages",
+      "method": "GET",
+      "title": "分页读取群聊历史",
+      "tag": "C01 我的消息",
+      "description": "按 before 游标读取群聊历史消息，返回结果按时间正序排列。",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        },
+        {
+          "name": "before",
+          "in": "query",
+          "required": false,
+          "schema": { "type": "integer", "format": "int64", "minimum": 1 }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 30 }
+        }
+      ],
+      "body": null,
+      "multipart": false,
+      "response": { "$ref": "#/components/schemas/Response_groupHistory" },
+      "status": 200,
+      "idempotent": false
+    },
+    "groupSend": {
+      "path": "/api/v1/messages/groups/{id}/messages",
+      "method": "POST",
+      "title": "发送群聊消息",
+      "tag": "C01 我的消息",
+      "description": "通过 REST 发送群聊消息，使用 clientId 保证幂等并触发跨实例广播。",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        },
+        {
+          "name": "X-CSRF-Token",
+          "in": "header",
+          "required": true,
+          "schema": { "type": "string", "minLength": 1 }
+        }
+      ],
+      "body": { "$ref": "#/components/schemas/MsgGroupMessageInput" },
+      "multipart": false,
+      "response": { "$ref": "#/components/schemas/Response_groupSend" },
+      "status": 200,
+      "idempotent": false
+    },
+    "groupRead": {
+      "path": "/api/v1/messages/groups/{id}/read",
+      "method": "POST",
+      "title": "更新群聊阅读位置",
+      "tag": "C01 我的消息",
+      "description": "推进当前用户在群聊中的已读游标。",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        },
+        {
+          "name": "X-CSRF-Token",
+          "in": "header",
+          "required": true,
+          "schema": { "type": "string", "minLength": 1 }
+        }
+      ],
+      "body": { "$ref": "#/components/schemas/MsgGroupReadInput" },
+      "multipart": false,
+      "response": { "$ref": "#/components/schemas/Response_groupRead" },
       "status": 200,
       "idempotent": false
     }
