@@ -6,6 +6,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';
 import { ApiError } from '../api/client';
 import { scoringRubricLabel } from '../domain/scoring';
+import { apiDiscipline, majors } from '../domain/majors';
+import { useAppStore } from '../stores/app';
 import type {
   ActiveExamSession,
   Answer,
@@ -18,11 +20,14 @@ import type {
 } from '../api/generated';
 
 const workspacePanel = ref('main');
+const app = useAppStore();
 const subjects = [
   { value: 'politics', label: '政治' },
   { value: 'english', label: '英语' },
   { value: 'math', label: '数学' },
+  { value: 'professional', label: '专业课' },
 ] as const;
+const professionalDisciplines = majors.map((item) => ({ value: item.api, label: item.label }));
 // 模考结果里的 weakSubjectIds 是科目 UUID，展示前映射为中文科目名，避免把内部编号直接显示给用户。
 const SUBJECT_NAMES: Record<string, string> = {
   '30000000-0000-4000-8000-000000000001': '数学',
@@ -37,6 +42,9 @@ type Subject = (typeof subjects)[number]['value'];
 const subject = ref<Subject>('politics');
 const PAPER_TYPES = ['自编模拟卷', '考研真题'] as const;
 const examType = ref<string>(PAPER_TYPES[0]);
+const professionalDiscipline = ref<string>(
+  apiDiscipline(app.major?.discipline ?? '') ?? majors[0]?.api ?? '',
+);
 const yearText = ref('');
 const papers = ref<Paper[]>([]);
 const activeSessions = ref<ActiveExamSession[]>([]);
@@ -90,8 +98,13 @@ const subjectLabel = computed(
 function paperSubjectLabel(value: string): string {
   return subjects.find((s) => s.value === value)?.label ?? value;
 }
+function paperDisciplineLabel(value: string): string {
+  return professionalDisciplines.find((item) => item.value === value)?.label ?? value;
+}
 const emptyHint = computed(() => {
   if (yearText.value) return `年份 ${yearText.value} 没有试卷，清空年份后再试。`;
+  if (subject.value === 'professional')
+    return `专业类别「${paperDisciplineLabel(professionalDiscipline.value)}」暂无专业课模拟卷，换一个专业类别再试。`;
   if (examType.value === PAPER_TYPES[0])
     return '当前科目暂无模拟卷，换一个科目或切换试卷类型再试。';
   return '当前筛选条件下暂无试卷，换一个科目或切换试卷类型再试。';
@@ -139,6 +152,9 @@ async function search() {
     const query = {
       subject: subject.value,
       examType: examType.value.trim() || '考研真题',
+      ...(subject.value === 'professional' && professionalDiscipline.value
+        ? { discipline: professionalDiscipline.value }
+        : {}),
       ...(yearText.value ? { year: Number(yearText.value) } : {}),
     };
     const page = (await execute('op057', { query })) as unknown as PaperPage;
@@ -426,6 +442,14 @@ onBeforeUnmount(() => {
                   </option>
                 </select>
               </label>
+              <label v-if="subject === 'professional'" class="field">
+                <span>专业类别</span>
+                <select v-model="professionalDiscipline">
+                  <option v-for="item in professionalDisciplines" :key="item.value" :value="item.value">
+                    {{ item.label }}
+                  </option>
+                </select>
+              </label>
               <label class="field">
                 <span>试卷类型</span>
                 <select v-model="examType">
@@ -448,7 +472,11 @@ onBeforeUnmount(() => {
                 <div class="dash-row-main">
                   <div class="dash-row-title">{{ paper.title }}</div>
                   <div class="dash-row-meta">
-                    {{ paperSubjectLabel(paper.subject) }} · {{ paper.examType }} · {{ paper.year }} ·
+                    {{ paperSubjectLabel(paper.subject) }}
+                    <template v-if="paper.discipline">
+                      · {{ paperDisciplineLabel(paper.discipline) }}
+                    </template>
+                    · {{ paper.examType }} · {{ paper.year }} ·
                     {{ paper.questionCount }} 题 · {{ paper.durationMinutes }} 分钟 · 满分
                     {{ paper.maxScore }}
                   </div>

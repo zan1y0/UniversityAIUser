@@ -27,6 +27,8 @@ public class SharedProfessionalKnowledgeInitializer implements ApplicationRunner
   private static final JsonNode QUESTION_BANK = loadQuestionBank();
   private static final JsonNode BOOK_BANK = loadBookBank();
   private static final int SINGLE_CHOICE_SCORE = 2;
+  private static final String PROFESSIONAL_SUBJECT = "professional";
+  private static final String[] PAPER_VARIANTS = {"基础自测卷", "强化训练卷"};
 
   private final RecordRepository db;
   public SharedProfessionalKnowledgeInitializer(RecordRepository db) { this.db = db; }
@@ -38,6 +40,8 @@ public class SharedProfessionalKnowledgeInitializer implements ApplicationRunner
     for (JsonNode category : definitions.path("categories")) {
       String discipline = category.path("key").asText();
       int subjectOrder = 0;
+      List<String> subjectNames = new ArrayList<>();
+      List<List<String>> subjectQuestionVersions = new ArrayList<>();
       for (JsonNode subject : category.path("subjects")) {
         String key = discipline + ":" + subject.path("key").asText();
         String id = ProfessionalCategories.stableId(key);
@@ -69,22 +73,80 @@ public class SharedProfessionalKnowledgeInitializer implements ApplicationRunner
         ensureSubject(id, obj("id", id, "name", subject.path("name").asText(),
             "discipline", discipline, "scope", "discipline", "curriculumVersion", edition,
             "order", subjectOrder++, "bookIds", bookIds), bookIds);
-        seedQuestions(key, id, chapterIds, topicIds);
+        subjectNames.add(subject.path("name").asText());
+        subjectQuestionVersions.add(seedQuestions(key, id, chapterIds, topicIds));
       }
+      seedPapers(category, discipline, subjectNames, subjectQuestionVersions);
     }
   }
 
-  /** 按固定标识补入真题；知识点定位失败时跳过该题，避免写入悬空引用。 */
-  private void seedQuestions(String key, String subjectId, List<String> chapterIds, List<List<String>> topicIds) {
+  /** 按固定标识补入真题；知识点定位失败时跳过该题，避免写入悬空引用，并返回可用题目的版本标识。 */
+  private List<String> seedQuestions(String key, String subjectId, List<String> chapterIds, List<List<String>> topicIds) {
     JsonNode specs = QUESTION_BANK.path("questions").path(key);
+    List<String> versions = new ArrayList<>();
     int index = 0;
     for (JsonNode spec : specs) {
       String knowledgeId = resolveKnowledgeId(spec, chapterIds, topicIds);
       if (knowledgeId != null) {
         createIfMissing("questions", questionId(key, index), questionRecord(key, index, subjectId, knowledgeId, spec));
+        versions.add(ProfessionalCategories.stableId(key + ":question:" + index + ":version"));
       }
       index++;
     }
+    return versions;
+  }
+
+  /**
+   * 为每个专业类别补入两套可直接开考的模拟卷。
+   *
+   * <p>同类专业共用知识体系，因此每份试卷抽取该类别全部科目；多科目类别按科目轮转抽题，
+   * 避免整卷只落在第一门课程上。两套试卷使用题库中不同区段的题目，尽量不重复。
+   */
+  private void seedPapers(JsonNode category, String discipline, List<String> subjectNames,
+      List<List<String>> questionVersions) {
+    String course = subjectNames.size() == 1
+        ? subjectNames.get(0)
+        : category.path("label").asText() + "专业课综合";
+    for (int variant = 0; variant < PAPER_VARIANTS.length; variant++) {
+      String paperKey = discipline + ":paper:" + variant;
+      List<String> picked = pickQuestions(questionVersions, variant * 10, 10);
+      if (picked.size() < 10) continue;
+      String id = ProfessionalCategories.stableId(paperKey);
+      String versionId = ProfessionalCategories.stableId(paperKey + ":version");
+      ArrayNode versions = arr();
+      picked.forEach(versions::add);
+      ObjectNode paper = obj(
+          "id", id,
+          "versionId", versionId,
+          "title", course + " · " + PAPER_VARIANTS[variant] + "（平台自编）",
+          "subject", PROFESSIONAL_SUBJECT,
+          "discipline", discipline,
+          "examType", "自编模拟卷",
+          "year", 2027,
+          "durationMinutes", 45,
+          "maxScore", picked.size() * SINGLE_CHOICE_SCORE,
+          "questionCount", picked.size(),
+          "sources", arr());
+      createIfMissing("papers", versionId, obj("paper", paper, "questionVersionIds", versions));
+    }
+  }
+
+  /** 从各类别科目题库的同一区段按科目轮转取题，使各科题量与科目数尽量均衡。 */
+  private List<String> pickQuestions(List<List<String>> pools, int start, int count) {
+    List<String> picked = new ArrayList<>();
+    for (int offset = 0; picked.size() < count; offset++) {
+      boolean progressed = false;
+      for (List<String> pool : pools) {
+        if (picked.size() >= count) break;
+        int index = start + offset;
+        if (index < pool.size()) {
+          picked.add(pool.get(index));
+          progressed = true;
+        }
+      }
+      if (!progressed) break;
+    }
+    return picked;
   }
 
   private String resolveKnowledgeId(JsonNode spec, List<String> chapterIds, List<List<String>> topicIds) {

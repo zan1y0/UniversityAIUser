@@ -48,7 +48,7 @@ export type PlanTask = { "id": string; "subjectId": string; "knowledgeId": (stri
 export type Plan = { "id": string; "status": "draft" | "active" | "superseded"; "targetDate": string; "dailyMinutes": number; "profileVersion": number; "tasks": (PlanTask)[]; "view": "day" | "week" | "month"; "viewDate": string; "version": number; "createdAt": string; "startDate"?: string; "studyDays"?: (number)[]; "subjects"?: (PlanSubject)[] };
 export type PlanGenerated = { "kind": "plan"; "plan": Plan; "reason": string; "sources": (Source)[]; "modelVersion": string };
 export type PlanProgress = { "planId": string; "timeRange": "week" | "month" | "all"; "plannedMinutes": number; "completedMinutes": number; "plannedTasks": number; "completedTasks": number; "completionRate": (number) | (null); "version": number };
-export type Paper = { "id": string; "versionId": string; "title": string; "subject": "politics" | "english" | "math"; "examType": string; "year": number; "durationMinutes": number; "maxScore": number; "questionCount": number; "sources": (Source)[] };
+export type Paper = { "id": string; "versionId": string; "title": string; "subject": "politics" | "english" | "math" | "professional"; "discipline"?: string; "examType": string; "year": number; "durationMinutes": number; "maxScore": number; "questionCount": number; "sources": (Source)[] };
 export type SavedAnswer = { "questionId": string; "answer": (Answer) | (null); "version": number; "savedAt": (string) | (null); "knowledgeId"?: (string) | (null); "subjectId"?: (string) | (null); "knowledgeVersion"?: (number) | (null); "difficultyGrade"?: ("easy" | "medium" | "hard") | (null); "questionVersionId"?: (string) | (null); "status"?: ("answered" | "skipped" | "unanswered") | (null); "correct"?: (boolean) | (null); "score"?: (number) | (null); "maxScore"?: (number) | (null); "durationMs"?: (number) | (null) };
 export type ExamSession = { "id": string; "paperVersionId": string; "status": "in_progress" | "submitted"; "startedAt": string; "deadlineAt": string; "serverTime": string; "questions": (Question)[]; "answers": (SavedAnswer)[]; "version": number; "submittedAt"?: (string) | (null) };
 export type Submission = { "submissionId": string; "sessionId": string; "jobId": string; "status": "queued" | "running" | "completed" | "failed_retryable" | "failed"; "scoringStatus": "queued" | "running" | "completed" | "failed_retryable" | "failed"; "submittedAt": string; "serverTime": string; "resultUrl": string };
@@ -426,7 +426,7 @@ export type Response908 = { "code": "OK"; "message": string; "data": UploadSessi
 export type Response909 = { "code": "OK"; "message": string; "data": UploadPartAck; "traceId": string };
 export type Response910 = { "code": "OK"; "message": string; "data": UploadSession; "traceId": string };
 export type Response911 = { "code": "OK"; "message": string; "data": ChunkedFile; "traceId": string };
-export type ActiveExamSession = { "id": string; "paperVersionId": string; "title": string; "subject": "politics" | "english" | "math"; "examType": string; "startedAt": string; "deadlineAt": string; "questionCount": number; "answeredCount": number };
+export type ActiveExamSession = { "id": string; "paperVersionId": string; "title": string; "subject": "politics" | "english" | "math" | "professional"; "examType": string; "startedAt": string; "deadlineAt": string; "questionCount": number; "answeredCount": number };
 export type PlanSubject = { "subjectId": string; "name": string; "weight": number };
 export type SubjectWeight = { "subjectId": string; "weight": number };
 export type Response913 = { "code": "OK"; "message": string; "traceId": string; "data": SystemLogsResult };
@@ -505,7 +505,7 @@ export interface Operations {
   op054: { input: { path: { "id": string }; body: PlanAdjustmentInput }; output: Accepted };
   op055: { input: { path: { "id": string; "taskId": string }; body: CompleteTaskInput }; output: PlanTask };
   op056: { input: { path: { "id": string }; query: { "timeRange": "week" | "month" | "all" } }; output: PlanProgress };
-  op057: { input: { query: { "subject": "politics" | "english" | "math"; "examType": string; "year"?: number; "page"?: number; "pageSize"?: number } }; output: PaperPage };
+  op057: { input: { query: { "subject": "politics" | "english" | "math" | "professional"; "discipline"?: string; "examType": string; "year"?: number; "page"?: number; "pageSize"?: number } }; output: PaperPage };
   op058: { input: { body: ExamStartInput }; output: ExamSession };
   op059: { input: { path: { "id": string } }; output: ExamSession };
   op060: { input: { path: { "id": string; "qid": string }; body: ExamAnswerInput }; output: SavedAnswer };

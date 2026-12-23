@@ -51,7 +51,7 @@ class SharedProfessionalKnowledgeTests {
   private void createTables(JdbcDataSource source) throws Exception {
     try (var c = source.getConnection(); var s = c.createStatement()) {
       for (String table : new String[] {
-          "subjects", "knowledge_trees", "profiles", "questions", "programs", "practice_sessions", "books"})
+          "subjects", "knowledge_trees", "profiles", "questions", "programs", "practice_sessions", "books", "papers"})
         s.execute("CREATE TABLE " + table + " (id VARCHAR(100) PRIMARY KEY, owner_id VARCHAR(100), version INT, payload CLOB, created_at TIMESTAMP, updated_at TIMESTAMP)");
     }
   }
@@ -67,6 +67,18 @@ class SharedProfessionalKnowledgeTests {
       initializer.run(null);
       assertEquals(declaredSubjects(), db.list("subjects", "public").size());
       assertEquals(declaredSubjects(), db.list("knowledge_trees", "public").size());
+      var papers = db.list("papers", "public");
+      for (var category : ProfessionalCategories.definitions().path("categories")) {
+        String discipline = category.path("key").asText();
+        var categoryPapers = papers.stream()
+            .filter(x -> x.path("paper").path("discipline").asText().equals(discipline))
+            .toList();
+        assertEquals(2, categoryPapers.size(), discipline);
+        for (var paper : categoryPapers) {
+          assertEquals("professional", paper.path("paper").path("subject").asText());
+          assertEquals(10, paper.path("questionVersionIds").size(), discipline);
+        }
+      }
       var service = new CatalogServiceImpl(db, null, null);
       for (var category : ProfessionalCategories.definitions().path("categories")) {
         String discipline = category.path("key").asText();
@@ -100,6 +112,7 @@ class SharedProfessionalKnowledgeTests {
       var db = repository(session);
       new SharedProfessionalKnowledgeInitializer(db).run(null);
       assertEquals(declaredSubjects(), db.list("subjects", "public").size());
+      assertEquals(ProfessionalCategories.definitions().path("categories").size() * 2, db.list("papers", "public").size());
       assertEquals("维护后的章节", db.publicGet("knowledge_trees", subjectId).path("nodes").get(0).path("name").asText());
       assertEquals("my-school-program", db.get("profiles", "student", "student").path("targetProgramId").asText());
     }

@@ -14817,11 +14817,23 @@
               "enum": [
                 "politics",
                 "english",
-                "math"
+                "math",
+                "professional"
               ],
               "description": "固定枚举；区分大小写"
             },
             "example": "politics"
+          },
+          {
+            "name": "discipline",
+            "in": "query",
+            "required": false,
+            "description": "专业类别；subject=professional 时按报考专业类别筛选，留空返回全部专业课试卷",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "example": "computer"
           },
           {
             "name": "examType",
@@ -40311,9 +40323,15 @@
             "enum": [
               "politics",
               "english",
-              "math"
+              "math",
+              "professional"
             ],
             "description": "固定枚举；区分大小写"
+          },
+          "discipline": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "专业课类别标识；公共课试卷不返回该字段"
           },
           "examType": {
             "type": "string",
@@ -55295,7 +55313,8 @@
             "enum": [
               "politics",
               "english",
-              "math"
+              "math",
+              "professional"
             ],
             "description": "固定枚举；区分大小写"
           },

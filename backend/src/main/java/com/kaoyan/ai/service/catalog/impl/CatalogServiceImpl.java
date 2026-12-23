@@ -496,6 +496,8 @@ public class CatalogServiceImpl implements CatalogService {
                     .filter(
                         x ->
                             x.path("paper").path("subject").asText().equals(c.q("subject"))
+                                && (c.q("discipline").isBlank()
+                                    || x.path("paper").path("discipline").asText().equals(c.q("discipline")))
                                 && (x.path("paper").path("examType").asText().equals(c.q("examType"))
                                     || (c.q("examType").equals("自编模拟卷")
                                         && (x.path("paper").path("title").asText().contains("模拟卷")
