@@ -4,6 +4,7 @@
 package com.kaoyan.ai.service.news.impl;
 
 import com.kaoyan.ai.service.news.NewsService;
+import com.kaoyan.ai.service.news.NewsAudience;
 
 import static com.kaoyan.ai.common.util.Jsons.*;
 
@@ -62,18 +63,17 @@ public class NewsServiceImpl implements NewsService {
     String user = c.user();
     JsonNode q = c.query();
     return switch (op) {
-      case "op075" ->
-          page(
+      case "op075" -> {
+          var scope = scope(q, user);
+          yield page(
               catalog.records("notices").stream()
                   .filter(x -> x.path("year").asInt() == q.path("year").asInt())
-                  .filter(
-                      x ->
-                          !q.has("programId")
-                              || x.path("programId").isNull()
-                              || x.path("programId").asText().equals(c.q("programId")))
-                  .filter(x -> !q.has("region") || x.path("region").asText().equals(c.q("region")))
+                  .filter(scope)
+                  .sorted(Comparator.comparing((JsonNode x) -> x.path("publishedAt").asText()).reversed()
+                      .thenComparing(x -> x.path("id").asText()))
                   .toList(),
               q);
+      }
       case "op076" -> {
         ObjectNode notice = db.publicGet("notices", c.path("id"));
         int from = q.path("fromVersion").asInt(), to = q.path("toVersion").asInt();
@@ -114,18 +114,22 @@ public class NewsServiceImpl implements NewsService {
         db.update("news_follows", user, user, next, v);
         yield next;
       }
-      case "op079" ->
-          obj(
+      case "op079" -> {
+          var scope = scope(q, user);
+          yield obj(
               "items",
               catalog.records("milestones").stream()
                   .filter(x -> x.path("year").asInt() == q.path("year").asInt())
-                  .filter(x -> !q.has("region") || x.path("region").asText().equals(c.q("region")))
-                  .filter(
-                      x ->
-                          !q.has("programId")
-                              || x.path("programId").isNull()
-                              || x.path("programId").asText().equals(c.q("programId")))
+                  .filter(scope)
+                  .sorted(Comparator.comparing((JsonNode x) -> x.path("verified").asBoolean()).reversed()
+                      .thenComparing(Comparator.comparing((JsonNode x) -> !x.path("programId").isNull()).reversed())
+                      .thenComparing(Comparator.comparing((JsonNode x) -> !x.path("region").isNull()).reversed())
+                      .thenComparing(Comparator.comparing((JsonNode x) -> x.path("sources").path(0).path("retrievedAt").asText()).reversed()))
+                  .collect(java.util.stream.Collectors.toMap(
+                      x -> x.path("type").asText(), x -> x, (a, b) -> a, LinkedHashMap::new))
+                  .values().stream()
                   .toList());
+      }
       case "op080" ->
           page(
               db.list("notifications", user).stream()
@@ -152,5 +156,10 @@ public class NewsServiceImpl implements NewsService {
       }
       default -> throw new IllegalArgumentException(op);
     };
+  }
+
+  private java.util.function.Predicate<JsonNode> scope(JsonNode query, String user) {
+    return NewsAudience.resolve(db, user, query.path("year").asInt(),
+        query.path("programId").asText(""), query.path("region").asText(""))::matches;
   }
 }

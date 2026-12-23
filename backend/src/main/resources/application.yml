@@ -123,6 +123,12 @@ management:
       show-details: when_authorized
       roles: ADMIN
 app:
+  # 研招网官方政策增量采集，失败时保留最近一次成功的数据。
+  policy-online:
+    enabled: ${APP_POLICY_ONLINE_ENABLED:true}
+    initial-delay-ms: ${APP_POLICY_ONLINE_INITIAL_DELAY_MS:15000}
+    interval-ms: ${APP_POLICY_ONLINE_INTERVAL_MS:300000}
+  policy-file: ${APP_POLICY_FILE:}
   # 用户行为采集：消息队列开关与特征计算引擎。
   analytics:
     # 行为事件队列；关闭时事件直写数据库，不影响启动。

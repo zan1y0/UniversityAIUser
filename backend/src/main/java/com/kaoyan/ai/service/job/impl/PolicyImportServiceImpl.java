@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.node.*;
 import com.kaoyan.ai.web.contract.ContractRegistry;
 import com.kaoyan.ai.repository.record.RecordRepository;
 import com.kaoyan.ai.service.event.EventService;
+import com.kaoyan.ai.service.news.NewsAudience;
 import java.nio.file.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -65,6 +66,41 @@ public class PolicyImportServiceImpl implements PolicyImportService {
     require(Files.size(file) <= 5000000, "政策文件过大");
     JsonNode feed = parse(Files.readString(file));
     require(feed.isObject() && feed.path("notices").isArray(), "政策文件须包含 notices 数组");
+    applyFeed(feed);
+  }
+
+  /** 官方文章以固定 ID 更新，仅在正文或结构化日期发生变化时产生新版本。 */
+  @Override
+  @Transactional
+  public void importOfficial(ObjectNode notice, ArrayNode milestones) {
+    ArrayNode changedNotices = arr();
+    if (prepareVersion("notices", notice)) changedNotices.add(notice);
+    ArrayNode changedMilestones = arr();
+    for (JsonNode node : milestones) {
+      ObjectNode milestone = (ObjectNode) node;
+      if (prepareVersion("milestones", milestone)) changedMilestones.add(milestone);
+    }
+    applyFeed(obj("notices", changedNotices, "milestones", changedMilestones));
+  }
+
+  private boolean prepareVersion(String table, ObjectNode next) {
+    var old = db.find(table, next.path("id").asText(), "public");
+    if (old.isEmpty()) return true;
+    ObjectNode previous = old.get();
+    int version = previous.path("version").asInt();
+    next.put("version", version);
+    ObjectNode comparable = next.deepCopy();
+    // 抓取时间不是政策变化，比较时保留上次入库时间。
+    if (previous.path("sources").size() == 1 && comparable.path("sources").size() == 1) {
+      ((ObjectNode) comparable.path("sources").get(0)).set("retrievedAt",
+          previous.path("sources").get(0).path("retrievedAt"));
+    }
+    if (previous.equals(comparable)) return false;
+    next.put("version", version + 1);
+    return true;
+  }
+
+  private void applyFeed(JsonNode feed) {
     for (JsonNode notice : feed.path("notices")) {
       contract.model("Notice", notice);
       require(!notice.path("sources").isEmpty(), "真实政策必须提供可核查来源");
@@ -80,18 +116,11 @@ public class PolicyImportServiceImpl implements PolicyImportService {
         db.create("notices", nid, "public", notice);
       }
       db.create("notice_revisions", nid + ":" + notice.path("version").asInt(), "public", notice);
+      int year = notice.path("year").asInt();
       for (String uid : db.userIds()) {
         var follows = db.find("news_follows", uid, uid);
-        boolean match = notice.path("programId").isNull() && notice.path("region").isNull();
-        if (follows.isPresent()) {
-          JsonNode f = follows.get();
-          if (f.path("year").asInt() != notice.path("year").asInt()) continue;
-          for (JsonNode p : f.path("programIds"))
-            if (p.equals(notice.path("programId"))) match = true;
-          if (!f.path("region").isNull() && f.path("region").equals(notice.path("region")))
-            match = true;
-        }
-        if (!match) continue;
+        if (follows.isPresent() && follows.get().path("year").asInt() != year) continue;
+        if (!NewsAudience.resolve(db, uid, year, "", "").matches(notice)) continue;
         db.lockOwner(uid);
         String notification = id();
         String eventId =

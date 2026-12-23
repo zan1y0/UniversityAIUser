@@ -38,6 +38,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
       "spring.datasource.url=jdbc:h2:mem:flows;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
       "app.local-student-password=LocalStudy2026!",
       "app.seed-local=true",
+      "app.policy-online.enabled=false",
       "app.global-search.enabled=false",
       "app.global-search.sync-enabled=false",
       "app.elasticsearch.enabled=false",

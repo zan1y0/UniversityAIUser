@@ -90,7 +90,8 @@ async function openMessage(message: Notification) {
 onMounted(() => {
   void refreshUnread();
   closeEvents = subscribeEvents((event) => {
-    if (event.type === 'teaching.task.assigned') void refreshUnread();
+    if (event.type === 'teaching.task.assigned' || event.type === 'policy.updated')
+      void refreshUnread();
   }, refreshUnread);
   timer = window.setInterval(refreshUnread, 10000);
   window.addEventListener('focus', refreshUnread);

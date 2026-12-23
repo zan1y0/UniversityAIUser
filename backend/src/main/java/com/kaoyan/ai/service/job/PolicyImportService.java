@@ -11,4 +11,6 @@ import java.nio.file.*;
 public interface PolicyImportService {
 
   void refresh() throws Exception;
+
+  void importOfficial(ObjectNode notice, ArrayNode milestones);
 }

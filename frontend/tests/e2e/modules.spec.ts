@@ -93,3 +93,68 @@ test.describe('主模块页面渲染', () => {
     });
   }
 });
+
+test('政策通知长标题、多行摘要和来源链接不会重叠', async ({ page }) => {
+  await mockApi(page);
+  const source = {
+    title: '政策公告',
+    url: 'https://example.com/policy',
+    publisher: '教育部',
+    publishedAt: '2026-12-23T00:00:00Z',
+    retrievedAt: '2026-12-23T00:00:00Z',
+    version: '1',
+  };
+  const items = Array.from({ length: 6 }, (_, index) => ({
+    id: `11111111-1111-4111-8111-${String(index).padStart(12, '0')}`,
+    title: `第${index + 1}条：全国硕士研究生招生考试相关工作安排和考前注意事项的详细政策通知`,
+    content: '考生应认真核对报名信息，关注报考点公告并按照相关要求准备材料。'.repeat(15),
+    programId: null,
+    region: null,
+    year: 2027,
+    category: 'policy',
+    publishedAt: '2026-12-23T00:00:00Z',
+    sources: [
+      source,
+      { ...source, publisher: '中国研究生招生信息网', url: 'https://example.com/notice' },
+    ],
+    version: 1,
+  }));
+  await page.route('**/api/v1/news/notices?*', (route) =>
+    route.fulfill({
+      json: {
+        code: 'OK',
+        message: 'ok',
+        traceId: 'mock-test',
+        data: { items, page: 1, pageSize: 20, total: items.length },
+      },
+    }),
+  );
+  await page.goto('/news');
+  const rows = page.locator('.feed-row');
+  await expect(rows).toHaveCount(items.length);
+  const layout = await rows.evaluateAll((elements) =>
+    elements.map((row) => {
+      const bounds = row.getBoundingClientRect();
+      const content = row.querySelector('.feed-body')!;
+      const summary = row.querySelector('.feed-text')!.getBoundingClientRect();
+      const sources = row.querySelector('.feed-sources')!.getBoundingClientRect();
+      return {
+        top: bounds.top,
+        bottom: bounds.bottom,
+        summaryBottom: summary.bottom,
+        sourcesTop: sources.top,
+        sourcesBottom: sources.bottom,
+        overflows: content.scrollWidth > content.clientWidth + 1,
+      };
+    }),
+  );
+  for (const [index, row] of layout.entries()) {
+    expect(row.summaryBottom).toBeLessThanOrEqual(row.sourcesTop + 1);
+    expect(row.sourcesBottom).toBeLessThanOrEqual(row.bottom + 1);
+    expect(row.overflows).toBe(false);
+    if (index + 1 < layout.length)
+      expect(row.bottom).toBeLessThanOrEqual(layout[index + 1].top + 1);
+  }
+  await rows.last().locator('.feed-sources a').first().scrollIntoViewIfNeeded();
+  await expect(rows.last().locator('.feed-sources a').first()).toBeInViewport();
+});
