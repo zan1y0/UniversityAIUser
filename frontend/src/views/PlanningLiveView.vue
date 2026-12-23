@@ -55,12 +55,16 @@ const taskStatusText: Record<string, string> = {
 const totalMinutes = computed(() => plan.value?.tasks.reduce((n, t) => n + t.minutes, 0) ?? 0);
 const rate = computed(() => progress.value?.completionRate ?? null);
 const formSubjects = computed(() => plan.value?.subjects ?? []);
+function formatWeight(weight: number): string {
+  if (!Number.isFinite(weight)) return '1';
+  return String(Number(weight.toFixed(2)));
+}
 const draftSummary = computed(() => {
   const p = plan.value;
   if (!p || p.status !== 'draft') return '';
   const parts: string[] = [];
   if (p.subjects?.length)
-    parts.push('学科：' + p.subjects.map((s) => `${s.name} ×${s.weight}`).join('、'));
+    parts.push('学科：' + p.subjects.map((s) => `${s.name} ×${formatWeight(s.weight)}`).join('、'));
   parts.push(`每天 ${p.dailyMinutes} 分钟`);
   if (p.studyDays?.length)
     parts.push(
@@ -125,7 +129,8 @@ function openForm() {
   errorText.value = '';
   jobText.value = '';
   const weights: Record<string, number> = {};
-  for (const s of plan.value?.subjects ?? []) weights[s.subjectId] = s.weight;
+  for (const s of plan.value?.subjects ?? [])
+    weights[s.subjectId] = Number.isFinite(s.weight) ? Number(s.weight.toFixed(2)) : 1;
   subjectWeights.value = weights;
   studyDays.value = plan.value?.studyDays?.length
     ? [...plan.value.studyDays]

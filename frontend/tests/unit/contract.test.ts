@@ -15,8 +15,12 @@ afterEach(() => {
   clearCsrf();
 });
 describe('正式接口契约边界', () => {
-  it('覆盖192个接口与11个业务模块，包含全局搜索、推荐、题目偏好、行为采集、教学附件、分片上传及传输加密握手', () => {
-    expect(Object.keys(operations)).toHaveLength(192);
+  it('覆盖200个接口与11个业务模块，包含全局搜索、群聊、推荐、题目偏好、行为采集、教学附件、分片上传及传输加密握手', () => {
+    expect(Object.keys(operations)).toHaveLength(200);
+    expect(operations.op914?.path).toBe('/api/v1/auth/password/change');
+    expect(operations.op914?.method).toBe('POST');
+    expect(operations.op149?.path).toBe('/api/v1/analytics/subjects');
+    expect(operations.op149?.method).toBe('GET');
     expect(operations.securityHandshake?.path).toBe('/api/v1/security/handshake');
     expect(operations.securityHandshake?.method).toBe('GET');
     expect(schemas.SecurityHandshake).toBeTruthy();
@@ -33,6 +37,8 @@ describe('正式接口契约边界', () => {
     expect(operations.op142?.method).toBe('DELETE');
     expect(operations.op143?.path).toBe('/api/v1/practice/wrong-items/{id}/retry');
     expect(operations.msg010?.path).toBe('/api/v1/messages/chats/{id}');
+    expect(operations.groupList?.path).toBe('/api/v1/messages/groups');
+    expect(operations.groupSend?.path).toBe('/api/v1/messages/groups/{id}/messages');
     expect(operations.msg015).toBeUndefined();
     expect(operations.op083?.path).toBe('/api/v1/auth/login');
     expect(operations.op086?.multipart).toBe(true);

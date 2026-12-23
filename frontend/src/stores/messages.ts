@@ -131,6 +131,7 @@ export const useMessagesStore = defineStore('messages', () => {
     syncHooks.add(hook);
     return () => syncHooks.delete(hook);
   }
+
   /** 订阅群聊实时正文；返回取消订阅函数。 */
   function onGroupMessage(
     hook: (message: GroupMessage, group?: { id: string; name: string }) => void,

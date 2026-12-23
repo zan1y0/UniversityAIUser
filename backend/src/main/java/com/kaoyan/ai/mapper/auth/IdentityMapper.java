@@ -125,6 +125,12 @@ public interface IdentityMapper {
    */
   void revokeTokens(String id); // 删除auth_tokens记录。
   /**
+   * 删除未激活的占位账号记录，释放邮箱占用。
+   *
+   * @param id 当前操作定位的资源标识，具体为待清理账号的用户 ID
+   */
+  void deleteAccount(String id); // 删除app_users记录。
+  /**
    * 查询admin_bootstrap记录。
    *
    * @return SQL 查询或写入的返回值（{@code String}）；未匹配时的空值由调用方按业务处理

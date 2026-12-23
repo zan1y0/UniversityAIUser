@@ -16,6 +16,7 @@ import com.kaoyan.ai.common.exception.ApiException;
 import com.kaoyan.ai.repository.catalog.ProgramQueryRepository;
 import com.kaoyan.ai.repository.record.RecordRepository;
 import com.kaoyan.ai.service.dispatch.DomainContext;
+import java.text.Collator;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -171,14 +172,75 @@ public class CatalogServiceImpl implements CatalogService {
   public ObjectNode subject(String id) { // 在公开知识树中查找指定科目的树，找不到时返回资源不存在。
     ObjectNode merged = null;
     ArrayNode nodes = arr();
+    // 同一 subjectId 下可能并存多份历史知识树（如 math1:2027 与考研大纲 2026/2027），
+    // 节点 ID 相同但版本不同；按 ID 去重只保留首次出现的节点，避免同一知识点被重复统计。
+    Set<String> seen = new HashSet<>();
     for (ObjectNode t : records("knowledge_trees")) {
       if (!t.path("subjectId").asText().equals(id)) continue;
       if (merged == null) merged = t.deepCopy();
-      for (JsonNode n : t.path("nodes")) nodes.add(n.deepCopy());
+      for (JsonNode n : t.path("nodes")) {
+        if (seen.add(n.path("id").asText())) nodes.add(n.deepCopy());
+      }
     }
     if (merged == null) throw ApiException.missing();
     merged.set("nodes", nodes);
     return merged;
+  }
+
+  /**
+   * 列出已配置知识树的可练习科目，供学习工作台的学科下拉按公共课/专业课分组展示。
+   * 公共课只有知识树没有 subjects 记录，这里按固定 ID 补齐名称；叶子数按去重后的知识点计算。
+   *
+   * @return items 为科目数组，每项含 subjectId、name、group、leafCount
+   */
+  public ObjectNode subjectOptions() {
+    Map<String, ObjectNode> subjectRecords = new HashMap<>();
+    for (ObjectNode s : records("subjects")) subjectRecords.put(s.path("id").asText(), s);
+    Map<String, Set<String>> nodeIds = new LinkedHashMap<>();
+    Map<String, Set<String>> parentIds = new HashMap<>();
+    for (ObjectNode tree : records("knowledge_trees")) {
+      String subjectId = tree.path("subjectId").asText();
+      if (subjectId.isBlank()) continue;
+      Set<String> ids = nodeIds.computeIfAbsent(subjectId, key -> new LinkedHashSet<>());
+      Set<String> parents = parentIds.computeIfAbsent(subjectId, key -> new HashSet<>());
+      for (JsonNode n : tree.path("nodes")) {
+        String nodeId = n.path("id").asText();
+        if (!nodeId.isBlank()) ids.add(nodeId);
+        if (n.hasNonNull("parentId")) parents.add(n.path("parentId").asText());
+      }
+    }
+    Map<String, String> publicNames = new LinkedHashMap<>();
+    publicNames.put("30000000-0000-4000-8000-000000000001", "数学一");
+    publicNames.put("30000000-0000-4000-8000-000000000002", "英语");
+    publicNames.put("30000000-0000-4000-8000-000000000003", "政治");
+    List<String> publicOrder = new ArrayList<>(publicNames.keySet());
+    List<ObjectNode> publicItems = new ArrayList<>();
+    List<ObjectNode> professionalItems = new ArrayList<>();
+    for (String subjectId : nodeIds.keySet()) {
+      Set<String> parents = parentIds.getOrDefault(subjectId, Set.of());
+      long leafCount = nodeIds.get(subjectId).stream().filter(id -> !parents.contains(id)).count();
+      if (leafCount == 0) continue;
+      boolean isPublic = publicNames.containsKey(subjectId);
+      String name = isPublic
+          ? publicNames.get(subjectId)
+          : subjectRecords.containsKey(subjectId)
+              ? subjectRecords.get(subjectId).path("name").asText(subjectId)
+              : subjectId;
+      ObjectNode item = obj(
+          "subjectId", subjectId,
+          "name", name,
+          "group", isPublic ? "public" : "professional",
+          "leafCount", (int) leafCount);
+      if (isPublic) publicItems.add(item);
+      else professionalItems.add(item);
+    }
+    publicItems.sort(Comparator.comparingInt(item -> publicOrder.indexOf(item.path("subjectId").asText())));
+    Collator collator = Collator.getInstance(Locale.CHINA);
+    professionalItems.sort((a, b) -> collator.compare(a.path("name").asText(), b.path("name").asText()));
+    ArrayNode items = arr();
+    publicItems.forEach(items::add);
+    professionalItems.forEach(items::add);
+    return obj("items", items);
   }
 
   /**
@@ -416,6 +478,7 @@ public class CatalogServiceImpl implements CatalogService {
             "参考书版本不匹配");
         yield publicTree(tree);
       }
+      case "op149" -> subjectOptions();
       case "op034" ->
           page(
               questions(c.q("subjectId"), c.q("knowledgeId"), null).stream()

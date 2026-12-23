@@ -11,6 +11,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -37,7 +38,9 @@ public class RabbitBehaviorEventPublisher implements BehaviorEventPublisher {
    * @param db 聚合表仓储，用于 broker 不可用时降级写入
    */
   public RabbitBehaviorEventPublisher(
-      RabbitTemplate template, BehaviorRabbitProperties props, RecordRepository db) { // 初始化RabbitBehaviorEventPublisher，保存依赖或初始数据。
+      @Qualifier("behaviorRabbitTemplate") RabbitTemplate template,
+      BehaviorRabbitProperties props,
+      RecordRepository db) { // 初始化RabbitBehaviorEventPublisher，保存依赖或初始数据。
     this.template = template;
     this.props = props;
     this.db = db;

@@ -17,6 +17,7 @@ function size(bytes: number) {
 }
 function label(item: TransferItem) {
   if (item.status === 'done') return '已完成';
+  if (item.status === 'paused') return '已暂停';
   if (item.status === 'cancelled') return '已取消';
   if (item.status === 'failed') return '失败';
   return item.kind === 'upload' ? '上传中' : '下载中';
@@ -47,6 +48,22 @@ function label(item: TransferItem) {
           <span class="transfer-row__name" :title="item.title">{{ item.title }}</span>
           <button
             v-if="item.status === 'running'"
+            type="button"
+            class="transfer-row__action"
+            @click="transfers.pause(item.id)"
+          >
+            暂停
+          </button>
+          <button
+            v-if="item.status === 'paused'"
+            type="button"
+            class="transfer-row__action"
+            @click="transfers.resume(item.id)"
+          >
+            继续
+          </button>
+          <button
+            v-if="item.status === 'running' || item.status === 'paused'"
             type="button"
             class="transfer-row__action"
             @click="transfers.cancel(item.id)"
@@ -198,6 +215,9 @@ function label(item: TransferItem) {
 }
 .transfer-row.is-done .transfer-row__bar i {
   background: #3f8f5f;
+}
+.transfer-row.is-paused .transfer-row__bar i {
+  background: #c08b5c;
 }
 @keyframes transfer-slide {
   from {

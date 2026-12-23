@@ -257,7 +257,14 @@ public class AnalyticsServiceImpl implements AnalyticsService {
           String knowledge = snapshots.resolve(attempt).path("knowledgeId").asText();
           grouped.computeIfAbsent(knowledge, ignored -> new ArrayList<>()).add(attempt);
         }
-        for (JsonNode k : catalog.subject(c.q("subjectId")).path("nodes")) {
+        JsonNode tree = catalog.subject(c.q("subjectId"));
+        // 章节父节点（如「数学一」「高等数学」）没有可练习的题目，不参与薄弱点排行。
+        Set<String> parentIds = new HashSet<>();
+        for (JsonNode k : tree.path("nodes")) {
+          if (k.hasNonNull("parentId")) parentIds.add(k.path("parentId").asText());
+        }
+        for (JsonNode k : tree.path("nodes")) {
+          if (parentIds.contains(k.path("id").asText())) continue;
           var selected = grouped.getOrDefault(k.path("id").asText(), List.of());
           items.add(
               obj(

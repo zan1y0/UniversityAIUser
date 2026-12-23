@@ -4,6 +4,7 @@
  * 汇总进度按总字节计算，单个文件失败不影响其它文件，最后统一返回结果。
  */
 import type { TransferProgress } from './transfer';
+import { ApiError } from './errors';
 import { uploadFile, type UploadedFileRef } from './upload';
 import type { UploadPurpose } from './chunked';
 
@@ -56,6 +57,7 @@ export async function uploadBatch(
         });
         loaded[index] = file.size;
       } catch (failure) {
+        if (failure instanceof ApiError && failure.code === 'CANCELLED') throw failure;
         loaded[index] = 0;
         results[index].error =
           failure instanceof Error ? failure : new Error('上传失败，请重试');

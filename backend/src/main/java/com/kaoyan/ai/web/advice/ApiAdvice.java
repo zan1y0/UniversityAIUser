@@ -29,8 +29,11 @@ public class ApiAdvice {
    */
   @ExceptionHandler(ApiException.class)
   public ResponseEntity<?> business(ApiException e, HttpServletRequest r) { // 将 ApiException 的状态码和业务错误码转换为统一响应，必要时附带重试相关响应头。
+    HttpHeaders headers = e.status() == 429 ? retryHeaders() : new HttpHeaders();
+    // SSE 客户端只声明接受 text/event-stream；显式指定 JSON 可避免异常响应再触发内容协商失败（429 变 500）。
+    headers.setContentType(MediaType.APPLICATION_JSON);
     return ResponseEntity.status(e.status())
-        .headers(e.status() == 429 ? retryHeaders() : new HttpHeaders())
+        .headers(headers)
         .body(
             obj(
                 "code",

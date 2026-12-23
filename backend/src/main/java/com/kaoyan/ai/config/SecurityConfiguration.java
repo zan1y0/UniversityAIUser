@@ -95,7 +95,8 @@ public class SecurityConfiguration {
         .requestMatchers("/actuator/health","/actuator/health/**").permitAll()
         .requestMatchers("/actuator/**").hasRole("ADMIN")
         .requestMatchers("/api/v1/auth/me","/api/v1/auth/logout","/api/v1/auth/workspace",
-          "/api/v1/auth/email/change","/api/v1/auth/email/change-code","/api/v1/session/logout").authenticated()
+          "/api/v1/auth/email/change","/api/v1/auth/email/change-code","/api/v1/auth/password/change",
+          "/api/v1/session/logout").authenticated()
         .requestMatchers("/api/v1/profile").hasRole("STUDENT")
         // 教师端展示指导学生掌握度：只放行这一条读接口，其余 analytics 读写仍限学生本人。
         .requestMatchers(HttpMethod.GET,"/api/v1/analytics/mastery-estimates")

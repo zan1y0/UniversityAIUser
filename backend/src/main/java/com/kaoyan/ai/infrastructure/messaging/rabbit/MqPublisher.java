@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -53,7 +54,9 @@ public class MqPublisher {
    * @param template 可选 RabbitMQ 消息发送模板
    */
   // 步骤 1：保存配置和发送模板。模板用 ObjectProvider 延迟取，因为 MQ 没开时这个 Bean 根本不存在，构造时直接注入会让启动失败。
-  public MqPublisher(MqProperties props, ObjectProvider<RabbitTemplate> template) { // 初始化MqPublisher，保存依赖或初始数据。
+  public MqPublisher(
+      MqProperties props,
+      @Qualifier("mqRabbitTemplate") ObjectProvider<RabbitTemplate> template) { // 初始化MqPublisher，保存依赖或初始数据。
     this.props = props;
     this.template = template;
   }

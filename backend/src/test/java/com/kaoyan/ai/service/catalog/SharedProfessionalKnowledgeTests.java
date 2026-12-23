@@ -51,7 +51,7 @@ class SharedProfessionalKnowledgeTests {
   private void createTables(JdbcDataSource source) throws Exception {
     try (var c = source.getConnection(); var s = c.createStatement()) {
       for (String table : new String[] {
-          "subjects", "knowledge_trees", "profiles", "questions", "programs", "practice_sessions"})
+          "subjects", "knowledge_trees", "profiles", "questions", "programs", "practice_sessions", "books"})
         s.execute("CREATE TABLE " + table + " (id VARCHAR(100) PRIMARY KEY, owner_id VARCHAR(100), version INT, payload CLOB, created_at TIMESTAMP, updated_at TIMESTAMP)");
     }
   }
@@ -75,6 +75,8 @@ class SharedProfessionalKnowledgeTests {
         for (var subject : subjects) {
           assertFalse(subject.has("programId"));
           assertFalse(subject.has("year"));
+          assertFalse(subject.path("bookIds").isEmpty(), discipline);
+          assertFalse(subject.path("books").isEmpty(), discipline);
           var tree = service.subject(subject.path("id").asText());
           assertFalse(tree.has("year"));
           assertTrue(tree.path("nodes").size() > 3);

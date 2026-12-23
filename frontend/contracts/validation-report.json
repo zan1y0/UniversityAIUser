@@ -1,12 +1,12 @@
 {
   "version": "1.11.0-unified-contract",
-  "paths": 175,
-  "operations": 192,
-  "schemas": 431,
-  "examplesValidated": 1709,
+  "paths": 181,
+  "operations": 200,
+  "schemas": 448,
+  "examplesValidated": 1720,
   "negativeCases": 5,
   "businessModules": 11,
-  "sha256": "605724717241ef1bc22560dcd7a6d566d1f42e0d08ab4d35c6aff9ec3540943f",
+  "sha256": "60d497cdd80acc0808bb885eec24522e192afcd542ea498ff9df10bf201572e0",
   "status": "contract_validated_routes_matched",
   "moduleOperations": {
     "00 通用技术接口": 22,
@@ -19,12 +19,12 @@
     "M07 个性化学习规划": 7,
     "M08 模考与估分系统": 9,
     "M09 复试AI训练": 6,
-    "M10 学习数据仪表盘": 13,
+    "M10 学习数据仪表盘": 14,
     "M11 资讯与政策提醒": 7,
     "T01 教学与指导": 25,
-    "AUTH": 7,
+    "AUTH": 8,
     "ADMIN": 19,
-    "C01 我的消息": 14,
+    "C01 我的消息": 20,
     "S01 全局搜索": 11
   },
   "note": "路由一致和文档校验不代表所有业务、外部模型及 MySQL 已通过真实联调。"
