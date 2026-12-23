@@ -207,17 +207,6 @@ export function mergeFetched(
   isStale: (peerId: string) => boolean,
 ): string[] {
   const stale: string[] = [];
-  const present = new Set(items.map((item) => item.id));
-  for (let index = list.length - 1; index >= 0; index -= 1) {
-    const entry = list[index];
-    if (present.has(entry.id)) continue;
-    if (isStale(entry.id)) {
-      stale.push(entry.id);
-      continue;
-    }
-    // 服务端已经没有这段会话（例如删除好友时清空了聊天记录），本地列表同步移除。
-    list.splice(index, 1);
-  }
   for (const item of items) {
     let conversation = list.find((entry) => entry.id === item.id);
     if (!conversation) {
@@ -238,8 +227,9 @@ export function mergeFetched(
       conversation.createdAt = item.createdAt;
       conversation.lastId = item.lastId;
     }
-    if (isStale(item.id) && !stale.includes(item.id)) stale.push(item.id);
+    if (isStale(item.id)) stale.push(item.id);
   }
+  // 服务端已不存在的会话（例如被删除）保留本地记录，避免丢失未读数；摘要由后续事件修正。
   sortConversations(list);
   return stale;
 }

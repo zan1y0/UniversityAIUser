@@ -168,30 +168,6 @@ describe('消息合并与未读', () => {
     expect(conversations()[0].content).toBe('live')
     expect(conversations()[0].lastId).toBe(20)
   })
-
-  it('删除好友后清除会话、待发消息并通知页面关闭聊天窗口', () => {
-    start()
-    messages.__test.receive(message(10))
-    messages.send('peer', '还在输入')
-    const removed = vi.fn()
-    const off = messages.onFriendRemoved(removed)
-    messages.__test.handleEvent({ type: 'friend', peerId: 'peer', action: 'removed' } as never)
-    expect(conversations()).toHaveLength(0)
-    expect(messages.queued).toHaveLength(0)
-    expect(messages.unreadChats).toBe(0)
-    expect(removed).toHaveBeenCalledWith('peer')
-    expect(storage.has(STORE_KEY)).toBe(false)
-    off()
-  })
-
-  it('刷新会话列表时服务端已删除的会话从本地移除', async () => {
-    start()
-    messages.__test.receive(message(10))
-    expect(conversations()).toHaveLength(1)
-    restConversations.mockResolvedValueOnce({ items: [] })
-    await messages.refreshConversations()
-    expect(conversations()).toHaveLength(0)
-  })
 })
 
 describe('已读提交（markRead）', () => {

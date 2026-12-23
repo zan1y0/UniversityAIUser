@@ -39,7 +39,7 @@ operations = [
     ('msg001', 'get', '/overview', '未读数与消息状态摘要', ref('MsgOverview'), None, []),
     ('msg002', 'get', '/users', '按完整邮箱或用户 ID 查找好友', items('MsgSearchPerson'), None, [{'name': 'q', 'in': 'query', 'required': True, 'schema': string(minLength=3, maxLength=254)}]),
     ('msg003', 'get', '/friends', '查看通讯录', items('MsgPerson'), None, []),
-    ('msg004', 'delete', '/friends/{id}', '删除好友并清空聊天记录', obj({'id': uuid}), None, []),
+    ('msg004', 'delete', '/friends/{id}', '删除好友并保留历史', obj({'id': uuid}), None, []),
     ('msg005', 'get', '/requests', '查看收发好友申请', items('MsgFriendRequest'), None, []),
     ('msg006', 'post', '/requests', '发送好友验证申请', obj({'id': uuid}), ref('MsgApplyInput'), []),
     ('msg007', 'post', '/requests/{id}/respond', '接受或拒绝好友申请', obj({'id': uuid}), ref('MsgRespondInput'), []),

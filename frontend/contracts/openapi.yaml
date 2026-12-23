@@ -20492,8 +20492,8 @@ paths:
       operationId: msg004
       tags:
       - C01 我的消息
-      summary: 删除好友并清空聊天记录
-      description: 删除好友并清空聊天记录。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。
+      summary: 删除好友并保留历史
+      description: 删除好友并保留历史。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。
       parameters:
       - name: id
         in: path
