@@ -187,7 +187,7 @@ public class AdminAccounts {
   }
 
   /**
-   * 锁定待激活账号并取消邀请；教师邀请同时撤销教师角色、停用账号并写入审计。
+   * 锁定待激活账号并取消邀请；教师邀请同时撤销教师角色、删除占位账号并写入审计。
    * <p>权限前置条件：{@code hasAuthority('teacher:manage') and hasAuthority('user:update')}，由 Spring 方法安全拦截器在执行前检查。</p>
    * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
    *
@@ -207,7 +207,8 @@ public class AdminAccounts {
     accounts.removeInvitation(user);
     if ("TEACHER".equals(invitation.get("purpose"))) {
       roles.revoke(user,"TEACHER");
-      accounts.changeStatus(user,"DISABLED");
+      accounts.revokeTokens(user);
+      accounts.deleteAccount(user);
     } else {
       accounts.bumpVersion(user);
     }

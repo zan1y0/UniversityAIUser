@@ -168,7 +168,7 @@ async function publish() {
     <div class="dl-field">
       <span>作业附件（可选，最多 3 个，每个不超过 300 MiB，超过 8 MiB 自动分片）</span>
       <input
-        class="dl-input"
+        class="dl-input composer-file"
         type="file"
         multiple
         :disabled="busy"
@@ -269,6 +269,12 @@ async function publish() {
   align-items: center;
   gap: 8px;
   font-size: 14px;
+}
+.composer-file {
+  color: transparent;
+}
+.composer-file::file-selector-button {
+  color: #1f1d19;
 }
 .attach-list {
   display: grid;

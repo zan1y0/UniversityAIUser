@@ -517,6 +517,34 @@ function startRecommended(nextSession: PracticeSession) {
   );
 }
 
+/** 从看板实时推荐跳转过来：按 sessionId 恢复由 op147 创建的练习会话。 */
+async function restoreSession(id: string) {
+  busy.value = true;
+  errorText.value = '';
+  searchedQuestion.value = false;
+  try {
+    const next = await execute('op044', { path: { id } });
+    if (!subjects.value.some((item) => item.value === next.subjectId))
+      subjects.value = [...subjects.value, { value: next.subjectId, text: '推荐练习' }];
+    subjectId.value = next.subjectId;
+    difficulty.value = next.difficulty;
+    type.value = next.type;
+    session.value = next;
+    index.value = 0;
+    picked.value = [];
+    attempts.value = {};
+    attemptIds.value = {};
+    masteryFeedback.value = {};
+    detailsOpen.value = false;
+    answerStartedAt.value = Date.now();
+    activeRecommendationId.value = next.recommendationId || '';
+  } catch (error) {
+    errorText.value = error instanceof ApiError ? error.message : '推荐练习会话读取失败，请返回重试';
+  } finally {
+    busy.value = false;
+  }
+}
+
 watch(subjectId, () => {
   knowledgeId.value = defaultKnowledge();
 });
@@ -533,13 +561,15 @@ watch(professionalDiscipline, () => {
   if (isProfessional.value) void loadProfessionalSubjects();
 });
 
-onMounted(() => {
+onMounted(async () => {
   const fromQuery = route.query.subjectId;
   if (typeof fromQuery === 'string' && fromQuery) subjectId.value = fromQuery;
-  void loadSubjects();
+  await loadSubjects();
   void loadWrongItems();
   if (typeof route.query.questionId === 'string' && route.query.questionId)
     void loadSearchedQuestion(route.query.questionId);
+  else if (typeof route.query.sessionId === 'string' && route.query.sessionId)
+    void restoreSession(route.query.sessionId);
 });
 watch(
   () => route.query.questionId,

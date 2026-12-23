@@ -158,8 +158,11 @@ public class UploadSessionService {
     long expected = partSize(session, index);
     long declared = r.getContentLengthLong();
     if (declared >= 0) require(declared == expected, "分片大小与约定不一致");
+    String expectedDigest = headerDigest(r.getHeader("X-Chunk-SHA256"));
     String partKey = partKey(uploadId, index);
-    try (InputStream input = new LimitedInputStream(r.getInputStream(), expected)) {
+    MessageDigest digest = expectedDigest == null ? null : sha256();
+    try (InputStream raw = new LimitedInputStream(r.getInputStream(), expected);
+        InputStream input = digest == null ? raw : new DigestInputStream(raw, digest)) {
       storage.put(partKey, input);
     } catch (ApiException e) {
       quietDelete(partKey);
@@ -172,6 +175,10 @@ public class UploadSessionService {
     if (written != expected) {
       quietDelete(partKey);
       throw new ApiException(422, "VALIDATION_FAILED", "分片大小与约定不一致");
+    }
+    if (digest != null && !expectedDigest.equals(hex(digest.digest()))) {
+      quietDelete(partKey);
+      throw new ApiException(422, "CHUNK_CHECKSUM_MISMATCH", "分片校验失败，请重新上传该分片");
     }
     return obj(
         "uploadId", uploadId,
@@ -549,6 +556,32 @@ public class UploadSessionService {
   private String text(JsonNode node, String field) { // 读取文本字段。
     JsonNode value = node.path(field);
     return value.isTextual() ? value.asText() : "";
+  }
+
+  /**
+   * 解析并校验分片摘要请求头：未提供时返回 null 以兼容旧客户端，提供时必须是 64 位十六进制。
+   *
+   * @param raw 请求头原文
+   * @return 规范化的小写摘要或 null
+   */
+  private String headerDigest(String raw) { // 校验分片摘要请求头。
+    if (raw == null || raw.isBlank()) return null;
+    String digest = raw.trim().toLowerCase(Locale.ROOT);
+    require(SHA256.matcher(digest).matches(), "分片摘要须为 64 位小写十六进制");
+    return digest;
+  }
+
+  /**
+   * 初始化 SHA-256 摘要器。
+   *
+   * @return 新的 SHA-256 MessageDigest
+   */
+  private MessageDigest sha256() { // 初始化 SHA-256 摘要器。
+    try {
+      return MessageDigest.getInstance("SHA-256");
+    } catch (NoSuchAlgorithmException e) {
+      throw new ApiException(500, "INTERNAL_ERROR", "无法初始化摘要算法");
+    }
   }
 
   /**

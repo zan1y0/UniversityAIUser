@@ -150,6 +150,28 @@ public class AccountLifecycle {
   }
 
   /**
+   * 已登录用户修改密码：校验当前密码后更新密码哈希，并撤销该账号全部旧凭证。
+   * <p>事务边界：在 Spring 管理的事务中执行，密码更新与旧会话撤销保持原子性。</p>
+   *
+   * @param user 当前登录用户的 ID
+   * @param body 请求正文或待写入的业务 JSON
+   * @param trace 请求追踪标识，供日志和审计关联
+   */
+  @Transactional
+  public void changePassword(String user, JsonNode body, String trace) { // 校验当前密码后更新密码哈希并撤销全部旧凭证。
+    fields(body, "currentPassword", "password", "confirmPassword");
+    var account = accounts.lockUser(user);
+    String current = credential(body, "currentPassword");
+    if (account == null || !account.enabled() || !auth.matchesStored(account, current))
+      throw new ApiException(401, "INVALID_CREDENTIALS", "当前密码不正确");
+    String password = password(body);
+    require(!password.equals(current), "新密码不能与当前密码相同");
+    accounts.changePassword(account.id(), auth.hash(password));
+    accounts.revokeTokens(account.id());
+    audit(account.id(), "PASSWORD_CHANGED", account.id(), null, null, "用户主动修改密码", trace);
+  }
+
+  /**
    * 根据账号当前状态生成重置挑战作用域，避免账号变化后复用旧验证码。
    *
    * @param account 从数据库读取的账号记录

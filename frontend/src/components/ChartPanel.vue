@@ -25,17 +25,24 @@ const style = computed(() => (props.chartHeight ? { height: props.chartHeight } 
 const el = ref<HTMLDivElement>();
 let chart: EChartsType | undefined;
 let observer: ResizeObserver | undefined;
+const reduceMotion =
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 onMounted(() => {
   if (el.value) {
     chart = init(el.value);
-    chart.setOption(props.option);
+    // 首次渲染允许播放入场动画；系统开启“减少动态效果”时直接关闭。
+    chart.setOption({ ...props.option, animation: !reduceMotion });
     observer = new ResizeObserver(() => chart?.resize());
     observer.observe(el.value);
   }
 });
 watch(
   () => props.option,
-  (value) => chart?.setOption(value, true),
+  (value) => {
+    if (!chart) return;
+    // 刷新或切换时间范围时只做无动画的合并更新，避免每次数据变化都重播整图入场动画。
+    chart.setOption({ ...value, animation: false }, true);
+  },
   { deep: true },
 );
 onBeforeUnmount(() => {

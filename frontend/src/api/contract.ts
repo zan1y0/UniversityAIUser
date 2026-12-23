@@ -95,11 +95,46 @@ export async function waitJob(id: string, signal: AbortSignal, onUpdate?: (job: 
   }
   throw new ApiError('生成仍在进行，可稍后查询结果', 'TIMEOUT');
 }
-export function subscribeEvents(onEvent: (event: EventPayload) => void, onReconnect?: () => void) {
-  const source = new EventSource(
-    `${(import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '')}/events`,
-    { withCredentials: true },
-  );
+import { classifyEventStream, type LiveState } from '../realtime/live-health';
+
+export interface EventStreamOptions {
+  /** 连接状态变化：online=已建立，reconnecting=断线重连中，blocked=探测到代理假连接。 */
+  onState?: (state: LiveState) => void;
+  /** 收到服务端命名心跳事件时回调，用于前端断流看门狗。 */
+  onHeartbeat?: () => void;
+}
+
+/**
+ * 探测事件流地址是否被反向代理当普通接口处理（2xx 但不是 text/event-stream）。
+ * 与聊天 WebSocket 的假连接探测同一思路：探测只用于诊断，不改变 EventSource 自身的重连策略。
+ */
+export async function probeEventStream(url: string, timeoutMs = 5000): Promise<'stream' | 'blocked' | 'unknown'> {
+  const controller = typeof AbortController === 'function' ? new AbortController() : undefined;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: 'text/event-stream' },
+      signal: controller?.signal,
+    });
+    const verdict = classifyEventStream(response.ok, response.headers.get('Content-Type'));
+    void response.body?.cancel?.();
+    return verdict;
+  } catch {
+    return 'unknown';
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export function subscribeEvents(
+  onEvent: (event: EventPayload) => void,
+  onReconnect?: () => void,
+  options: EventStreamOptions = {},
+) {
+  const url = `${(import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '')}/events`;
+  const source = new EventSource(url, { withCredentials: true });
   const received = new Set<string>();
   for (const name of [
     'ai.delta',
@@ -123,10 +158,21 @@ export function subscribeEvents(onEvent: (event: EventPayload) => void, onReconn
         /* 不符合契约的流式事件不进入业务页面。 */
       }
     });
+  // 服务端每 15 秒发送的命名心跳事件；只用于刷新前端存活时间，不进入业务事件分发。
+  source.addEventListener('heartbeat', () => options.onHeartbeat?.());
   let opened = false;
   source.onopen = () => {
-    if (opened) onReconnect?.();
+    const reconnected = opened;
     opened = true;
+    options.onState?.('online');
+    if (reconnected) onReconnect?.();
+  };
+  source.onerror = () => {
+    // EventSource 自身会自动重连，这里只更新界面状态并探测是否被代理拦截成假连接。
+    options.onState?.('reconnecting');
+    void probeEventStream(url).then((verdict) => {
+      if (verdict === 'blocked') options.onState?.('blocked');
+    });
   };
   return () => source.close();
 }

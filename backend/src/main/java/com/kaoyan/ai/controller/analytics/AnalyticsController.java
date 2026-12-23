@@ -162,4 +162,16 @@ public class AnalyticsController {
   public ResponseEntity<?> trainingSequence(HttpServletRequest request) { // 导出本人训练序列。
     return api.execute("op141", Map.of(), null, request);
   }
+
+  /**
+   * 列出可分析的科目；由统一执行器完成契约校验与响应封装。
+   * <p>HTTP 接口：{@code GET /api/v1/analytics/subjects}；操作标识：{@code op149}。</p>
+   *
+   * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
+   * @return 包含 HTTP 状态、响应头及约定正文的接口响应
+   */
+  @GetMapping("/api/v1/analytics/subjects")
+  public ResponseEntity<?> subjects(HttpServletRequest request) { // 可分析的科目列表。
+    return api.execute("op149", Map.of(), null, request);
+  }
 }

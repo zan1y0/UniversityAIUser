@@ -209,6 +209,13 @@ describe('REST 会话查询与实时数据交错（chat-state）', () => {
     expect(list[0].lastId).toBe(12);
     expect(list[0].content).toBe('old-12');
   });
+
+  it('服务端已不存在的非过期会话会被移除，查询期间本地变化的会话保留待对账', () => {
+    const list = [conversation('u-deleted', 5), conversation('u-live', 8)];
+    const stale = mergeFetched(list, [], (peerId) => peerId === 'u-live');
+    expect(list.map((item) => item.id)).toEqual(['u-live']);
+    expect(stale).toEqual(['u-live']);
+  });
 });
 
 describe('待发队列（chat-state）', () => {

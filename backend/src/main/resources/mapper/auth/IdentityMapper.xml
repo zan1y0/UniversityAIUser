@@ -54,6 +54,8 @@
   <update id="bumpVersion">UPDATE app_users SET auth_version=auth_version+1,version=version+1 WHERE id=#{id}</update>
   <!-- 删除语句 revokeTokens：对应 IdentityMapper.revokeTokens 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <delete id="revokeTokens">DELETE FROM auth_tokens WHERE user_id=#{id}</delete>
+  <!-- 删除语句 deleteAccount：释放取消邀请后残留的占位账号邮箱占用。 -->
+  <delete id="deleteAccount">DELETE FROM app_users WHERE id=#{id}</delete>
   <!-- 查询语句 bootstrap：对应 IdentityMapper.bootstrap 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="bootstrap" resultType="string">SELECT user_id FROM admin_bootstrap WHERE slot=1</select>
   <!-- 查询语句 bootstrapCompleted：对应 IdentityMapper.bootstrapCompleted 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->

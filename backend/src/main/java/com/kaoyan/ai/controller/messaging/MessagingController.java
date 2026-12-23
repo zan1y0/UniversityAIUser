@@ -100,9 +100,9 @@ public class MessagingController {
   @GetMapping("/friends") public ResponseEntity<?> friends(HttpServletRequest r) { // 查看通讯录。
      return ok(r, messages.friends(user(r, "msg003", null, Map.of()))); }
   /**
-   * 删除好友并保留历史；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
+   * 删除好友并清空聊天记录；提取当前请求参数并委托对应业务服务，返回约定的接口响应。
    * <p>HTTP 接口：{@code DELETE /api/v1/messages/friends/{id}}；操作标识：{@code msg004}。</p>
-   * <p>契约说明：删除好友并保留历史。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。</p>
+   * <p>契约说明：删除好友并清空聊天记录。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。</p>
    * <p>请求参数：path id（必填）；header X-CSRF-Token（必填）。</p>
    * <p>响应约定：200 操作成功。</p>
    *
@@ -110,7 +110,7 @@ public class MessagingController {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  @DeleteMapping("/friends/{id}") public ResponseEntity<?> remove(@PathVariable String id, HttpServletRequest r) { // 删除好友并保留历史。
+  @DeleteMapping("/friends/{id}") public ResponseEntity<?> remove(@PathVariable String id, HttpServletRequest r) { // 删除好友并清空聊天记录。
      return ok(r, messages.removeFriend(user(r, "msg004", null, Map.of("id", id)), id)); }
   /**
    * 查看收发好友申请；提取当前请求参数并委托对应业务服务，返回约定的接口响应。

@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 /**
  * 账号认证 HTTP 接口入口，处理邮箱注册登录、角色切换、令牌刷新、密码重置及邀请激活。
  * <p>职责边界：接收和绑定 HTTP 参数，读取当前请求身份并调用业务服务；数据持久化和核心业务规则由下层服务处理。</p>
- * <p>接口范围：{@code POST /api/v1/auth/register}；{@code POST /api/v1/auth/login}；{@code POST /api/v1/auth/workspace}；{@code POST /api/v1/auth/refresh}；{@code POST /api/v1/auth/email/code}；{@code POST /api/v1/auth/password/reset}；{@code POST /api/v1/auth/invitation/check}；{@code POST /api/v1/auth/invitation/activate}；{@code POST /api/v1/auth/email/change-code}；{@code POST /api/v1/auth/email/change}；{@code GET /api/v1/auth/me}；{@code POST /api/v1/auth/logout}。</p>
+ * <p>接口范围：{@code POST /api/v1/auth/register}；{@code POST /api/v1/auth/login}；{@code POST /api/v1/auth/workspace}；{@code POST /api/v1/auth/refresh}；{@code POST /api/v1/auth/email/code}；{@code POST /api/v1/auth/password/reset}；{@code POST /api/v1/auth/password/change}；{@code POST /api/v1/auth/invitation/check}；{@code POST /api/v1/auth/invitation/activate}；{@code POST /api/v1/auth/email/change-code}；{@code POST /api/v1/auth/email/change}；{@code GET /api/v1/auth/me}；{@code POST /api/v1/auth/logout}。</p>
  * <p>主要协作依赖：{@code EmailAuthService auth}；{@code AccountLifecycle lifecycle}；{@code JwtService jwt}；{@code SessionService sessions}。</p>
  */
 @RestController
@@ -131,6 +131,22 @@ public class AuthController {
   @PostMapping("/password/reset")
   public ResponseEntity<?> reset(@DecryptBody JsonNode body) { // 重置密码。
     lifecycle.reset(body);
+    return ResponseEntity.noContent().build();
+  }
+  /**
+   * 已登录用户修改密码；校验当前密码后更新密码并撤销全部旧凭证。
+   * <p>HTTP 接口：{@code POST /api/v1/auth/password/change}；操作标识：{@code op914}。</p>
+   * <p>请求参数：header X-CSRF-Token（必填）：从 GET /session/csrf 获取；登录也须携带。。</p>
+   * <p>请求正文：application/json，模型 AuthPasswordChangeInput。</p>
+   * <p>响应约定：204 修改密码成功；400 INVALID_REQUEST；401 UNAUTHENTICATED,INVALID_CREDENTIALS；403 FORBIDDEN,CSRF_REJECTED；422 VALIDATION_FAILED；429 RATE_LIMITED；500 INTERNAL_ERROR。</p>
+   *
+   * @param body 请求正文或待写入的业务 JSON
+   * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
+   * @return 包含 HTTP 状态、响应头及约定正文的接口响应
+   */
+  @PostMapping("/password/change")
+  public ResponseEntity<?> changePassword(@DecryptBody JsonNode body, HttpServletRequest request) { // 已登录用户修改密码。
+    lifecycle.changePassword(sessions.user(request), body, String.valueOf(request.getAttribute("traceId")));
     return ResponseEntity.noContent().build();
   }
   /**

@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import WorkspacePanels from '../components/WorkspacePanels.vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useAppStore } from '../stores/app';
 import { useCatalogStore } from '../stores/catalog';
-import { execute, type OperationId } from '../api/contract';
+import { execute, subscribeEvents, type OperationId } from '../api/contract';
 import { analytics } from '../api/analytics';
 import { localDate } from '../domain/logic';
 import { modelVersionLabel } from '../domain/mastery';
+import { track, usePageDwell } from '../composables/useBehaviorTracker';
+import { HEARTBEAT_TIMEOUT_MS, heartbeatExpired, liveStatusText, type LiveState } from '../realtime/live-health';
 import ChartPanel from '../components/ChartPanel.vue';
 import AppIcon from '../components/AppIcon.vue';
 import MasteryPanel from '../components/MasteryPanel.vue';
-import RecommendationList from '../components/RecommendationList.vue';
-import type { KnowledgeRecommendation, MasteryEstimate } from '../api/generated';
+import RealtimeRecommendationPanel from '../components/RealtimeRecommendationPanel.vue';
+import type { MasteryEstimate } from '../api/generated';
 
 interface CurvePoint {
   date: string;
@@ -70,7 +72,44 @@ const radar = ref<RadarData | null>(null);
 const weekly = ref<WeeklyReport | null>(null);
 
 const subjectId = ref('');
-const subjectOptions = computed(() => catalog.options('subjectId'));
+const PUBLIC_SUBJECT_IDS = [
+  '30000000-0000-4000-8000-000000000001',
+  '30000000-0000-4000-8000-000000000002',
+  '30000000-0000-4000-8000-000000000003',
+];
+const PUBLIC_SUBJECT_ID_SET = new Set(PUBLIC_SUBJECT_IDS);
+
+interface SubjectOption {
+  value: string;
+  text: string;
+  group: 'public' | 'professional';
+}
+
+// 学科列表来自 op149；若之前练习页已登记过学科，按记录里的分组字段归类并统一排序。
+const subjectOptions = computed<SubjectOption[]>(() =>
+  catalog
+    .options('subjectId')
+    .map((item) => {
+      const recordGroup = item.record?.group;
+      const group: SubjectOption['group'] =
+        recordGroup === 'professional'
+          ? 'professional'
+          : recordGroup === 'public' || PUBLIC_SUBJECT_ID_SET.has(String(item.value))
+            ? 'public'
+            : 'professional';
+      return { value: String(item.value), text: item.text, group };
+    })
+    .sort((a, b) => {
+      if (a.group !== b.group) return a.group === 'public' ? -1 : 1;
+      if (a.group === 'public')
+        return PUBLIC_SUBJECT_IDS.indexOf(a.value) - PUBLIC_SUBJECT_IDS.indexOf(b.value);
+      return a.text.localeCompare(b.text, 'zh-CN');
+    }),
+);
+const publicSubjectOptions = computed(() => subjectOptions.value.filter((item) => item.group === 'public'));
+const professionalSubjectOptions = computed(() =>
+  subjectOptions.value.filter((item) => item.group === 'professional'),
+);
 const radarLoading = ref(false);
 const radarError = ref('');
 
@@ -79,9 +118,21 @@ const masteryItems = ref<MasteryEstimate[] | null>(null);
 const masteryLoading = ref(false);
 const masteryError = ref('');
 const masteryVersion = ref('');
-const recommendationItems = ref<KnowledgeRecommendation[] | null>(null);
-const recommendationLoading = ref(false);
-const recommendationError = ref('');
+const refreshTick = ref(0);
+
+// 大屏模式与实时连接状态：投屏时使用浏览器全屏，断流或假连接时给出明确提示并定时兜底刷新。
+usePageDwell('dashboard');
+track('page_view', { entry: 'dashboard' });
+const screenRoot = ref<HTMLElement | null>(null);
+const screenMode = ref(false);
+const liveState = ref<LiveState>('idle');
+const liveStale = ref(false);
+const lastRefreshAt = ref('');
+let closeEvents: (() => void) | undefined;
+let lastBeatAt = 0;
+let watchdogTimer: ReturnType<typeof setInterval> | undefined;
+let pollTimer: ReturnType<typeof setInterval> | undefined;
+const liveText = computed(() => liveStatusText(liveState.value, liveStale.value));
 
 const saving = ref(false);
 const saveError = ref('');
@@ -169,26 +220,50 @@ const trendOption = computed(() => {
   };
 });
 
-// 薄弱点榜单只取最差的若干条：知识点动辄 50 个以上，逐条做雷达轴在固定高度里无法阅读。
-const WEAK_RANK_LIMIT = 15;
+interface WeakRankRow {
+  knowledgeId: string;
+  name: string;
+  percent: number | null;
+  attempted: boolean;
+}
 
-const weakRankRows = computed(() => {
-  const items = radar.value?.items || [];
-  return items
-    .map((item) => ({
+const weakRankRows = computed<WeakRankRow[]>(() => {
+  const seen = new Set<string>();
+  const rows: WeakRankRow[] = [];
+  for (const item of radar.value?.items || []) {
+    if (seen.has(item.knowledgeId)) continue;
+    seen.add(item.knowledgeId);
+    const attempted = item.mastery !== null && item.mastery !== undefined;
+    rows.push({
+      knowledgeId: item.knowledgeId,
       name: item.name,
-      percent: item.mastery === null ? 0 : Math.round(item.mastery * 100),
-    }))
-    .sort((a, b) => a.percent - b.percent)
-    .slice(0, WEAK_RANK_LIMIT)
-    .reverse();
+      percent: attempted ? Math.round((item.mastery as number) * 100) : null,
+      attempted,
+    });
+  }
+  // 有作答的按掌握度从低到高排在前面；未作答的不按 0% 参与排行，统一放最后并标为“未作答”。
+  return rows.sort((a, b) => {
+    if (a.attempted !== b.attempted) return a.attempted ? -1 : 1;
+    if (a.attempted && b.attempted) return (a.percent ?? 0) - (b.percent ?? 0);
+    return 0;
+  });
 });
+
+const weakRankAttempted = computed(() => weakRankRows.value.filter((row) => row.attempted).length);
 
 const radarOption = computed(() => {
   const rows = weakRankRows.value;
   return {
-    grid: { left: 8, right: 46, top: 6, bottom: 6, containLabel: true },
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    grid: { left: 8, right: 58, top: 6, bottom: 6, containLabel: true },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: (params: any) => {
+        const p = Array.isArray(params) ? params[0] : params;
+        const value = p?.data?.attempted ? `${p.data.value}%` : '未作答';
+        return `${p?.name ?? ''}<br/>掌握度：${value}`;
+      },
+    },
     xAxis: {
       type: 'value',
       min: 0,
@@ -210,13 +285,35 @@ const radarOption = computed(() => {
         type: 'bar',
         name: '掌握度',
         barWidth: 11,
-        data: rows.map((row) => ({
-          value: row.percent,
-          itemStyle: {
-            color: row.percent < 30 ? '#C4674E' : row.percent < 55 ? '#D58556' : '#A57051',
-            borderRadius: [0, 6, 6, 0],
-          },
-        })),
+        data: rows.map((row) =>
+          row.attempted
+            ? {
+                value: row.percent,
+                attempted: true,
+                itemStyle: {
+                  color:
+                    (row.percent ?? 0) < 30
+                      ? '#C4674E'
+                      : (row.percent ?? 0) < 55
+                        ? '#D58556'
+                        : '#A57051',
+                  borderRadius: [0, 6, 6, 0],
+                },
+              }
+            : {
+                value: 0,
+                attempted: false,
+                itemStyle: { color: 'transparent' },
+                label: {
+                  show: true,
+                  position: 'right',
+                  distance: 6,
+                  color: '#9A9184',
+                  fontSize: 11,
+                  formatter: '未作答',
+                },
+              },
+        ),
         label: {
           show: true,
           position: 'right',
@@ -230,8 +327,14 @@ const radarOption = computed(() => {
   };
 });
 
-// 容器高度跟条数走，避免固定高度把多条标签压在一起。
+// 容器高度跟条数走；超过最大高度时由外层滚动容器出现纵向滚动条。
 const radarChartHeight = computed(() => `${Math.max(200, weakRankRows.value.length * 24 + 44)}px`);
+
+const radarSummary = computed(() => {
+  const total = weakRankRows.value.length;
+  const attempted = weakRankAttempted.value;
+  return `共${total}个可练习知识点，其中已作答${attempted}个；有作答的按掌握度从低到高排在前面，未作答的排在末尾并标为“未作答”。`;
+});
 
 const weeklySummary = computed(() => weekly.value?.summary || '本周还没有生成学习周报。');
 const weeklySuggestions = computed(() => weekly.value?.suggestions || []);
@@ -307,31 +410,80 @@ async function loadMastery(): Promise<void> {
   }
 }
 
-/** 读取推荐练习；与掌握度分开加载，一个失败不影响另一个。 */
-async function loadRecommendations(): Promise<void> {
-  if (!subjectId.value) {
-    recommendationItems.value = null;
-    recommendationError.value = '';
+/** 刷新看板全部面板；实时重连或断流兜底轮询时也会调用。 */
+function refreshAll(): void {
+  void loadDashboard();
+  void loadWeekly();
+  if (subjectId.value) refreshAnalysis();
+  refreshTick.value += 1;
+  lastRefreshAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+}
+
+function onHeartbeat(): void {
+  lastBeatAt = Date.now();
+  liveStale.value = false;
+  if (liveState.value !== 'online') {
+    liveState.value = 'online';
+    refreshAll();
+  }
+}
+
+/** 建立 SSE 事件流，监听服务端 15 秒命名心跳；EventSource 自身负责断线重连。 */
+function startLiveConnection(): void {
+  closeEvents = subscribeEvents(
+    () => onHeartbeat(),
+    () => refreshAll(),
+    {
+      onState: (state) => {
+        liveState.value = state;
+        if (state === 'online') {
+          if (!lastBeatAt) lastBeatAt = Date.now();
+          liveStale.value = false;
+        } else {
+          liveStale.value = true;
+        }
+      },
+      onHeartbeat: () => onHeartbeat(),
+    },
+  );
+  watchdogTimer = setInterval(() => {
+    // 页面在后台时浏览器会节流定时器，不据此判定断流。
+    if (document.hidden) return;
+    if (liveState.value === 'online' && heartbeatExpired(lastBeatAt, Date.now(), HEARTBEAT_TIMEOUT_MS)) {
+      liveState.value = 'reconnecting';
+      liveStale.value = true;
+      refreshAll();
+    }
+  }, 5000);
+  // 非在线状态（断流/假连接）每分钟兜底刷新一次，保证页面数字不会长期定格。
+  pollTimer = setInterval(() => {
+    if (!document.hidden && liveState.value !== 'online') refreshAll();
+  }, 60000);
+}
+
+function toggleScreenMode(): void {
+  if (screenMode.value) {
+    screenMode.value = false;
+    if (document.fullscreenElement) void document.exitFullscreen?.();
     return;
   }
-  recommendationLoading.value = true;
-  recommendationError.value = '';
-  try {
-    const data = await execute('op140', { query: { subjectId: subjectId.value } });
-    recommendationItems.value = data.items;
-  } catch (e) {
-    recommendationError.value = e instanceof Error ? e.message : '推荐练习读取失败';
-    recommendationItems.value = null;
-  } finally {
-    recommendationLoading.value = false;
+  screenMode.value = true;
+  if (screenRoot.value?.requestFullscreen && !document.fullscreenElement) {
+    void screenRoot.value.requestFullscreen().catch(() => {
+      /* 浏览器不允许全屏时退回页面内固定铺满样式。 */
+    });
   }
+}
+
+function onFullscreenChange(): void {
+  // 用户按 Esc 退出浏览器全屏时同步关闭大屏样式。
+  if (!document.fullscreenElement && screenMode.value) screenMode.value = false;
 }
 
 /** 切换学科时三个分析面板一起刷新，保证掌握度、推荐与雷达口径一致。 */
 function refreshAnalysis(): void {
   void loadRadar();
   void loadMastery();
-  void loadRecommendations();
 }
 
 function setDays(value: number): void {
@@ -397,33 +549,67 @@ async function saveEvent(): Promise<void> {
   }
 }
 
+/** 加载全部可分析学科；接口异常时退回数学一，保证面板仍有默认学科可用。 */
+async function loadSubjects(): Promise<void> {
+  try {
+    const data = await execute('op149', {});
+    for (const item of data.items) {
+      catalog.add('subjectId', item.subjectId, item.name, {
+        id: item.subjectId,
+        subjectId: item.subjectId,
+        name: item.name,
+        group: item.group,
+        leafCount: item.leafCount,
+      });
+    }
+  } catch {
+    try {
+      const id = await analytics.mathSubjectId(new Date().getFullYear() + 1);
+      catalog.add('subjectId', id, '数学一', {
+        id,
+        subjectId: id,
+        name: '数学一',
+        group: 'public',
+        discipline: 'math',
+      });
+    } catch {
+      // 兜底失败保持空态，由面板提示稍后重试。
+    }
+  }
+  const currentValid = subjectOptions.value.some((item) => item.value === subjectId.value);
+  if (!currentValid)
+    subjectId.value =
+      subjectOptions.value.find((item) => item.value === '30000000-0000-4000-8000-000000000001')
+        ?.value ||
+      subjectOptions.value[0]?.value ||
+      '';
+}
+
 onMounted(async () => {
   form.value.startAt = localTime(-60);
   form.value.endAt = localTime(-30);
-  subjectId.value = (subjectOptions.value[0]?.value as string) || '';
-  if (!subjectId.value) {
-    // 首次进入还没有加载过学科时，用数学知识树兜底并登记到学科下拉，
-    // 否则掌握度与推荐会一直停在「还没有加载知识点」的空态。
-    try {
-      const id = await analytics.mathSubjectId(new Date().getFullYear() + 1);
-      catalog.add('subjectId', id, '数学', { id, subjectId: id, name: '数学', discipline: 'math' });
-      subjectId.value = id;
-    } catch {
-      // 兜底失败保持空态，由面板提示先去公共课学习加载学科。
-    }
-  }
+  await loadSubjects();
   void loadDashboard();
   void loadWeekly();
   void loadRadar();
-  if (subjectId.value) {
-    void loadMastery();
-    void loadRecommendations();
-  }
+  if (subjectId.value) void loadMastery();
+  lastRefreshAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  startLiveConnection();
+});
+
+onBeforeUnmount(() => {
+  closeEvents?.();
+  if (watchdogTimer) clearInterval(watchdogTimer);
+  if (pollTimer) clearInterval(pollTimer);
+  document.removeEventListener('fullscreenchange', onFullscreenChange);
+  if (document.fullscreenElement && screenMode.value) void document.exitFullscreen?.();
 });
 </script>
 
 <template>
-  <section class="study-welcome">
+  <div ref="screenRoot" class="dashboard-screen" :class="{ 'screen-mode': screenMode }">
+    <section class="study-welcome">
     <div>
       <p class="welcome-kicker">研途 · 我的学习空间</p>
       <h2>把每一天，变成向前的积累。</h2>
@@ -445,9 +631,18 @@ onMounted(async () => {
       近 {{ option }} 天
     </button>
     <span class="spacer"></span>
-    <button class="text-btn small" type="button" :disabled="loading" @click="loadDashboard">
+    <button class="text-btn small" type="button" :disabled="loading" @click="refreshAll">
       刷新数据
     </button>
+    <button class="text-btn small" type="button" @click="toggleScreenMode">
+      {{ screenMode ? '退出大屏' : '大屏模式' }}
+    </button>
+  </div>
+
+  <div class="live-bar" role="status" aria-live="polite">
+    <span class="live-dot" :class="liveState"></span>
+    <span>{{ liveText }}</span>
+    <span v-if="lastRefreshAt" class="muted small">最近刷新 {{ lastRefreshAt }}</span>
   </div>
 
   <div class="dash-kpi three">
@@ -543,19 +738,28 @@ onMounted(async () => {
               @change="refreshAnalysis"
             >
               <option value="">请选择学科</option>
-              <option v-for="item in subjectOptions" :key="String(item.value)" :value="item.value">
-                {{ item.text }}
-              </option>
+              <optgroup v-if="publicSubjectOptions.length" label="公共课">
+                <option v-for="item in publicSubjectOptions" :key="item.value" :value="item.value">
+                  {{ item.text }}
+                </option>
+              </optgroup>
+              <optgroup v-if="professionalSubjectOptions.length" label="专业课">
+                <option
+                  v-for="item in professionalSubjectOptions"
+                  :key="item.value"
+                  :value="item.value"
+                >
+                  {{ item.text }}
+                </option>
+              </optgroup>
             </select>
           </div>
           <div v-if="radarLoading" class="dash-empty-compact">正在读取薄弱点…</div>
           <div v-else-if="radarError" class="notice">{{ radarError }}</div>
           <template v-else-if="radar && radar.items.length">
-            <ChartPanel
-              :option="radarOption"
-              :chart-height="radarChartHeight"
-              :summary="`共${radar.items.length}个知识点，按掌握度从低到高展示最薄弱的${weakRankRows.length}个，样本不足的知识点按0处理。`"
-            />
+            <div class="radar-scroll">
+              <ChartPanel :option="radarOption" :chart-height="radarChartHeight" :summary="radarSummary" />
+            </div>
           </template>
           <div v-else class="dash-empty">
             <span class="dash-empty-icon"><AppIcon name="target" :size="22" /></span>
@@ -579,13 +783,7 @@ onMounted(async () => {
           @retry="loadMastery"
         />
 
-        <RecommendationList
-          :items="recommendationItems"
-          :loading="recommendationLoading"
-          :error="recommendationError"
-          :subject-id="subjectId"
-          @retry="loadRecommendations"
-        /></div
+        <RealtimeRecommendationPanel :subject-id="subjectId" :refresh-key="refreshTick" /></div
     ></template>
     <template #report
       ><div class="panel-content">
@@ -683,5 +881,70 @@ onMounted(async () => {
         </section>
       </div></template
     ></WorkspacePanels
-  >
+    >
+  </div>
 </template>
+
+<style scoped>
+/* 知识点行数较多时限制图表区域高度，出现纵向滚动条，避免把页面无限拉长。 */
+.radar-scroll {
+  max-height: 460px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* 实时连接状态条：在线/重连/被代理拦截三种状态用不同颜色区分，避免断流时页面静默定格。 */
+.live-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+  font-size: 12px;
+  color: #80786b;
+}
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c9c2b8;
+}
+.live-dot.online {
+  background: #4f9d69;
+}
+.live-dot.reconnecting {
+  background: #d58556;
+}
+.live-dot.blocked {
+  background: #c4674e;
+}
+
+/* 大屏/投屏模式：全屏或页面内固定铺满，内容居中并放宽间距，避免投屏分辨率下卡片挤压错乱。 */
+.dashboard-screen:fullscreen,
+.dashboard-screen.screen-mode {
+  background: #fbf9f6;
+  overflow-y: auto;
+  padding: 24px 32px 40px;
+  box-sizing: border-box;
+}
+.dashboard-screen:fullscreen > *,
+.dashboard-screen.screen-mode > * {
+  max-width: 1680px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.dashboard-screen.screen-mode {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+}
+@media (min-width: 1500px) {
+  .dashboard-screen:fullscreen .dash-kpi,
+  .dashboard-screen.screen-mode .dash-kpi {
+    gap: 20px;
+  }
+  .dashboard-screen:fullscreen .dash-kpi-item b,
+  .dashboard-screen.screen-mode .dash-kpi-item b {
+    font-size: 30px;
+  }
+}
+</style>

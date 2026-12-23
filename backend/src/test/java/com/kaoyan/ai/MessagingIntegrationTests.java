@@ -185,11 +185,11 @@ class MessagingIntegrationTests {
      return data(c,"GET","/messages/overview",null,200).path("unreadChats").asLong(); }
 
   /**
-   * 验证好友关系需接收方确认，解除后保留聊天历史。
+   * 验证好友关系需接收方确认，解除后同时清空双方聊天记录和已读游标。
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
-  @Test void friendshipRequiresRecipientVerificationAndKeepsHistoryAfterRemoval() throws Exception { // 验证好友关系需接收方确认，解除后保留聊天历史。
+  @Test void friendshipRequiresRecipientVerificationAndDeletesHistoryAfterRemoval() throws Exception { // 验证好友关系需接收方确认，解除后同时清空双方聊天记录和已读游标。
     request(s,"POST","/messages/chats/"+peer,obj("clientId",id(),"content","陌生消息"),403);
     String request=apply(s,peer);
     assertEquals(request,apply(s,peer));
@@ -201,14 +201,25 @@ class MessagingIntegrationTests {
     String renewed=apply(s,peer);assertNotEquals(request,renewed);
     data(p,"POST","/messages/requests/"+renewed+"/respond",obj("accept",true),200);
     assertEquals(peer,data(s,"GET","/messages/friends",null,200).path("items").get(0).path("id").asText());
-    send(s,peer,id(),"历史记录应保留");
+    var sent=send(s,peer,id(),"历史记录应删除");
+    data(p,"POST","/messages/chats/"+student+"/read",obj("lastReadId",sent.path("id").asLong()),200);
+    assertEquals(1,messages.conversations(peer).size());
+    assertNotNull(messages.readPosition(peer,student));
     data(p,"DELETE","/messages/friends/"+student,null,200);
     assertEquals(0,data(s,"GET","/messages/friends",null,200).path("items").size());
-    var history=data(s,"GET","/messages/chats/"+peer,null,200);
-    assertFalse(history.path("friend").asBoolean());assertEquals(1,history.path("items").size());
+    assertEquals(0,data(s,"GET","/messages/conversations",null,200).path("items").size());
+    assertEquals(0,data(p,"GET","/messages/conversations",null,200).path("items").size());
+    assertEquals(0,unread(p));
+    request(s,"GET","/messages/chats/"+peer,null,404);
+    request(p,"GET","/messages/chats/"+student,null,404);
+    assertTrue(messages.history(student,peer,Long.MAX_VALUE,100).isEmpty());
+    assertNull(messages.readPosition(student,peer));
+    assertNull(messages.readPosition(peer,student));
     request(s,"POST","/messages/chats/"+peer,obj("clientId",id(),"content","已删除"),403);
     request(o,"GET","/messages/chats/"+student,null,404);
-    befriend();assertEquals(1,data(s,"GET","/messages/chats/"+peer,null,200).path("items").size());
+    befriend();
+    assertTrue(data(s,"GET","/messages/chats/"+peer,null,200).path("items").isEmpty());
+    assertTrue(data(p,"GET","/messages/chats/"+student,null,200).path("items").isEmpty());
   }
   /**
    * 验证聊天持久化、幂等和分页生效，已读只能推进到实际展示的消息。

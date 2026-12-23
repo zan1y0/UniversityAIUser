@@ -72,6 +72,22 @@ public interface MessagingMapper {
    */
   @Delete("DELETE FROM message_friendships WHERE user_low=#{low} AND user_high=#{high}") void removeFriend(String low, String high); // 删除message_friendships记录。
   /**
+   * 删除双方之间的全部聊天记录。SQL 绑定条件或写入字段包含 user、peer。
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param peer 聊天对方用户 ID
+   */
+  @Delete("DELETE FROM message_chat_records WHERE (sender_id=#{user} AND recipient_id=#{peer}) OR (sender_id=#{peer} AND recipient_id=#{user})")
+  void removeChatRecords(String user, String peer); // 删除双方之间的全部聊天记录。
+  /**
+   * 删除双方各自的已读游标。SQL 绑定条件或写入字段包含 user、peer。
+   *
+   * @param user 当前用户或记录所属用户的 ID
+   * @param peer 聊天对方用户 ID
+   */
+  @Delete("DELETE FROM message_read_positions WHERE (owner_id=#{user} AND peer_id=#{peer}) OR (owner_id=#{peer} AND peer_id=#{user})")
+  void removeReadPositions(String user, String peer); // 删除双方各自的已读游标。
+  /**
    * 查询message_friend_requests记录。SQL 绑定条件或写入字段包含 low、high。
    *
    * @param low 按约定顺序排列后的较小用户 ID

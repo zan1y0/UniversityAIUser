@@ -18048,6 +18048,88 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Request116'
+  /api/v1/auth/password/change:
+    post:
+      operationId: op914
+      summary: 修改密码
+      description: 已登录用户校验当前密码后修改密码；成功后撤销该账号全部旧凭证，需用新密码重新登录。
+      tags:
+      - AUTH
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: 文本
+        description: 从 GET /session/csrf 获取；登录也须携带。
+        example: example-value
+      responses:
+        '204':
+          description: 修改密码成功
+        '400':
+          description: 请求失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+        '401':
+          description: 请求失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+        '403':
+          description: 请求失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error403'
+        '404':
+          description: 请求失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+        '409':
+          description: 请求失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error409'
+        '422':
+          description: 请求失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error422'
+        '429':
+          description: 请求失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error429'
+        '500':
+          description: 请求失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error500'
+        '503':
+          description: 请求失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error503'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthPasswordChangeInput'
   /api/v1/auth/invitation/check:
     post:
       operationId: op117
@@ -20410,8 +20492,8 @@ paths:
       operationId: msg004
       tags:
       - C01 我的消息
-      summary: 删除好友并保留历史
-      description: 删除好友并保留历史。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。
+      summary: 删除好友并清空聊天记录
+      description: 删除好友并清空聊天记录。仅学生/教师可用，使用当前认证身份及现有 CSRF 保护。
       parameters:
       - name: id
         in: path
@@ -24215,6 +24297,154 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error503'
+  /api/v1/analytics/subjects:
+    get:
+      operationId: op149
+      tags:
+      - M10 学习数据仪表盘
+      summary: 可分析科目列表
+      description: 返回当前已配置知识树的可练习科目，按公共课与专业课分组，用于学习工作台学科选择。
+      security:
+      - JwtCookie: []
+      - BearerJwt: []
+      - SessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: 可分析科目列表成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response149'
+              example:
+                code: OK
+                message: 成功
+                data:
+                  items:
+                  - subjectId: 30000000-0000-4000-8000-000000000001
+                    name: 数学一
+                    group: public
+                    leafCount: 13
+                  - subjectId: 30000000-0000-4000-8000-000000000004
+                    name: 计算机学科专业基础（408）
+                    group: professional
+                    leafCount: 9
+                traceId: trace-example
+        '400':
+          description: INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+              example:
+                code: INVALID_REQUEST
+                message: example-value
+                data: null
+                traceId: example-value
+                details: []
+        '401':
+          description: UNAUTHENTICATED,INVALID_CREDENTIALS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+              example:
+                code: UNAUTHENTICATED
+                message: example-value
+                data: null
+                traceId: example-value
+                details: []
+        '404':
+          description: RESOURCE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+              example:
+                code: RESOURCE_NOT_FOUND
+                message: example-value
+                data: null
+                traceId: example-value
+                details: []
+        '409':
+          description: VERSION_CONFLICT,INVALID_STATE,IDEMPOTENCY_MISMATCH,PLAN_NOT_DRAFT,EXAM_CLOSED,ACCOUNT_EXISTS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error409'
+              example:
+                code: VERSION_CONFLICT
+                message: example-value
+                data: null
+                traceId: example-value
+                details: []
+        '422':
+          description: VALIDATION_FAILED,INSUFFICIENT_INPUT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error422'
+              example:
+                code: VALIDATION_FAILED
+                message: example-value
+                data: null
+                traceId: example-value
+                details: []
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error429'
+              example:
+                code: RATE_LIMITED
+                message: example-value
+                data: null
+                traceId: example-value
+                details: []
+          headers:
+            Retry-After:
+              description: 重试等待秒数
+              schema:
+                type: integer
+                minimum: 1
+                maximum: 3600
+        '500':
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error500'
+              example:
+                code: INTERNAL_ERROR
+                message: example-value
+                data: null
+                traceId: example-value
+                details: []
+        '503':
+          description: DEPENDENCY_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error503'
+              example:
+                code: DEPENDENCY_UNAVAILABLE
+                message: example-value
+                data: null
+                traceId: example-value
+                details: []
+        '504':
+          description: PROVIDER_TIMEOUT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error504'
+              example:
+                code: PROVIDER_TIMEOUT
+                message: example-value
+                data: null
+                traceId: example-value
+                details: []
 components:
   securitySchemes:
     SessionCookie:
@@ -32917,6 +33147,29 @@ components:
       - displayName
       - acceptedTerms
       additionalProperties: false
+    AuthPasswordChangeInput:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 72
+          writeOnly: true
+        password:
+          type: string
+          minLength: 1
+          maxLength: 72
+          writeOnly: true
+        confirmPassword:
+          type: string
+          minLength: 1
+          maxLength: 72
+          writeOnly: true
+      required:
+      - currentPassword
+      - password
+      - confirmPassword
+      additionalProperties: false
     ChatAttachmentInput:
       type: object
       properties:
@@ -36529,7 +36782,7 @@ components:
         sizeBytes:
           type: integer
           minimum: 1
-          maximum: 2097152
+          maximum: 314572800
       required:
       - id
       - fileName
@@ -38206,4 +38459,58 @@ components:
       - items
       - truncated
       - message
+      additionalProperties: false
+    Response149:
+      type: object
+      properties:
+        code:
+          type: string
+          const: OK
+        message:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 文本
+        data:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  subjectId:
+                    type: string
+                    format: uuid
+                  name:
+                    type: string
+                    minLength: 1
+                    maxLength: 80
+                  group:
+                    type: string
+                    enum:
+                    - public
+                    - professional
+                  leafCount:
+                    type: integer
+                    minimum: 0
+                required:
+                - subjectId
+                - name
+                - group
+                - leafCount
+                additionalProperties: false
+          required:
+          - items
+          additionalProperties: false
+        traceId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: 文本
+      required:
+      - code
+      - message
+      - data
+      - traceId
       additionalProperties: false

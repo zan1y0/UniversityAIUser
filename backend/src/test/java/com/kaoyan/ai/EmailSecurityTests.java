@@ -267,6 +267,37 @@ class EmailSecurityTests {
   }
 
   /**
+   * 验证已登录用户修改密码需要先通过当前密码校验，成功后旧会话全部失效且只能用新密码登录。
+   *
+   * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
+   */
+  @Test void changesPasswordWhenSignedInAndRevokesAllSessions() throws Exception { // 验证已登录用户修改密码及旧会话撤销。
+    String email = mailbox();
+    Client current = student(email);
+    Client legacy = new Client();
+    legacy.login(email,PASSWORD,true);
+    var guest = new Client(); guest.csrf();
+    guest.call("POST","/auth/password/change",
+        obj("currentPassword",PASSWORD,"password",REPLACEMENT,"confirmPassword",REPLACEMENT),401);
+    current.call("POST","/auth/password/change",
+        obj("currentPassword","WrongPass2026!","password",REPLACEMENT,"confirmPassword",REPLACEMENT),401);
+    current.call("POST","/auth/password/change",
+        obj("currentPassword",PASSWORD,"password","short","confirmPassword","short"),422);
+    current.call("POST","/auth/password/change",
+        obj("currentPassword",PASSWORD,"password",REPLACEMENT,"confirmPassword",REPLACEMENT + "x"),422);
+    current.call("POST","/auth/password/change",
+        obj("currentPassword",PASSWORD,"password",PASSWORD,"confirmPassword",PASSWORD),422);
+    current.call("POST","/auth/password/change",
+        obj("currentPassword",PASSWORD,"password",REPLACEMENT,"confirmPassword",REPLACEMENT),204);
+    current.call("GET","/auth/me",null,401);
+    legacy.call("GET","/auth/me",null,401);
+    var login = new Client(); login.csrf();
+    login.call("POST","/auth/login",obj("email",email,"password",PASSWORD),401);
+    login.login(email,REPLACEMENT,false);
+    login.call("GET","/auth/me",null,200);
+  }
+
+  /**
    * 验证过期或尝试次数耗尽的密码重置挑战被拒绝。
    *
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出

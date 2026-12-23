@@ -160,6 +160,15 @@ async function refresh() {
     if (disposed) return;
     friends.value = f.items;
     requests.value = r.items;
+    if (
+      panel.value === 'chat' &&
+      selected.value &&
+      !f.items.some((person) => person.id === selected.value?.id)
+    ) {
+      back();
+      error.value = '';
+      return;
+    }
     if (panel.value === 'chat') await loadChat(false, nearBottom());
     if (panel.value === 'notices') {
       const page = await messagesApi.notices();
@@ -207,6 +216,11 @@ function back() {
   panel.value = 'empty';
   selected.value = null;
   inbox.activePeer = null;
+  history.value = [];
+  historyMore.value = false;
+  peerReadId.value = 0;
+  isFriend.value = false;
+  draft.value = '';
 }
 async function openNotices() {
   selection++;
@@ -331,12 +345,22 @@ async function apply(person: Person) {
 }
 async function removeFriend() {
   const peer = selected.value?.id;
-  if (!peer) return;
+  if (!peer || busy.value) return;
   deleteDialog.value?.close();
   showMenu.value = false;
-  await action(() => messagesApi.removeFriend(peer), '已删除好友');
-  isFriend.value = false;
-  if (!history.value.length) back();
+  busy.value = true;
+  error.value = '';
+  try {
+    await messagesApi.removeFriend(peer);
+    inbox.forgetPeer(peer);
+    if (selected.value?.id === peer) back();
+    app.notify('已删除好友');
+    await Promise.all([refresh(), inbox.refresh()]);
+  } catch (failure) {
+    error.value = describe(failure);
+  } finally {
+    busy.value = false;
+  }
 }
 async function openTask(notice: TeachingNotice) {
   await action(async () => {
@@ -384,6 +408,9 @@ const stopReadHook = inbox.onRead((peerId, lastReadId, readerId) => {
 const stopSyncHook = inbox.onSync(() => {
   if (!disposed) void refresh();
 });
+const stopFriendRemovedHook = inbox.onFriendRemoved((peerId) => {
+  if (!disposed && selected.value?.id === peerId) back();
+});
 onMounted(async () => {
   await refresh();
   document.addEventListener('visibilitychange', visible);
@@ -397,6 +424,7 @@ onUnmounted(() => {
   stopMessageHook();
   stopReadHook();
   stopSyncHook();
+  stopFriendRemovedHook();
   document.removeEventListener('visibilitychange', visible);
 });
 </script>

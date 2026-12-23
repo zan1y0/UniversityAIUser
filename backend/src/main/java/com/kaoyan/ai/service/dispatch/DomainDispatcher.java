@@ -120,6 +120,7 @@ public class DomainDispatcher {
    */
   public JsonNode execute(String op, DomainContext c) { // 根据操作标识分派本领域请求，校验相应输入和资源状态后返回对应业务结果。
     if (op.equals("schoolOptions")) return catalog.execute(op, c);
+    if (op.equals("op149")) return catalog.execute(op, c);
     if (ASYNC.contains(op)) {
       if (rejectUnconfiguredModelJobs && Set.of("op014", "op026", "op028", "op029", "op030",
           "op033", "op035", "op038", "op039", "op066", "op067", "op069").contains(op)) model.ready();

@@ -4,6 +4,7 @@
  * 与服务端约定：分片请求体是原始字节（application/octet-stream），不走 multipart。
  */
 import { ApiError, isRecord } from './errors';
+import { Sha256 } from './sha256';
 import { clearCsrf, getCsrfToken } from './client';
 import { prepare } from './contract';
 import type { ChunkedFile, UploadPartAck, UploadSession, UploadSessionInput } from './generated';
@@ -12,8 +13,8 @@ import type { TransferProgress } from './transfer';
 const base = (import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '');
 // 超过这个体积才算大文件；小文件继续走单次上传，少两次往返。
 export const CHUNK_THRESHOLD = 8 * 1024 * 1024;
-// 只有小文件才在浏览器里算 sha256：crypto.subtle 没有流式接口，大文件整读进内存不值当。
-const HASH_LIMIT = 16 * 1024 * 1024;
+// 按片读取计算 SHA-256，大文件也不需要一次读入内存。
+const HASH_READ_BYTES = 4 * 1024 * 1024;
 const DEFAULT_CONCURRENCY = 3;
 const DEFAULT_RETRIES = 2;
 const SLOT_PREFIX = 'uai.chunk.';
@@ -140,6 +141,7 @@ function putPart(
   uploadId: string,
   index: number,
   blob: Blob,
+  sha256: string,
   onProgress?: (loaded: number) => void,
   signal?: AbortSignal,
 ): Promise<UploadPartAck> {
@@ -158,6 +160,7 @@ function putPart(
       xhr.timeout = 10 * 60 * 1000;
       xhr.setRequestHeader('Accept', 'application/json');
       xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.setRequestHeader('X-Chunk-SHA256', sha256);
       if (onProgress && xhr.upload) {
         xhr.upload.onprogress = (event) => onProgress(event.loaded);
       }
@@ -252,19 +255,16 @@ function clearSlot(key: string) {
   }
 }
 
-async function sha256Of(file: File): Promise<string | null> {
-  if (file.size > HASH_LIMIT) return null;
-  const subtle = globalThis.crypto?.subtle;
-  if (!subtle) return null;
-  try {
-    const digest = await subtle.digest('SHA-256', await file.arrayBuffer());
-    return Array.from(new Uint8Array(digest))
-      .map((byte) => byte.toString(16).padStart(2, '0'))
-      .join('');
-  } catch {
-    // 非安全上下文（http 非 localhost）拿不到 subtle，降级为不算哈希。
-    return null;
+async function sha256Of(blob: Blob, signal?: AbortSignal): Promise<string> {
+  const hasher = new Sha256();
+  for (let offset = 0; offset < blob.size; offset += HASH_READ_BYTES) {
+    if (signal?.aborted) throw cancelled(signal);
+    const chunk = blob.slice(offset, offset + HASH_READ_BYTES);
+    hasher.update(new Uint8Array(await chunk.arrayBuffer()));
+    if (offset + HASH_READ_BYTES < blob.size)
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
   }
+  return hasher.hex();
 }
 
 function partLength(session: Pick<UploadSession, 'sizeBytes' | 'chunkSize'>, index: number) {
@@ -290,7 +290,7 @@ async function completeSession(uploadId: string, signal?: AbortSignal): Promise<
 
 /**
  * 分片上传：自动建会话、断点续传、并发传片、合并校验。
- * 失败或取消时保留会话登记，用户下次选同一个文件会从缺片处继续。
+ * 暂停或失败时保留会话登记，用户继续/下次选同一个文件会从缺片处继续；彻底取消由上层调用 abortChunked 清理。
  */
 export async function uploadChunked(
   file: File,
@@ -327,7 +327,7 @@ export async function uploadChunked(
       mimeType: options.mimeType || file.type || 'application/octet-stream',
       sizeBytes: totalBytes,
       purpose,
-      sha256: await sha256Of(file),
+      sha256: await sha256Of(file, signal),
       ...(options.chunkSize ? { chunkSize: options.chunkSize } : {}),
     };
     const { path } = prepare('op908', { body: input });
@@ -363,12 +363,14 @@ export async function uploadChunked(
   const runPart = async (index: number) => {
     const start = index * active.chunkSize;
     const blob = file.slice(start, start + partLength(active, index));
+    const digest = await sha256Of(blob, signal);
     for (let attempt = 0; ; attempt += 1) {
       try {
         await putPart(
           uploadId,
           index,
           blob,
+          digest,
           (loaded) => {
             loadedByPart.set(index, Math.min(loaded, blob.size));
             report();
@@ -383,9 +385,12 @@ export async function uploadChunked(
         const retryable =
           attempt < retries &&
           error instanceof ApiError &&
-          (error.code === 'NETWORK' || error.code === 'TIMEOUT' || (error.status ?? 0) >= 500);
+          (error.code === 'NETWORK' ||
+            error.code === 'TIMEOUT' ||
+            error.code === 'CHUNK_CHECKSUM_MISMATCH' ||
+            (error.status ?? 0) >= 500);
         if (!retryable) throw error;
-        // 分片是幂等的（同一个 index 覆盖写），退避后重试不会产生副作用。
+        // 分片是幂等的（同一个 index 覆盖写），校验失败时服务端已删除坏片，退避后重传即可。
         await sleep(300 * 2 ** attempt, signal);
         loadedByPart.set(index, 0);
         report();

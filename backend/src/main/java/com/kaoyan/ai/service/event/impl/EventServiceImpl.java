@@ -261,7 +261,9 @@ public class EventServiceImpl implements EventService {
         c.cursor = row.id();
       }
       if (heartbeat) {
+        // 注释心跳保持原有连通性；命名事件 heartbeat 让前端能做断流看门狗（EventSource 读不到注释）。
         c.emitter.send(SseEmitter.event().comment("heartbeat"));
+        c.emitter.send(SseEmitter.event().name("heartbeat").data("1"));
         c.ping = System.currentTimeMillis();
       }
     } catch (ApiException e) {

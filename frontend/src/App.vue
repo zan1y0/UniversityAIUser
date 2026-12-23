@@ -62,7 +62,7 @@ const liveView = computed(() => (current.value ? liveViews[current.value.module]
 /** 首页分屏：第一屏「我的学习」概览，第二屏「学习与提升」只放模块标签。 */
 const dashboardComp = computed(() => liveViews['M10']);
 const hubGroups = computed<HubGroup[]>(() =>
-  ['学习', '提升']
+  ['学习', '提升', '教学']
     .map((label) => ({
       label,
       items: visibleModules.value
@@ -110,7 +110,7 @@ const navItems = [
 ];
 /** 「学习与提升」下的九个模块页：都需要一个返回模块选择区的入口。 */
 const isHubModule = computed(() =>
-  Boolean(current.value && ['学习', '提升'].includes(current.value.group)),
+  Boolean(current.value && ['学习', '提升', '教学'].includes(current.value.group)),
 );
 /** 返回首页第二屏「学习与提升」，而不是首页第一屏，避免用户回来还要再滑一次。 */
 function backToHub() {
@@ -129,7 +129,7 @@ watch(
 const activeSection = computed(() => {
   if (isHome.value) return deckActive.value === 'hub' ? 'hub' : 'dashboard';
   if (route.path === '/news') return 'news';
-  if (current.value && ['学习', '提升'].includes(current.value.group)) return 'hub';
+  if (current.value && ['学习', '提升', '教学'].includes(current.value.group)) return 'hub';
   return '';
 });
 /** 点导航：首页上直接滑到对应屏，别的页面则回首页定位；资讯与政策是独立页面。 */
@@ -268,7 +268,7 @@ async function logout() {
           <div v-if="current && route.path !== '/messages'" class="page-heading">
             <div>
               <button
-                v-if="isHubModule"
+                v-if="isHubModule && app.user?.activeRole === 'STUDENT'"
                 type="button"
                 class="hub-back"
                 aria-label="返回学习与提升模块选择"

@@ -186,7 +186,7 @@ public class MessagingServiceImpl implements MessagingService {
     return obj("id", id);
   }
   /**
-   * 在配对锁内移除好友关系，保留已有聊天历史供双方按权限查询。
+   * 在配对锁内移除好友关系，并清空双方之间的聊天记录和已读游标。
    * <p>事务边界：在 Spring 管理的事务中执行，具体回滚规则以注解和异常类型为准。</p>
    *
    * @param user 当前用户或记录所属用户的 ID
@@ -194,8 +194,10 @@ public class MessagingServiceImpl implements MessagingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   @Transactional
-  public JsonNode removeFriend(String user, String peer) { // 在配对锁内移除好友关系，保留已有聊天历史供双方按权限查询。
+  public JsonNode removeFriend(String user, String peer) { // 在配对锁内移除好友关系，并清空双方之间的聊天记录和已读游标。
     var pair = lockPair(user, peer, false);
+    db.removeChatRecords(user, peer);
+    db.removeReadPositions(user, peer);
     db.removeFriend(pair[0], pair[1]);
     events.publishEvent(new MessagingSignals.Friend(user, peer, "removed"));
     events.publishEvent(new MessagingSignals.Friend(peer, user, "removed"));
@@ -220,7 +222,7 @@ public class MessagingServiceImpl implements MessagingService {
    */
   public JsonNode history(String user, String peer, long before, int limit) { // 按双方身份、消息游标和条数上限读取聊天历史，阻止跨会话读取。
     int size = pageSize(limit); invalid(before > 0, "历史消息游标无效");
-    // 允许删除好友后查看双方已有历史，但不能以任意用户 ID 枚举账户资料。
+    // 仅允许在好友关系中查看历史，删除好友时已同步清空双方聊天记录。
     var rows = db.history(user, peer, before, size + 1);
     boolean friend = friends(user, peer);
     if (!friend && rows.isEmpty() && db.history(user, peer, Long.MAX_VALUE, 1).isEmpty()) throw ApiException.missing();

@@ -88,6 +88,7 @@ export const useMessagesStore = defineStore('messages', () => {
   const messageHooks = new Set<(message: ChatMessage, person?: Person) => void>();
   const readHooks = new Set<(peerId: string, lastReadId: number, readerId: string) => void>();
   const syncHooks = new Set<() => void>();
+  const friendRemovedHooks = new Set<(peerId: string) => void>();
 
   function touch(peerId: string) {
     mutationSeq += 1;
@@ -108,6 +109,28 @@ export const useMessagesStore = defineStore('messages', () => {
   function onSync(hook: () => void) {
     syncHooks.add(hook);
     return () => syncHooks.delete(hook);
+  }
+  /** 订阅好友被删除（本人操作或对方操作）的实时信号。 */
+  function onFriendRemoved(hook: (peerId: string) => void) {
+    friendRemovedHooks.add(hook);
+    return () => friendRemovedHooks.delete(hook);
+  }
+
+  /** 彻底移除某个会话在本地的痕迹：摘要、待发消息、未读账本与已读游标。 */
+  function forgetPeer(peerId: string) {
+    const removed = queued.value.filter((entry) => entry.peer === peerId);
+    if (removed.length) {
+      removed.forEach((entry) => clearAck(entry.clientId));
+      queued.value = queued.value.filter((entry) => entry.peer !== peerId);
+      persist();
+    }
+    conversations.value = conversations.value.filter((entry) => entry.id !== peerId);
+    ledger.base.delete(peerId);
+    ledger.covered.delete(peerId);
+    ownCursor.delete(peerId);
+    peerCursor.delete(peerId);
+    peerMutation.delete(peerId);
+    pendingRead.delete(peerId);
   }
 
   function persist() {
@@ -173,17 +196,18 @@ export const useMessagesStore = defineStore('messages', () => {
    * 同时丢弃已被基数覆盖的本地增量。未读不能简单取 max：合法阅读会让计数变小。
    */
   function mergeFetched(items: Conversation[], start = mutationSeq) {
-    mergeFetchedState(conversations.value, items, () => false);
-    let reconcile = false;
+    const isStale = (peerId: string) => (peerMutation.get(peerId) ?? 0) > start;
+    const previousIds = conversations.value.map((item) => item.id);
+    const stale = mergeFetchedState(conversations.value, items, isStale);
     for (const item of items) {
-      if ((peerMutation.get(item.id) ?? 0) > start) {
-        reconcile = true;
-        continue;
-      }
+      if (isStale(item.id)) continue;
       ledgerSnapshot(ledger, item.id, item.unread, item.lastId);
       syncUnread(item.id);
     }
-    if (reconcile) scheduleReconcile();
+    for (const id of previousIds) {
+      if (!conversations.value.some((item) => item.id === id)) forgetPeer(id);
+    }
+    if (stale.length) scheduleReconcile();
   }
 
   /** 用账本重算某个会话的未读数；未读只在这里落地，避免多处直接改 unread 互相覆盖。 */
@@ -454,6 +478,14 @@ export const useMessagesStore = defineStore('messages', () => {
         readHooks.forEach((hook) => hook(event.peerId, event.lastReadId, event.readerId));
         break;
       case 'friend':
+        if (event.action === 'removed') {
+          forgetPeer(event.peerId);
+          friendRemovedHooks.forEach((hook) => hook(event.peerId));
+        }
+        revision.value++;
+        void refresh();
+        syncHooks.forEach((hook) => hook());
+        break;
       case 'notice':
         revision.value++;
         void refresh();
@@ -635,6 +667,8 @@ export const useMessagesStore = defineStore('messages', () => {
     onMessage,
     onRead,
     onSync,
+    onFriendRemoved,
+    forgetPeer,
     /** 仅供单元测试同步驱动内部状态；生产代码不应调用。 */
     __test: { receive, settle, handleEvent, deliver, retryFailed, mergeFetched, markRead, applyOwnCursor, retry, logout, expire },
   };
