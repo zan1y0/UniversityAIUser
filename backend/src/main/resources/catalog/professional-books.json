@@ -1,0 +1,349 @@
+{
+  "version": "shared-v2",
+  "books": {
+    "computer:data-structures": [
+      { "title": "数据结构（C语言版）第2版（严蔚敏、吴伟民）", "edition": "清华大学出版社" }
+    ],
+    "computer:computer-organization": [
+      { "title": "计算机组成原理（唐朔飞）第3版", "edition": "高等教育出版社" },
+      { "title": "计算机组成与设计：硬件/软件接口（Patterson、Hennessy）", "edition": "机械工业出版社" }
+    ],
+    "computer:operating-systems": [
+      { "title": "计算机操作系统（汤小丹等）第4版", "edition": "西安电子科技大学出版社" }
+    ],
+    "computer:computer-networks": [
+      { "title": "计算机网络（谢希仁）第8版", "edition": "电子工业出版社" }
+    ],
+    "electronicInformation:electronicInformation": [
+      { "title": "信号与系统（郑君里）第3版", "edition": "高等教育出版社" },
+      { "title": "自动控制原理（胡寿松）第7版", "edition": "科学出版社" },
+      { "title": "数字电子技术基础（阎石）第6版", "edition": "高等教育出版社" }
+    ],
+    "education:education-principles": [
+      { "title": "教育学（王道俊、郭文安）第7版", "edition": "人民教育出版社" }
+    ],
+    "education:educational-psychology": [
+      { "title": "当代教育心理学（陈琦、刘儒德）第3版", "edition": "北京师范大学出版社" }
+    ],
+    "education:education-history": [
+      { "title": "中国教育史（孙培青）第4版", "edition": "华东师范大学出版社" },
+      { "title": "外国教育史教程（吴式颖）第3版", "edition": "人民教育出版社" }
+    ],
+    "education:education-research": [
+      { "title": "教育研究方法导论（裴娣娜）", "edition": "安徽教育出版社" }
+    ],
+    "educationMaster:education-principles": [
+      { "title": "教育学（王道俊、郭文安）第7版", "edition": "人民教育出版社" }
+    ],
+    "educationMaster:educational-psychology": [
+      { "title": "当代教育心理学（陈琦、刘儒德）第3版", "edition": "北京师范大学出版社" }
+    ],
+    "educationMaster:education-history": [
+      { "title": "中国教育史（孙培青）第4版", "edition": "华东师范大学出版社" },
+      { "title": "外国教育史教程（吴式颖）第3版", "edition": "人民教育出版社" }
+    ],
+    "economics:microeconomics": [
+      { "title": "西方经济学（微观部分）（高鸿业）第8版", "edition": "中国人民大学出版社" }
+    ],
+    "economics:macroeconomics": [
+      { "title": "西方经济学（宏观部分）（高鸿业）第8版", "edition": "中国人民大学出版社" }
+    ],
+    "finance:finance": [
+      { "title": "金融学（黄达）第5版", "edition": "中国人民大学出版社" },
+      { "title": "公司理财（斯蒂芬·罗斯）原书第11版", "edition": "机械工业出版社" }
+    ],
+    "appliedStatistics:statistics": [
+      { "title": "统计学（贾俊平）第8版", "edition": "中国人民大学出版社" }
+    ],
+    "taxation:taxation": [
+      { "title": "税法（注册会计师全国统一考试辅导教材）", "edition": "中国财政经济出版社" },
+      { "title": "税收学（胡怡建）第4版", "edition": "上海财经大学出版社" }
+    ],
+    "internationalBusiness:internationalBusiness": [
+      { "title": "国际商务（查尔斯·希尔）第11版", "edition": "中国人民大学出版社" }
+    ],
+    "insurance:insurance": [
+      { "title": "保险学（魏华林、林宝清）第5版", "edition": "高等教育出版社" }
+    ],
+    "assetValuation:assetValuation": [
+      { "title": "资产评估学（刘玉平）第4版", "edition": "中国人民大学出版社" }
+    ],
+    "managementJoint:managementJoint": [
+      { "title": "管理类联考综合能力考试大纲（2026年版）", "edition": "高等教育出版社" },
+      { "title": "管理类联考综合能力数学高分指南（陈剑）", "edition": "机械工业出版社" }
+    ],
+    "management:management": [
+      { "title": "管理学（周三多）第5版", "edition": "高等教育出版社" },
+      { "title": "管理学（罗宾斯）第13版", "edition": "中国人民大学出版社" }
+    ],
+    "management:accounting": [
+      { "title": "基础会计（陈国辉、迟旭升）第7版", "edition": "东北财经大学出版社" },
+      { "title": "财务会计学（戴德明）第13版", "edition": "中国人民大学出版社" }
+    ],
+    "statistics:statistics": [
+      { "title": "统计学（贾俊平）第8版", "edition": "中国人民大学出版社" }
+    ],
+    "law:law": [
+      { "title": "法理学（张文显）第5版", "edition": "高等教育出版社" },
+      { "title": "民法（王利明）第8版", "edition": "中国人民大学出版社" },
+      { "title": "刑法学（高铭暄、马克昌）第10版", "edition": "北京大学出版社" }
+    ],
+    "politicalScience:politicalScience": [
+      { "title": "政治学原理（王浦劬）第3版", "edition": "北京大学出版社" },
+      { "title": "当代中国政府与政治（景跃进等）", "edition": "中国人民大学出版社" }
+    ],
+    "marxism:marxism": [
+      { "title": "马克思主义基本原理（2023年版）", "edition": "高等教育出版社" },
+      { "title": "马克思主义发展史", "edition": "高等教育出版社" }
+    ],
+    "sociology:sociology": [
+      { "title": "社会学概论新修（郑杭生）第5版", "edition": "中国人民大学出版社" },
+      { "title": "社会工作概论（王思斌）第3版", "edition": "高等教育出版社" }
+    ],
+    "publicSecurity:publicSecurity": [
+      { "title": "公安学基础教程", "edition": "中国人民公安大学出版社" }
+    ],
+    "psychology:psychology": [
+      { "title": "普通心理学（彭聃龄）第5版", "edition": "北京师范大学出版社" },
+      { "title": "实验心理学（郭秀艳）", "edition": "人民教育出版社" },
+      { "title": "现代心理与教育统计学（张厚粲、徐建平）第5版", "edition": "北京师范大学出版社" }
+    ],
+    "sport:sport": [
+      { "title": "体育概论（杨文轩、陈琦）第3版", "edition": "高等教育出版社" },
+      { "title": "运动生理学（邓树勋等）第3版", "edition": "高等教育出版社" }
+    ],
+    "internationalChinese:internationalChinese": [
+      { "title": "现代汉语（黄伯荣、廖序东）增订六版", "edition": "高等教育出版社" },
+      { "title": "对外汉语教育学引论（刘珣）", "edition": "北京语言大学出版社" },
+      { "title": "中国文化要略（程裕祯）第4版", "edition": "外语教学与研究出版社" }
+    ],
+    "chinese:chinese": [
+      { "title": "中国文学史（袁行霈）第4版", "edition": "高等教育出版社" },
+      { "title": "中国现代文学三十年（钱理群等）", "edition": "北京大学出版社" },
+      { "title": "中国当代文学史（洪子诚）", "edition": "北京大学出版社" },
+      { "title": "外国文学史（郑克鲁）第3版", "edition": "高等教育出版社" },
+      { "title": "现代汉语（黄伯荣、廖序东）增订六版", "edition": "高等教育出版社" }
+    ],
+    "foreignLanguages:foreignLanguages": [
+      { "title": "语言学教程（胡壮麟）第5版", "edition": "北京大学出版社" },
+      { "title": "英国文学简史（刘炳善）", "edition": "河南人民出版社" },
+      { "title": "美国文学简史（常耀信）", "edition": "南开大学出版社" },
+      { "title": "英汉翻译教程（张培基）", "edition": "上海外语教育出版社" }
+    ],
+    "journalism:journalism": [
+      { "title": "新闻学概论（李良荣）第8版", "edition": "复旦大学出版社" },
+      { "title": "传播学教程（郭庆光）第2版", "edition": "中国人民大学出版社" },
+      { "title": "新闻采访学（蓝鸿文）第3版", "edition": "中国人民大学出版社" }
+    ],
+    "historyStudies:history": [
+      { "title": "中国古代史（朱绍侯）第5版", "edition": "福建人民出版社" },
+      { "title": "中国近代史（李侃等）第4版", "edition": "中华书局" },
+      { "title": "世界史·近代史编（吴于廑、齐世荣）第2版", "edition": "高等教育出版社" }
+    ],
+    "archaeology:archaeology": [
+      { "title": "中国考古通论（张之恒）", "edition": "南京大学出版社" },
+      { "title": "考古学概论", "edition": "高等教育出版社" },
+      { "title": "文物学概论", "edition": "高等教育出版社" }
+    ],
+    "arts:arts": [
+      { "title": "艺术概论（王宏建）", "edition": "文化艺术出版社" },
+      { "title": "艺术学概论（彭吉象）第5版", "edition": "北京大学出版社" },
+      { "title": "美学原理（叶朗）", "edition": "北京大学出版社" }
+    ],
+    "philosophy:philosophy": [
+      { "title": "哲学通论（孙正聿）", "edition": "复旦大学出版社" },
+      { "title": "中国哲学史（冯友兰）", "edition": "华东师范大学出版社" },
+      { "title": "西方哲学史（赵敦华）", "edition": "北京大学出版社" }
+    ],
+    "mathematics:mathematics": [
+      { "title": "高等数学（同济大学数学系）第8版", "edition": "高等教育出版社" },
+      { "title": "数学分析（华东师范大学数学系）第4版", "edition": "高等教育出版社" },
+      { "title": "高等代数（北京大学数学系）第4版", "edition": "高等教育出版社" },
+      { "title": "概率论与数理统计（浙江大学）第5版", "edition": "高等教育出版社" }
+    ],
+    "physics:physics": [
+      { "title": "力学（漆安慎、杜婵英）第3版", "edition": "高等教育出版社" },
+      { "title": "电磁学（赵凯华、陈熙谋）第4版", "edition": "高等教育出版社" },
+      { "title": "光学（姚启钧）第6版", "edition": "高等教育出版社" },
+      { "title": "量子力学教程（周世勋）第3版", "edition": "高等教育出版社" }
+    ],
+    "chemistry:chemistry": [
+      { "title": "无机化学（武汉大学、吉林大学等）第5版", "edition": "高等教育出版社" },
+      { "title": "有机化学（李景宁）第5版", "edition": "高等教育出版社" },
+      { "title": "物理化学（天津大学物理化学教研室）第6版", "edition": "高等教育出版社" },
+      { "title": "分析化学（武汉大学）第6版", "edition": "高等教育出版社" }
+    ],
+    "geographyEarth:geographyEarth": [
+      { "title": "自然地理学（伍光和等）第4版", "edition": "高等教育出版社" },
+      { "title": "人文地理学（赵荣等）第2版", "edition": "高等教育出版社" },
+      { "title": "地理信息系统概论（黄杏元等）第3版", "edition": "高等教育出版社" },
+      { "title": "气象学与气候学（周淑贞）第3版", "edition": "高等教育出版社" }
+    ],
+    "lifeScience:lifeScience": [
+      { "title": "陈阅增普通生物学（吴相钰等）第4版", "edition": "高等教育出版社" },
+      { "title": "生物化学教程（王镜岩等）", "edition": "高等教育出版社" },
+      { "title": "细胞生物学（翟中和等）第4版", "edition": "高等教育出版社" },
+      { "title": "遗传学（刘祖洞）第3版", "edition": "高等教育出版社" }
+    ],
+    "biomedicalEngineering:biomedicalEngineering": [
+      { "title": "生物医学工程学概论", "edition": "科学出版社" },
+      { "title": "医学影像设备学（石明国）", "edition": "人民卫生出版社" }
+    ],
+    "mechanicsMechanical:mechanicsMechanical": [
+      { "title": "理论力学（哈尔滨工业大学理论力学教研室）第8版", "edition": "高等教育出版社" },
+      { "title": "材料力学（刘鸿文）第6版", "edition": "高等教育出版社" },
+      { "title": "机械原理（孙桓等）第8版", "edition": "高等教育出版社" },
+      { "title": "机械设计（濮良贵等）第10版", "edition": "高等教育出版社" }
+    ],
+    "energyElectrical:energyElectrical": [
+      { "title": "电路（邱关源、罗先觉）第6版", "edition": "高等教育出版社" },
+      { "title": "电机学（汤蕴璆）第5版", "edition": "机械工业出版社" },
+      { "title": "电力系统分析（何仰赞）第4版", "edition": "华中科技大学出版社" },
+      { "title": "工程热力学（沈维道）第5版", "edition": "高等教育出版社" }
+    ],
+    "materialsChemical:materialsChemical": [
+      { "title": "材料科学基础（胡赓祥、蔡珣）第3版", "edition": "上海交通大学出版社" },
+      { "title": "化工原理（天津大学化工原理教研室）第3版", "edition": "化学工业出版社" },
+      { "title": "物理化学（天津大学物理化学教研室）第6版", "edition": "高等教育出版社" }
+    ],
+    "textileLight:textileLight": [
+      { "title": "纺织材料学（姚穆）第4版", "edition": "中国纺织出版社" },
+      { "title": "制浆造纸原理与工程（詹怀宇）第4版", "edition": "中国轻工业出版社" }
+    ],
+    "civilArchitecture:civilArchitecture": [
+      { "title": "结构力学Ⅰ（龙驭球等）第4版", "edition": "高等教育出版社" },
+      { "title": "混凝土结构设计原理（东南大学、同济大学、天津大学）第7版", "edition": "中国建筑工业出版社" },
+      { "title": "城市规划原理（吴志强、李德华）第4版", "edition": "中国建筑工业出版社" }
+    ],
+    "transport:transport": [
+      { "title": "交通工程学（任福田）第3版", "edition": "人民交通出版社" },
+      { "title": "交通运输工程学（沈志云、邓学钧）第2版", "edition": "人民交通出版社" },
+      { "title": "运筹学（运筹学教材编写组）第4版", "edition": "清华大学出版社" }
+    ],
+    "surveying:surveying": [
+      { "title": "测绘学概论（宁津生等）第3版", "edition": "武汉大学出版社" },
+      { "title": "遥感导论（梅安新等）", "edition": "高等教育出版社" },
+      { "title": "地理信息系统概论（黄杏元等）第3版", "edition": "高等教育出版社" }
+    ],
+    "environment:environment": [
+      { "title": "环境工程微生物学（周群英、王士芬）第4版", "edition": "高等教育出版社" },
+      { "title": "水污染控制工程（高廷耀等）第4版", "edition": "高等教育出版社" },
+      { "title": "大气污染控制工程（郝吉明等）第4版", "edition": "高等教育出版社" },
+      { "title": "环境监测（奚旦立）第5版", "edition": "高等教育出版社" }
+    ],
+    "resources:resources": [
+      { "title": "普通地质学（舒良树）第3版", "edition": "地质出版社" },
+      { "title": "矿床学（翟裕生等）第3版", "edition": "地质出版社" },
+      { "title": "采矿学（王青等）第2版", "edition": "冶金工业出版社" }
+    ],
+    "safety:safety": [
+      { "title": "安全系统工程（张景林、崔国璋）", "edition": "煤炭工业出版社" },
+      { "title": "安全管理学（吴穹、许开立）", "edition": "煤炭工业出版社" }
+    ],
+    "food:food": [
+      { "title": "食品化学（阚建全）第3版", "edition": "中国农业大学出版社" },
+      { "title": "食品工艺学（夏文水）第2版", "edition": "中国轻工业出版社" },
+      { "title": "食品微生物学（何国庆）第3版", "edition": "中国农业大学出版社" }
+    ],
+    "aerospaceDefense:aerospaceDefense": [
+      { "title": "航空航天概论（贾玉红）第4版", "edition": "北京航空航天大学出版社" },
+      { "title": "空气动力学基础（钱翼稷）", "edition": "北京航空航天大学出版社" }
+    ],
+    "agronomy:agronomy": [
+      { "title": "植物生理学（王忠）第2版", "edition": "中国农业出版社" },
+      { "title": "作物栽培学总论（曹卫星）第2版", "edition": "科学出版社" },
+      { "title": "遗传学（刘祖洞）第3版", "edition": "高等教育出版社" }
+    ],
+    "animalVeterinary:animalVeterinary": [
+      { "title": "动物生理学（杨秀平、肖向红）第3版", "edition": "高等教育出版社" },
+      { "title": "动物营养学（杨凤）第2版", "edition": "中国农业出版社" },
+      { "title": "兽医微生物学（陆承平）第5版", "edition": "中国农业出版社" }
+    ],
+    "forestry:forestry": [
+      { "title": "森林生态学（薛建辉）第3版", "edition": "中国林业出版社" },
+      { "title": "森林培育学（沈国舫）第3版", "edition": "中国林业出版社" },
+      { "title": "林木育种学（陈晓阳）第2版", "edition": "中国林业出版社" }
+    ],
+    "agricultureMaster:agricultureMaster": [
+      { "title": "农业概论（官春云）第2版", "edition": "中国农业出版社" },
+      { "title": "植物生理学（王忠）第2版", "edition": "中国农业出版社" }
+    ],
+    "military:military": [
+      { "title": "军事理论教程", "edition": "高等教育出版社" },
+      { "title": "军事学概论", "edition": "国防大学出版社" }
+    ],
+    "clinicalMedicine:physiology": [
+      { "title": "生理学（王庭槐）第9版", "edition": "人民卫生出版社" }
+    ],
+    "clinicalMedicine:biochemistry": [
+      { "title": "生物化学与分子生物学（周春燕、药立波）第9版", "edition": "人民卫生出版社" }
+    ],
+    "clinicalMedicine:pathology": [
+      { "title": "病理学（步宏、李一雷）第9版", "edition": "人民卫生出版社" }
+    ],
+    "clinicalMedicine:internal-medicine": [
+      { "title": "内科学（葛均波、徐永健、王辰）第9版", "edition": "人民卫生出版社" }
+    ],
+    "clinicalMedicine:surgery": [
+      { "title": "外科学（陈孝平、汪建平、赵继宗）第9版", "edition": "人民卫生出版社" }
+    ],
+    "basicMedicine:human-anatomy": [
+      { "title": "系统解剖学（丁文龙、刘学政）第9版", "edition": "人民卫生出版社" }
+    ],
+    "basicMedicine:physiology": [
+      { "title": "生理学（王庭槐）第9版", "edition": "人民卫生出版社" }
+    ],
+    "basicMedicine:biochemistry": [
+      { "title": "生物化学与分子生物学（周春燕、药立波）第9版", "edition": "人民卫生出版社" }
+    ],
+    "basicMedicine:pathology": [
+      { "title": "病理学（步宏、李一雷）第9版", "edition": "人民卫生出版社" }
+    ],
+    "basicMedicine:microbiology-immunology": [
+      { "title": "医学微生物学（李凡、徐志凯）第9版", "edition": "人民卫生出版社" },
+      { "title": "医学免疫学（曹雪涛）第7版", "edition": "人民卫生出版社" }
+    ],
+    "tcm:tcm": [
+      { "title": "中医基础理论（郑洪新）第5版", "edition": "中国中医药出版社" },
+      { "title": "中药学（钟赣生）第4版", "edition": "中国中医药出版社" },
+      { "title": "方剂学（邓中甲）第3版", "edition": "中国中医药出版社" },
+      { "title": "中医内科学（吴勉华）第3版", "edition": "中国中医药出版社" }
+    ],
+    "stomatology:stomatology": [
+      { "title": "口腔解剖生理学（皮昕）第8版", "edition": "人民卫生出版社" },
+      { "title": "口腔组织病理学（于世凤）第8版", "edition": "人民卫生出版社" },
+      { "title": "口腔颌面外科学（张志愿）第8版", "edition": "人民卫生出版社" },
+      { "title": "牙体牙髓病学（樊明文）第5版", "edition": "人民卫生出版社" }
+    ],
+    "publicHealth:publicHealth": [
+      { "title": "流行病学（詹思延）第8版", "edition": "人民卫生出版社" },
+      { "title": "卫生统计学（李晓松）第8版", "edition": "人民卫生出版社" },
+      { "title": "环境卫生学（杨克敌）第8版", "edition": "人民卫生出版社" },
+      { "title": "职业卫生与职业医学（邬堂春）第8版", "edition": "人民卫生出版社" },
+      { "title": "营养与食品卫生学（孙长颢）第8版", "edition": "人民卫生出版社" }
+    ],
+    "pharmacy:pharmacy": [
+      { "title": "药物化学（尤启冬）第8版", "edition": "人民卫生出版社" },
+      { "title": "药剂学（方亮）第8版", "edition": "人民卫生出版社" },
+      { "title": "药理学（杨宝峰、陈建国）第9版", "edition": "人民卫生出版社" },
+      { "title": "药物分析（杭太俊）第8版", "edition": "人民卫生出版社" }
+    ],
+    "chinesePharmacy:chinesePharmacy": [
+      { "title": "中药学（钟赣生）第4版", "edition": "中国中医药出版社" },
+      { "title": "中药药剂学（杨明）第4版", "edition": "中国中医药出版社" },
+      { "title": "中药化学（匡海学）第3版", "edition": "中国中医药出版社" },
+      { "title": "中药鉴定学（康廷国）第5版", "edition": "中国中医药出版社" }
+    ],
+    "nursing:nursing": [
+      { "title": "基础护理学（李小寒、尚少梅）第7版", "edition": "人民卫生出版社" },
+      { "title": "内科护理学（尤黎明、吴瑛）第6版", "edition": "人民卫生出版社" },
+      { "title": "外科护理学（李乐之、路潜）第6版", "edition": "人民卫生出版社" },
+      { "title": "护理学导论（李小妹）第4版", "edition": "人民卫生出版社" }
+    ],
+    "medicalTechnology:medicalTechnology": [
+      { "title": "医学影像检查技术学（余建明）", "edition": "人民卫生出版社" },
+      { "title": "临床检验基础（尚红）第5版", "edition": "人民卫生出版社" },
+      { "title": "康复医学（黄晓琳、燕铁斌）第6版", "edition": "人民卫生出版社" }
+    ]
+  }
+}

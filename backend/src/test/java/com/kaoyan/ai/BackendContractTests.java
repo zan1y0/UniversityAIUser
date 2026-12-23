@@ -881,17 +881,19 @@ class BackendContractTests {
         call(c, "GET", "/plans/" + pid + "?view=week&date=" + today(), null, null, 200);
     JsonNode active =
         write(c, "/plans/" + pid + "/confirm", obj("version", fresh.get("version")), 200);
-    call(
-        c,
-        "PATCH",
-        "/plans/" + pid + "/tasks/" + task.path("id").asText(),
-        obj("content", "不能直接修改生效任务", "version", patched.get("version")),
-        null,
-        409);
+    JsonNode activePatched =
+        call(
+            c,
+            "PATCH",
+            "/plans/" + pid + "/tasks/" + task.path("id").asText(),
+            obj("content", "生效任务允许改期", "version", patched.get("version")),
+            null,
+            200);
+    assertEquals("生效任务允许改期", activePatched.path("content").asText());
     write(
         c,
         "/plans/" + pid + "/tasks/" + task.path("id").asText() + "/complete",
-        obj("version", patched.get("version"), "eventId", id()),
+        obj("version", activePatched.get("version"), "eventId", id()),
         200);
     JsonNode progress =
         call(c, "GET", "/plans/" + pid + "/progress?timeRange=all", null, null, 200);

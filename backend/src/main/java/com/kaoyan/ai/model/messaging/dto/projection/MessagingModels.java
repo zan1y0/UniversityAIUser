@@ -59,6 +59,42 @@ public final class MessagingModels {
    */
   public record Conversation(String id, String displayName, String content, String createdAt, long lastId, int unread) {}
   /**
+   * 群聊基本信息，包含群主与成员数量。
+   *
+   * @param id 群 ID
+   * @param name 群名称
+   * @param ownerId 群主用户 ID
+   * @param memberCount 当前成员数量
+   */
+  public record GroupInfo(String id, String name, String ownerId, int memberCount) {}
+  /**
+   * 群聊会话摘要，供消息列表展示最近一条消息与未读数。
+   *
+   * @param id 群 ID
+   * @param name 群名称
+   * @param ownerId 群主用户 ID
+   * @param memberCount 当前成员数量
+   * @param content 最近一条消息正文（尚未发言时为空）
+   * @param createdAt 最近一条消息或建群时间
+   * @param lastId 最近一条群消息 ID，没有消息时为 0
+   * @param unread 当前用户未读消息数
+   */
+  public record GroupConversation(String id, String name, String ownerId, int memberCount, String content,
+      String createdAt, long lastId, int unread) {}
+  /**
+   * 群聊消息，额外携带发送者展示名，便于同一群聊内区分成员。
+   *
+   * @param id 消息 ID
+   * @param groupId 群 ID
+   * @param senderId 发送者用户 ID
+   * @param senderName 发送者展示名
+   * @param clientId 客户端幂等标识
+   * @param content 消息正文
+   * @param createdAt 发送时间
+   */
+  public record GroupChat(long id, String groupId, String senderId, String senderName, String clientId,
+      String content, String createdAt) {}
+  /**
    * 教学通知结果，承载接收者可见的通知内容及已读状态。
    * <p>数据约定：这是不可变数据载体，构造后通过同名访问器读取各字段；业务校验由构造器或使用方负责。</p>
    *

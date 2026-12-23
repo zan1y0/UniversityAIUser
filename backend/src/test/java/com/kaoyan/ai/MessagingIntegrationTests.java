@@ -184,6 +184,37 @@ class MessagingIntegrationTests {
   long unread(Client c) throws Exception { // 读取测试用户未读数量，用于消息读游标断言。
      return data(c,"GET","/messages/overview",null,200).path("unreadChats").asLong(); }
 
+  @Test void messagesAreGroupedIdempotentlyPagedAndReadIsolatedPerMember() throws Exception { // 群聊建群、发送幂等、历史分页、成员已读与越权隔离。
+    befriend();
+    var created=data(s,"POST","/messages/groups",obj("name","高数冲刺小组","memberIds",arr(peer)),200);
+    String group=created.path("id").asText();
+    assertEquals(2,created.path("memberCount").asInt());
+    request(o,"POST","/messages/groups",obj("name","陌生群","memberIds",arr(peer)),403);
+    String client=id();
+    var first=data(s,"POST","/messages/groups/"+group+"/messages",obj("clientId",client,"content","群公告：今晚八点"),200);
+    assertEquals(first,data(s,"POST","/messages/groups/"+group+"/messages",obj("clientId",client,"content","群公告：今晚八点"),200));
+    request(s,"POST","/messages/groups/"+group+"/messages",obj("clientId",client,"content","不同内容"),409);
+    long firstId=first.path("id").asLong();
+    var second=data(p,"POST","/messages/groups/"+group+"/messages",obj("clientId",id(),"content","收到"),200);
+    long secondId=second.path("id").asLong();
+    assertEquals(1,data(s,"GET","/messages/groups",null,200).path("items").get(0).path("unread").asInt());
+    assertEquals(1,unread(s),"群聊发送者不把自己发的消息算未读");
+    assertEquals(1,unread(p),"私聊与群聊未读汇总都计入总未读");
+    var page=data(p,"GET","/messages/groups/"+group+"/messages?limit=1",null,200);
+    assertTrue(page.path("hasMore").asBoolean());
+    assertEquals(secondId,page.path("items").get(0).path("id").asLong());
+    assertEquals(firstId,data(p,"GET","/messages/groups/"+group+"/messages?before="+secondId+"&limit=1",null,200).path("items").get(0).path("id").asLong());
+    data(p,"POST","/messages/groups/"+group+"/read",obj("lastReadId",firstId),200);
+    assertEquals(0,unread(p),"读取最早一条后，发送者自己的历史消息不再算未读");
+    var read=data(p,"POST","/messages/groups/"+group+"/read",obj("lastReadId",secondId),200);
+    assertEquals(0,read.path("unread").asInt());
+    assertEquals(0,unread(p));
+    assertEquals("v1:",jdbc.queryForObject("SELECT content FROM message_group_messages WHERE id=?",String.class,firstId).substring(0,3));
+    request(o,"GET","/messages/groups/"+group+"/messages",null,404);
+    request(o,"POST","/messages/groups/"+group+"/messages",obj("clientId",id(),"content","越权"),404);
+    assertEquals(1,data(s,"GET","/messages/groups",null,200).path("items").size());
+    assertEquals(0,data(o,"GET","/messages/groups",null,200).path("items").size());
+  }
   /**
    * 验证好友关系需接收方确认，解除后同时清空双方聊天记录和已读游标。
    *

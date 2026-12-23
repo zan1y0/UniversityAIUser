@@ -1,4 +1,4 @@
-import type { ChatMessage } from '../api/messages';
+import type { ChatMessage, GroupMessage } from '../api/messages';
 
 /** 推送中携带的对方展示信息：该帧接收方视角的对方资料（接收方看到发送者，发送方看到接收者）。 */
 export interface Person {
@@ -12,6 +12,8 @@ export interface AckFrame {
   clientId: string;
   messageId?: number;
   message?: ChatMessage;
+  /** 群聊消息确认：message 字段在协议上仍复用同一个键，解析后按是否有 groupId 分流。 */
+  groupMessage?: GroupMessage;
 }
 
 /** 业务拒绝：客户端必须保留待发消息。retryable 区分网络/内部错误与业务拒绝。 */
@@ -75,6 +77,7 @@ export type ChatEvent =
 
 export type Inbound =
   | { kind: 'message'; message: ChatMessage; person?: Person }
+  | { kind: 'group-message'; message: GroupMessage; group?: { id: string; name: string } }
   | { kind: 'ack'; ack: AckFrame }
   | { kind: 'nak'; nak: NakFrame }
   | { kind: 'event'; event: ChatEvent };
@@ -98,6 +101,28 @@ export function chatMessage(value: unknown): ChatMessage | null {
   if (!integer(id) || id <= 0) return null;
   if (!text(senderId) || !text(recipientId) || !text(clientId) || !text(content) || !text(createdAt)) return null;
   return { id, senderId, recipientId, clientId, content, createdAt };
+}
+
+/** 群聊消息体运行时校验；字段类型不对时整帧丢弃。 */
+export function groupMessage(value: unknown): GroupMessage | null {
+  if (!object(value)) return null;
+  const { id, groupId, senderId, senderName, clientId, content, createdAt } = value;
+  if (!integer(id) || id <= 0) return null;
+  if (
+    !text(groupId) ||
+    !text(senderId) ||
+    !text(senderName) ||
+    !text(clientId) ||
+    !text(content) ||
+    !text(createdAt)
+  )
+    return null;
+  return { id, groupId, senderId, senderName, clientId, content, createdAt };
+}
+
+function groupInfo(value: unknown): { id: string; name: string } | null {
+  if (!object(value) || !text(value.id) || !text(value.name)) return null;
+  return { id: value.id, name: value.name };
 }
 
 function person(value: unknown): Person | null {
@@ -157,15 +182,38 @@ export function parseInbound(raw: unknown): Inbound | null {
     if (peer && peer.id !== message.senderId && peer.id !== message.recipientId) return null;
     return { kind: 'message', message, person: peer ?? undefined };
   }
+  if (raw.type === 'group-message') {
+    const message = groupMessage(raw.message);
+    if (!message) return null;
+    const group = raw.group === undefined ? undefined : groupInfo(raw.group);
+    if (raw.group !== undefined && !group) return null;
+    if (group && group.id !== message.groupId) return null;
+    return { kind: 'group-message', message, group: group ?? undefined };
+  }
   if (raw.type === 'ack') {
     // 旧实现用 {type:"ack", error:{...}} 表达失败，会被误判为成功；失败必须走 nak。
     if ('error' in raw) return null;
-    const message = raw.message === undefined ? undefined : chatMessage(raw.message);
-    if (raw.message !== undefined && !message) return null;
+    let message: ChatMessage | undefined;
+    let group: GroupMessage | undefined;
+    if (raw.message !== undefined) {
+      if (object(raw.message) && 'groupId' in raw.message) {
+        group = groupMessage(raw.message) ?? undefined;
+        if (!group) return null;
+      } else {
+        message = chatMessage(raw.message) ?? undefined;
+        if (!message) return null;
+      }
+    }
     if (!text(raw.clientId) || raw.clientId.length === 0) return null;
     return {
       kind: 'ack',
-      ack: { type: 'ack', clientId: raw.clientId, messageId: integer(raw.messageId) ? raw.messageId : undefined, message: message ?? undefined },
+      ack: {
+        type: 'ack',
+        clientId: raw.clientId,
+        messageId: integer(raw.messageId) ? raw.messageId : undefined,
+        message,
+        groupMessage: group,
+      },
     };
   }
   if (raw.type === 'nak') {

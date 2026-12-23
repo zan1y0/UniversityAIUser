@@ -134,45 +134,68 @@ export function subscribeEvents(
   options: EventStreamOptions = {},
 ) {
   const url = `${(import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '')}/events`;
-  const source = new EventSource(url, { withCredentials: true });
   const received = new Set<string>();
-  for (const name of [
-    'ai.delta',
-    'ai.completed',
-    'job.failed',
-    'task.reminder',
-    'exam.scored',
-    'policy.updated',
-    'teaching.task.assigned',
-  ])
-    source.addEventListener(name, (message) => {
-      try {
-        const raw: unknown = JSON.parse((message as MessageEvent).data);
-        assertSchema(schemas.EventPayload as Schema, raw, true);
-        const event = raw as EventPayload;
-        if (event.type !== name || received.has(event.eventId)) return;
-        received.add(event.eventId);
-        if (received.size > 2000) received.delete(received.values().next().value!);
-        onEvent(event);
-      } catch {
-        /* 不符合契约的流式事件不进入业务页面。 */
-      }
-    });
-  // 服务端每 15 秒发送的命名心跳事件；只用于刷新前端存活时间，不进入业务事件分发。
-  source.addEventListener('heartbeat', () => options.onHeartbeat?.());
+  let source: EventSource | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let retryAttempt = 0;
   let opened = false;
-  source.onopen = () => {
-    const reconnected = opened;
-    opened = true;
-    options.onState?.('online');
-    if (reconnected) onReconnect?.();
+  let closed = false;
+
+  const connect = () => {
+    if (closed) return;
+    source = new EventSource(url, { withCredentials: true });
+    const current = source;
+    for (const name of [
+      'ai.delta',
+      'ai.completed',
+      'job.failed',
+      'task.reminder',
+      'exam.scored',
+      'policy.updated',
+      'teaching.task.assigned',
+    ])
+      current.addEventListener(name, (message) => {
+        try {
+          const raw: unknown = JSON.parse((message as MessageEvent).data);
+          assertSchema(schemas.EventPayload as Schema, raw, true);
+          const event = raw as EventPayload;
+          if (event.type !== name || received.has(event.eventId)) return;
+          received.add(event.eventId);
+          if (received.size > 2000) received.delete(received.values().next().value!);
+          onEvent(event);
+        } catch {
+          /* 不符合契约的流式事件不进入业务页面。 */
+        }
+      });
+    // 服务端每 15 秒发送的命名心跳事件；只用于刷新前端存活时间，不进入业务事件分发。
+    current.addEventListener('heartbeat', () => options.onHeartbeat?.());
+    current.onopen = () => {
+      retryAttempt = 0;
+      const reconnected = opened;
+      opened = true;
+      options.onState?.('online');
+      if (reconnected) onReconnect?.();
+    };
+    current.onerror = () => {
+      if (closed || source !== current) return;
+      // EventSource 自身会自动重连，这里接管为指数退避，并探测是否被代理拦截成假连接。
+      options.onState?.('reconnecting');
+      void probeEventStream(url).then((verdict) => {
+        if (verdict === 'blocked' && !closed) options.onState?.('blocked');
+      });
+      current.close();
+      source = null;
+      const delay = Math.min(30000, 2000 * 2 ** Math.min(retryAttempt, 4));
+      retryAttempt += 1;
+      retryTimer = setTimeout(connect, delay);
+    };
   };
-  source.onerror = () => {
-    // EventSource 自身会自动重连，这里只更新界面状态并探测是否被代理拦截成假连接。
-    options.onState?.('reconnecting');
-    void probeEventStream(url).then((verdict) => {
-      if (verdict === 'blocked') options.onState?.('blocked');
-    });
+
+  connect();
+  return () => {
+    closed = true;
+    if (retryTimer !== undefined) clearTimeout(retryTimer);
+    source?.close();
+    source = null;
   };
-  return () => source.close();
 }

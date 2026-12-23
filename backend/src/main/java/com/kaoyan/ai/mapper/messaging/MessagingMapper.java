@@ -317,4 +317,52 @@ public interface MessagingMapper {
    * @param user 当前用户或记录所属用户的 ID
    */
   @Update("UPDATE message_teaching_notices SET is_read=TRUE WHERE owner_id=#{user} AND is_read=FALSE") void readAllNotices(String user); // 更新message_teaching_notices记录。
+
+  @Insert("INSERT INTO message_groups(id,name,owner_id,created_at) VALUES(#{id},#{name},#{owner},#{now})")
+  void createGroup(String id, String name, String owner, String now);
+
+  @Insert("INSERT INTO message_group_members(group_id,user_id,joined_at,last_read_id) VALUES(#{group},#{user},#{now},0)")
+  void addGroupMember(String group, String user, String now);
+
+  @Select("SELECT g.id,g.name,g.owner_id,(SELECT COUNT(*) FROM message_group_members x WHERE x.group_id=g.id) AS member_count FROM message_groups g WHERE g.id=#{id}")
+  GroupInfo groupInfo(String id);
+
+  @Select("SELECT COUNT(*) FROM message_group_members WHERE group_id=#{group} AND user_id=#{user}")
+  int groupMember(String group, String user);
+
+  @Select("SELECT u.id,u.display_name FROM message_group_members m JOIN app_users u ON u.id=m.user_id WHERE m.group_id=#{group} ORDER BY m.joined_at,u.id")
+  List<Person> groupMembers(String group);
+
+  @Select("SELECT user_id FROM message_group_members WHERE group_id=#{group}")
+  List<String> groupMemberIds(String group);
+
+  @Select("SELECT g.id,g.name,g.owner_id,(SELECT COUNT(*) FROM message_group_members x WHERE x.group_id=g.id) AS member_count,m.content,COALESCE(m.created_at,g.created_at) AS created_at,COALESCE(m.id,0) AS last_id,(SELECT COUNT(*) FROM message_group_messages x WHERE x.group_id=g.id AND x.id>mb.last_read_id AND x.sender_id<>#{user}) AS unread FROM message_group_members mb JOIN message_groups g ON g.id=mb.group_id LEFT JOIN message_group_messages m ON m.id=(SELECT MAX(x.id) FROM message_group_messages x WHERE x.group_id=g.id) WHERE mb.user_id=#{user} ORDER BY COALESCE(m.id,0) DESC,g.created_at DESC")
+  List<GroupConversation> groupConversations(String user);
+
+  @Select("SELECT COUNT(*) FROM message_group_messages m JOIN message_group_members mb ON mb.group_id=m.group_id AND mb.user_id=#{user} WHERE m.id>mb.last_read_id AND m.sender_id<>#{user}")
+  long unreadGroupChats(String user);
+
+  @Select("SELECT COUNT(*) FROM message_group_messages m JOIN message_group_members mb ON mb.group_id=m.group_id AND mb.user_id=#{user} WHERE m.group_id=#{group} AND m.id>mb.last_read_id AND m.sender_id<>#{user}")
+  long unreadInGroup(String group, String user);
+
+  @Select("SELECT COALESCE(MAX(m.id),0) FROM message_group_messages m JOIN message_group_members mb ON mb.group_id=m.group_id AND mb.user_id=#{user}")
+  long latestGroupChat(String user);
+
+  @Select("SELECT m.id,m.group_id,m.sender_id,u.display_name AS sender_name,m.client_id,m.content,m.created_at FROM message_group_messages m JOIN app_users u ON u.id=m.sender_id WHERE m.sender_id=#{user} AND m.client_id=#{client}")
+  GroupChat groupMessageByClient(String user, String client);
+
+  @Insert("INSERT INTO message_group_messages(group_id,sender_id,client_id,content,created_at) VALUES(#{group},#{user},#{client},#{content},#{now})")
+  void sendGroup(String group, String user, String client, String content, String now);
+
+  @Select("SELECT m.id,m.group_id,m.sender_id,u.display_name AS sender_name,m.client_id,m.content,m.created_at FROM message_group_messages m JOIN app_users u ON u.id=m.sender_id WHERE m.group_id=#{group} AND m.id<#{before} ORDER BY m.id DESC LIMIT #{limit}")
+  List<GroupChat> groupHistory(String group, long before, int limit);
+
+  @Select("SELECT COUNT(*) FROM message_group_messages WHERE group_id=#{group} AND id=#{id}")
+  int ownsGroupMessage(String group, long id);
+
+  @Select("SELECT last_read_id FROM message_group_members WHERE group_id=#{group} AND user_id=#{user}")
+  Long groupReadPosition(String group, String user);
+
+  @Update("UPDATE message_group_members SET last_read_id=#{id} WHERE group_id=#{group} AND user_id=#{user} AND last_read_id<#{id}")
+  void updateGroupRead(String group, String user, long id);
 }

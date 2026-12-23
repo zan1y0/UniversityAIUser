@@ -98,9 +98,11 @@ public class MessagingServiceImpl implements MessagingService {
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
   public JsonNode overview(String user) { // 汇总当前用户未读聊天、未读通知和好友请求等概览状态。
-    long chats = db.unreadChats(user), notices = db.unreadNotices(user), requests = db.pending(user);
-    String revision = db.latestChat(user) + ":" + db.latestNotice(user) + ":" + db.requestRevision(user)
-        + ":" + db.readRevision(user) + ":" + db.friendsOf(user).stream().map(Person::id).sorted().toList()
+    long chats = db.unreadChats(user) + db.unreadGroupChats(user),
+        notices = db.unreadNotices(user), requests = db.pending(user);
+    String revision = db.latestChat(user) + ":" + db.latestGroupChat(user) + ":" + db.latestNotice(user)
+        + ":" + db.requestRevision(user) + ":" + db.readRevision(user) + ":"
+        + db.friendsOf(user).stream().map(Person::id).sorted().toList()
         + ":" + chats + ":" + notices + ":" + requests;
     return obj("unreadChats", chats, "unreadNotices", notices, "pendingRequests", requests, "revision", revision);
   }
@@ -298,6 +300,166 @@ public class MessagingServiceImpl implements MessagingService {
     return obj("lastReadId", effective);
   }
   /**
+   * 返回当前用户加入的群聊会话摘要及未读数量。
+   *
+   * @param user 当前用户 ID
+   * @return 群聊会话列表
+   */
+  public JsonNode groups(String user) { // 返回当前用户加入的群聊会话摘要及未读数量。
+    return obj("items", db.groupConversations(user).stream().map(this::decoded).toList());
+  }
+
+  /**
+   * 创建群聊并邀请当前用户的好友加入，创建者自动成为群主和成员。
+   *
+   * @param user 当前用户 ID
+   * @param body 请求正文，包含群名称 name 与成员列表 memberIds
+   * @return 新建群聊的基本信息与成员列表
+   */
+  @Transactional
+  public JsonNode createGroup(String user, JsonNode body) { // 创建群聊并邀请当前用户的好友加入。
+    String name = text(body, "name", 60, true);
+    JsonNode members = body.path("memberIds");
+    invalid(members.isArray(), "memberIds 必须是数组");
+    var invited = new LinkedHashSet<String>();
+    for (JsonNode item : members) {
+      invalid(item.isTextual(), "成员 ID 必须是字符串");
+      String member = item.asText().trim();
+      requireUuid(member, "memberIds");
+      invalid(!member.equals(user), "不能把自己重复加入群聊");
+      invited.add(member);
+    }
+    invalid(!invited.isEmpty(), "请至少选择一位好友加入群聊");
+    invalid(invited.size() <= 49, "群聊最多 50 人");
+    var lockOrder = new TreeSet<>(invited);
+    lockOrder.add(user);
+    for (String id : lockOrder) if (db.lockUser(id) == null) throw ApiException.missing();
+    for (String member : invited) {
+      if (db.person(member) == null) throw ApiException.missing();
+      if (!friends(user, member)) throw new ApiException(403, "NOT_FRIENDS", "只能邀请好友加入群聊");
+    }
+    String group = id(), now = now();
+    db.createGroup(group, name, user, now);
+    db.addGroupMember(group, user, now);
+    for (String member : invited) db.addGroupMember(group, member, now);
+    return groupData(group);
+  }
+
+  /**
+   * 读取群聊详情；非成员按不存在处理，避免枚举群 ID。
+   *
+   * @param user 当前用户 ID
+   * @param groupId 群聊 ID
+   * @return 群聊基本信息及成员列表
+   */
+  public JsonNode groupDetail(String user, String groupId) { // 读取群聊详情与成员列表。
+    requireGroupMember(groupId, user);
+    return groupData(groupId);
+  }
+
+  /**
+   * 分页读取群聊历史消息，仅群成员可访问。
+   *
+   * @param user 当前用户 ID
+   * @param groupId 群聊 ID
+   * @param before 分页消息游标
+   * @param limit 每页条数
+   * @return 按时间正序排列的消息页及群信息
+   */
+  public JsonNode groupHistory(String user, String groupId, long before, int limit) { // 分页读取群聊历史消息。
+    int size = pageSize(limit);
+    invalid(before > 0, "历史消息游标无效");
+    requireGroupMember(groupId, user);
+    var rows = db.groupHistory(groupId, before, size + 1);
+    boolean more = rows.size() > size;
+    var items = new ArrayList<>(rows.subList(0, Math.min(rows.size(), size)).stream().map(this::decoded).toList());
+    Collections.reverse(items);
+    return obj("items", items, "hasMore", more, "group", groupData(groupId));
+  }
+
+  /**
+   * 通过 REST 向群聊发送消息，复用 WebSocket 的幂等和持久化链路。
+   *
+   * @param user 当前用户 ID
+   * @param groupId 群聊 ID
+   * @param body 请求正文，包含 clientId 与 content
+   * @return 已提交的群聊消息
+   */
+  @Transactional
+  public JsonNode sendGroup(String user, String groupId, JsonNode body) { // 向群聊发送一条消息。
+    return sendGroupOutcome(user, groupId, body).message();
+  }
+
+  /**
+   * 校验群成员身份与消息内容，以 clientId 保证发送幂等并持久化群聊消息。
+   * <p>事务内发布 {@link MessagingSignals.GroupMessageSent}，提交后由实时网关推送本实例连接，
+   * 并通过 RabbitMQ 广播给其它实例上的群成员连接；离线成员通过数据库历史补拉。</p>
+   *
+   * @param user 发送者用户 ID
+   * @param groupId 群聊 ID
+   * @param body 请求正文，包含 clientId 与 content
+   * @return 消息正文及是否首次写入
+   */
+  @Transactional
+  public SendOutcome sendGroupOutcome(String user, String groupId, JsonNode body) { // 持久化群聊消息并发布提交后实时信号。
+    String content = text(body, "content", 2000, true), client = text(body, "clientId", 36, true);
+    requireUuid(client, "clientId");
+    requireGroupMember(groupId, user);
+    if (db.lockUser(user) == null) throw ApiException.missing();
+    var previous = db.groupMessageByClient(user, client);
+    if (previous != null) {
+      if (!previous.groupId().equals(groupId) || !cipher.decrypt(previous.content()).equals(content))
+        throw new ApiException(409, "IDEMPOTENCY_CONFLICT", "同一个发送编号不能用于不同消息");
+      return new SendOutcome(MAPPER.valueToTree(decoded(previous)), false);
+    }
+    GroupInfo info = db.groupInfo(groupId);
+    if (info == null) throw ApiException.missing();
+    db.sendGroup(groupId, user, client, cipher.encrypt(content), now());
+    var saved = decoded(db.groupMessageByClient(user, client));
+    events.publishEvent(new MessagingSignals.GroupMessageSent(groupId, info.name(), saved));
+    return new SendOutcome(MAPPER.valueToTree(saved), true);
+  }
+
+  /**
+   * 推进当前用户在群聊内的已读位置，游标必须属于该群的历史消息。
+   *
+   * @param user 当前用户 ID
+   * @param groupId 群聊 ID
+   * @param body 请求正文，包含 lastReadId
+   * @return 生效后的已读游标与剩余未读数
+   */
+  @Transactional
+  public JsonNode readGroup(String user, String groupId, JsonNode body) { // 更新群聊已读游标。
+    invalid(body.path("lastReadId").isIntegralNumber(), "阅读位置无效");
+    long id = body.path("lastReadId").asLong();
+    requireGroupMember(groupId, user);
+    if (db.ownsGroupMessage(groupId, id) != 1) throw ApiException.missing();
+    Long previous = db.groupReadPosition(groupId, user);
+    long effective = Math.max(id, previous == null ? 0 : previous);
+    if (previous == null || effective > previous) db.updateGroupRead(groupId, user, effective);
+    return obj("lastReadId", effective, "unread", db.unreadInGroup(groupId, user));
+  }
+
+  /** 群聊详情：校验群存在并汇总成员列表。 */
+  private JsonNode groupData(String groupId) { // 组装群聊详情。
+    GroupInfo info = db.groupInfo(groupId);
+    if (info == null) throw ApiException.missing();
+    return obj("id", info.id(), "name", info.name(), "ownerId", info.ownerId(),
+        "memberCount", info.memberCount(), "members", db.groupMembers(groupId));
+  }
+
+  /** 非群成员统一按不存在处理，防止猜测群 ID 获取内容。 */
+  private void requireGroupMember(String groupId, String user) { // 校验群成员身份。
+    if (db.groupMember(groupId, user) == 0) throw ApiException.missing();
+  }
+
+  /** 校验 UUID 格式，群成员和消息幂等键共用。 */
+  private void requireUuid(String value, String field) { // 校验 UUID 字符串。
+    invalid(value != null && value.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"),
+        field + " 必须为 UUID");
+  }
+
+  /**
    * 按当前用户及游标读取教学通知，并受分页上限约束。
    *
    * @param user 当前用户或记录所属用户的 ID
@@ -378,6 +540,19 @@ public class MessagingServiceImpl implements MessagingService {
   private Chat decoded(Chat chat) {
     return chat == null ? null : new Chat(chat.id(), chat.senderId(), chat.recipientId(), chat.clientId(),
         cipher.decrypt(chat.content()), chat.createdAt());
+  }
+
+  /** 解密群聊消息正文。 */
+  private GroupChat decoded(GroupChat chat) { // 还原文群聊消息正文。
+    return chat == null ? null : new GroupChat(chat.id(), chat.groupId(), chat.senderId(), chat.senderName(),
+        chat.clientId(), cipher.decrypt(chat.content()), chat.createdAt());
+  }
+
+  /** 解密群聊会话摘要中的最近一条消息。 */
+  private GroupConversation decoded(GroupConversation conversation) { // 还原群聊会话摘要正文。
+    return conversation == null ? null : new GroupConversation(conversation.id(), conversation.name(),
+        conversation.ownerId(), conversation.memberCount(), cipher.decrypt(conversation.content()),
+        conversation.createdAt(), conversation.lastId(), conversation.unread());
   }
 
   /**
