@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.kaoyan.ai.web.contract.ApiExecutor;
 import com.kaoyan.ai.infrastructure.storage.FileService;
 import com.kaoyan.ai.service.event.EventService;
+import com.kaoyan.ai.service.catalog.ProgramSearchService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 public class SchoolController {
   private final ApiExecutor api;
+  private final ProgramSearchService programSearch;
   private final FileService files;
   private final EventService events;
 
@@ -31,8 +33,9 @@ public class SchoolController {
    * @param files 文件存储与内容校验服务
    * @param events 持久化事件发布和 SSE 推送服务
    */
-  public SchoolController(ApiExecutor api, FileService files, EventService events) { // 初始化SchoolController，保存依赖或初始数据。
+  public SchoolController(ApiExecutor api, FileService files, EventService events, ProgramSearchService programSearch) { // 初始化SchoolController，保存依赖或初始数据。
     this.api = api;
+    this.programSearch = programSearch;
     this.files = files;
     this.events = events;
   }
@@ -67,13 +70,13 @@ public class SchoolController {
    * @param request 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
-  //Controller 在这里负责映射接口，然后把请求交给 ApiExecutor，没有直接访问 Redis 或数据库
+  // 直接调用院校查询服务，复用只读接口的契约校验和响应封装。
   @GetMapping("/api/v1/schools/programs")
   public ResponseEntity<?> op019(
       @PathVariable Map<String, String> paths,
       @RequestBody(required = false) JsonNode body,
       HttpServletRequest request) { // 分页查询院校专业。
-    return api.execute("op019", paths, body, request);
+    return api.read("op019", paths, body, request, programSearch::search);
   }
 
   /**

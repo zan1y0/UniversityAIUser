@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import AppIcon from '../components/AppIcon.vue';
 import { execute, waitJob } from '../api/contract';
 import { ApiError } from '../api/client';
-import type { Explanation, KnowledgeNode, Question, Subject } from '../api/generated';
+import type { KnowledgeNode, Subject } from '../api/generated';
+import { fixedExplanation, FIXED_MODEL_VERSION } from '../data/fixed-explanations';
 import { majorLabel, majors } from '../domain/majors';
 import { useAppStore } from '../stores/app';
 
@@ -12,6 +13,16 @@ interface Course {
   nodes: KnowledgeNode[];
   edition: string;
   error: string;
+}
+
+interface ReaderExplanation {
+  kind: string;
+  title: string;
+  summary: string;
+  steps: string[];
+  hints: string[];
+  method: string;
+  modelVersion: string;
 }
 
 const app = useAppStore();
@@ -25,16 +36,18 @@ const year = computed(() => choice.value?.year ?? 2026);
 const courses = ref<Course[]>([]);
 /** 默认全部收起：先只铺课程名，展开后再看章节，避免一次刷出整棵知识树。 */
 const openCourses = ref<string[]>([]);
-const expandedChapters = ref<Set<string>>(new Set());
-const questions = ref<Question[]>([]);
-const activeCourseId = ref('');
+const activeChapterId = ref('');
 const editions = ref('');
-const explanations = ref<Record<string, Explanation>>({});
-const explaining = ref('');
 const busy = ref(false);
-const questionBusy = ref(false);
 const errorText = ref('');
-const notice = ref('');
+const level = ref<'basic' | 'standard' | 'advanced'>('standard');
+const explanation = ref<ReaderExplanation | null>(null);
+const explanationNotice = ref('');
+const explainError = ref('');
+const explaining = ref(false);
+const fixedOnly = ref(false);
+const FIXED_NOTICE = '当前显示本地固定讲解，未调用 AI 模型；接入模型后会自动改为生成讲解。';
+let explainController: AbortController | undefined;
 let contentRequest = 0;
 
 const courseCount = computed(() => courses.value.length);
@@ -44,9 +57,13 @@ const chapterCount = computed(() =>
 const pointCount = computed(() =>
   courses.value.reduce((total, course) => total + topicsCount(course), 0),
 );
-const activeCourse = computed(
-  () => courses.value.find((course) => course.subject.id === activeCourseId.value) ?? null,
-);
+const activeChapter = computed(() => {
+  for (const course of courses.value) {
+    const chapter = chaptersOf(course).find((node) => node.id === activeChapterId.value);
+    if (chapter) return { course, chapter, topics: topicsOf(course, chapter.id) };
+  }
+  return null;
+});
 const books = computed(() =>
   courses.value.flatMap((course) =>
     (course.subject.books ?? []).map((book) => ({
@@ -67,28 +84,52 @@ const editionText = computed(() =>
 );
 const allExpanded = computed(
   () =>
-    courses.value.length > 0 &&
-    courses.value.every(
-      (course) =>
-        isCourseOpen(course.subject.id) &&
-        chaptersOf(course).every((chapter) => isChapterOpen(chapter.id)),
-    ),
+    courses.value.length > 0 && courses.value.every((course) => isCourseOpen(course.subject.id)),
 );
 
 function msg(error: unknown, fallback: string): string {
-  return error instanceof ApiError ? error.message : fallback;
+  if (error instanceof ApiError && error.message) return error.message;
+  if (error instanceof Error && error.message) return error.message;
+  return fallback;
+}
+
+function explanationVersionLabel(version?: string): string {
+  if (!version) return '智能讲解';
+  if (version.startsWith('local-fixed')) return '本地预置讲解';
+  return 'AI 生成讲解';
+}
+
+/** 后端未配置大模型时会明确给出这句；命中后改用本地固定讲解。 */
+function modelMissing(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('尚未配置模型服务');
+}
+
+function uid(): string {
+  return crypto.randomUUID();
+}
+
+function fixedForActive(): ReaderExplanation | null {
+  const current = activeChapter.value;
+  if (!current) return null;
+  return fixedExplanation(current.chapter, level.value, current.course.subject.name);
+}
+
+function stopExplanation(): void {
+  explainController?.abort();
+  explainController = undefined;
+  explaining.value = false;
 }
 
 function reset() {
+  stopExplanation();
   courses.value = [];
   openCourses.value = [];
-  expandedChapters.value = new Set();
-  questions.value = [];
-  activeCourseId.value = '';
+  activeChapterId.value = '';
   editions.value = '';
-  explanations.value = {};
   errorText.value = '';
-  notice.value = '';
+  explanation.value = null;
+  explanationNotice.value = '';
+  explainError.value = '';
 }
 
 function chaptersOf(course: Course): KnowledgeNode[] {
@@ -113,36 +154,82 @@ function toggleCourse(id: string) {
     : [...openCourses.value, id];
 }
 
-function isChapterOpen(id: string): boolean {
-  return expandedChapters.value.has(id);
+/** 点击章节后，在下方阅读区展示该章节的知识体系。 */
+function chooseChapter(id: string) {
+  activeChapterId.value = id;
+  stopExplanation();
+  explanation.value = fixedOnly.value ? fixedForActive() : null;
+  explanationNotice.value = fixedOnly.value ? FIXED_NOTICE : '';
+  explainError.value = '';
 }
 
-function toggleChapter(id: string) {
-  const next = new Set(expandedChapters.value);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
-  expandedChapters.value = next;
-}
-
-/** 一键对照：要么全部展开看全貌，要么全部收起回到只列课程名。 */
-function toggleAll() {
-  if (allExpanded.value) {
-    openCourses.value = [];
-    expandedChapters.value = new Set();
+/** 为当前章节生成服务端分层讲解；无模型时降级为本地固定讲解。 */
+async function explain() {
+  const current = activeChapter.value;
+  if (!current) return;
+  if (fixedOnly.value) {
+    explanation.value = fixedForActive();
+    explanationNotice.value = FIXED_NOTICE;
+    explainError.value = '';
     return;
   }
-  openCourses.value = courses.value.map((course) => course.subject.id);
-  expandedChapters.value = new Set(
-    courses.value.flatMap((course) => chaptersOf(course).map((chapter) => chapter.id)),
-  );
+  explainController?.abort();
+  const controller = new AbortController();
+  explainController = controller;
+  explaining.value = true;
+  explainError.value = '';
+  explanationNotice.value = '正在生成分层讲解…';
+  try {
+    const accepted = await execute(
+      'op026',
+      { body: { knowledgeId: current.chapter.id, level: level.value, version: 1 } },
+      { key: uid() },
+    );
+    const job = await waitJob(accepted.jobId, controller.signal, (status) => {
+      const phase = status.status === 'running' ? '生成中' : '排队中';
+      explanationNotice.value = `讲解${phase} · ${status.progress}%`;
+    });
+    const result = job as unknown as ReaderExplanation | null;
+    if (result && result.kind === 'explanation') {
+      explanation.value = result;
+      explanationNotice.value = '';
+    } else {
+      explanationNotice.value = '讲解已生成，但返回内容为空';
+    }
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    if (modelMissing(error)) {
+      fixedOnly.value = true;
+      explanation.value = fixedForActive();
+      explanationNotice.value = FIXED_NOTICE;
+      explainError.value = '';
+    } else {
+      explainError.value = msg(error, '讲解生成失败，请稍后重试');
+      explanationNotice.value = '';
+    }
+  } finally {
+    if (explainController === controller) {
+      explainController = undefined;
+      explaining.value = false;
+    }
+  }
+}
+
+/** 一键展开所有课程的章节；再次点击收起回只列课程名。 */
+function toggleAll() {
+  openCourses.value = allExpanded.value ? [] : courses.value.map((course) => course.subject.id);
 }
 
 async function loadCourses() {
   if (!discipline.value) return;
   const request = ++contentRequest;
+  stopExplanation();
   busy.value = true;
   errorText.value = '';
-  notice.value = '';
+  activeChapterId.value = '';
+  explanation.value = null;
+  explanationNotice.value = '';
+  explainError.value = '';
   courses.value = [];
   try {
     const list = await execute('op031', {
@@ -178,66 +265,11 @@ async function loadCourses() {
     editions.value = [...new Set(loaded.map((course) => course.edition).filter(Boolean))].join(
       ' / ',
     );
-    activeCourseId.value =
-      loaded.find((course) => course.nodes.length > 0)?.subject.id ??
-      loaded[0]?.subject.id ??
-      '';
-    await loadQuestions();
   } catch (error) {
     if (request !== contentRequest) return;
     errorText.value = msg(error, '专业类别的共享知识体系读取失败，请稍后重试');
   } finally {
     if (request === contentRequest) busy.value = false;
-  }
-}
-
-async function loadQuestions() {
-  if (!activeCourseId.value) return;
-  const request = contentRequest;
-  questionBusy.value = true;
-  questions.value = [];
-  explanations.value = {};
-  notice.value = '';
-  try {
-    const page = await execute('op034', {
-      query: { subjectId: activeCourseId.value, page: 1, pageSize: 8 },
-    });
-    if (request !== contentRequest) return;
-    questions.value = page.items;
-  } catch (error) {
-    if (request !== contentRequest) return;
-    notice.value = msg(error, '真题读取失败，请稍后重试');
-  } finally {
-    if (request === contentRequest) questionBusy.value = false;
-  }
-}
-
-function chooseCourse(id: string) {
-  activeCourseId.value = id;
-  void loadQuestions();
-}
-
-async function explainQuestion(question: Question) {
-  explaining.value = question.id;
-  errorText.value = '';
-  notice.value = '';
-  try {
-    const accepted = await execute(
-      'op035',
-      { body: { questionVersionId: question.versionId, level: 'standard' } },
-      { key: crypto.randomUUID() },
-    );
-    const controller = new AbortController();
-    const result = await waitJob(accepted.jobId, controller.signal);
-    if (result && result.kind === 'explanation') {
-      explanations.value = { ...explanations.value, [question.id]: result };
-    } else {
-      errorText.value = '讲解没有返回可用内容，请稍后重试';
-    }
-  } catch (error) {
-    errorText.value = msg(error, '真题讲解生成失败，请稍后重试');
-  } finally {
-    explaining.value = '';
   }
 }
 
@@ -251,6 +283,10 @@ watch(
   },
   { immediate: true },
 );
+
+onBeforeUnmount(() => {
+  stopExplanation();
+});
 </script>
 
 <template>
@@ -304,7 +340,7 @@ watch(
         </div>
       </div>
       <p class="muted small course-hint">
-        以考研初试科目为准，同类专业共用同一套课程；课程默认收起，点课程名展开章节，点章节名展开知识点。
+        以考研初试科目为准，同类专业共用同一套课程；点课程名展开章节，点章节名查看该章节下的知识体系。
       </p>
 
       <div class="course-list">
@@ -347,104 +383,117 @@ watch(
           </p>
 
           <div v-if="isCourseOpen(course.subject.id) && course.nodes.length" class="chapter-list">
-            <div
-              v-for="chapter in chaptersOf(course)"
-              :key="chapter.id"
-              class="chapter-block"
-            >
+            <div v-for="chapter in chaptersOf(course)" :key="chapter.id" class="chapter-block">
               <button
                 class="node-head"
+                :class="{ active: chapter.id === activeChapterId }"
                 type="button"
-                :aria-expanded="isChapterOpen(chapter.id)"
-                @click="toggleChapter(chapter.id)"
+                :aria-pressed="chapter.id === activeChapterId"
+                @click="chooseChapter(chapter.id)"
               >
-                <span class="caret" :class="{ open: isChapterOpen(chapter.id) }">
+                <span class="caret">
                   <AppIcon name="chevron" :size="13" />
                 </span>
                 <span class="node-name">{{ chapter.name }}</span>
                 <span class="node-count">{{ topicsOf(course, chapter.id).length }} 个知识点</span>
+                <span class="node-view">查看</span>
               </button>
-              <div v-if="isChapterOpen(chapter.id)" class="child-list">
-                <div
-                  v-for="topic in topicsOf(course, chapter.id)"
-                  :key="topic.id"
-                  class="child-row"
-                >
-                  <span class="child-dot"></span>
-                  <div class="child-main">
-                    <div class="child-name">{{ topic.name }}</div>
-                  </div>
-                </div>
-                <p v-if="!topicsOf(course, chapter.id).length" class="muted small chapter-empty">
-                  该章节暂未配置知识点。
-                </p>
-              </div>
             </div>
           </div>
         </article>
       </div>
     </section>
 
-    <section v-if="courses.length" class="card">
+    <section v-if="activeChapter" class="card reader-card">
       <div class="card-heading">
-        <h2>真题与讲解</h2>
-        <span class="muted small">
-          {{ activeCourse?.subject.name ?? '选择课程' }} · {{ questions.length }} 道
-        </span>
-      </div>
-      <div class="chip-row">
-        <button
-          v-for="course in courses"
-          :key="course.subject.id"
-          type="button"
-          class="chip"
-          :class="{ active: course.subject.id === activeCourseId }"
-          @click="chooseCourse(course.subject.id)"
-        >
-          {{ course.subject.name }}
-        </button>
-      </div>
-      <p v-if="notice" class="muted small">{{ notice }}</p>
-      <p v-else-if="questionBusy" class="muted small">正在读取真题…</p>
-      <p v-else-if="!questions.length" class="muted small">
-        该课程暂未登记真题，可先按知识点复习。
-      </p>
-
-      <div class="dash-list">
-        <div v-for="question in questions" :key="question.id" class="question-block">
-          <div class="dash-row">
-            <div class="dash-row-main">
-              <div class="dash-row-title">{{ question.stem.slice(0, 40) }}</div>
-              <div class="dash-row-meta">
-                {{ question.kind }} · {{ question.maxScore }} 分 · {{ question.difficulty }}
-              </div>
-            </div>
-            <button
-              class="btn secondary dash-row-btn"
-              :disabled="explaining === question.id"
-              @click="explainQuestion(question)"
-            >
-              {{ explaining === question.id ? '生成中…' : '看讲解' }}
-            </button>
-          </div>
-          <div v-if="explanations[question.id]" class="explain-panel">
-            <div class="explain-head">
-              <strong>{{ explanations[question.id].title }}</strong>
-              <span class="explain-tag">{{ explanations[question.id].method }}</span>
-            </div>
-            <p class="explain-summary">{{ explanations[question.id].summary }}</p>
-            <ol class="explain-steps">
-              <li v-for="(step, index) in explanations[question.id].steps" :key="index">
-                {{ step }}
-              </li>
-            </ol>
-            <ul v-if="explanations[question.id].hints.length" class="explain-hints">
-              <li v-for="(hint, index) in explanations[question.id].hints" :key="index">
-                {{ hint }}
-              </li>
-            </ul>
-          </div>
+        <div class="reader-title">
+          <h2>{{ activeChapter.chapter.name }}</h2>
+          <p class="muted small">{{ activeChapter.course.subject.name }} · 章节知识体系</p>
         </div>
+        <div class="reader-tools">
+          <select
+            v-model="level"
+            class="subject-select"
+            aria-label="讲解层级"
+            :disabled="explaining"
+          >
+            <option value="basic">入门</option>
+            <option value="standard">标准</option>
+            <option value="advanced">进阶</option>
+          </select>
+          <button class="btn" type="button" :disabled="explaining" @click="explain">
+            <AppIcon name="spark" :size="15" />{{ explaining ? '生成中…' : '生成分层讲解' }}
+          </button>
+        </div>
+      </div>
+      <p class="reader-meta">
+        <span class="tag">章节</span>
+        <span>所属课程：{{ activeChapter.course.subject.name }}</span>
+        <span>{{ activeChapter.topics.length }} 个知识点</span>
+        <span>知识体系版本：{{ editionText }}</span>
+        <span v-if="explanationNotice" class="reader-notice">{{ explanationNotice }}</span>
+      </p>
+      <div class="reader-grid">
+        <div class="reader-main">
+          <p class="block-title">本章知识体系</p>
+          <p class="muted small reader-hint">
+            章节下的知识点按顺序排列；点击右上角可生成这一章的分层讲解。
+          </p>
+          <ol v-if="activeChapter.topics.length" class="knowledge-list">
+            <li v-for="(topic, index) in activeChapter.topics" :key="topic.id">
+              <span class="knowledge-index">{{ index + 1 }}</span>
+              <span class="knowledge-name">{{ topic.name }}</span>
+            </li>
+          </ol>
+          <p v-else class="muted small">该章节暂未配置知识点。</p>
+
+          <p class="block-title content-divider">分层讲解</p>
+          <template v-if="explanation">
+            <p class="summary">{{ explanation.summary }}</p>
+            <ol class="explain-steps">
+              <li v-for="(step, index) in explanation.steps" :key="index">{{ step }}</li>
+            </ol>
+            <p v-if="explanation.hints.length" class="explain-hint">
+              提示：{{ explanation.hints.join('；') }}
+            </p>
+            <p class="explain-meta">
+              {{ explanation.method }} · {{ explanationVersionLabel(explanation.modelVersion) }}
+            </p>
+            <p v-if="explanation.modelVersion === FIXED_MODEL_VERSION" class="explain-hint">
+              这份讲解是本地预置的学习思路，没有调用 AI 模型；接入模型后会自动切换为生成讲解。
+            </p>
+          </template>
+          <div v-else class="explain-empty">
+            <p>尚未生成这一章的分层讲解。</p>
+            <p>选择讲解层级后，点击右上角「生成分层讲解」。</p>
+          </div>
+          <p v-if="explainError" class="dash-error">{{ explainError }}</p>
+          <p class="explain-meta">讲解由服务端按章节生成，仅供参考，不代表考试范围。</p>
+        </div>
+        <aside class="reader-side">
+          <p class="block-title">章节信息</p>
+          <dl class="chapter-facts">
+            <div>
+              <dt>所属课程</dt>
+              <dd>{{ activeChapter.course.subject.name }}</dd>
+            </div>
+            <div>
+              <dt>章节</dt>
+              <dd>{{ activeChapter.chapter.name }}</dd>
+            </div>
+            <div>
+              <dt>知识点</dt>
+              <dd>{{ activeChapter.topics.length }} 个</dd>
+            </div>
+            <div>
+              <dt>体系版本</dt>
+              <dd>{{ editionText }}</dd>
+            </div>
+          </dl>
+          <p class="side-note">
+            此页用于按章节学习知识体系；专业课题目练习请前往刷题页，在“学科”中选择“专业课”。
+          </p>
+        </aside>
       </div>
     </section>
 
@@ -461,9 +510,7 @@ watch(
         <ul v-if="books.length" class="book-list">
           <li v-for="book in books" :key="book.id">
             <div class="book-title">{{ book.title }}</div>
-            <div class="book-meta">
-              {{ book.course }} · {{ book.edition || '版本未标注' }}
-            </div>
+            <div class="book-meta">{{ book.course }} · {{ book.edition || '版本未标注' }}</div>
           </li>
         </ul>
         <p v-else class="muted small">该类别尚未登记通用参考书，知识体系可正常学习。</p>
@@ -476,8 +523,8 @@ watch(
         <div class="card-heading"><h2>备考提醒</h2></div>
         <ul class="rail-notes">
           <li>当前展示专业类别的共享基础知识体系。</li>
-          <li>真题先做近三年，再往前倒推考点。</li>
-          <li>看讲解前先自己写一遍思路，对照更有效。</li>
+          <li>点击章节名即可查看该章节下的知识点。</li>
+          <li>专业课题目请到刷题页，在“学科”中选择“专业课”。</li>
         </ul>
       </section>
     </div>
@@ -647,8 +694,14 @@ watch(
   color: #b4a59c;
   transition: transform 0.15s ease;
 }
-.caret.open {
+.node-head.active {
+  background: var(--c-accent-soft);
+}
+.node-head.active .caret {
   transform: rotate(90deg);
+}
+.node-head.active .node-name {
+  color: var(--c-accent-dark);
 }
 .node-name {
   flex: 1;
@@ -661,129 +714,225 @@ watch(
   font-size: 11px;
   color: var(--c-muted);
 }
-.child-list {
-  padding: 0 0 8px 26px;
+.node-view {
+  flex: none;
+  padding: 2px 9px;
+  border: 1px solid #e6e8ec;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--c-muted);
+  font-size: 10.5px;
+  line-height: 1.6;
+  white-space: nowrap;
 }
-.child-row {
+.node-head:hover .node-view,
+.node-head.active .node-view {
+  border-color: transparent;
+  background: var(--c-accent-soft);
+  color: var(--c-accent-dark);
+}
+.reader-title {
+  min-width: 0;
+}
+.reader-title h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--c-text);
+}
+.reader-title p {
+  margin: 3px 0 0;
+}
+.reader-tools {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 8px;
-  border-radius: 6px;
-}
-.child-row + .child-row {
-  margin-top: 2px;
-}
-.child-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #dacfc9;
-  flex: none;
-}
-.child-main {
-  min-width: 0;
-}
-.child-name {
-  font-size: 12.5px;
-  color: var(--c-text-2);
-}
-.chapter-empty {
-  margin: 0;
-  padding: 2px 8px 8px;
-}
-.chip-row {
-  display: flex;
   flex-wrap: wrap;
-  gap: 7px;
-  margin-bottom: 10px;
 }
-.chip {
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid #e5e7eb;
+.reader-tools .btn {
+  padding: 6px 11px;
+  font-size: 12px;
+}
+.subject-select {
+  height: 28px;
+  padding: 0 26px 0 10px;
+  border: 1px solid #f2ece9;
+  border-radius: 7px;
   background: #fff;
-  color: var(--c-text-2);
-  font-size: 11.5px;
+  font-size: 12px;
+  color: #3c372f;
   cursor: pointer;
 }
-.chip:hover {
-  border-color: var(--c-accent-ring);
+.reader-meta {
+  margin: 0 0 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: #7d8e9d;
 }
-.chip.active {
-  border-color: var(--c-accent-ring);
-  background: var(--c-accent-soft);
+.reader-notice {
   color: var(--c-accent-dark);
+}
+.reader-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 28px;
+}
+.reader-main {
+  min-width: 0;
+}
+.reader-hint {
+  margin: -2px 0 10px;
+}
+.block-title {
+  margin: 0 0 8px;
+  font-size: 11.5px;
   font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #6f8291;
 }
-.question-block + .question-block {
-  border-top: 1px solid #f1f2f4;
+.content-divider {
+  margin-top: 20px;
 }
-.explain-panel {
-  margin: 2px 0 14px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: #fafaf9;
-  border: 1px solid #f4f1ef;
-  max-width: 100%;
-  box-sizing: border-box;
-  overflow: hidden;
+.knowledge-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #f4f1ef;
 }
-.explain-head {
+.knowledge-list li {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 8px;
-  font-size: 12.5px;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid #f4f1ef;
 }
-.explain-head strong {
-  flex: 1 1 180px;
-  min-width: 0;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-.explain-tag {
-  flex: 0 1 auto;
-  max-width: 100%;
-  min-width: 0;
-  padding: 2px 8px;
-  border-radius: 10px;
-  background: #eef2ff;
-  color: #be7b54;
+.knowledge-index {
+  flex: none;
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--c-accent-soft);
+  color: var(--c-accent-dark);
   font-size: 10.5px;
-  line-height: 1.55;
-  white-space: normal;
+  font-weight: 600;
+}
+.knowledge-name {
+  flex: 1;
+  min-width: 0;
+  padding-top: 1px;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--c-text);
   overflow-wrap: anywhere;
   word-break: break-word;
 }
-.explain-summary {
-  margin: 6px 0 0;
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--c-text-2);
+.summary {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: #f7faf9;
+  font-size: 12.5px;
+  line-height: 1.9;
+  color: #4f4a42;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
 .explain-steps {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   padding-left: 18px;
   font-size: 12px;
-  line-height: 1.75;
-  color: var(--c-text-2);
+  line-height: 1.9;
+  color: #57524a;
 }
-.explain-steps li,
-.explain-hints li {
+.explain-steps li {
   overflow-wrap: anywhere;
   word-break: break-word;
 }
-.explain-hints {
-  margin: 8px 0 0;
-  padding-left: 18px;
+.explain-hint {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fdf6ec;
   font-size: 11.5px;
   line-height: 1.7;
-  color: #685f51;
+  color: #8a5a1f;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.explain-empty {
+  padding: 22px 16px;
+  border: 1px dashed #eee7e3;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.9;
+  color: #7d8e9d;
+}
+.explain-empty p {
+  margin: 0;
+}
+.explain-meta {
+  margin: 10px 0 0;
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: #b3a49c;
+}
+.reader-side {
+  min-width: 0;
+  padding-left: 24px;
+  border-left: 1px solid #f4f1ef;
+}
+.chapter-facts {
+  margin: 0;
+}
+.chapter-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid #f7f3f1;
+}
+.chapter-facts > div:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.chapter-facts dt {
+  flex: none;
+  font-size: 11.5px;
+  color: #7d8e9d;
+}
+.chapter-facts dd {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #3c372f;
+  text-align: right;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.side-note {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed #f2ece9;
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: #b3a49c;
+}
+@media (max-width: 1100px) {
+  .reader-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reader-side {
+    padding-left: 0;
+    padding-top: 16px;
+    border-left: 0;
+    border-top: 1px solid #f4f1ef;
+  }
 }
 .book-list {
   margin: 0;

@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.function.Function;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +24,19 @@ public class ApiExecutor {
 
   public ApiExecutor(ContractRegistry contract, SessionService sessions, OperationExecutionService operations) {
     this.contract = contract; this.sessions = sessions; this.operations = operations;
+  }
+
+  /** 只读查询直接调用业务服务，复用契约、认证和响应封装。 */
+  @Transactional
+  public ResponseEntity<?> read(String op, Map<String, String> paths, JsonNode body,
+      HttpServletRequest request, Function<JsonNode, ? extends JsonNode> action) {
+    contract.request(op, body == null ? NullNode.instance : body, paths, request);
+    var query = contract.query(op, request);
+    sessions.user(request);
+    var response = obj("code", "OK", "message", "操作成功", "data", action.apply(query),
+        "traceId", request.getAttribute("traceId"));
+    contract.response(op, response);
+    return ResponseEntity.status(contract.status(op)).body(response);
   }
 
   // 身份解析、契约校验与业务执行继续参与同一事务，避免迁移改变原有回滚语义。

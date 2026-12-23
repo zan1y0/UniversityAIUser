@@ -32,6 +32,7 @@ export type Profile = {
   baseline: Baseline[];
   activePlanId: string | null;
   version: number;
+  undergraduateSchool?: string;
 };
 export type ProfileInput = {
   undergraduateMajor: string;
@@ -41,6 +42,7 @@ export type ProfileInput = {
   timezone: 'Asia/Shanghai';
   baseline: Baseline[];
   version: number;
+  undergraduateSchool?: string;
 };
 export type Csrf = { token: string; headerName: 'X-CSRF-Token' };
 export type LoginInput = { email: string; password: string };
@@ -270,6 +272,7 @@ export type RecommendationInput = {
   scoreScale?: 300 | 500;
   page?: number;
   pageSize?: number;
+  undergraduateSchool?: string;
 };
 export type ProgramRecommendation = {
   program: Program;
@@ -2198,6 +2201,7 @@ export interface Operations {
         region?: string;
         year: number;
         score?: number;
+        scoreGap?: boolean;
         difficulty?: 'easy' | 'medium' | 'hard';
         page?: number;
         pageSize?: number;

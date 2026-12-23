@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { operations } from '../../src/api/schema';
+import fixtureJobs from '../fixtures/job-results.json' with { type: 'json' };
 import fixtures from '../fixtures/responses.json' with { type: 'json' };
 
 const program = {
@@ -78,6 +79,28 @@ async function setup(page: Page, failSave = false, configured = false) {
       profile = { ...profile, ...request.postDataJSON(), version: profile.version + 1 };
       data = profile;
     }
+    if (id === 'op020')
+      data = {
+        items: [
+          {
+            program,
+            matchScore: 85,
+            tier: 'match',
+            studyMode: '全日制',
+            referenceScore: 330,
+            scoreGap: 20,
+            scoreHistory: [],
+            reasons: ['专业方向匹配'],
+            risks: ['历史数据有限'],
+          },
+        ],
+        page: 1,
+        pageSize: 20,
+        total: 1,
+        year: 2026,
+        tierCounts: { reach: 0, match: 1, safety: 0, highRisk: 0, pending: 0 },
+        message: '推荐完成',
+      };
     if (id === 'op021') data = { program, metrics: [], missingFields: [] };
     if (id === 'searchMajorDetail')
       data = { bizType: 'MAJOR', bizId: program.id, parentId: null, data: program };
@@ -146,6 +169,16 @@ async function setup(page: Page, failSave = false, configured = false) {
       };
     }
     if (id === 'op034') data = { items: [], total: 0, page: 1, pageSize: 8 };
+    if (id === 'op026') data = fixtures.op026;
+    if (id === 'op009') {
+      data = {
+        ...fixtures.op009,
+        kind: 'explanation',
+        status: 'completed',
+        progress: 100,
+        result: fixtureJobs.explanation,
+      };
+    }
     await route.fulfill({ json: { code: 'OK', message: 'ok', traceId: 'profile-test', data } });
   });
   return queries;
@@ -178,28 +211,45 @@ test('账号保存失败时保留原状态并允许重试', async ({ page }) => 
   await expect(page.getByRole('button', { name: '选择', exact: true })).toBeEnabled();
 });
 
-test('已配置专业默认收起课程，逐层展开章节与知识点', async ({ page }) => {
+test('已配置专业默认收起课程，按章节查看知识体系', async ({ page }) => {
   await setup(page, false, true);
   await page.goto('/profile');
   await page.getByRole('option', { name: '测试大学', exact: true }).click();
   await page.getByRole('button', { name: '选择', exact: true }).click();
   await page.getByRole('link', { name: '查看专业课知识体系' }).click();
-  // 同一页列出该专业的全部课程名，不用下拉一次只看一科；课程默认收起，像公共课一样逐层展开。
+  // 同一页列出该专业的全部课程名，不提供课程切换下拉；课程默认收起。
   await expect(page.getByRole('combobox')).toHaveCount(0);
   await expect(page.locator('.course-name')).toHaveText(['数据结构', '计算机网络']);
   await expect(page.locator('.node-name')).toHaveCount(0);
   await expect(page.locator('.toggle-pill')).toHaveText(['1 章 ▼', '1 章 ▼']);
-  // 点课程名展开章节，章节仍然收起。
+  // 点课程名展开章节，章节详情尚未出现。
   await page.locator('.course-head').first().click();
   await expect(page.locator('.node-name')).toHaveText(['线性表']);
   await expect(page.getByText('顺序表', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.reader-card')).toHaveCount(0);
   await expect(page.locator('.course-card').first().locator('.toggle-pill')).toHaveText([
     '收起章节 ▲',
   ]);
-  // 再点章节名展开知识点。
+  // 点章节名，在下方阅读卡展示该章节的知识体系；不再展示真题板块。
   await page.locator('.course-card').first().locator('.node-head').click();
+  await expect(page.locator('.reader-card')).toBeVisible();
+  await expect(page.locator('.reader-card h2')).toHaveText('线性表');
   await expect(page.getByText('顺序表', { exact: true })).toBeVisible();
   await expect(page.getByText('TCP 三次握手', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('真题与讲解')).toHaveCount(0);
+});
+
+test('章节可以生成并展示分层讲解', async ({ page }) => {
+  await setup(page, false, true);
+  await page.goto('/profile');
+  await page.getByRole('option', { name: '测试大学', exact: true }).click();
+  await page.getByRole('button', { name: '选择', exact: true }).click();
+  await page.getByRole('link', { name: '查看专业课知识体系' }).click();
+  await page.locator('.course-head').first().click();
+  await page.locator('.course-card').first().locator('.node-head').click();
+  await page.getByRole('button', { name: '生成分层讲解', exact: true }).click();
+  await expect(page.getByText('先明确条件。')).toBeVisible();
+  await expect(page.getByText('识别题目条件')).toBeVisible();
 });
 
 test('切换学校后仅显示新学校专业，未支持门类不会冒充计算机课程', async ({ page }) => {
@@ -217,4 +267,32 @@ test('切换学校后仅显示新学校专业，未支持门类不会冒充计�
   expect(queries.some((url) => url.pathname.endsWith('/professional-courses/subjects'))).toBe(
     false,
   );
+});
+
+test('本科资料保存后传入个性化推荐并展示匹配结果', async ({ page }) => {
+  test.setTimeout(90_000);
+  await setup(page);
+  await page.goto('/profile');
+  await page.getByLabel('本科院校').fill('成都测试大学');
+  await page.getByLabel('本科专业').fill('软件工程');
+  await page.getByRole('button', { name: '保存本科信息' }).click();
+  await expect(page.getByText('本科资料已保存，可用于个性化院校推荐。')).toBeVisible();
+  await page.goto('/schools');
+  await page.getByRole('link', { name: '个性化院校推荐' }).click();
+  await expect(page.getByText('成都测试大学', { exact: true })).toBeVisible();
+  await expect(page.getByText('软件工程', { exact: true })).toBeVisible();
+  await page.getByLabel('预估初试分（选填）').fill('350');
+  const sent = page.waitForRequest(
+    (request) => request.url().endsWith('/schools/recommendations') && request.method() === 'POST',
+  );
+  await page.getByRole('button', { name: '生成个性化推荐' }).click();
+  const body = (await sent).postDataJSON();
+  expect(body).toMatchObject({
+    undergraduateSchool: '成都测试大学',
+    undergraduateMajor: '软件工程',
+    estimatedScore: 350,
+  });
+  await expect(page.getByText('85 分', { exact: true })).toBeVisible();
+  await expect(page.getByText('专业方向匹配')).toBeVisible();
+  await expect(page.getByText('历史数据有限')).toBeVisible();
 });

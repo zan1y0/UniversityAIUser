@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kaoyan.ai.mapper.catalog.ProgramQueryMapper;
 import java.sql.SQLException;
 import com.kaoyan.ai.model.catalog.query.ProgramFilterQuery;
+import com.kaoyan.ai.model.catalog.query.ScoreGapRange;
 import java.util.*;
 import javax.sql.DataSource;
 import org.springframework.stereotype.Repository;
@@ -61,30 +62,46 @@ public class ProgramQueryRepository {
     Double score = query.has("score") ? query.path("score").asDouble() : null;
     String school = query.has("school") ? query.path("school").asText() : null;
     boolean schoolExact = query.path("schoolExact").asBoolean(false);
+    ScoreGapRange scoreGapRange = query.path("scoreGap").asBoolean(false)
+        ? ScoreGapRange.of(score, difficulty) : null;
     // H2 仅用于小规模本地种子及契约测试，不依赖 MySQL JSON 函数和生成列。
     if (!mysql) {
-      return page(records.list("programs", "public").stream()
+      ObjectNode result = page(records.list("programs", "public").stream()
           .filter(p -> p.path("year").asInt() == year)
           .filter(p -> major == null || p.path("major").asText().contains(major))
           .filter(p -> region == null || p.path("region").asText().equals(region))
           .filter(p -> school == null || (schoolExact
               ? p.path("schoolName").asText().equals(school)
               : p.path("schoolName").asText().contains(school)))
-          .filter(p -> difficulty == null || p.path("difficulty").asText().equals(difficulty))
-          .filter(p -> score == null || p.path("scoreLine").isNull()
-              || p.path("scoreLine").asDouble() <= score)
+          .filter(p -> scoreGapRange != null
+              ? p.path("scoreLine").isNumber() && scoreGapRange.matches(p.path("scoreLine").asDouble())
+              : (difficulty == null || p.path("difficulty").asText().equals(difficulty))
+                  && (score == null || p.path("scoreLine").isNull() || p.path("scoreLine").asDouble() <= score))
           .toList(), query);
+      return scoreGapRange == null ? result : withScoreGapTiers(result, score);
     }
     int page = query.path("page").asInt(1), size = query.path("pageSize").asInt(20);
     long offset = (long) (page - 1) * size;
-    var condition = new ProgramFilterQuery(year, major, region, difficulty, score, school, offset, size, schoolExact);
+    var condition = new ProgramFilterQuery(year, major, region, difficulty, score, school, offset, size, schoolExact, scoreGapRange);
     long total = mapper.count(condition);
     var items = arr();
     if (offset < total) {
       mapper.page(condition)
           .forEach(payload -> items.add(parse(payload)));
     }
-    return obj("items", items, "page", page, "pageSize", size, "total", total);
+    ObjectNode result = obj("items", items, "page", page, "pageSize", size, "total", total);
+    return scoreGapRange == null ? result : withScoreGapTiers(result, score);
+  }
+
+  private ObjectNode withScoreGapTiers(ObjectNode result, double score) {
+    var items = arr();
+    for (JsonNode row : result.path("items")) {
+      ObjectNode program = row.deepCopy();
+      program.put("difficulty", ScoreGapRange.tier(score, program.path("scoreLine").asDouble()));
+      items.add(program);
+    }
+    result.set("items", items);
+    return result;
   }
 
   /**

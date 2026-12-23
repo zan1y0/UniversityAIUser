@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.kaoyan.ai.infrastructure.mybatis.interceptor.QueryCacheInterceptor;
 import com.kaoyan.ai.repository.record.RecordRepository;
+import com.kaoyan.ai.service.catalog.ProgramSearchService;
 import java.util.UUID;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.*;
@@ -28,6 +29,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 })
 class QueryCacheIntegrationTests {
   @Autowired RecordRepository records;
+  @Autowired ProgramSearchService programSearch;
   @Autowired RedisCache redis;
   @Autowired JdbcTemplate jdbc;
   @Autowired PlatformTransactionManager transactions;
@@ -90,5 +92,19 @@ class QueryCacheIntegrationTests {
     jdbc.update("UPDATE notices SET payload=? WHERE id=?", obj("id", id, "version", 1, "title", "ChangedInDb").toString(), id);
     assertEquals("Warm", records.publicGet("notices", id).path("title").asText());
     assertTrue(records.list("notices", "public").stream().anyMatch(row -> row.path("title").asText().equals("Warm")));
+  }
+  @Test void programSearchUsesRedisAndRefreshesAfterCommit() {
+    String id = UUID.randomUUID().toString();
+    var program = obj("id", id, "year", 2098, "major", id, "schoolName", "Before");
+    records.create("programs", id, "public", program);
+    var query = obj("year", 2098, "major", id);
+    assertEquals("Before", programSearch.search(query).path("items").get(0).path("schoolName").asText());
+    program.put("schoolName", "DatabaseOnly");
+    jdbc.update("UPDATE programs SET payload=? WHERE id=?", program.toString(), id);
+    assertEquals("Before", programSearch.search(query).path("items").get(0).path("schoolName").asText());
+    program.put("schoolName", "Committed");
+    new TransactionTemplate(transactions).executeWithoutResult(status ->
+        records.update("programs", id, "public", program, 1));
+    assertEquals("Committed", programSearch.search(query).path("items").get(0).path("schoolName").asText());
   }
 }

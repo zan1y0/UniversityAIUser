@@ -29,6 +29,8 @@ const compareError = ref('');
 
 const difficultyText: Record<string, string> = { easy: '稳妥', medium: '匹配', hard: '冲刺' };
 const tierOrder = ['hard', 'medium', 'easy'] as const;
+type Tier = (typeof tierOrder)[number];
+const activeTier = ref<Tier>('hard');
 const tierLabel: Record<string, string> = { hard: '冲刺', medium: '匹配', easy: '稳妥' };
 const regions = provinceOptions;
 
@@ -44,8 +46,13 @@ const groups = computed(() =>
         .slice()
         .sort((a, b) => (b.scoreLine ?? 0) - (a.scoreLine ?? 0)),
     }))
-    .filter((g) => g.rows.length > 0),
 );
+const activeGroup = computed(() => groups.value.find((g) => g.key === activeTier.value)!);
+
+function selectTier(tier: Tier) {
+  activeTier.value = tier;
+  form.difficulty = tier;
+}
 
 function gapOf(p: Program): number | null {
   if (p.scoreLine === null || p.scoreLine === undefined) return null;
@@ -111,14 +118,25 @@ async function loadPage(target: number) {
   status.value = target > 1 ? 'ready' : 'loading';
   errorText.value = '';
   try {
-    const query: ProgramQuery = { year: year.value, page: target, pageSize: 20 };
+    if (!Number.isFinite(form.score) || form.score < 0 || form.score > 500) {
+      errorText.value = '请输入 0–500 分的参考分数。';
+      status.value = 'error';
+      return;
+    }
+    const query: ProgramQuery = { year: year.value, page: target, pageSize: 20, score: form.score, scoreGap: true };
     if (form.major.trim()) query.major = form.major.trim();
     if (form.region !== '全部地区') query.region = form.region;
-    if (form.score) query.score = Number(form.score);
     if (form.difficulty !== 'all') query.difficulty = form.difficulty as 'easy' | 'medium' | 'hard';
     const data = await execute('op019', { query });
     if (sequence !== searchSequence) return;
     items.value = target === 1 ? data.items : items.value.concat(data.items);
+    if (target === 1) {
+      const requestedTier = tierOrder.find((tier) => tier === form.difficulty);
+      if (requestedTier) activeTier.value = requestedTier;
+      else if (!activeGroup.value.rows.length) {
+        activeTier.value = groups.value.find((group) => group.rows.length > 0)?.key ?? activeTier.value;
+      }
+    }
     page.value = target;
     total.value = data.total;
     comparison.value = null;
@@ -173,6 +191,10 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="school-page">
+    <nav class="school-navigation" aria-label="智能择校功能">
+      <RouterLink class="btn" to="/schools">院校智能筛选</RouterLink>
+      <RouterLink class="btn secondary" to="/schools/recommendations">个性化院校推荐</RouterLink>
+    </nav>
     <section v-show="view === 'list'">
       <section class="card school-filters">
         <div class="dash-toolbar">
@@ -216,6 +238,23 @@ onBeforeUnmount(() => {
             <span class="muted small">{{ items.length }} / {{ total }} 条 · 按梯队分组</span>
           </div>
 
+          <div class="tier-tabs" role="group" aria-label="院校梯度">
+            <button
+              v-for="g in groups"
+              :key="g.key"
+              type="button"
+              class="tier-tab"
+              :class="{ 'is-active': activeTier === g.key }"
+              :aria-pressed="activeTier === g.key"
+              @click="selectTier(g.key)"
+            >
+              <span class="tier-dot" :class="g.key"></span>
+              <span class="group-label">{{ g.label }}</span>
+              <span v-if="status === 'ready' && form.difficulty === g.key" class="group-count">{{ total }} 个专业</span>
+              <span v-else-if="status === 'ready' && form.difficulty === 'all'" class="group-count">{{ g.rows.length }} 个专业</span>
+            </button>
+          </div>
+
           <div v-if="status === 'error'" class="dash-empty">
             <h3>这一次没有取到院校数据</h3>
             <p>{{ errorText }}</p>
@@ -226,19 +265,14 @@ onBeforeUnmount(() => {
             <p>接口返回后会按冲刺、匹配、稳妥分组列出候选。</p>
           </div>
           <div v-else-if="!items.length" class="dash-empty">
-            <h3>还没有查询结果</h3>
-            <p>填写专业与参考分后点「查询推荐」，这里会按梯队列出院校。</p>
+            <h3>当前查询没有符合条件的院校</h3>
+            <p>可以切换梯度，或调整专业、参考分数和地区。</p>
             <button class="btn" v-debounce:300="search">查询推荐</button>
           </div>
           <template v-else>
-            <div v-for="g in groups" :key="g.key" class="school-group">
-              <div class="group-head">
-                <span class="tier-dot" :class="g.key"></span>
-                <span class="group-label">{{ g.label }}</span>
-                <span class="group-count">{{ g.rows.length }} 个专业</span>
-              </div>
+            <div v-if="activeGroup.rows.length" :key="activeTier" class="school-group">
               <div class="school-scroll">
-                <div v-for="p in g.rows" :key="p.id" class="dash-row">
+                <div v-for="p in activeGroup.rows" :key="p.id" class="dash-row">
                   <div class="dash-row-main">
                     <div class="dash-row-title">
                       {{ p.schoolName }}
@@ -268,6 +302,9 @@ onBeforeUnmount(() => {
                 </div>
               </div>
             </div>
+            <p v-else class="muted small tier-empty">
+              当前已加载的结果中暂无{{ activeGroup.label }}院校。{{ items.length < total ? '可继续加载更多。' : '' }}
+            </p>
             <div v-if="items.length < total" class="school-more">
               <button class="btn secondary" :disabled="loadingMore" @click="loadMore">
                 {{ loadingMore ? '加载中…' : `加载更多（还有 ${total - items.length} 条）` }}
@@ -306,6 +343,7 @@ onBeforeUnmount(() => {
             <ul class="rail-notes">
               <li>分数线为公开信息整理，以院校当年公告为准。</li>
               <li>报录比反映竞争强度，不代表个人录取概率。</li>
+              <li>按参考分减院校参考线分类：冲刺 −10 至不足 10 分，匹配 10 至不足 30 分，稳妥 30 分及以上。</li>
               <li>冲刺 / 匹配 / 稳妥建议各选 1–2 所，形成梯度。</li>
             </ul>
           </section>
@@ -378,6 +416,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.school-navigation { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
 .school-page {
   display: flex;
   flex-direction: column;
@@ -391,34 +430,50 @@ onBeforeUnmount(() => {
   align-items: end;
   gap: 12px;
 }
-.school-group + .school-group {
-  margin-top: 6px;
-}
 .school-more {
   display: flex;
   justify-content: center;
   margin-top: 12px;
 }
-.group-head {
+.tier-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.tier-tab {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 -8px 4px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: #f7fafc;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 6px;
+  border: 1px solid #e9dfd5;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
   font-size: 12px;
+}
+.tier-tab.is-active {
+  background: #f1e6dc;
+  border-color: var(--c-accent, #a57051);
+}
+.tier-tab:hover {
+  border-color: var(--c-accent, #a57051);
 }
 .group-label {
   font-weight: 600;
   color: var(--c-text, #3c372f);
 }
 .group-count {
-  margin-left: auto;
   font-size: 11px;
   color: var(--c-muted-2, #7d8e9d);
 }
+.tier-empty {
+  padding: 16px 0;
+  text-align: center;
+}
 .tier-dot {
+  flex-shrink: 0;
   width: 7px;
   height: 7px;
   border-radius: 50%;

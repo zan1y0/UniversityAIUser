@@ -25,27 +25,20 @@
       <arg column="original" javaType="java.lang.String"/>
     </constructor>
   </resultMap>
-  <!-- 只加载相应年份及专业范围，原始招生目录与候选同批读取，避免全库 LONGTEXT 扫描进入 JVM。
-       专业名与专业代码分开走各自的覆盖索引取 id，再回表读 payload：
-       写成 OR 会让优化器放弃索引，在 21 万行的目录上退化成逐行 JSON_EXTRACT（实测 15 秒以上）。 -->
-  <!-- 查询语句 recommendationRows：对应 ProgramQueryMapper.recommendationRows 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
+  <!-- 推荐候选先在覆盖索引中筛选年份、地区、专业名和代码，仅将匹配 id 回表读取 JSON。 -->
   <select id="recommendationRows" resultMap="catalogRow">
     SELECT p.payload, a.original_payload AS original
     FROM (
-      SELECT id FROM programs FORCE INDEX (ix_programs_public_year_page)
+      SELECT id FROM programs FORCE INDEX (ix_programs_recommend_candidates)
       WHERE owner_id='public' AND catalog_year BETWEEN #{fromYear} AND #{year}
-      AND catalog_major IN <foreach collection="majors" item="major" open="(" separator="," close=")">#{major}</foreach>
       <if test="regions != null and regions.size() > 0">
         AND <foreach collection="regions" item="region" open="(" separator=" OR " close=")">LOCATE(#{region},catalog_region)=1</foreach>
       </if>
+      AND (catalog_major IN <foreach collection="majors" item="major" open="(" separator="," close=")">#{major}</foreach>
       <if test="codes != null and codes.size() > 0">
-        UNION
-        SELECT id FROM programs FORCE INDEX (ix_programs_public_year_code)
-        WHERE owner_id='public' AND catalog_year BETWEEN #{fromYear} AND #{year}
-        <if test="regions != null and regions.size() > 0">
-          AND <foreach collection="regions" item="region" open="(" separator=" OR " close=")">LOCATE(#{region},catalog_region)=1</foreach>
-        </if>
-        AND (<foreach collection="codes" item="code" separator=" OR ">catalog_program_code BETWEEN #{code} AND CONCAT(#{code},'zzzz')</foreach>)
+        OR (<foreach collection="codes" item="code" separator=" OR ">catalog_program_code BETWEEN #{code} AND CONCAT(#{code},'zzzz')</foreach>)
+      </if>)
+      <if test="codes != null and codes.size() > 0">
         UNION
         SELECT p2.id FROM program_catalog_archive a2 JOIN programs p2 ON p2.id=a2.program_id
         WHERE p2.owner_id='public' AND p2.catalog_year BETWEEN #{fromYear} AND #{year}
@@ -89,12 +82,22 @@
     <if test="region != null">
       AND CAST(catalog_region AS BINARY) = CAST(#{region} AS BINARY)
     </if>
-    <if test="difficulty != null">
-      AND catalog_difficulty = #{difficulty}
-    </if>
-    <if test="score != null">
-      AND (catalog_score IS NULL OR catalog_score &lt;= #{score})
-    </if>
+    <choose>
+      <when test="scoreGapRange != null">
+        AND catalog_score &lt;= #{scoreGapRange.maximumLineInclusive}
+        <if test="scoreGapRange.minimumLineExclusive != null">
+          AND catalog_score &gt; #{scoreGapRange.minimumLineExclusive}
+        </if>
+      </when>
+      <otherwise>
+        <if test="difficulty != null">
+          AND catalog_difficulty = #{difficulty}
+        </if>
+        <if test="score != null">
+          AND (catalog_score IS NULL OR catalog_score &lt;= #{score})
+        </if>
+      </otherwise>
+    </choose>
   </sql>
   <!-- 查询语句 count：对应 ProgramQueryMapper.count 方法，参数通过 MyBatis 绑定，具体归属、版本及行锁限制见下方 SQL。 -->
   <select id="count" resultType="long">

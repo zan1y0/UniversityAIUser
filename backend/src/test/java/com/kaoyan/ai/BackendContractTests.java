@@ -57,6 +57,60 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     mergeMode = org.springframework.test.context.TestExecutionListeners.MergeMode.REPLACE_DEFAULTS)
 class BackendContractTests {
   @Test
+  void savedEducationFeedsPersonalizedSchoolRecommendation() throws Exception {
+    Client client = login("student");
+    ObjectNode input = ((ObjectNode) call(client, "GET", "/profile", null, null, 200)).deepCopy();
+    input.remove(List.of("user", "activePlanId"));
+    input.put("undergraduateSchool", "成都测试大学").put("undergraduateMajor", "软件工程");
+    call(client, "PUT", "/profile", input, null, 200);
+    JsonNode restored = call(client, "GET", "/profile", null, null, 200);
+    assertEquals("成都测试大学", restored.path("undergraduateSchool").asText());
+    assertEquals("软件工程", restored.path("undergraduateMajor").asText());
+    assertEquals(input.path("targetProgramId"), restored.path("targetProgramId"));
+    JsonNode result = call(client, "POST", "/schools/recommendations", obj(
+        "undergraduateSchool", restored.path("undergraduateSchool"),
+        "undergraduateMajor", restored.path("undergraduateMajor"), "year", 2026,
+        "estimatedScore", 350, "difficulty", "medium", "regions", arr("江苏")), null, 200);
+    assertFalse(result.path("items").isEmpty());
+    assertEquals(4, result.path("items").get(0).path("factors").size());
+  }
+
+  @Test
+  void schoolScoreGapTiersUseReferenceLineBeforePagination() throws Exception {
+    Client client = login("student");
+    String major = "ScoreGapBoundary" + UUID.randomUUID();
+    for (Integer line : Arrays.asList(351, 350, 331, 330, 311, 310, 300, null)) {
+      String id = UUID.randomUUID().toString();
+      ObjectNode program = db.publicGet("programs", PROGRAM).deepCopy();
+      program.put("id", id).put("year", 2099).put("major", major).put("difficulty", "hard");
+      if (line == null) program.putNull("scoreLine");
+      else program.put("scoreLine", line);
+      db.create("programs", id, "public", program);
+    }
+    String query = "/schools/programs?year=2099&major=" + major + "&score=340&scoreGap=true";
+    JsonNode all = call(client, "GET", query, null, null, 200);
+    assertEquals(6, all.path("total").asInt());
+    for (String tier : List.of("hard", "medium", "easy")) {
+      JsonNode result = call(client, "GET", query + "&difficulty=" + tier + "&pageSize=1", null, null, 200);
+      assertEquals(2, result.path("total").asInt());
+      JsonNode second = call(client, "GET", query + "&difficulty=" + tier + "&pageSize=1&page=2", null, null, 200);
+      Set<Integer> lines = new HashSet<>();
+      for (JsonNode row : List.of(result.path("items").get(0), second.path("items").get(0))) {
+        assertEquals(tier, row.path("difficulty").asText());
+        lines.add(row.path("scoreLine").asInt());
+      }
+      assertEquals(switch (tier) {
+        case "hard" -> Set.of(350, 331);
+        case "medium" -> Set.of(330, 311);
+        default -> Set.of(310, 300);
+      }, lines);
+    }
+    JsonNode legacy = call(client, "GET", "/schools/programs?year=2099&major=" + major + "&score=340&difficulty=hard", null, null, 200);
+    assertEquals(6, legacy.path("total").asInt());
+    call(client, "GET", "/schools/programs?year=2099&scoreGap=true", null, null, 400);
+  }
+
+  @Test
   void categoryKnowledgeIsSharedAcrossMajorsSchoolsAndYears() throws Exception {
     Client client = login("student");
     JsonNode expected = call(client, "GET", "/professional-courses/subjects?discipline=computer", null, null, 200);

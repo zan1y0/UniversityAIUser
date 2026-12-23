@@ -170,7 +170,13 @@
           ],
           "description": "无可用数据时明确返回 null"
         },
-        "version": { "type": "integer", "minimum": 1, "maximum": 2147483647 }
+        "version": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "undergraduateSchool": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "本科就读院校名称，既有资料可为空缺。"
+        }
       },
       "required": [
         "user",
@@ -230,7 +236,13 @@
           "minItems": 0,
           "maxItems": 20
         },
-        "version": { "type": "integer", "minimum": 1, "maximum": 2147483647 }
+        "version": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "undergraduateSchool": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "本科就读院校名称，既有资料可为空缺。"
+        }
       },
       "required": [
         "undergraduateMajor",
@@ -1108,7 +1120,13 @@
         "mathExam": { "type": "string", "enum": ["any", "math1", "math2", "math3"] },
         "scoreScale": { "type": "integer", "enum": [300, 500] },
         "page": { "type": "integer", "minimum": 1, "maximum": 10000 },
-        "pageSize": { "type": "integer", "minimum": 1, "maximum": 100 }
+        "pageSize": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "undergraduateSchool": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "本科就读院校名称，既有资料可为空缺。"
+        }
       },
       "required": ["undergraduateMajor", "year", "difficulty"],
       "additionalProperties": false
@@ -10061,6 +10079,14 @@
             "description": "JSON 数值，不传字符串"
           },
           "example": 0
+        },
+        {
+          "name": "scoreGap",
+          "in": "query",
+          "required": false,
+          "description": "按参考分差筛选梯度，需要 score 且不支持 keyword；缺少参考线的院校不参与。",
+          "schema": { "type": "boolean", "default": false },
+          "example": true
         },
         {
           "name": "difficulty",

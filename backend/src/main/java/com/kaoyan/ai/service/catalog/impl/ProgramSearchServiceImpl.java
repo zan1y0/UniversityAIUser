@@ -26,6 +26,10 @@ public class ProgramSearchServiceImpl implements ProgramSearchService {
   @Override
   public ObjectNode search(JsonNode query) {
     ProgramSearchQuery condition = ProgramConverter.query(query);
+    if (query.path("scoreGap").asBoolean(false)
+        && (condition.score() == null || !condition.keyword().isEmpty())) {
+      throw new ApiException(400, "INVALID_REQUEST", "分差梯度查询需要参考分数，且不支持全文关键词");
+    }
     if (query.path("schoolExact").asBoolean(false) && !condition.keyword().isEmpty()) {
       throw new ApiException(400, "INVALID_REQUEST", "学校精确筛选不能与全文关键词同时使用");
     }

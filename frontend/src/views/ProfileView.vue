@@ -6,8 +6,63 @@ import type { Program } from '../api/generated';
 import { majorLabel } from '../domain/majors';
 import type { MajorChoice } from '../domain/types';
 import { useAppStore } from '../stores/app';
+import { useCatalogStore } from '../stores/catalog';
 
 const app = useAppStore();
+const catalog = useCatalogStore();
+const undergraduateSchool = ref('');
+const undergraduateMajor = ref('');
+const educationLoading = ref(true);
+const educationSaving = ref(false);
+const educationMessage = ref('');
+const educationError = ref('');
+
+async function loadEducation() {
+  educationLoading.value = true;
+  educationError.value = '';
+  try {
+    const profile = await execute('op004', {});
+    undergraduateSchool.value = profile.undergraduateSchool ?? '';
+    undergraduateMajor.value =
+      profile.undergraduateMajor === '尚未填写' ? '' : profile.undergraduateMajor;
+  } catch (error) {
+    educationError.value = error instanceof Error ? error.message : '本科资料读取失败';
+  } finally {
+    educationLoading.value = false;
+  }
+}
+
+async function saveEducation() {
+  const school = undergraduateSchool.value.trim();
+  const major = undergraduateMajor.value.trim();
+  if (!school || !major || educationSaving.value) return;
+  educationSaving.value = true;
+  educationError.value = '';
+  educationMessage.value = '';
+  try {
+    const profile = await execute('op004', {});
+    const saved = await execute('op005', {
+      body: {
+        undergraduateSchool: school,
+        undergraduateMajor: major,
+        targetProgramId: profile.targetProgramId,
+        targetDate: profile.targetDate,
+        dailyMinutes: profile.dailyMinutes,
+        timezone: profile.timezone,
+        baseline: profile.baseline,
+        version: profile.version,
+      },
+    });
+    catalog.collect(saved);
+    undergraduateSchool.value = saved.undergraduateSchool ?? school;
+    undergraduateMajor.value = saved.undergraduateMajor;
+    educationMessage.value = '本科资料已保存，可用于个性化院校推荐。';
+  } catch (error) {
+    educationError.value = error instanceof Error ? error.message : '本科资料保存失败，请重试';
+  } finally {
+    educationSaving.value = false;
+  }
+}
 const year = ref(app.major?.year ?? 2026);
 // 左栏学校、右栏专业：先取当年学校名单，再按学校名筛该学校的专业。
 const schoolKeyword = ref('');
@@ -141,6 +196,7 @@ watch(year, async () => {
 });
 
 onMounted(async () => {
+  void loadEducation();
   await loadSchools();
   await syncProfile();
   await loadSchools();
@@ -159,6 +215,52 @@ onMounted(async () => {
       new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })
     }}</span>
   </div>
+
+  <section class="card">
+    <div class="card-heading">
+      <h2>本科教育信息</h2>
+      <RouterLink class="btn secondary" to="/schools/recommendations">个性化院校推荐</RouterLink>
+    </div>
+    <p class="muted">填写本科就读院校与专业，保存到账号资料，推荐时自动读取。</p>
+    <form class="education-form" @submit.prevent="saveEducation">
+      <label class="field">
+        <span>本科院校</span>
+        <input
+          v-model="undergraduateSchool"
+          maxlength="100"
+          required
+          placeholder="请输入本科就读院校"
+          :disabled="educationLoading || educationSaving"
+        />
+      </label>
+      <label class="field">
+        <span>本科专业</span>
+        <input
+          v-model="undergraduateMajor"
+          maxlength="100"
+          required
+          placeholder="例如：计算机科学与技术"
+          :disabled="educationLoading || educationSaving"
+        />
+      </label>
+      <button
+        class="btn"
+        :disabled="
+          educationLoading ||
+          educationSaving ||
+          !undergraduateSchool.trim() ||
+          !undergraduateMajor.trim()
+        "
+      >
+        {{ educationSaving ? '保存中…' : '保存本科信息' }}
+      </button>
+    </form>
+    <p v-if="educationMessage" role="status" class="muted">{{ educationMessage }}</p>
+    <p v-if="educationError" role="alert" class="search-error">
+      {{ educationError }}
+      <button class="text-btn" type="button" @click="loadEducation">重新读取</button>
+    </p>
+  </section>
 
   <section class="card current-card">
     <span class="major-mark">{{ (current?.label ?? '未')[0] }}</span>
@@ -286,6 +388,16 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.education-form {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.education-form .field {
+  flex: 1 1 220px;
+}
+
 .current-card {
   display: flex;
   align-items: center;

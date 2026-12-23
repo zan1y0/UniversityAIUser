@@ -3203,6 +3203,14 @@ paths:
           maximum: 500
           description: JSON 数值，不传字符串
         example: 0
+      - name: scoreGap
+        in: query
+        required: false
+        description: 按参考分差筛选梯度，需要 score 且不支持 keyword；缺少参考线的院校不参与。
+        schema:
+          type: boolean
+          default: false
+        example: true
       - name: difficulty
         in: query
         required: false
@@ -24444,6 +24452,11 @@ components:
           type: integer
           minimum: 1
           maximum: 2147483647
+        undergraduateSchool:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 本科就读院校名称，既有资料可为空缺。
       required:
       - user
       - undergraduateMajor
@@ -24499,6 +24512,11 @@ components:
           type: integer
           minimum: 1
           maximum: 2147483647
+        undergraduateSchool:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 本科就读院校名称，既有资料可为空缺。
       required:
       - undergraduateMajor
       - targetProgramId
@@ -25610,6 +25628,11 @@ components:
           type: integer
           minimum: 1
           maximum: 100
+        undergraduateSchool:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 本科就读院校名称，既有资料可为空缺。
       required:
       - undergraduateMajor
       - year

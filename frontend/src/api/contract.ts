@@ -59,7 +59,8 @@ export async function execute(
     signal: options.signal,
     idempotencyKey: options.key,
     binary: id === 'op007' || id === 'op112' || id === 'op113',
-    timeoutMs: op.multipart ? 60000 : 15000,
+    // Recommendations may load several years of evidence on a cold cache.
+    timeoutMs: op.multipart ? 60000 : id === 'op020' ? 45000 : 15000,
     responseSchema: op.response ? (raw) => assertSchema(op.response!, raw, true) : undefined,
   });
 }

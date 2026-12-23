@@ -32,6 +32,35 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest(classes = ProgramQueryMysqlTests.Config.class)
 @ActiveProfiles("mysql")
 class ProgramQueryMysqlTests {
+  @Test
+  @Transactional
+  void scoreGapTierFiltersCountAndPageWithoutSchoolDifficulty() {
+    String major = "分差梯度" + UUID.randomUUID();
+    for (Integer line : java.util.Arrays.asList(351, 350, 331, 330, 311, 310, 300, null)) {
+      String id = UUID.randomUUID().toString();
+      records.create("programs", id, "public", obj("id", id, "year", 2099, "major", major,
+          "difficulty", "hard", "scoreLine", line));
+    }
+    assertEquals(6, queries.search(obj("year", 2099, "major", major, "score", 340, "scoreGap", true))
+        .path("total").asInt());
+    for (String tier : java.util.List.of("hard", "medium", "easy")) {
+      var first = queries.search(obj("year", 2099, "major", major, "score", 340,
+          "scoreGap", true, "difficulty", tier, "pageSize", 1));
+      var second = queries.search(obj("year", 2099, "major", major, "score", 340,
+          "scoreGap", true, "difficulty", tier, "pageSize", 1, "page", 2));
+      assertEquals(2, first.path("total").asInt());
+      var firstRow = first.path("items").get(0);
+      var secondRow = second.path("items").get(0);
+      assertEquals(tier, firstRow.path("difficulty").asText());
+      assertEquals(tier, secondRow.path("difficulty").asText());
+      assertEquals(switch (tier) {
+        case "hard" -> java.util.Set.of(350, 331);
+        case "medium" -> java.util.Set.of(330, 311);
+        default -> java.util.Set.of(310, 300);
+      }, java.util.Set.of(firstRow.path("scoreLine").asInt(), secondRow.path("scoreLine").asInt()));
+    }
+  }
+
   /**
    * 当前数据库集成测试的 Spring 依赖配置。
    * <p>测试范围：通过本类用例准备隔离数据并断言相关业务行为；真实数据库或中间件测试按其前置条件运行。</p>
@@ -65,6 +94,88 @@ class ProgramQueryMysqlTests {
           && "ix_programs_public_year_page".equals(row.get("key"))
           && row.get("Extra").toString().contains("Using index")), plan.toString());
     }
+  }
+
+  @Test
+  void personalizedRecommendationWithActualSichuanCatalog() {
+    var input = obj("undergraduateSchool", "四川师范大学", "undergraduateMajor", "软件工程", "year", 2026,
+        "estimatedScore", 399, "difficulty", "easy", "regions", arr("四川"), "studyMode", "全日制", "mathExam", "math1", "scoreScale", 500,
+        "page", 1, "pageSize", 20);
+    var data = queries.recommendationData(2026,
+        com.kaoyan.ai.service.catalog.SchoolRecommendations.candidateMajors(input),
+        com.kaoyan.ai.service.catalog.SchoolRecommendations.candidateCodes(input),
+        com.kaoyan.ai.service.catalog.SchoolRecommendations.candidateRegions(input));
+    var strict = com.kaoyan.ai.service.catalog.SchoolRecommendations.recommend(input, data.programs(), data.originals());
+    var noMath = input.deepCopy().put("mathExam", "any");
+    var studyOnly = com.kaoyan.ai.service.catalog.SchoolRecommendations.recommend(noMath, data.programs(), data.originals());
+    var noStudyMode = input.deepCopy(); noStudyMode.remove("studyMode");
+    var mathOnly = com.kaoyan.ai.service.catalog.SchoolRecommendations.recommend(noStudyMode, data.programs(), data.originals());
+    var open = noMath.deepCopy(); open.remove("studyMode");
+    var recommended = com.kaoyan.ai.service.catalog.SchoolRecommendations.recommend(open, data.programs(), data.originals());
+    System.out.printf("Actual Sichuan: candidates=%d archives=%d strict=%s studyOnly=%s mathOnly=%s open=%s page1=%d%n",
+        data.programs().size(), data.originals().size(), strict.path("total"), studyOnly.path("total"), mathOnly.path("total"), recommended.path("total"), recommended.path("items").size());
+    assertFalse(recommended.path("items").isEmpty());
+    assertTrue(recommended.path("total").asInt() >= strict.path("total").asInt());
+    var tierCounts = recommended.path("tierCounts");
+    int tierTotal = 0; for (var count : tierCounts) tierTotal += count.asInt();
+    assertEquals(recommended.path("total").asInt(), tierTotal);
+    for (var item : recommended.path("items")) {
+      assertEquals("四川", item.path("program").path("region").asText());
+      assertEquals(2026, item.path("program").path("year").asInt());
+      assertEquals(4, item.path("factors").size());
+      assertFalse(item.path("reasons").isEmpty());
+      assertTrue(item.has("risks"));
+      assertTrue(item.has("missingFields"));
+    }
+    var next = com.kaoyan.ai.service.catalog.SchoolRecommendations.recommend(open.deepCopy().put("page", 2), data.programs(), data.originals());
+    if (recommended.path("total").asInt() > 20) {
+      assertFalse(next.path("items").isEmpty());
+      var firstIds = new java.util.HashSet<String>();
+      recommended.path("items").forEach(row -> firstIds.add(row.path("program").path("id").asText()));
+      next.path("items").forEach(row -> assertFalse(firstIds.contains(row.path("program").path("id").asText())));
+    }
+  }
+
+  @Test
+  void personalizedRecommendationWithVerifiedExamSubjects() {
+    var input = obj("undergraduateSchool", "四川师范大学", "undergraduateMajor", "软件工程", "year", 2026,
+        "estimatedScore", 399, "difficulty", "easy", "regions", arr("北京"), "studyMode", "全日制", "mathExam", "math1", "scoreScale", 500,
+        "page", 1, "pageSize", 20);
+    var data = queries.recommendationData(2026,
+        com.kaoyan.ai.service.catalog.SchoolRecommendations.candidateMajors(input),
+        com.kaoyan.ai.service.catalog.SchoolRecommendations.candidateCodes(input),
+        com.kaoyan.ai.service.catalog.SchoolRecommendations.candidateRegions(input));
+    var recommended = com.kaoyan.ai.service.catalog.SchoolRecommendations.recommend(input, data.programs(), data.originals());
+    System.out.printf("Actual Beijing: candidates=%d archives=%d strict=%s page1=%d%n", data.programs().size(),
+        data.originals().size(), recommended.path("total"), recommended.path("items").size());
+    assertFalse(recommended.path("items").isEmpty());
+    for (var item : recommended.path("items")) {
+      assertEquals("北京", item.path("program").path("region").asText());
+      assertEquals("全日制", item.path("studyMode").asText());
+      assertTrue(java.util.regex.Pattern.compile("(?<![0-9])301(?![0-9])|数学[（(]一[）)]")
+          .matcher(item.path("examSubjects").asText()).find());
+      assertEquals(4, item.path("factors").size());
+      assertFalse(item.path("reasons").isEmpty());
+      System.out.printf("Verified: %s | %s | tier=%s matchScore=%s reference=%s%n",
+          item.path("program").path("schoolName").asText(), item.path("program").path("programName").asText(),
+          item.path("tier").asText(), item.path("matchScore"), item.path("referenceScore"));
+    }
+  }
+
+  @Test
+  void regionalPersonalizedRecommendationStaysFastWithoutCache() {
+    var input = obj("undergraduateMajor", "软件工程", "year", 2026, "estimatedScore", 340,
+        "difficulty", "medium", "regions", arr("四川"), "studyMode", "全日制", "mathExam", "math1", "scoreScale", 500);
+    long start = System.nanoTime();
+    var data = queries.recommendationData(2026,
+        com.kaoyan.ai.service.catalog.SchoolRecommendations.candidateMajors(input),
+        com.kaoyan.ai.service.catalog.SchoolRecommendations.candidateCodes(input),
+        com.kaoyan.ai.service.catalog.SchoolRecommendations.candidateRegions(input));
+    var result = com.kaoyan.ai.service.catalog.SchoolRecommendations.recommend(input, data.programs(), data.originals());
+    System.out.printf("Regional recommendation candidates=%d results=%d elapsedMs=%.1f%n", data.programs().size(),
+        result.path("total").asInt(), (System.nanoTime() - start) / 1_000_000.0);
+    assertFalse(data.programs().isEmpty());
+    assertTrue(System.nanoTime() - start < Duration.ofSeconds(10).toNanos(), "Regional recommendation must fit the HTTP deadline");
   }
 
   @Test

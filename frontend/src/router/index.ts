@@ -179,6 +179,7 @@ const router = createRouter({
     { path: '/dashboard', component: () => import('../views/DashboardLiveView.vue') },
     { path: '/companion', component: () => import('../views/CompanionLiveView.vue') },
     { path: '/schools', component: () => import('../views/SchoolsLiveView.vue') },
+    { path: '/schools/recommendations', component: () => import('../views/SchoolRecommendationsView.vue') },
     {
       path: '/search',
       component: () => import('../views/SearchView.vue'),
