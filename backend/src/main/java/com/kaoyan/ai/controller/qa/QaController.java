@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
  * <p>接口范围：{@code POST /api/v1/qa/conversations}；{@code POST /api/v1/qa/image-recognitions}；{@code POST /api/v1/qa/conversations/{id}/messages}；{@code GET /api/v1/qa/conversations/{id}/messages}；{@code GET /api/v1/qa/messages/{id}}；{@code POST /api/v1/qa/messages/{id}/cancel}。</p>
  * <p>主要协作依赖：{@code ApiExecutor api}；{@code FileService files}；{@code EventService events}。</p>
  */
+// 【答辩】AI 答疑接口入口：op037 建会话、op038 图片识别、op039 发消息、op040 查历史，op041/op042 为后端补充接口。
 @RestController
 public class QaController {
   private final ApiExecutor api;

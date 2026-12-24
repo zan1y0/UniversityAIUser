@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
  * <p>接口范围：{@code POST /api/v1/interviews}；{@code POST /api/v1/interviews/{id}/turns}；{@code POST /api/v1/interviews/{id}/finish}；{@code GET /api/v1/interviews/{id}/result}；{@code POST /api/v1/interviews/self-introduction-reviews}；{@code GET /api/v1/interviews/guidance}。</p>
  * <p>主要协作依赖：{@code ApiExecutor api}；{@code FileService files}；{@code EventService events}。</p>
  */
+// 【答辩】复试训练接口入口：op065 创建面试、op066 提交回答、op067 结束生成报告、op068 查报告；op069/op070 为补充接口。
 @RestController
 public class InterviewController {
   private final ApiExecutor api;

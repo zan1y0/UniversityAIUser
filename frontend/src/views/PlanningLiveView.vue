@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// 【答辩】学习计划页面：generate() 调 op050 生成候选计划，confirmPlan() 调 op053 确认，complete()/adjust() 调 op055/op054。
 import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';

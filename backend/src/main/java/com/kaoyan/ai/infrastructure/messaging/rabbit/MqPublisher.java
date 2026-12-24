@@ -71,6 +71,7 @@ public class MqPublisher {
   // 步骤 2：任务行写进 jobs 表后，等事务真正提交再投递。
   // 为什么必须提交后才发：消费方用的是另一条数据库连接，提交前它按 jobId 查不到这行，会把任务当成不存在直接跳过。
   // fallbackExecution = true：调用方没有事务时也照常发送，避免非事务场景下消息永远发不出去。
+  // 【答辩】防丢失关键：AFTER_COMMIT 保证数据库提交后才发 MQ；发送时等 broker confirm，失败只告警，由数据库轮询兜底。
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
   public void onJobQueued(JobQueued message) { // 任务创建事务提交后再投递，保证消费方一定能读到这条 jobs 记录。
     send(props.getJobExchange(), props.getJobRoutingKey(), message, "任务投递 " + message.jobId());

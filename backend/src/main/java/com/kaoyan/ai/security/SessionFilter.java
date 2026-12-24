@@ -59,6 +59,7 @@ public class SessionFilter extends OncePerRequestFilter {
    * @throws IOException 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    */
 //   *拦截请求，验证 JWT，加载角色和权限
+  // 【答辩】每个 /api/v1 请求先走这里：取 JWT/Session -> 验签 -> 查库校验账号/角色/authVersion -> 写入 SecurityContext。
   protected void doFilterInternal(HttpServletRequest r,HttpServletResponse w,FilterChain chain) throws ServletException,IOException { // 跳过公开接口和 OPTIONS。
     String traceId=id();
     r.setAttribute("traceId",traceId);

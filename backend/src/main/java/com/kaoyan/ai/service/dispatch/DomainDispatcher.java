@@ -37,6 +37,7 @@ import org.springframework.stereotype.Service;
 //业务请求的分发器：根据操作编号，把请求交给对应的业务服务处理
 @Service
 public class DomainDispatcher {
+  // 【答辩】消息队列/异步任务入口：ASYNC 里的 op 会进入 enqueue()，写任务表并投递 MQ；其余 op 同步执行。
   private static final Set<String> ASYNC =
       Set.of(
           "op014", "op023", "op026", "op028", "op029", "op030", "op033", "op035", "op036", "op038",

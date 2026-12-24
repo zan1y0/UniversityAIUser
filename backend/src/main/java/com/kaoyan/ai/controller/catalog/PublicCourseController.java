@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
  * <p>接口范围：{@code GET /api/v1/public-courses/knowledge}；{@code POST /api/v1/public-courses/explanations}；{@code GET /api/v1/public-courses/exam-points}；{@code POST /api/v1/public-courses/english/tasks}；{@code POST /api/v1/public-courses/politics/tasks}；{@code POST /api/v1/public-courses/math/tasks}。</p>
  * <p>主要协作依赖：{@code ApiExecutor api}；{@code FileService files}；{@code EventService events}。</p>
  */
+// 【答辩】公共课接口入口：op025 知识树、op026 分层讲解（异步）、op027 三类考点；统一交给 ApiExecutor。
 @RestController
 public class PublicCourseController {
   private final ApiExecutor api;

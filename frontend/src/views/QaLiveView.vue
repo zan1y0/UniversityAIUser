@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// 【答辩】AI 答疑页面：send() 调 op037 建会话、op039 发消息；recognizeAndAsk() 先传 qaImage 再调 op038 识别；结果用 op040 拉取。
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { execute, waitJob } from '../api/contract';
 import { uploadFile } from '../api/upload';

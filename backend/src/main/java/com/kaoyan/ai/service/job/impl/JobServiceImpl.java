@@ -46,6 +46,7 @@ public class JobServiceImpl implements JobService {
    * @param resource 异步任务关联的业务资源标识
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
+  // 【答辩】异步任务防丢失第一步：先写 jobs/job_commands（status=queued），事务提交后再由 AFTER_COMMIT 事件发 MQ。
   public ObjectNode enqueue(String op, String kind, DomainContext c, String resource) { // 创建持久化后台任务，记录操作、用户、输入和关联资源，并在事务提交后发布入队通知。
     if (db.list("jobs", c.user()).stream()
             .filter(j -> java.util.Set.of("queued", "running").contains(j.path("status").asText()))

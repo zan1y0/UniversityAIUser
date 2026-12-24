@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// 【答辩】专业课页面：loadCourses() 调 op031 取学科+参考书、op032 取知识树；loadQuestions() 调 op034 取真题；explainQuestion() 调 op035 生成异步讲解。
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import AppIcon from '../components/AppIcon.vue';
 import { execute, waitJob } from '../api/contract';

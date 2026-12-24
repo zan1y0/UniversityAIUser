@@ -38,6 +38,7 @@ public final class InterviewSummaries {
    * @param dimensions 面试报告中的维度评分数组
    * @return 非空的中文总评
    */
+  // 【答辩】报告兜底：模型 summary 为空时，按 dimensions 拼 2～3 句中文总评，保证报告一定有总结文字。
   public static String derive(JsonNode dimensions) {
     List<JsonNode> valid = new ArrayList<>();
     double totalScore = 0;

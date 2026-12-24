@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
  * <p>接口范围：{@code POST /api/v1/plans}；{@code GET /api/v1/plans/{id}}；{@code PATCH /api/v1/plans/{id}/tasks/{taskId}}；{@code POST /api/v1/plans/{id}/confirm}；{@code POST /api/v1/plans/{id}/adjustments}；{@code POST /api/v1/plans/{id}/tasks/{taskId}/complete}；{@code GET /api/v1/plans/{id}/progress}。</p>
  * <p>主要协作依赖：{@code ApiExecutor api}；{@code FileService files}；{@code EventService events}。</p>
  */
+// 【答辩】学习计划接口入口：op050 生成、op051 查询、op052 改期、op053 确认、op054 调整、op055 完成、op056 进度。
 @RestController
 public class PlanController {
   private final ApiExecutor api;

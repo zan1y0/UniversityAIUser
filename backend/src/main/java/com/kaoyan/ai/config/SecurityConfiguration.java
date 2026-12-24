@@ -64,6 +64,8 @@ public class SecurityConfiguration {
    * @throws Exception 当当前步骤的解析、I/O 或依赖调用失败且未在方法内处理时抛出
    * 配置 HTTP 接口访问权限
    */
+  // 【答辩】安全策略总入口：这里配置 CORS 白名单、CSRF（/api/v1 下非 GET）、
+  // JWT 过滤器、URL 角色规则（admin/teacher/teaching/student 权限）和统一 401/403。
   @Bean SecurityFilterChain security(HttpSecurity http,JwtService jwt,PermissionService permissions,
       org.springframework.core.env.Environment environment,
       @Value("${app.cors.allowed-origins}") String origins) throws Exception { // 构建 HTTP 安全过滤器链，配置跨域、CSRF、身份过滤器、URL 角色权限规则及统一 401/403 响应。

@@ -96,6 +96,7 @@ public class InterviewServiceImpl implements InterviewService {
    *
    * @param c 领域请求上下文，包含用户及请求参数
    */
+  // 【答辩】复试业务关键：ensureRunning 校验进行中和时长；finish 校验 version 且拒绝在有未完成追问时结束，避免空报告。
   public void ensureRunning(DomainContext c) { // 确认面试会话处于进行状态，拒绝对已结束或不可用会话继续提交。
     ObjectNode i = db.get("interviews", c.path("id"), c.user());
     if (!i.path("status").asText().equals("in_progress")) throw ApiException.state("复试训练已结束");
@@ -111,6 +112,7 @@ public class InterviewServiceImpl implements InterviewService {
    *
    * @param c 领域请求上下文，包含用户及请求参数
    */
+  // 【答辩】结束复试：校验进行中状态和版本，检查是否还有未完成追问任务，然后创建 queued 状态的报告。
   public void finish(DomainContext c) { // 结束当前用户面试会话并保存最终状态。
     ObjectNode i = db.get("interviews", c.path("id"), c.user());
     version(i, c.integer("version"));

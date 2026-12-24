@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// 【答辩】复试训练页面：start() 调 op065 创建面试；submitAnswer() 调 op066 生成评分+追问；finish() 调 op067 生成报告并轮询 op068。
 import WorkspacePanels from '../components/WorkspacePanels.vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { execute } from '../api/contract';

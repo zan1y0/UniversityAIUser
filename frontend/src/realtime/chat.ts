@@ -49,6 +49,7 @@ const CHAT_ROLES = ['STUDENT', 'TEACHER'];
 const EVICTED = 4429;
 
 /** 由页面地址推导 WebSocket 端点，开发环境走 Vite 代理，生产环境走同源反向代理。 */
+// 【答辩】实时聊天前端入口：socketUrl() 拼 /api/v1/ws；probeUpgrade() 识别代理假连接；下面配置 10 秒心跳和 15 秒封顶退避重连。
 // 步骤 1：由页面地址推导 WebSocket 地址：配了绝对地址就换成 ws/wss，否则同源拼接；https 页面必须用 wss。
 export function socketUrl(): string {
   const base = (import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '');

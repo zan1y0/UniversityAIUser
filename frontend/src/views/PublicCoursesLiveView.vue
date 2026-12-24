@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// 【答辩】公共课页面：load() 调 op025 拉知识树，loadPoints() 并发三次 op027 拉高频/易错/背诵，explain() 调 op026 生成异步讲解。
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { execute, waitJob } from '../api/contract';
 import { ApiError } from '../api/client';

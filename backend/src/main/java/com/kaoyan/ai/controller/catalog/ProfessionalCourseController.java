@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
  * <p>接口范围：{@code GET /api/v1/professional-courses/subjects}；{@code GET /api/v1/professional-courses/knowledge}；{@code POST /api/v1/professional-courses/book-explanations}；{@code GET /api/v1/professional-courses/past-questions}；{@code POST /api/v1/professional-courses/explanations}；{@code POST /api/v1/professional-courses/predictions}。</p>
  * <p>主要协作依赖：{@code ApiExecutor api}；{@code FileService files}；{@code EventService events}。</p>
  */
+// 【答辩】专业课接口入口：op031 学科/参考书、op032 知识树、op034 历年真题、op035 真题讲解；op033/op036 后端已实现。
 @RestController
 public class ProfessionalCourseController {
   private final ApiExecutor api;

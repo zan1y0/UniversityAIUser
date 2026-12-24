@@ -118,6 +118,7 @@ public class QaServiceImpl implements QaService {
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
+  // 【答辩】答疑业务关键：同一会话串行（有 queued/running 就拒绝）、校验会话归属和 contextVersion、创建 user/assistant 两条消息。
   public ObjectNode prepareMessage(DomainContext c) { // 校验问答会话和输入内容，准备待模型处理的消息记录及上下文版本。
     for (ObjectNode m : db.list("qa_messages", c.user()))
       if (m.path("conversationId").asText().equals(c.path("id"))

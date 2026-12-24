@@ -211,6 +211,7 @@ public class FileService {
    * @param r 当前 HTTP 请求，提供认证凭证、请求头、路径参数和会话信息
    * @return 包含 HTTP 状态、响应头及约定正文的接口响应
    */
+  // 【答辩】文件安全校验入口：用途白名单、10MiB 限制、魔数识别真实 MIME、音频时长校验。
   @Transactional
   public ResponseEntity<?> upload(MultipartFile file, String purpose, HttpServletRequest r) { // 按用途校验文件大小、真实内容和音频时长，保存文件及元信息并返回上传结果。
     String user = sessions.user(r);

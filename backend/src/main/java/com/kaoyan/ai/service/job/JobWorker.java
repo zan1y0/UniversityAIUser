@@ -80,6 +80,7 @@ public class JobWorker {
    * 定期读取数据库中待执行任务并分派执行，作为消息队列关闭或故障时的兜底入口。
    * <p>调度触发：{@code fixedDelay = 500}。</p>
    */
+  // 【答辩】MQ 挂了靠这里兜底：定时扫数据库 queued 任务；MQ 正常时 30 秒一次，MQ 异常时 500ms 一次。
   @Scheduled(fixedDelay = 500)
   public void poll() { // 定期读取数据库中待执行任务并分派执行，作为消息队列关闭或故障时的兜底入口。
     long now = System.currentTimeMillis();
@@ -142,6 +143,7 @@ public class JobWorker {
    * @param user 当前用户或记录所属用户的 ID
    * @param jid 后台任务 ID
    */
+  // 【答辩】MQ 消费入口：消费者同步调用这里，执行完才返回 ACK；重复消息在 run() 里用数据库状态+version 抢占去重。
   public void executeFromQueue(String user, String jid) { // MQ 消费线程等待业务事务完成后才返回，容器据此 ACK。
     try { slots.acquire(); }
     catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException("消费被中断", e); }

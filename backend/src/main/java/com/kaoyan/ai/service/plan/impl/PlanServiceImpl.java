@@ -272,6 +272,7 @@ private static final int WINDOW_DAYS = 7;
     return p;
   }
 
+  // 【答辩】学习计划核心：规则排产 rule-planner-v2，只排未来 7 天，生成 draft；确认前不覆盖原 active 计划。
   public ObjectNode generate(DomainContext c, String replaceId) { // 结合个人资料、目标和目录生成滚动计划或替换候选。
     JsonNode b = c.body();
     LocalDate target = LocalDate.parse(c.b("targetDate"));
@@ -539,6 +540,7 @@ private static final int WINDOW_DAYS = 7;
    * @param c 领域请求上下文，包含用户及请求参数
    * @return 本方法生成或读取的业务数据，接口字段以对应 OpenAPI 契约为准
    */
+  // 【答辩】按进度调整：保留已完成任务，生成新草稿，确认前旧计划继续生效。
   public JsonNode adjustment(DomainContext c) { // 根据当前计划和用户输入构造调整所需内容，供计划变更流程使用。
     ObjectNode p = get(c.user(), c.path("id"));
     require(p.path("status").asText().equals("active"), "只能调整生效计划");

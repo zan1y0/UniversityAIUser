@@ -52,6 +52,7 @@ public class DecryptBodyArgumentResolver implements HandlerMethodArgumentResolve
         && JsonNode.class.isAssignableFrom(parameter.getParameterType());
   }
 
+  // 【答辩】评分点“自定义注解解密后校验”：@DecryptBody 请求先在这里用 AES-256-GCM 解密，再解析成 JsonNode 交给后续参数校验。
   @Override
   public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
       NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {

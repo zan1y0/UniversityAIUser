@@ -52,6 +52,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
   }
 
   // 步骤 2：注册 STOMP 握手端点，并决定哪些来源可以连、由谁在升级前做鉴权。
+  // 【答辩】实时聊天入口：注册端点 /api/v1/ws（在登录 Cookie 路径内），并挂握手认证拦截器。
   @Override
   public void registerStompEndpoints(StompEndpointRegistry registry) { // 注册 WebSocket 连接端点、来源白名单和握手认证拦截器。
     // 步骤 3：端点路径用 /api/v1/ws，正好落在登录 Cookie 的 Path 内；浏览器握手时会自动带上 HttpOnly 令牌，前端不用读令牌。
@@ -67,6 +68,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
   }
 
   // 步骤 6：配置消息代理：能用哪些目的地前缀、心跳多久一次、业务消息发到哪里。
+  // 【答辩】内存 Broker + 双向心跳：/app 是前端发送前缀，/user 是个人队列前缀，心跳默认 10 秒。
   @Override
   public void configureMessageBroker(MessageBrokerRegistry registry) { // 配置内存消息代理、心跳及应用和用户目的地前缀。
     // 步骤 7：用内存版 Broker，只开 /queue 目的地；心跳两个方向都用 heartbeatMs（默认 10 秒），任一端连续两个周期收不到对端心跳就判定连接已断。

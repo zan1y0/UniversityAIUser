@@ -82,6 +82,7 @@ public class ChatRealtimeGateway {
    * @param signal 已提交的消息
    */
   // 步骤 3：消息事务提交后才推送（回滚不会推出“已发送”）；同一条正文推给接收方，也推给发送方的其它设备。
+  // 【答辩】实时推送出口：事务提交后才推 /user/queue/messages；ACK 只代表服务端已提交数据库，不代表对方已读。
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
   public void onMessageSent(MessagingSignals.MessageSent signal) { // 消息提交成功后推送给接收方与发送方的其它连接。
     Chat message = signal.message();

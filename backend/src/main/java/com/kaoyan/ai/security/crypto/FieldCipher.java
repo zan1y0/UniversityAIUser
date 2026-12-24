@@ -66,6 +66,7 @@ public class FieldCipher {
    * @param plaintext 明文，允许为 null
    * @return 密文，null 原样返回
    */
+  // 【答辩】数据库敏感字段加密：聊天内容/通知写入前调用这里，密文统一带 v1: 前缀。
   public String encrypt(String plaintext) {
     if (plaintext == null || plaintext.isEmpty()) return plaintext;
     requireKey();

@@ -62,6 +62,7 @@ public class ChatMessagingController {
 - 将数据交给业务服务
   * */
 
+  // 【答辩】STOMP 发消息入口：发送者只能来自 Principal；业务层写库成功后 ack，失败 nak。
   @MessageMapping("/chat.send")
   public void send(Principal principal, Message<?> message) { // 发送一条聊天消息。
     String user = principal == null ? null : principal.getName();
